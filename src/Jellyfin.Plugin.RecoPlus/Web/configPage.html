@@ -872,6 +872,8 @@
                 var on = $('#' + id + '_on').checked;
                 range.disabled = !on;
                 row.classList.toggle('off', !on);
+                // facteur coupé : son curseur et sa valeur sont inactifs (lecteurs d’écran, contraste), pas son interrupteur
+                if (on) { m.removeAttribute('aria-disabled'); } else { m.setAttribute('aria-disabled', 'true'); }
                 m.textContent = on ? multText(parseFloat(range.value)) : t('coupé');
             };
             row.__sync = sync;
@@ -1191,6 +1193,8 @@
                 if ((h.getAttribute('data-why') || '') === why && h.__whyDone) { return; }   // rien de changé
                 h.__whyDone = true;
                 h.classList.toggle('rp-off', !!why);
+                // réglage sans effet : inactif pour les lecteurs d’écran comme à l’écran (la raison reste lisible)
+                if (why) { h.setAttribute('aria-disabled', 'true'); } else { h.removeAttribute('aria-disabled'); }
                 h.setAttribute('data-why', why);
                 var w = h.querySelector(':scope > .rp-why');
                 if (why && !w) { w = el('div', { 'class': 'rp-why' }); h.appendChild(w); }
