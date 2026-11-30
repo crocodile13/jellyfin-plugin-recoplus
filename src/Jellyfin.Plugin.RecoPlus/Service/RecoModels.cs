@@ -176,3 +176,6 @@ public sealed class RecsFile
 
     public Dictionary<string, UserRecs> Users { get; set; } = new(StringComparer.Ordinal);
 }
+
+/// <summary>Ce que lit un usage (aperçu) : « Suggestions » ou « MovieRecs », sa section, son titre affiché, ses premiers titres.</summary>
+public sealed record PreviewFeed(string Usage, string Section, string Title, List<string> Titles);

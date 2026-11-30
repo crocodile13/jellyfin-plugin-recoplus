@@ -17,7 +17,13 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     `Rank` (diversité MMR / personnalisée / calibrée, règle de saga).
   - `Pins.cs` : titres en tête (nouveautés de ce que le compte suit : nouveaux épisodes, volet suivant d'une saga ;
     jamais un titre demandé ; filtres des listes appliqués).
-  - `HomeRows.cs` : répartition des rangées sans doublon (`Allocate`, rappel `fit`), placement des titres hors
+  - `Sections.cs` : sections personnalisées (`CustomSection` : source classement / nouveautés / liste du moment, sortes,
+    contenu, filtres — genres, exclus, personnes, studios, étiquettes, pays, langue, bibliothèques, années, note —, ordre,
+    taille ; `Sanitized`, `Accepts`), `SectionSpec` (prête pour la répartition), `SectionOrder.Effective` (ordre de
+    priorité réparé : inconnu ignoré, rangée préréglée absente remise après celle qui la précède, section personnalisée
+    absente avant la suite).
+  - `HomeRows.cs` : répartition des rangées sans doublon (`Allocate` : une étape par section dans l'ordre de priorité,
+    `DoPourToi`, `DoList`, `DoNew`, `DoBecause`, `DoSuite`, `DoCustom` ; rappel `fit`), placement des titres hors
     bibliothèque (`PlaceRow`, `FitRow`, `FreePlaces`, `CapPlaces`, `ForcePlaces`), `RowSource`, `MixOptions`.
   - `Regions.cs` : pays d'un compte (dates des nouvelles sorties, préférence de départ de l'origine des titres) : notation
     « » automatique, « * » international, « FR » ou « FR,BE,CH » liste (`ParseSpec`, `NormalizeSpec`, au plus 12 pays
@@ -213,6 +219,16 @@ de la CI.
   HSS n'a pas de retrait : une rangée déjà déclarée reste dans sa liste jusqu'au redémarrage (vide, donc masquée) ; ses
   réglages dans HSS sont gardés pour son retour. « Pour toi » aussi (`ShowPourToi`) : masquée ou coupée, elle ne réserve
   plus ses titres (`Emit` sans `always`), la suite commence au premier titre du compte.
+- Sections personnalisées (« Ajouter une section », onglet Accueil) : `PluginConfiguration.CustomSections` (identifiants
+  « Perso<n> », `NextCustomId` jamais réutilisé, `RepairCustoms` au démarrage), `SectionOrder` (priorité ; vide = l'ordre
+  d'avant), `CustomsOffered`. Les rangées préréglées gardent leurs réglages où ils sont (aucune migration) ; `RowOn`,
+  `KindOf`, `SourceOf`, `SplitTitle`, `RowSizeOf`, `DisplayTitle` connaissent les deux. Déclarées à HSS comme les autres
+  (`Sections`, une liste du moment seulement avec Seerr) ; `SyncCustomRows` ajoute une nouvelle section au tableau de HSS
+  une fois (retirée par l'administrateur : pas remise) et retire une section supprimée du tableau et du choix des comptes.
+  Calcul : `ro.Custom` (filtres sur `titles`, bibliothèques de `LibrarySnapshot.Libraries` lues par `GetVirtualFolders`
+  + `AncestorIds` ; illisibles : ce filtre sans effet), titres hors bibliothèque par `Fit` (mêmes filtres, liste du moment
+  de la section, nouveautés par date de sortie). Page : `#rpCustoms` (cartes), `#rpOrder` (priorité), valeurs proposées
+  par `RecoPlus/Facets` ; une valeur inconnue d'une section est gardée telle quelle à l'enregistrement.
 - Usages de Jellyfin (onglet Général, « Ce que Reco+ remplace ») : chacun lit une section, ou Jellyfin
   (`PluginConfiguration.JellyfinAnswers`). `SuggestionsSection` (/Items/Suggestions, bandeaux comme Media Bar Enhanced ;
   défaut « PourToi » = `Ranked`), `MovieRecsSection` (/Movies/Recommendations ; défaut « ParceQue » = les catégories

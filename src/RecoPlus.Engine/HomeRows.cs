@@ -56,6 +56,15 @@ public sealed class RowOptions
     /// <summary>Rangées que Home Screen Sections montre au compte (identifiants complets) ; null = toutes.</summary>
     public HashSet<string>? Shown { get; set; }
 
+    /// <summary>
+    /// Ordre de priorité des sections (rangées de base, préréglées et personnalisées) ; null ou incomplet : réparé par
+    /// <see cref="SectionOrder.Effective"/> (par défaut, celui d'avant 1.4.0, sections personnalisées avant la suite).
+    /// </summary>
+    public List<string>? Order { get; set; }
+
+    /// <summary>Sections personnalisées (réglées par <see cref="Kinds"/> comme les autres pour leurs sortes).</summary>
+    public List<SectionSpec> Custom { get; set; } = new();
+
     /// <summary>Réglage de sortes d'une rangée de base (« ParceQue2 » → celui de « ParceQue »).</summary>
     public KindFilter KindSetting(string baseRow)
     {
@@ -279,7 +288,7 @@ public static class HomeRows
         IReadOnlyCollection<string> above = Array.Empty<string>();
         IReadOnlyCollection<string> forbid = Array.Empty<string>();   // jamais repris dans la rangée en cours
 
-        List<string> Take(IEnumerable<string> src, int n, HashSet<string> repeats)
+        List<string> Take(IEnumerable<string> src, int n, int visible, HashSet<string> repeats)
         {
             var l = new List<string>();
             int pos = 0;
@@ -294,7 +303,7 @@ public static class HomeRows
                 {
                     l.Add(id);
                 }
-                else if (pos < strong && l.Count < size && seen.GetValueOrDefault(id) < maxRows && !above.Contains(id) && !forbid.Contains(id) && !l.Contains(id))
+                else if (pos < strong && l.Count < visible && seen.GetValueOrDefault(id) < maxRows && !above.Contains(id) && !forbid.Contains(id) && !l.Contains(id))
                 {
                     l.Add(id);
                     repeats.Add(id);
@@ -306,15 +315,17 @@ public static class HomeRows
             return l;
         }
 
-        List<string> Row(string id, string? anchor, IEnumerable<string> src)
+        // une rangée : ses titres (taille propre d'une section personnalisée, sinon celle des rangées)
+        List<string> Row(string id, string? anchor, IEnumerable<string> src, int rowSize = 0)
         {
+            int rs = rowSize > 0 ? Math.Clamp(rowSize, 5, 60) : size;
             var repeats = new HashSet<string>(StringComparer.Ordinal);
-            var l = Take(src, keep, repeats);
+            var l = Take(src, rs + Spare, rs, repeats);
             // aussi une rangée sans titre de la bibliothèque : « À venir » ne vit presque que hors bibliothèque, une liste du
             // moment dont le compte a déjà vu les titres de la bibliothèque aussi (sans cet appel, elles restaient vides)
             if (fit is not null)
             {
-                var shown = l.Take(size).ToList();
+                var shown = l.Take(rs).ToList();
                 int k = fit(id, anchor, shown);
                 if (k >= 0 && k < shown.Count)
                 {
@@ -416,13 +427,13 @@ public static class HomeRows
         bool Visible(string id) => o.Shown is null || o.Shown.Contains(id);
 
         // une rangée de base donne une rangée, ou deux (films, séries) si elle est séparée ; src(sorte) = ses titres possibles
-        void Emit(string baseRow, string? anchor, Func<KindFilter, IEnumerable<string>> src, bool always = false)
+        void Emit(string baseRow, string? anchor, Func<KindFilter, IEnumerable<string>> src, bool always = false, int rowSize = 0)
         {
             foreach (var id in Expand(baseRow, o.KindSetting(baseRow)))
             {
                 if (always || Visible(id))
                 {
-                    rows[id] = Row(id, anchor, src(o.KindOf(id)));
+                    rows[id] = Row(id, anchor, src(o.KindOf(id)), rowSize);
                 }
             }
         }
@@ -430,10 +441,11 @@ public static class HomeRows
         // « Pour toi » : ce que HSS affichera, réserves comprises (aucune rangée ne les reprend). Pas montrée au compte (HSS,
         // rangée coupée) : rien de réservé, la suite du classement commence à son premier titre (avant 1.4.0, ses titres
         // restaient réservés : masquer « Pour toi » faisait disparaître de l'accueil les meilleurs titres du compte)
-        Emit(PourToi, null, k => pourToi.Where(id => Kind(k, id)));
+        void DoPourToi() => Emit(PourToi, null, k => pourToi.Where(id => Kind(k, id)));
 
-        // rangées des listes TMDb (tendances, populaires, nouvelles sorties, à venir) : juste après « Pour toi », pour garder leur identité
-        foreach (var lr in ListRows)
+        // rangées des listes TMDb (tendances, populaires, nouvelles sorties, à venir) : par défaut juste après « Pour toi »,
+        // pour garder leur identité
+        void DoList(string lr)
         {
             if (o.Lists.TryGetValue(lr, out var list))
             {
@@ -441,8 +453,13 @@ public static class HomeRows
             }
         }
 
-        if (o.New)
+        void DoNew()
         {
+            if (!o.New)
+            {
+                return;
+            }
+
             double cut = ctx.Now - (Math.Clamp(o.NewDays, 1, 365) * Core.Day);
             var desc = sc.Values.OrderByDescending(v => v).ToList();
             double bar = desc.Count > 0 ? desc[Math.Min(desc.Count - 1, (int)(NewTopShare * desc.Count))] : double.NegativeInfinity;
@@ -455,9 +472,14 @@ public static class HomeRows
             }
         }
 
-        int nb = Math.Clamp(o.Because, 0, 3);
-        if (nb > 0)
+        void DoBecause()
         {
+            int nb = Math.Clamp(o.Because, 0, 3);
+            if (nb <= 0)
+            {
+                return;
+            }
+
             double min = sc.Count > 0 ? sc.Values.Min() : 0, span = sc.Count > 0 ? sc.Values.Max() - min : 0;
             var sig = ctx.Sig.TryGetValue(user, out var su) ? su : new Dictionary<string, double>();
             var hist = ctx.Hist.TryGetValue(user, out var hu) ? hu : new Dictionary<string, Interaction>();
@@ -521,13 +543,67 @@ public static class HomeRows
 
         // suite du classement : « Films » et « Séries » (séparée), une seule sorte, ou les deux réunies. C'est la suite de
         // « Pour toi » : ses meilleurs titres sont ceux de « Pour toi », qu'elle ne reprend donc jamais
-        forbid = Expand(PourToi, o.KindSetting(PourToi)).SelectMany(r => rows.GetValueOrDefault(r) ?? new List<string>()).ToHashSet(StringComparer.Ordinal);
-        foreach (var id in Expand(Suite, o.KindSetting(Suite)).Where(Visible))
+        void DoSuite()
         {
-            if (id == Films ? o.Movies : id == Series ? o.Series : o.Movies || o.Series)
+            forbid = Expand(PourToi, o.KindSetting(PourToi)).SelectMany(r => rows.GetValueOrDefault(r) ?? new List<string>()).ToHashSet(StringComparer.Ordinal);
+            foreach (var id in Expand(Suite, o.KindSetting(Suite)).Where(Visible))
             {
-                var k = o.KindOf(id);
-                rows[id] = Row(id, null, Sagaed(ordered.Where(x => Kind(k, x)), x => Kind(k, x)));
+                if (id == Films ? o.Movies : id == Series ? o.Series : o.Movies || o.Series)
+                {
+                    var k = o.KindOf(id);
+                    rows[id] = Row(id, null, Sagaed(ordered.Where(x => Kind(k, x)), x => Kind(k, x)));
+                }
+            }
+
+            forbid = Array.Empty<string>();
+        }
+
+        // section personnalisée : sa source, ses filtres, son ordre, sa taille ; règle de saga comme les autres rangées
+        void DoCustom(SectionSpec c)
+        {
+            IEnumerable<string> pool = c.Source switch
+            {
+                SectionSource.List => c.List.Where(candidates.Contains),
+                SectionSource.New => ordered.Where(x => (T[x].Added ?? 0) >= ctx.Now - (Math.Clamp(c.NewDays, 1, 3650) * Core.Day)),
+                _ => ordered,
+            };
+            if (c.Accept is { } accept)
+            {
+                pool = pool.Where(accept);
+            }
+
+            var list = pool.ToList();
+            list = c.OrderBy switch
+            {
+                SectionOrderBy.Added => list.OrderByDescending(x => T[x].Added ?? double.MinValue).ThenBy(x => x, StringComparer.Ordinal).ToList(),
+                SectionOrderBy.Released => list.OrderByDescending(x => T[x].Released ?? (T[x].Year is int y ? (y - 1970) * 365.25 * Core.Day : double.MinValue))
+                    .ThenBy(x => x, StringComparer.Ordinal).ToList(),
+                SectionOrderBy.Rating => list.OrderByDescending(x => T[x].Community ?? double.MinValue).ThenBy(x => x, StringComparer.Ordinal).ToList(),
+                SectionOrderBy.Random => list.OrderByDescending(x => Exploration.Gumbel(c.Seed + "|" + c.Id + "|" + x)).ThenBy(x => x, StringComparer.Ordinal).ToList(),
+                _ => list,
+            };
+            Emit(c.Id, null, k => Sagaed(list.Where(id => Kind(k, id)), c.Source == SectionSource.New ? null : id => Kind(k, id)), rowSize: c.Size);
+        }
+
+        // dans l'ordre de priorité (par défaut : « Pour toi », listes du moment, nouveautés, « Parce que », sections
+        // personnalisées, suite du classement) : chaque section prend ses titres parmi ceux que les précédentes ont laissés
+        var customs = o.Custom.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        foreach (var b in SectionOrder.Effective(o.Order, KindRows, o.Custom.Select(c => c.Id).ToList()))
+        {
+            switch (b)
+            {
+                case PourToi: DoPourToi(); break;
+                case Tendances or Populaires or Sorties or AVenir: DoList(b); break;
+                case Nouveautes: DoNew(); break;
+                case ParceQue: DoBecause(); break;
+                case Suite: DoSuite(); break;
+                default:
+                    if (customs.TryGetValue(b, out var c))
+                    {
+                        DoCustom(c);
+                    }
+
+                    break;
             }
         }
 

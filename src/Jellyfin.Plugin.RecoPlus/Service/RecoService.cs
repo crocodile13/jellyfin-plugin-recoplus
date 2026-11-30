@@ -758,6 +758,23 @@ public sealed class RecoService : IDisposable
                     IReadOnlyList<string> ListOrder(string lk, TmdbList tl) => Trending.Order(CapPerKind(lk, tl.Ids.Where(id => (candSet.Contains(id) || LongAgo(id)) && tl.NewIn(id, region, now, cfg.ReleasesDays)), titles, cfg),
                         tl.Score, sc, cfg.ListSettings(lk).Taste, cfg.ListSettings(lk).Rotation, daySeed + "|" + lk);
                     ro.Lists = lists.Where(kv => RowShown(ro, kv.Key)).ToDictionary(kv => kv.Key, kv => ListOrder(kv.Key, kv.Value), StringComparer.Ordinal);
+                    // sections personnalisées : filtres sur les titres de la bibliothèque, liste du moment dans l'ordre de ce compte
+                    ro.Custom = cfg.Customs().Select(c0 =>
+                    {
+                        // bibliothèques inconnues (lecture impossible) : ce filtre-là est sans effet plutôt que de tout écarter
+                        var c = lib.Libraries.Count == 0 ? c0.WithoutLibraries() : c0;
+                        return new SectionSpec
+                        {
+                            Id = c.Id,
+                            Source = c.Source,
+                            List = c.Source == SectionSource.List && lists.TryGetValue(c.List, out var cl) ? ListOrder(c.List, cl) : Array.Empty<string>(),
+                            NewDays = c.NewDays,
+                            Accept = id => titles.TryGetValue(id, out var ct) && c.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()),
+                            OrderBy = c.OrderBy,
+                            Size = c.Size,
+                            Seed = daySeed,
+                        };
+                    }).ToList();
                     var home = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, ro);
                     // usages (suggestions, recommandations de films) : la section qu'ils lisent, calculée seule, comme si elle
                     // était la seule rangée (ni coupée par les autres, ni dépendante de ce que HSS montre au compte) ;
@@ -766,6 +783,7 @@ public sealed class RecoService : IDisposable
                     foreach (var fs in FeedSections(cfg))
                     {
                         var fo = FeedOptions(cfg, fs);
+                        fo.Custom = ro.Custom;
                         fo.Lists = lists.Where(kv => RowShown(fo, kv.Key)).ToDictionary(kv => kv.Key, kv => ListOrder(kv.Key, kv.Value), StringComparer.Ordinal);
                         var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, fo);
                         feeds[fs] = HomeRows.RoundRobin(FeedForms(cfg, fs).Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
@@ -983,7 +1001,8 @@ public sealed class RecoService : IDisposable
     internal static RowOptions RowOptionsOf(Configuration.PluginConfiguration cfg, HashSet<string>? shown, bool switches = true)
     {
         // rangées coupées dans Reco+ : comme si HSS ne les montrait à personne (ni calculées, ni réservant de titre)
-        if (switches && HomeRows.KindRows.Any(r => !cfg.RowOn(r)))
+        var order = cfg.Order();
+        if (switches && order.Any(r => !cfg.RowOn(r)))
         {
             shown = shown is null
                 ? HomeScreenSectionsIntegration.Sections(cfg, "en").Select(x => x.Row).ToHashSet(StringComparer.Ordinal)
@@ -1011,8 +1030,9 @@ public sealed class RecoService : IDisposable
             Because = because,
             RepeatShare = Math.Clamp(cfg.RowRepeatPercent, 0, 100) / 100.0,
             RepeatMax = Math.Clamp(cfg.RowRepeatMax, 1, 10),
-            Kinds = HomeRows.KindRows.ToDictionary(k => k, cfg.KindOf, StringComparer.Ordinal),
+            Kinds = order.ToDictionary(k => k, cfg.KindOf, StringComparer.Ordinal),
             Shown = shown,
+            Order = order,
         };
     }
 
@@ -1092,7 +1112,6 @@ public sealed class RecoService : IDisposable
         Configuration.PluginConfiguration cfg, EngineSettings s, IReadOnlyDictionary<string, Exposure>? expo, double noise, string noiseSeed,
         IReadOnlyDictionary<string, Title> titles, double now)
     {
-        int size = Math.Clamp(cfg.RowSize, 5, 60);
         var rowOpts = hv.Opts;
         // titres hors bibliothèque : ceux de l'exploration (toutes les rangées), puis ceux des listes TMDb (leur rangée seule)
         var recs = general.ToList();
@@ -1162,15 +1181,20 @@ public sealed class RecoService : IDisposable
             int skip = kindRow == HomeRows.PourToi ? shown.TakeWhile(pinnedSet.Contains).Count() : 0;
             var lib = shown.Skip(skip).ToList();
             var kind = rowOpts.KindOf(row);
-            bool listRow = pools.TryGetValue(kindRow, out var pool);
-            bool Fits(Title t) => Trending.Allows(kind, t.Kind) && kindRow switch
+            // section personnalisée : ses filtres (un titre hors bibliothèque n'est dans aucune bibliothèque), sa liste du
+            // moment, ses nouveautés (sorties depuis son nombre de jours)
+            var custom = cfg.Custom(kindRow);
+            var listKey = custom is { Source: SectionSource.List } ? custom.List : kindRow;
+            bool listRow = (custom is null || custom.Source == SectionSource.List) && pools.TryGetValue(listKey, out var pool);
+            pool = listRow ? pools[listKey] : null;
+            bool Fits(Title t) => Trending.Allows(kind, t.Kind) && (custom is null ? kindRow switch
             {
                 HomeRows.Nouveautes => (t.Released ?? 0) >= releasedCut && t.Released <= now,
                 _ => true,
-            };
+            } : custom.Accepts(t, null) && (custom.Source != SectionSource.New || ((t.Released ?? 0) >= now - (custom.NewDays * Core.Day) && t.Released <= now)));
             // listes du moment : un titre hors bibliothèque doit aussi convenir au compte (goût minimal)
             double floor = listRow ? TasteBar(pool!.TasteFloor) : double.NegativeInfinity;
-            var cand = Enumerable.Range(0, recs.Count).Where(i => !taken.Contains(i) && (listRow ? poolIdx[kindRow].Contains(i) : i < general.Count)
+            var cand = Enumerable.Range(0, recs.Count).Where(i => !taken.Contains(i) && (listRow ? poolIdx[listKey].Contains(i) : i < general.Count)
                 && titles.TryGetValue(recs[i].Id, out var t) && Fits(t) && Key(recs[i].Id) >= floor).ToList();
 
             // clé de classement : celle de la rangée (« Parce que … » : surtout la ressemblance avec le titre aimé ; listes
@@ -1194,7 +1218,7 @@ public sealed class RecoService : IDisposable
             {
                 var taste = Normalized(1.0);
                 // même tirage du jour que l'ordre des titres de la bibliothèque (Trending.Order) : une seule liste mêlée
-                rank = id => Trending.Daily(((1.0 - pool!.Taste) * pool.Score.GetValueOrDefault(id)) + (pool.Taste * taste(id)), pool.Rotation, noiseSeed + "|" + kindRow + "|" + id);
+                rank = id => Trending.Daily(((1.0 - pool!.Taste) * pool.Score.GetValueOrDefault(id)) + (pool.Taste * taste(id)), pool.Rotation, noiseSeed + "|" + listKey + "|" + id);
             }
             else if (anchor is not null && vec.TryGetValue(anchor, out var av))
             {
@@ -1215,11 +1239,12 @@ public sealed class RecoService : IDisposable
                 .Where(j => (titles[recs[cand[j]].Id].Votes ?? 0) >= discoveryVotes)
                 .OrderByDescending(j => Exploration.ConfidentRating(titles[recs[cand[j]].Id].Community, titles[recs[cand[j]].Id].Votes))
                 .ThenBy(j => j);
-            var (after, kept) = HomeRows.PlaceRow(lib.Select(rank).ToList(), cand.Select(i => rank(recs[i].Id)).ToList(), source, mix, discovery, size - skip);
+            int rsize = cfg.RowSizeOf(row);
+            var (after, kept) = HomeRows.PlaceRow(lib.Select(rank).ToList(), cand.Select(i => rank(recs[i].Id)).ToList(), source, mix, discovery, rsize - skip);
             // mélange : une rangée trop courte (liste du moment, nouveautés d'un mois calme) est complétée à la suite
             var mine = source == RowSource.Seerr
-                ? Enumerable.Range(0, Math.Min(cand.Count, size - skip)).ToList()
-                : Enumerable.Range(0, cand.Count).Where(j => after[j] < lib.Count).Concat(HomeRows.FillTail(after, lib.Count, kept, size - skip)).ToList();
+                ? Enumerable.Range(0, Math.Min(cand.Count, rsize - skip)).ToList()
+                : Enumerable.Range(0, cand.Count).Where(j => after[j] < lib.Count).Concat(HomeRows.FillTail(after, lib.Count, kept, rsize - skip)).ToList();
             if (mine.Count == 0)
             {
                 return -1;
@@ -1630,9 +1655,10 @@ public sealed class RecoService : IDisposable
         int read = 0, inLib = 0;
         var counts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         // rangée coupée : sa liste n'est pas lue, sauf les tendances quand elles entrent dans la popularité (Dataset.Trending)
-        // (et toujours celle qu'un usage lit, même coupée sur l'accueil)
+        // (et toujours celle qu'un usage lit, même coupée sur l'accueil, et celles des sections personnalisées)
         var feeds = FeedSections(cfg).ToHashSet(StringComparer.Ordinal);
-        foreach (var row in HomeRows.ListRows.Where(r => cfg.RowOn(r) || feeds.Contains(r) || (r == HomeRows.Tendances && cfg.Engine.TrendingShare > 0)))
+        var customLists = cfg.Customs().Where(c => c.Source == SectionSource.List && (c.Enabled || feeds.Contains(c.Id))).Select(c => c.List).ToHashSet(StringComparer.Ordinal);
+        foreach (var row in HomeRows.ListRows.Where(r => cfg.RowOn(r) || feeds.Contains(r) || customLists.Contains(r) || (r == HomeRows.Tendances && cfg.Engine.TrendingShare > 0)))
         {
             var set = cfg.ListSettings(row);
             int count = set.Count;
@@ -1841,6 +1867,33 @@ public sealed class RecoService : IDisposable
             .GroupBy(ListOptions.Normalize).Select(g => g.First()).OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase).ToList()
            ?? new List<string>();
 
+    /// <summary>
+    /// Valeurs de la bibliothèque pour les filtres des sections personnalisées (page de configuration) : bibliothèques
+    /// (identifiant, nom), et pour les genres, pays, langues originales, studios et étiquettes, les plus fréquentes d'abord
+    /// (300 au plus chacune ; une valeur absente reste saisissable à la main).
+    /// </summary>
+    public object Facets()
+    {
+        var lib = Library ?? _index.Current;
+        if (lib is null)
+        {
+            return new { libraries = Array.Empty<object>(), genres = Array.Empty<string>(), countries = Array.Empty<string>(), languages = Array.Empty<string>(), studios = Array.Empty<string>(), tags = Array.Empty<string>() };
+        }
+
+        List<string> Top(Func<Title, IEnumerable<string>> of) => lib.Titles.Values.SelectMany(of).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim())
+            .GroupBy(v => v, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Take(300).Select(g => g.First()).ToList();
+        return new
+        {
+            libraries = lib.LibraryNames.OrderBy(kv => kv.Value, StringComparer.CurrentCultureIgnoreCase).Select(kv => new { id = kv.Key, name = kv.Value }),
+            genres = Top(t => t.Genres),
+            countries = Top(t => t.Countries),
+            languages = Top(t => t.Language is null ? Array.Empty<string>() : new[] { t.Language }),
+            studios = Top(t => t.Studios),
+            tags = Top(t => t.Tags),
+        };
+    }
+
     /// <summary>Aperçu lisible des 20 premiers titres d'un compte (page de configuration).</summary>
     public List<string> Preview(Guid user, string lang, int n = 20)
     {
@@ -1859,6 +1912,32 @@ public sealed class RecoService : IDisposable
         var row = halves.Count == 0 ? r.Pinned.Concat(r.Ranked).ToList()
             : Enumerable.Range(0, halves.Max(l => l.Count)).SelectMany(i => halves.Where(l => i < l.Count).Select(l => l[i])).Distinct(StringComparer.Ordinal).ToList();
         return row.Take(n).Select(id => (pins.Contains(id) ? "📌 " : string.Empty) + name(id)).ToList();
+    }
+
+    /// <summary>
+    /// Ce que lit chaque usage pour ce compte (aperçu) : section choisie et ses premiers titres, demandes arrivées en tête
+    /// comme le servent les suggestions ; une section pas encore calculée, ou Jellyfin : aucun titre.
+    /// </summary>
+    public List<PreviewFeed> PreviewFeeds(Guid user, string lang, int n = 15)
+    {
+        var r = For(user);
+        var cfg = Plugin.Instance?.Configuration;
+        var res = new List<PreviewFeed>();
+        if (r is null || cfg is null)
+        {
+            return res;
+        }
+
+        var name = PreviewNamer(lang);
+        foreach (var (usage, section) in new[] { ("Suggestions", cfg.SuggestionsFeed()), ("MovieRecs", cfg.MovieRecsFeed()) })
+        {
+            var feed = usage == "MovieRecs" && section == HomeRows.ParceQue ? r.MovieCategories.SelectMany(c => c.Items).ToList() : Integration.SuggestionsFilter.Feed(r, section);
+            var ids = feed is null ? new List<string>() : r.Pinned.Concat(feed).Distinct(StringComparer.Ordinal).Take(n).ToList();
+            var title = section == Configuration.PluginConfiguration.JellyfinAnswers ? Texts.T("Jellyfin (comportement normal)", lang) : HomeScreenSectionsIntegration.DisplayTitle(cfg, section, null, lang);
+            res.Add(new PreviewFeed(usage, section, title, ids.Select(name).ToList()));
+        }
+
+        return res;
     }
 
     /// <summary>Nom lisible d'un titre pour l'aperçu (« (série) » après une série ; l'identifiant s'il est inconnu).</summary>
@@ -1946,7 +2025,7 @@ public sealed class RecoService : IDisposable
                     }
                 }
 
-                while (hasLib && cards.Count < size && li < local.Count)
+                while (hasLib && cards.Count < cfg.RowSizeOf(row) && li < local.Count)
                 {
                     cards.Add(local[li++]);
                 }
@@ -1956,7 +2035,7 @@ public sealed class RecoService : IDisposable
                 cards.AddRange(local);
             }
 
-            res.Add(new PreviewRow(row, HomeScreenSectionsIntegration.DisplayTitle(cfg, row, r.RowAnchors.GetValueOrDefault(row), lang), cards.Take(size).ToList()));
+            res.Add(new PreviewRow(row, HomeScreenSectionsIntegration.DisplayTitle(cfg, row, r.RowAnchors.GetValueOrDefault(row), lang), cards.Take(cfg.RowSizeOf(row)).ToList()));
         }
 
         return res;

@@ -14,7 +14,7 @@ public class HomeRowsTests
 {
     private const double Now = 1_790_000_000;
 
-    private static (Context Ctx, Dictionary<string, SparseVector> Vec, List<string> Cands, Dictionary<string, double> Sc) Setup()
+    internal static (Context Ctx, Dictionary<string, SparseVector> Vec, List<string> Cands, Dictionary<string, double> Sc) Setup()
     {
         var titles = new Dictionary<string, Title>(StringComparer.Ordinal);
         string[] genres = { "Horreur", "Comédie", "Animation" };

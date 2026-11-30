@@ -51,6 +51,12 @@ public sealed class LibrarySnapshot
     /// <summary>Série → ses épisodes : identifiant, date d'ajout et date de première diffusion (0 si inconnue), triés par ajout.</summary>
     public Dictionary<Guid, (Guid Id, double Added, double Aired)[]> EpisodeDates { get; init; } = new();
 
+    /// <summary>Titre → bibliothèques Jellyfin qui le contiennent (identifiants « N ») : filtre des sections personnalisées.</summary>
+    public Dictionary<string, string[]> Libraries { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>Bibliothèques Jellyfin de films ou de séries : identifiant « N » → nom (page de configuration).</summary>
+    public Dictionary<string, string> LibraryNames { get; init; } = new(StringComparer.Ordinal);
+
     /// <summary>Date de construction (UTC).</summary>
     public DateTime BuiltAt { get; init; }
 }
@@ -286,8 +292,53 @@ public sealed class LibraryIndex
 
         _log.LogInformation("Reco+: library indexed — {Titles} titles, {Eps} episodes, {Colls} collections in {Ms} ms",
             titles.Count, episodes.Count, colls.Count, sw.ElapsedMilliseconds);
+        // bibliothèques Jellyfin : une requête par bibliothèque (quelques-unes), titres déjà connus seulement ; une erreur
+        // (forme inattendue) laisse le filtre sans effet plutôt que de casser l'index
+        var libraries = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var libraryNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var vf in _lib.GetVirtualFolders())
+            {
+                if (!Guid.TryParse(vf.ItemId, out var folder))
+                {
+                    continue;
+                }
+
+                var key = folder.ToString("N");
+                int n = 0;
+                foreach (var it in _lib.GetItemList(new InternalItemsQuery
+                {
+                    IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series },
+                    Recursive = true,
+                    IsVirtualItem = false,
+                    AncestorIds = new[] { folder },
+                }))
+                {
+                    var id = it.Id.ToString("N");
+                    if (titles.ContainsKey(id))
+                    {
+                        (libraries.TryGetValue(id, out var l) ? l : libraries[id] = new List<string>()).Add(key);
+                        n++;
+                    }
+                }
+
+                if (n > 0)
+                {
+                    libraryNames[key] = vf.Name ?? key;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NullReferenceException)
+        {
+            libraries.Clear();
+            libraryNames.Clear();
+        }
+
         return new LibrarySnapshot
         {
+            Libraries = libraries.ToDictionary(kv => kv.Key, kv => kv.Value.Distinct(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal),
+            LibraryNames = libraryNames,
             Titles = titles,
             Collections = colls,
             TmdbCollection = tmdbColl,
