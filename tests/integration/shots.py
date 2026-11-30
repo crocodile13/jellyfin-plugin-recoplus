@@ -162,6 +162,33 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             page.screenshot(path=str(out / f"echec-home-{lang}.jpg"), type="jpeg", quality=70)
             b.close()
             raise RuntimeError(f"home-{lang}: posters still blurred")
+        # dernière vérification, sur ce qui sera vraiment dans l'image : chaque carte visible montre une image (fond posé
+        # ou balise img chargée). Les vérifications précédentes ne voient que les adresses : la capture de 1.3.0 avait
+        # toutes ses cartes de bibliothèque grises (aperçu flou masqué, image jamais posée) avec 19/19 « chargées »
+        shown = """() => {
+          const vis = e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight && r.width > 40; };
+          const out = [];
+          for (const c of [...document.querySelectorAll('.verticalSection .card')].filter(vis)) {
+            const img = c.querySelector('img');
+            if (img && img.complete && img.naturalWidth > 0) { continue; }
+            const box = [...c.querySelectorAll('.cardImageContainer, .cardImage, [data-src]')];
+            if (box.some(e => /url\\(/.test(getComputedStyle(e).backgroundImage || ''))) { continue; }
+            const title = (c.querySelector('.cardText') || c).textContent.trim().slice(0, 40);
+            out.push(title + ' [' + box.map(e => e.className + (e.getAttribute('data-src') ? ' data-src' : '')).join(' | ') + ']');
+          }
+          return out;
+        }"""
+        for attempt in range(4):
+            grey = page.evaluate(shown)
+            if not grey:
+                break
+            log(f"accueil ({lang}) : {len(grey)} carte(s) sans image affichée, passe {attempt + 1} : {grey[:6]}")
+            page.evaluate(load)
+            time.sleep(3)
+        else:
+            page.screenshot(path=str(out / f"echec-home-{lang}.jpg"), type="jpeg", quality=70)
+            b.close()
+            raise RuntimeError(f"home-{lang}: cards still grey")
         name = f"home-{lang}.jpg"
         page.screenshot(path=str(out / name), type="jpeg", quality=82, full_page=True,
                         clip={"x": 0, "y": max(0, top - 24), "width": 1440, "height": 1150})
