@@ -720,6 +720,7 @@ public sealed class RecoService : IDisposable
             var arrivedPins = pinned.Where(id => h.TryGetValue(id, out var px) && titles.TryGetValue(id, out var pt) && Pins.Arrived(px, pt)).ToHashSet(StringComparer.Ordinal);
             var homePins = cfg.RequestArrivedWhere == Configuration.ArrivedPlace.Banner ? pinned.Where(id => !arrivedPins.Contains(id)).ToList() : pinned;
             r.Pinned = cfg.RequestArrivedWhere == Configuration.ArrivedPlace.Home ? pinned.Where(id => !arrivedPins.Contains(id)).ToList() : pinned;
+            r.PinnedArrived = r.Pinned.Where(arrivedPins.Contains).ToList();
 
             // rangées que HSS montre à ce compte : les autres ne « réservent » aucun titre
             var rowOpts = job.Rows;
@@ -1932,7 +1933,7 @@ public sealed class RecoService : IDisposable
         foreach (var (usage, section) in new[] { ("Suggestions", cfg.SuggestionsFeed()), ("MovieRecs", cfg.MovieRecsFeed()) })
         {
             var feed = usage == "MovieRecs" && section == HomeRows.ParceQue ? r.MovieCategories.SelectMany(c => c.Items).ToList() : Integration.SuggestionsFilter.Feed(r, section);
-            var ids = feed is null ? new List<string>() : r.Pinned.Concat(feed).Distinct(StringComparer.Ordinal).Take(n).ToList();
+            var ids = feed is null ? new List<string>() : Integration.SuggestionsFilter.PinsFor(r, section).Concat(feed).Distinct(StringComparer.Ordinal).Take(n).ToList();
             var title = section == Configuration.PluginConfiguration.JellyfinAnswers ? Texts.T("Jellyfin (comportement normal)", lang) : HomeScreenSectionsIntegration.DisplayTitle(cfg, section, null, lang);
             res.Add(new PreviewFeed(usage, section, title, ids.Select(name).ToList()));
         }

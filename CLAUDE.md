@@ -100,11 +100,25 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   ou de réglage met à jour les pages du wiki concernées (les deux langues) dans la même session.
 - `tests/RecoPlus.Tests/` (xUnit), `tests/client/*.test.mjs` (jsdom), `prototype/` (moteur Python de référence,
   `golden.py` régénère le jeu synthétique de `golden.json`), `tools/reco-export/` (export lecture seule, pseudonymisé).
-- `tests/integration/` + `integration.yml` : vrai Jellyfin (Docker, 12.2 et 12.4) avec Reco+ seul, avec HSS (+ File
-  Transformation, Plugin Pages), avec Jellyfin Enhanced et Playback Reporting, et « eco » avec un vrai Seerr. Bibliothèque
-  de vrais titres (fichiers factices, métadonnées figées `nfo/`), comptes simulés (`catalog.py`), tous les points
-  d'accroche vérifiés, rapport de pertinence par compte (résumé du job, artifact) à lire en entier à chaque run. Sur les
-  PR qui touchent `src/`, chaque lundi, à la main ; aucun secret (mots de passe aléatoires, jetons et clés masqués).
+- `tests/integration/` + `integration.yml` : vrai Jellyfin (Docker, 12.2 et 12.4) ; matrice calculée par le job `gate` depuis
+  `compat.json` (aucune version écrite dans le workflow) : chaque variante sur la plus ancienne et la plus récente version,
+  la version du milieu en `full`. Variantes : `reco` (seul), `hss` (+ File Transformation, Plugin Pages), `full` (+ Jellyfin
+  Enhanced, Playback Reporting, Media Bar Enhanced), `eco` (full + vrai Seerr), `seerr` (Seerr sans HSS : cartes Reco+ de
+  l'accueil Jellyfin), `je` (Jellyfin Enhanced sans HSS), `bench` (banc réaliste, pas sur les PR). Bibliothèque de vrais
+  titres (fichiers factices, métadonnées figées `nfo/`), comptes simulés (`catalog.py`), tous les points d'accroche
+  vérifiés, rapport de pertinence par compte (résumé du job, artifact) à lire en entier à chaque run. `sim.py` vérifie
+  aussi : chaque forme de section personnalisée, l'ordre de priorité, les usages, un redémarrage de Jellyfin, « Pour toi »
+  coupée, rangée séparée puis réunie, valeurs absurdes, la page de configuration dans Chromium (onglets sans erreur,
+  enregistrer sans rien toucher ne change rien, section créée / dupliquée / supprimée, allemand et espagnol), les droits
+  (routes d'administration, sans session, clé de Seerr nulle part en clair), webhooks et alertes (récepteur `hook.py`,
+  redirection jamais suivie, calcul en échec provoqué), recalcul sur l'activité, « Plus comme ceci », Playback Reporting,
+  plugin coupé / compte ignoré / compte supprimé, Seerr arrêté puis relancé, calibrage et reco-export (`full` récente et
+  banc), titres montrés et bouton « Demander » dans le navigateur, durée et mémoire du calcul (plafond sur le banc). Job
+  `upgrade` (`upgrade.py`) : la dernière version publiée de chaque série 1.x réglée et utilisée, remplacée par celle-ci
+  (réglages, tableau HSS et choix propre gardés, cache de l'ancienne servi ; accueil identique depuis la version publiée
+  juste avant), puis retour à l'ancienne. Job `catalog` (`store.py`, après chaque publication, le lundi, à la main) :
+  installation depuis `manifest.json` puis mise à jour par la tâche « Update Plugins ». Sur les PR qui touchent `src/`,
+  chaque lundi, à la main ; aucun secret (mots de passe aléatoires, jetons et clés masqués).
 - CI (`.github/workflows/ci.yml`) : cohérence des versions, `golden.py`, `build.sh`, compilation contre les derniers paquets
   Jellyfin 12, tests jsdom (Node 24), tests de reco-export (un `ResourceWarning` est une erreur). Publication
   (`release.yml`) : seulement après une CI réussie sur un push vers `main` (`workflow_run`), pour le commit où `main` est
@@ -235,7 +249,9 @@ de la CI.
   `MovieCategories`, une autre section = une catégorie). Une section lue par un usage est calculée seule
   (`FeedSections`, `FeedOptions` : `Allocate` avec seulement ses formes montrées, interrupteurs ignorés, 60 titres ;
   `RoundRobin` sur ses moitiés ou ses « Parce que »), rangée dans `UserRecs.Feeds` / `SlotRecs.Feeds`, bibliothèque
-  seulement ; pas encore calculée (cache d'avant) : Jellyfin répond. `SuggestionsFilter.Feed` sert les deux usages. Les
+  seulement ; pas encore calculée (cache d'avant) : Jellyfin répond. `SuggestionsFilter.Feed` sert les deux usages ;
+  en tête (`SuggestionsFilter.PinsFor`) : tous les épinglés avec « Pour toi » et « Parce que », seulement les demandes
+  arrivées (`UserRecs.PinnedArrived`) avec une autre section (un nouvel épisode ne passe pas les filtres d'une section). Les
   anciens interrupteurs (`OverrideSuggestions`, `OverrideMovieRecommendations`, `bool?`) sont migrés une fois
   (`MigrateFeeds`) : coupé → Jellyfin, sinon le défaut d'avant ; jamais réécrits (`ShouldSerialize…`).
 - Listes du moment : « Les plus populaires de tous les temps » (`Populaires`) = découverte Seerr triée par `vote_count.desc`
@@ -393,7 +409,7 @@ de la CI.
   utilisés (tableau ci-dessous) : notes de version, et test d'intégration (`integration.yml`) avec leur dernière version.
 - Fenêtre de compatibilité : les 3 dernières versions mineures de Jellyfin, écrite une seule fois dans `compat.json`.
   `python tools/compat.py check` (CI) vérifie chaque endroit qui la répète (csproj, `meta.json`, `Plugin.TestedFrom/To`,
-  README fr/en, matrice et exclusions de `integration.yml`, ce fichier, ABI de l'entrée en tête de `manifest.json`) ;
+  README fr/en, ce fichier, ABI de l'entrée en tête de `manifest.json`) ;
   `set 12.3 12.5` les réécrit tous ; `latest` (workflow `jellyfin-watch.yml`, chaque lundi) échoue quand une version
   mineure plus récente sort, avec la marche à suivre. Un nouvel endroit qui cite la fenêtre = une règle de plus dans
   `RULES`. Une nouvelle version entre, la plus ancienne sort : `JellyfinVersion` (donc `targetAbi`) remonte, ses
@@ -419,7 +435,7 @@ de la CI.
 - Une recherche qui garde un index par valeur essayée épuise la mémoire : tout cache par réglage doit être borné.
 - Un test jsdom qui dépend d'une minuterie (journal toutes les 2 s) devient instable si la page ralentit : garder
   les recalculs de la page bon marché (éléments mis en cache, rien à refaire quand rien ne change).
-- `pkill -f motif` tue aussi le shell dont la ligne de commande contient le motif.
+- `pkill -f motif` tue aussi le shell dont la ligne de commande contient le motif (`pgrep -f` + `kill <pid>`).
 - `UpdateUserSettings` de HSS appelé pour tous les comptes : ceux qui suivaient le tableau ont été figés. Seulement
   les comptes présents dans `ModularHomeSettings.json`.
 - `<input type=number min=30 step=30>` avec un défaut de 365 : invalide pour le navigateur, invisible tant que le champ

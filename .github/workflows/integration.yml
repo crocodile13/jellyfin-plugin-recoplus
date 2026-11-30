@@ -41,6 +41,7 @@ jobs:
       matrix: ${{ steps.m.outputs.matrix }}
       newest: ${{ steps.m.outputs.newest }}
       upgrades: ${{ steps.m.outputs.upgrades }}
+      latest: ${{ steps.m.outputs.latest }}
     steps:
       - uses: actions/checkout@v7
       - id: v
@@ -65,7 +66,9 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           SHOTS: ${{ steps.v.outputs.shots }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          gh release list -L 200 --json tagName -q '[.[].tagName]' > releases.json
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           ev = os.environ["EVENT"]
@@ -83,8 +86,19 @@ jobs:
                   runs.append((new, "bench"))
           print("matrix=" + json.dumps([{"jellyfin": v, "plugins": p} for v, p in runs]))
           print("newest=" + new)
-          # mise à jour réelle depuis chaque version publiée qui vise encore cette fenêtre (dernière de chaque série)
-          print("upgrades=" + json.dumps([] if ev == "workflow_run" else ["1.0.55.0", "1.1.3.0", "1.2.0.0", "1.3.0.0"]))
+          # mise à jour réelle depuis la dernière version publiée de chaque série 1.x (1.0.55, 1.1.3, 1.2.0…), la plus
+          # récente en tête ; depuis 1.0.38, toutes visent la fenêtre 12.2+
+          import re
+          tags = json.load(open("releases.json"))
+          last = {}
+          for t in tags:
+              m = re.fullmatch(r"v(1)\.(\d+)\.(\d+)\.0", t)
+              if m:
+                  k = int(m.group(2))
+                  last[k] = max(last.get(k, (0, "")), (int(m.group(3)), t[1:]))
+          ups = [v for _, (_, v) in sorted(last.items(), reverse=True)]
+          print("upgrades=" + json.dumps([] if ev == "workflow_run" else ups))
+          print("latest=" + (ups[0] if ups else ""))
           PY
 
   jellyfin:
@@ -160,6 +174,9 @@ jobs:
           docker network create eco
           docker run -d --name jf --network eco -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" -v "$PWD/media:/media:ro" \
             jellyfin/jellyfin:${{ matrix.jellyfin }}
+          # récepteur de webhooks (notifications, redirections)
+          mkdir -p hook && chmod 777 hook
+          docker run -d --name hook --network eco -v "$PWD/tests/integration:/s:ro" -v "$PWD/hook:/out" python:3.12-slim python /s/hook.py
           if [ "${{ matrix.plugins }}" = eco ] || [ "${{ matrix.plugins }}" = bench ] || [ "${{ matrix.plugins }}" = seerr ]; then
             mkdir -p seerr && chmod 777 seerr
             docker run -d --name seerr --network eco -p 5055:5055 -e TZ=UTC -v "$PWD/seerr:/app/config" seerr/seerr:latest
@@ -174,6 +191,10 @@ jobs:
           SIM_BROWSER: ${{ (matrix.plugins != 'reco' && matrix.plugins != 'bench') && '1' || '' }}
           SIM_EXPECT: ${{ matrix.plugins == 'hss' && 'hss' || matrix.plugins == 'full' && 'hss,je,pr,mbe' || matrix.plugins == 'eco' && 'hss,je,pr,mbe,seerr' || matrix.plugins == 'bench' && 'hss,je,pr,seerr' || matrix.plugins == 'seerr' && 'seerr' || matrix.plugins == 'je' && 'je,pr' || '' }}
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
+          SIM_HOOK: http://hook:8000
+          SIM_HOOK_LOG: ${{ github.workspace }}/hook/requests.jsonl
+          # calibrage de bout en bout et reco-export : variante complète sur la plus récente, et le banc
+          SIM_CALIBRATION: ${{ ((matrix.plugins == 'full' && matrix.jellyfin == needs.gate.outputs.newest) || matrix.plugins == 'bench') && '1' || '' }}
           SIM_BOLDNESS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && '1' || '' }}   # branches sim-* : audace prudente / aventureuse
           SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == '12.4' && '1' || '' }}   # branches sim-* et après une publication : captures README / wiki
           SIM_TMDB_STATS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && matrix.jellyfin == '12.4' && '1' || '' }}   # branches sim-* : relevé TMDb (tmdb-stats.json)
@@ -261,6 +282,7 @@ jobs:
         env:
           UPGRADE_FROM: ${{ matrix.from }}
           UPGRADE_BACK: '1'
+          UPGRADE_STRICT: ${{ matrix.from == needs.gate.outputs.latest && '1' || '' }}
           SIM_EXPECT: hss
         run: |
           cd tests/integration
@@ -280,6 +302,29 @@ jobs:
           name: upgrade-${{ matrix.from }}
           path: sim-out/
           retention-days: 14
+
+  # installation par le catalogue (dépôt ajouté à un Jellyfin neuf, avant-dernière version installée, mise à jour par la
+  # tâche « Update Plugins ») : après chaque publication, chaque lundi, à la main
+  catalog:
+    name: Catalogue — Jellyfin ${{ needs.gate.outputs.newest }}
+    needs: gate
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.gate.outputs.shots == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install from the catalogue, then update
+        run: |
+          mkdir -p jf/config jf/cache
+          docker run -d --name jf -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" jellyfin/jellyfin:${{ needs.gate.outputs.newest }}
+          # catalogue de main à ce commit (pas de cache de raw.githubusercontent.com)
+          export MANIFEST_URL="https://raw.githubusercontent.com/${{ github.repository }}/$(git rev-parse HEAD)/manifest.json"
+          cd tests/integration && python store.py
 
   # captures refaites après une publication : copiées dans assets/screenshots et committées sur main par le bot si elles
   # ont changé (comme le catalogue après une publication ; ce commit ne relance rien)

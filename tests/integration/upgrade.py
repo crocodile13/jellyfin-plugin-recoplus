@@ -25,6 +25,9 @@ import sim
 from sim import call, problems, plugin_id, log
 
 FROM = os.environ.get("UPGRADE_FROM", "?")
+# depuis la version publiée juste avant : même moteur, l'accueil doit rester le même ; depuis une série plus ancienne, le
+# moteur a changé exprès entre-temps (rangées comparées pour information)
+STRICT = bool(os.environ.get("UPGRADE_STRICT"))
 PLUGINS = Path(os.environ.get("SIM_PLUGINS", "jf/config/plugins"))
 OLD = Path(os.environ.get("SIM_OLD", "old"))
 NEW = Path(os.environ.get("SIM_NEW", "new"))
@@ -35,7 +38,8 @@ TWEAKS = {"RowSize": 14, "RowNewDays": 45, "HssSectionTitle": "Rien que pour toi
           "KindNouveautes": "Split", "TitleNouveautesFilms": "Films arrivés", "OverrideSuggestions": False,
           "OverrideSimilar": False, "SimilarPersonalization": 0.4, "ListSize": 150, "NewEpisodesPinned": 2, "UserMinIntervalMinutes": 20}
 # valeurs qu'une migration documentée de la nouvelle version peut changer (Plugin.Migrate)
-MIGRATED = {"OverrideSuggestions", "OverrideMovieRecommendations", "SuggestionsSection", "MovieRecsSection", "ListThresholdsVersion",
+MIGRATED = {"UpcomingMinVotes",   # retiré en 1.3.0 (À venir : pas encore de votes)
+            "OverrideSuggestions", "OverrideMovieRecommendations", "SuggestionsSection", "MovieRecsSection", "ListThresholdsVersion",
             "TrendingMinVotes", "TrendingMinRating", "PopularMinVotes", "PopularMinRating", "ReleasesMinVotes", "ReleasesMinRating"}
 
 
@@ -126,11 +130,19 @@ def main() -> int:
             s["Order"] = (s.get("Order") or 0) + 7
     call("POST", f"/Plugins/{hid}/Configuration", h)
     # un compte avec son propre choix, sans une rangée Reco+
+    # Une rangée jamais proposée à un compte qui a son propre choix y est cochée une fois (ticket #80, depuis 1.1.3) :
+    # ce premier passage se fait sous l'ancienne version (assistant), puis le compte la décoche ; elle doit le rester
     tok = sim.as_user("potter")
-    for _ in range(2):   # HSS 3.0 : le premier enregistrement crée le fichier sans rien y mettre
-        st = call("GET", "/ModularHomeViews/UserSettings", token=tok)
-        st["EnabledSections"] = [x for x in st.get("EnabledSections") or [] if x != "RecoPlusNouveautesFilms"]
-        call("POST", "/ModularHomeViews/UserSettings", st, token=tok)
+
+    def untick():
+        for _ in range(2):   # HSS 3.0 : le premier enregistrement crée le fichier sans rien y mettre
+            st = call("GET", "/ModularHomeViews/UserSettings", token=tok)
+            st["EnabledSections"] = [x for x in st.get("EnabledSections") or [] if x != "RecoPlusNouveautesFilms"]
+            call("POST", "/ModularHomeViews/UserSettings", st, token=tok)
+    untick()
+    call("POST", "/RecoPlus/HomeSections/Setup", {})
+    untick()
+    call("POST", "/RecoPlus/HomeSections/Setup", {})
     sim.recompute()
     old = snapshot(users)
     (sim.OUT / "avant.xml").write_text(xml_text(), encoding="utf-8")
@@ -170,14 +182,15 @@ def main() -> int:
             problems.append(f"mise à jour : tableau HSS, {x['SectionId']} changé {sim.config_diff(o, x)[:4]}")
     if set(hss_old) - {x["SectionId"] for x in new["hss"]}:
         problems.append(f"mise à jour : rangées sorties du tableau HSS {sorted(set(hss_old) - {x['SectionId'] for x in new['hss']})}")
-    if new["potter"] != old["potter"]:
+    # avant 1.1.3, Reco+ ne retenait pas ce qu'il proposait : le premier passage (une fois) se fait après la mise à jour
+    if new["potter"] != old["potter"] and sim.version_key(FROM) >= (1, 1, 3):
         problems.append(f"mise à jour : choix propre du compte changé {sorted(set(old['potter']) ^ set(new['potter']))}")
+    report["accueil comparé"] = "strictement" if STRICT else "pour information (moteur changé depuis cette série)"
     for n in NAMES:
-        if new["rows"][n] != old["rows"][n]:
-            problems.append(f"mise à jour, {n} : rangées {old['rows'][n]} → {new['rows'][n]}")
         a, b = old["pour_toi"][n][:10], new["pour_toi"][n][:10]
-        if a and len(set(a) & set(b)) < 0.7 * len(a):
-            problems.append(f"mise à jour, {n} : « Pour toi » très différent {a[:5]} → {b[:5]}")
+        changed = new["rows"][n] != old["rows"][n] or (a and len(set(a) & set(b)) < 0.7 * len(a))
+        if changed and STRICT:
+            problems.append(f"mise à jour, {n} : accueil changé, rangées {old['rows'][n]} → {new['rows'][n]}, Pour toi {a[:5]} → {b[:5]}")
     report["après"] = {"version": call("GET", "/RecoPlus/Status").get("version"), "rangées": new["rows"],
                        "Pour toi": {n: (old["pour_toi"][n][:5], new["pour_toi"][n][:5]) for n in NAMES}}
 

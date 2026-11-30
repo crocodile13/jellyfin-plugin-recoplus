@@ -28,6 +28,59 @@ SECTIONS_JS = """() => {
 }"""
 
 
+ROUTES = ("/Items/Suggestions", "/Movies/Recommendations", "/Similar", "/RecoPlus/Impressions", "/RecoPlus/Extended", "/RecoPlus/Request")
+
+
+def _route(routes: dict, r) -> None:
+    """Compte les réponses des routes suivies (« chemin → [codes] »)."""
+    path = r.url.split("?")[0]
+    for k in ROUTES:
+        if k in path and (k != "/Items/Suggestions" or "/Users/" not in path):
+            routes.setdefault(k, []).append(r.status)
+    if "/Users/" in path and path.endswith("/Suggestions"):
+        routes.setdefault("/Users/{id}/Suggestions", []).append(r.status)
+
+
+def own_request(url: str, server_id: str, user_id: str, token: str, name: str, password: str, shot, errors: list) -> dict:
+    """Accueil sans Home Screen Sections : la rangée Reco+ de titres hors bibliothèque (cartes Reco+) ; le bouton
+    « Demander » d'une carte envoie la demande (RecoPlus/Request) et la carte le dit."""
+    from playwright.sync_api import sync_playwright
+
+    creds = {"Servers": [{"Id": server_id, "ManualAddress": url, "LocalAddress": url, "UserId": user_id,
+                          "AccessToken": token, "LastConnectionMode": 2, "DateLastAccessed": int(time.time() * 1000)}]}
+    res: dict = {}
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx = b.new_context(viewport={"width": 1600, "height": 2400}, locale="en-US")
+        ctx.add_init_script("localStorage.setItem('jellyfin_credentials', %s);" % json.dumps(json.dumps(creds)))
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
+        routes: dict = {}
+        page.on("response", lambda r: _route(routes, r))
+        page.goto(f"{url}/web/#/home", wait_until="domcontentloaded")
+        page.wait_for_selector(".recoplus-own, #txtManualName", state="attached", timeout=90000)
+        if page.query_selector("#txtManualName") is not None:   # jeton injecté non repris : connexion
+            if not page.is_visible("#txtManualName") and page.query_selector(".btnManual") is not None:
+                page.click(".btnManual")
+            page.fill("#txtManualName", name)
+            page.fill("#txtManualPassword", password)
+            page.keyboard.press("Enter")
+        page.wait_for_selector(".recoplus-own button", timeout=90000)
+        res["cartes Reco+"] = page.evaluate("() => document.querySelectorAll('.recoplus-own').length")
+        btn = page.query_selector(".recoplus-own button")
+        with page.expect_response(lambda r: "/RecoPlus/Request" in r.url, timeout=60000) as resp:
+            btn.click()
+        res["demande"] = resp.value.status
+        time.sleep(2)
+        res["bouton après"] = btn.text_content()
+        page.mouse.wheel(0, 1500)
+        time.sleep(12)
+        res["routes"] = routes
+        page.screenshot(path=str(shot), full_page=True, type="jpeg", quality=60)
+        b.close()
+    return res
+
+
 def _stable(page, timeout=45):
     """Attend que le nombre de sections et de cartes hors bibliothèque ne bouge plus (accueil fini de se composer)."""
     last, same, end = None, 0, time.time() + timeout
@@ -56,6 +109,9 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
         page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
         page.on("console", lambda m: errors.append(f"console : {m.text}"[:400]) if m.type == "error" and "Failed to load resource" not in m.text else None)
         page.on("response", lambda r: errors.append(f"HTTP {r.status} : {r.url.split('?')[0]}") if r.status >= 400 else None)
+        # routes que Reco+ remplace, appelées par l'accueil (bandeaux comme Media Bar Enhanced), et titres montrés envoyés
+        routes: dict = {}
+        page.on("response", lambda r: _route(routes, r))
         page.goto(f"{url}/web/#/home", wait_until="domcontentloaded")
         try:
             page.wait_for_selector(".sections .verticalSection, .homeSectionsContainer .verticalSection, #txtManualName", timeout=60000)
@@ -75,6 +131,9 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
             except Exception:
                 pass
         res = _stable(page)
+        page.mouse.wheel(0, 1500)
+        time.sleep(12)                                   # titres montrés : envoyés par lots
+        res["routes"] = routes
         res["login_form"] = login
         res["script"] = page.evaluate("() => !!window.__recoPlusClient")
         page.screenshot(path=str(shot), full_page=True)

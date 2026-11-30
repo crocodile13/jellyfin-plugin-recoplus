@@ -1,0 +1,20 @@
+# Mises à jour des dépendances proposées en pull request (CI et test d'intégration les vérifient ; Marien les valide) :
+# actions GitHub et paquets NuGet, chaque lundi. Les paquets Jellyfin restent sur la plus ancienne version prise en charge
+# (targetAbi) : ignorés ici, montés avec la fenêtre de compatibilité (tools/compat.py).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+  - package-ecosystem: nuget
+    directories:
+      - /src/RecoPlus.Engine
+      - /src/Jellyfin.Plugin.RecoPlus
+      - /tests/RecoPlus.Tests
+    schedule:
+      interval: weekly
+      day: monday
+    ignore:
+      - dependency-name: 'Jellyfin.*'

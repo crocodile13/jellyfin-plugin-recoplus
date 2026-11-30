@@ -190,7 +190,8 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         }
 
         // filtre bibliothèque (parentId) + droits du compte, en une requête
-        var all = categories.SelectMany(c => c.Items).Concat(r.Pinned).Distinct().Select(x => Guid.ParseExact(x, "N")).ToArray();
+        var pins = SuggestionsFilter.PinsFor(r, section);
+        var all = categories.SelectMany(c => c.Items).Concat(pins).Distinct().Select(x => Guid.ParseExact(x, "N")).ToArray();
         var q = new InternalItemsQuery(user)
         {
             ItemIds = all,
@@ -205,7 +206,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
 
         var allowed = Lib.GetItemList(q).ToDictionary(i => i.Id.ToString("N"), StringComparer.Ordinal);
         var res = new List<SimilarItemsRecommendation>();
-        var pinned = r.Pinned.Where(allowed.ContainsKey).Select(x => allowed[x]).ToList();
+        var pinned = pins.Where(allowed.ContainsKey).Select(x => allowed[x]).ToList();
         foreach (var c in categories)
         {
             var items = c.Items.Where(allowed.ContainsKey).Select(x => allowed[x]).ToList();

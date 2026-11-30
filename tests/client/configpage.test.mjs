@@ -393,6 +393,26 @@ await test('sections personnalisées : relues telles quelles (valeurs d\'une ver
     assert.equal(c.MovieRecsSection, 'ParceQue');
 });
 
+await test('enregistrer sans rien toucher : l\'ordre de priorité par défaut reste vide (il suit les sections ajoutées plus tard)', async () => {
+    const { d, saved } = await open({ ...cfg, SectionOrder: [], CustomSections: [{ Id: 'Perso1', Title: 'Anime', Source: 'Ranking', Kind: 'Both', Content: 'Local', OrderBy: 'Taste' }], NextCustomId: 2 }, FACETS);
+    await wait(50);
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    assert.deepEqual(saved.at(-1).SectionOrder, []);
+    // déplacée puis remise à sa place : de nouveau l'ordre par défaut, donc vide
+    const li = () => [...d.querySelectorAll('#rpOrder li')].map((x) => x.getAttribute('data-id'));
+    const at = li().indexOf('Perso1');
+    d.querySelector('#rpOrder li[data-id="Perso1"] button').click();
+    assert.equal(li().indexOf('Perso1'), at - 1);
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    assert.equal(saved.at(-1).SectionOrder.indexOf('Perso1'), at - 1, 'un ordre changé est enregistré');
+    [...d.querySelectorAll('#rpOrder li[data-id="Perso1"] button')][1].click();
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    assert.deepEqual(saved.at(-1).SectionOrder, []);
+});
+
 await test('sections personnalisées en anglais', async () => {
     const en = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/english.json'), 'utf8'));
     const { d } = await open({ ...cfg, Language: 'English', CustomSections: [{ Id: 'Perso1', Title: '', Source: 'Ranking', Kind: 'Both', Content: 'Local', OrderBy: 'Taste' }] }, { ...FACETS, '/RecoPlus/I18n': { lang: 'en', dict: en } });

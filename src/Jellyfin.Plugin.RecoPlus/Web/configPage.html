@@ -1568,7 +1568,10 @@
         }
         function customsRead(cfg) {
             cfg.CustomSections = CS.map(function (c) { return JSON.parse(JSON.stringify(c)); });
-            cfg.SectionOrder = ORDER.slice();
+            // l'ordre par défaut reste vide (il suit alors les sections ajoutées plus tard) : enregistrer sans rien toucher
+            // ne change aucune valeur
+            var def = effectiveOrder([]);
+            cfg.SectionOrder = ORDER.length === def.length && ORDER.every(function (x, i) { return x === def[i]; }) ? [] : ORDER.slice();
             cfg.NextCustomId = NEXT;
         }
 
