@@ -87,6 +87,9 @@ public sealed class SlotRecs
 
     /// <summary>Composition des rangées avec titres hors bibliothèque (voir <see cref="UserRecs.Layouts"/>).</summary>
     public Dictionary<string, List<string>> Layouts { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>Sections lues par les usages (voir <see cref="UserRecs.Feeds"/>).</summary>
+    public Dictionary<string, List<string>> Feeds { get; set; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>Résultat précalculé pour un compte.</summary>
@@ -140,6 +143,12 @@ public sealed class UserRecs
     /// </summary>
     public Dictionary<string, List<string>> Layouts { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Sections lues par les usages (suggestions, recommandations de films), calculées seules : identifiant de rangée de
+    /// base → titres de la bibliothèque. « Pour toi » n'y est pas (c'est <see cref="Ranked"/>).
+    /// </summary>
+    public Dictionary<string, List<string>> Feeds { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>Heure de la journée : listes par tranche horaire (0 nuit, 1 matin, 2 après-midi, 3 soirée), vide sinon.</summary>
     public Dictionary<int, SlotRecs> Slots { get; set; } = new();
 
@@ -153,6 +162,7 @@ public sealed class UserRecs
         c.RowAnchors = v.RowAnchors;
         c.RowAnchorIds = v.RowAnchorIds;
         c.Layouts = v.Layouts.Count > 0 ? v.Layouts : Layouts;
+        c.Feeds = v.Feeds;
         return c;
     }
 }

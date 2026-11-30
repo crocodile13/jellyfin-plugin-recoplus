@@ -427,8 +427,10 @@ public static class HomeRows
             }
         }
 
-        // « Pour toi » : ce que HSS affichera, réserves comprises (aucune rangée ne les reprend)
-        Emit(PourToi, null, k => pourToi.Where(id => Kind(k, id)), always: true);
+        // « Pour toi » : ce que HSS affichera, réserves comprises (aucune rangée ne les reprend). Pas montrée au compte (HSS,
+        // rangée coupée) : rien de réservé, la suite du classement commence à son premier titre (avant 1.4.0, ses titres
+        // restaient réservés : masquer « Pour toi » faisait disparaître de l'accueil les meilleurs titres du compte)
+        Emit(PourToi, null, k => pourToi.Where(id => Kind(k, id)));
 
         // rangées des listes TMDb (tendances, populaires, nouvelles sorties, à venir) : juste après « Pour toi », pour garder leur identité
         foreach (var lr in ListRows)
@@ -530,6 +532,26 @@ public static class HomeRows
         }
 
         return new Result(rows, anchors) { AnchorIds = anchorIds };
+    }
+
+    /// <summary>Listes alternées (une de chaque à tour de rôle), sans doublon : les moitiés d'une rangée séparée, les rangées « Parce que ».</summary>
+    public static List<string> RoundRobin(IReadOnlyList<IReadOnlyList<string>> lists)
+    {
+        var res = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        int longest = lists.Count == 0 ? 0 : lists.Max(l => l.Count);
+        for (int i = 0; i < longest; i++)
+        {
+            foreach (var l in lists)
+            {
+                if (i < l.Count && seen.Add(l[i]))
+                {
+                    res.Add(l[i]);
+                }
+            }
+        }
+
+        return res;
     }
 
     /// <summary>

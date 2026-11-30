@@ -211,8 +211,17 @@ de la CI.
   montrées (donc ni calculée ni réservant de titre ; sans HSS, les rangées déclarées servent de liste) et sa liste TMDb
   n'est pas lue (sauf Tendances quand `TrendingShare` > 0 : elle entre dans la popularité). Le moteur n'en sait rien.
   HSS n'a pas de retrait : une rangée déjà déclarée reste dans sa liste jusqu'au redémarrage (vide, donc masquée) ; ses
-  réglages dans HSS sont gardés pour son retour. « Pour toi » n'a pas d'interrupteur (suggestions, bandeaux, mode
-  étendu) : HSS peut la masquer.
+  réglages dans HSS sont gardés pour son retour. « Pour toi » aussi (`ShowPourToi`) : masquée ou coupée, elle ne réserve
+  plus ses titres (`Emit` sans `always`), la suite commence au premier titre du compte.
+- Usages de Jellyfin (onglet Général, « Ce que Reco+ remplace ») : chacun lit une section, ou Jellyfin
+  (`PluginConfiguration.JellyfinAnswers`). `SuggestionsSection` (/Items/Suggestions, bandeaux comme Media Bar Enhanced ;
+  défaut « PourToi » = `Ranked`), `MovieRecsSection` (/Movies/Recommendations ; défaut « ParceQue » = les catégories
+  `MovieCategories`, une autre section = une catégorie). Une section lue par un usage est calculée seule
+  (`FeedSections`, `FeedOptions` : `Allocate` avec seulement ses formes montrées, interrupteurs ignorés, 60 titres ;
+  `RoundRobin` sur ses moitiés ou ses « Parce que »), rangée dans `UserRecs.Feeds` / `SlotRecs.Feeds`, bibliothèque
+  seulement ; pas encore calculée (cache d'avant) : Jellyfin répond. `SuggestionsFilter.Feed` sert les deux usages. Les
+  anciens interrupteurs (`OverrideSuggestions`, `OverrideMovieRecommendations`, `bool?`) sont migrés une fois
+  (`MigrateFeeds`) : coupé → Jellyfin, sinon le défaut d'avant ; jamais réécrits (`ShouldSerialize…`).
 - Listes du moment : « Les plus populaires de tous les temps » (`Populaires`) = découverte Seerr triée par `vote_count.desc`
   (la popularité du moment doublait Tendances). Renouvellement du jour par liste (`…Rotation`, `Trending.Daily` : clé en
   logarithme + Gumbel(compte, jour, rangée, titre) × renouvellement, même graine dans `Trending.Order` et `PlaceExternals`) ;
@@ -275,7 +284,11 @@ de la CI.
     Pas de menu dépliant « Réglages avancés » : il doublait le sélecteur de niveau ; chaque boîte a un titre ;
   - aide au survol qui dit l'effet concret, les bornes, la valeur par défaut, et ce qui le rend sans effet ;
   - compréhensible sans lire le code : si l'explication demande plus de deux phrases, revoir le réglage.
-- Pas de réglage obsolète : un réglage retiré est migré (`Plugin.Migrate`) puis supprimé de la page.
+- Pas de réglage obsolète : un réglage retiré est migré (`Plugin.Migrate`) puis supprimé de la page. **Une mise à jour ne
+  perd jamais un réglage** : l'ancienne propriété devient `bool?` / nullable (lue dans le XML enregistré, absente d'une
+  nouvelle installation), sa valeur passe au nouveau réglage, puis elle est mise à null et n'est plus écrite
+  (`ShouldSerialize…`) ; test qui relit un vrai XML de l'ancienne version (`SectionFeedTests`). Un nouveau réglage a pour
+  défaut le comportement d'avant.
 - Onglet Accueil : une ligne de 4 cases par rangée (note, titre, sortes, contenu ; `blank` pour une case vide, `sep`
   pour un intertitre), dans l'ordre de la répartition ; ailleurs, `{ROW}` (rangée principale) ou `{T:Champ}` reprennent
   le titre saisi. Ce qui dépend de Seerr (`LIST_ROWS`, `NEEDS_SEERR`) ou du mode étendu est grisé avec la raison.

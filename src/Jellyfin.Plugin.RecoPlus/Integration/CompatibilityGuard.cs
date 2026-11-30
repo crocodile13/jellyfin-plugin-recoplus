@@ -88,8 +88,8 @@ public sealed class CompatibilityGuard : IHostedService
 
         return f switch
         {
-            Feature.MovieRecommendations => c.OverrideMovieRecommendations,
-            Feature.Suggestions => c.OverrideSuggestions,
+            Feature.MovieRecommendations => c.MovieRecsFeed() != Configuration.PluginConfiguration.JellyfinAnswers,
+            Feature.Suggestions => c.SuggestionsFeed() != Configuration.PluginConfiguration.JellyfinAnswers,
             Feature.Similar => c.OverrideSimilar,
             Feature.HomeScreenSection => true,          // les rangées affichées se choisissent dans Home Screen Sections
             Feature.ClientScript => true,               // titres des rangées « Parce que … », affichages, mode étendu

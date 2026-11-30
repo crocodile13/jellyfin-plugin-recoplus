@@ -62,6 +62,9 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             changed = true;
         }
 
+        // 1.4.0 : les anciens interrupteurs « Suggestions » et « Recommandations de films » deviennent le choix d'une section
+        changed |= c.MigrateFeeds();
+
         string Default(string v, string fr)
         {
             if (v.Trim() != fr)

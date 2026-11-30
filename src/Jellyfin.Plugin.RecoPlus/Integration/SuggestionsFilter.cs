@@ -70,6 +70,15 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
         await next().ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Titres d'une section pour un usage (bibliothèque seulement) : « Pour toi » = la liste classée ; une autre section =
+    /// son calcul à part (<see cref="UserRecs.Feeds"/>) ; null = pas de réponse Reco+ (Jellyfin, ou pas encore calculée).
+    /// </summary>
+    public static IReadOnlyList<string>? Feed(UserRecs r, string section)
+        => section == Configuration.PluginConfiguration.JellyfinAnswers ? null
+            : section == HomeRows.PourToi ? r.Ranked
+            : r.Feeds.TryGetValue(section, out var f) && f.Count > 0 ? f : null;
+
     private static T? Arg<T>(ActionExecutingContext c, string name)
         => c.ActionArguments.TryGetValue(name, out var v) && v is T t ? t : default;
 
@@ -121,7 +130,15 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
         var lib = _reco.Library;
         bool Wanted(string id) => types.Length == 0 || lib is null || !lib.Titles.TryGetValue(id, out var t)
             || Array.IndexOf(types, t.Kind == TitleKind.Movie ? BaseItemKind.Movie : BaseItemKind.Series) >= 0;
-        var ordered = r.Pinned.Concat(r.Ranked).Distinct().Where(Wanted).Select(x => Guid.ParseExact(x, "N")).ToArray();
+        // la section choisie (onglet Général) : « Pour toi » = la liste classée ; une autre, calculée seule pour cet usage ;
+        // pas encore calculée (cache d'avant le choix) : Jellyfin répond jusqu'au prochain calcul
+        var feed = Feed(r, Plugin.Instance?.Configuration?.SuggestionsFeed() ?? HomeRows.PourToi);
+        if (feed is null)
+        {
+            return null;
+        }
+
+        var ordered = r.Pinned.Concat(feed).Distinct().Where(Wanted).Select(x => Guid.ParseExact(x, "N")).ToArray();
 
         // la liste a été calculée sur les titres accessibles au compte : on ne relit que la page demandée (plus une marge
         // pour un titre retiré ou devenu inaccessible depuis), pas toute la liste ; le total compte les identifiants

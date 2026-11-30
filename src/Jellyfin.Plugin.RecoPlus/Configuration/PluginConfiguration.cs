@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MediaBrowser.Model.Plugins;
 using RecoPlus.Engine;
 
@@ -77,11 +78,84 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>Plugin actif. Désactivé : Jellyfin se comporte exactement comme sans le plugin.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Remplace /Movies/Recommendations (onglet Suggestions des films, Media Bar…).</summary>
-    public bool OverrideMovieRecommendations { get; set; } = true;
+    /// <summary>Valeur d'un usage (<see cref="SuggestionsSection"/>, <see cref="MovieRecsSection"/>) : Jellyfin répond comme sans le plugin.</summary>
+    public const string JellyfinAnswers = "Jellyfin";
 
-    /// <summary>Remplace /Items/Suggestions (aujourd'hui : du hasard).</summary>
-    public bool OverrideSuggestions { get; set; } = true;
+    /// <summary>
+    /// Section qui remplit les suggestions de Jellyfin (/Items/Suggestions : bandeaux comme Media Bar Enhanced, certaines
+    /// applications) : son identifiant de rangée de base (« PourToi », « Tendances »… ; titres de la bibliothèque seulement),
+    /// ou <see cref="JellyfinAnswers"/>. Par défaut « Pour toi », comme avant 1.4.0.
+    /// </summary>
+    public string SuggestionsSection { get; set; } = HomeRows.PourToi;
+
+    /// <summary>
+    /// Section qui remplit /Movies/Recommendations (onglet « Suggestions » des films, Media Bar Enhanced) : « ParceQue » =
+    /// des catégories « Parce que tu as aimé X » (comme avant 1.4.0) ; une autre section = une seule catégorie, ses films ;
+    /// <see cref="JellyfinAnswers"/> = Jellyfin.
+    /// </summary>
+    public string MovieRecsSection { get; set; } = HomeRows.ParceQue;
+
+    /// <summary>Ancien interrupteur (avant 1.4.0), lu une fois pour la migration : coupé, <see cref="MovieRecsSection"/> = Jellyfin.</summary>
+    public bool? OverrideMovieRecommendations { get; set; }
+
+    /// <summary>N'écrit pas l'ancien interrupteur une fois migré.</summary>
+    public bool ShouldSerializeOverrideMovieRecommendations() => OverrideMovieRecommendations.HasValue;
+
+    /// <summary>Ancien interrupteur (avant 1.4.0), lu une fois pour la migration : coupé, <see cref="SuggestionsSection"/> = Jellyfin.</summary>
+    public bool? OverrideSuggestions { get; set; }
+
+    /// <summary>N'écrit pas l'ancien interrupteur une fois migré.</summary>
+    public bool ShouldSerializeOverrideSuggestions() => OverrideSuggestions.HasValue;
+
+    /// <summary>
+    /// Anciens interrupteurs « Recommandations de films » et « Suggestions » (avant 1.4.0) : coupés, l'usage revient à
+    /// Jellyfin ; activés (ou absents), il garde sa section par défaut, celle d'avant. Vrai si quelque chose a changé.
+    /// </summary>
+    public bool MigrateFeeds()
+    {
+        bool changed = false;
+        if (OverrideSuggestions is bool sugg)
+        {
+            if (!sugg)
+            {
+                SuggestionsSection = JellyfinAnswers;
+            }
+
+            OverrideSuggestions = null;
+            changed = true;
+        }
+
+        if (OverrideMovieRecommendations is bool recs)
+        {
+            if (!recs)
+            {
+                MovieRecsSection = JellyfinAnswers;
+            }
+
+            OverrideMovieRecommendations = null;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    /// <summary>Section d'un usage, nettoyée : vide ou inconnue → celle par défaut ; <see cref="JellyfinAnswers"/> gardé.</summary>
+    public static string FeedOf(string? value, string fallback)
+    {
+        var v = (value ?? string.Empty).Trim();
+        if (string.Equals(v, JellyfinAnswers, StringComparison.OrdinalIgnoreCase))
+        {
+            return JellyfinAnswers;
+        }
+
+        return HomeRows.KindRows.Contains(v, StringComparer.Ordinal) ? v : fallback;
+    }
+
+    /// <summary>Section des suggestions, nettoyée (méthode : rien de plus dans la configuration enregistrée).</summary>
+    public string SuggestionsFeed() => FeedOf(SuggestionsSection, HomeRows.PourToi);
+
+    /// <summary>Section de /Movies/Recommendations, nettoyée.</summary>
+    public string MovieRecsFeed() => FeedOf(MovieRecsSection, HomeRows.ParceQue);
 
     /// <summary>Remplace « Plus comme ceci » pour les films et séries (aujourd'hui : séries au hasard).</summary>
     public bool OverrideSimilar { get; set; } = true;
@@ -232,6 +306,12 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>Rangée des tendances active (coupée : ni déclarée à Home Screen Sections, ni calculée, ni lue sur TMDb).</summary>
     public bool ShowTendances { get; set; } = true;
 
+    /// <summary>
+    /// Rangée « Pour toi » active (coupée : ni déclarée ni calculée comme rangée, ses titres vont aux rangées suivantes ;
+    /// les usages qui la lisent, suggestions et bandeaux, la gardent : elle reste leur classement).
+    /// </summary>
+    public bool ShowPourToi { get; set; } = true;
+
     /// <summary>Rangée des plus populaires de tous les temps active.</summary>
     public bool ShowPopulaires { get; set; } = true;
 
@@ -250,12 +330,10 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>Suite du classement active (ses deux moitiés quand elle est séparée).</summary>
     public bool ShowSuite { get; set; } = true;
 
-    /// <summary>
-    /// Rangée active (« ParceQue2 », « TendancesFilms », « Films » → leur rangée de base). « Pour toi » l'est toujours : elle
-    /// sert aussi aux suggestions, aux bandeaux et au mode étendu ; Home Screen Sections peut la masquer.
-    /// </summary>
+    /// <summary>Rangée active (« ParceQue2 », « TendancesFilms », « Films » → leur rangée de base).</summary>
     public bool RowOn(string row) => HomeRows.KindOfRow(row) switch
     {
+        HomeRows.PourToi => ShowPourToi,
         HomeRows.Tendances => ShowTendances,
         HomeRows.Populaires => ShowPopulaires,
         HomeRows.Sorties => ShowSorties,
