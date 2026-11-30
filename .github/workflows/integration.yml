@@ -152,8 +152,13 @@ jobs:
             V=$(gh release view -R jellyfin/jellyfin-plugin-playbackreporting --json assets -q '.assets[].name' | grep -E '^playback-reporting_.*\.zip$' | head -1)
             get jellyfin/jellyfin-plugin-playbackreporting "$V" PlaybackReporting
           fi
-          if [ "${{ matrix.plugins }}" = full ] || [ "${{ matrix.plugins }}" = eco ]; then
+          if [ "${{ matrix.plugins }}" = full ]; then
             get IAmParadox27/jellyfin-plugin-media-bar "Release-$JV.zip" MediaBar   # ticket #50 : la configuration du rapporteur
+          fi
+          if [ "${{ matrix.plugins }}" = eco ]; then
+            # Media Bar Enhanced (CodeDevMLH) : son option « Personalized Recommendations » lit les routes que Reco+ remplace
+            gh release download -R CodeDevMLH/jellyfin-plugin-media-bar-enhanced -p 'Jellyfin.Plugin.MediaBarEnhanced_*.zip' -D dl --clobber
+            mkdir -p "$P/MediaBarEnhanced" && unzip -q -o dl/Jellyfin.Plugin.MediaBarEnhanced_*.zip -d "$P/MediaBarEnhanced"
           fi
           ls "$P"
 
@@ -192,7 +197,7 @@ jobs:
       - name: Simulate and check
         env:
           SIM_BROWSER: ${{ (matrix.plugins != 'reco' && matrix.plugins != 'bench') && '1' || '' }}
-          SIM_EXPECT: ${{ matrix.plugins == 'hss' && 'hss' || matrix.plugins == 'full' && 'hss,je,pr,mbe' || matrix.plugins == 'eco' && 'hss,je,pr,mbe,seerr' || matrix.plugins == 'bench' && 'hss,je,pr,seerr' || matrix.plugins == 'seerr' && 'seerr' || matrix.plugins == 'je' && 'je,pr' || '' }}
+          SIM_EXPECT: ${{ matrix.plugins == 'hss' && 'hss' || matrix.plugins == 'full' && 'hss,je,pr,mediabar' || matrix.plugins == 'eco' && 'hss,je,pr,mbe,seerr' || matrix.plugins == 'bench' && 'hss,je,pr,seerr' || matrix.plugins == 'seerr' && 'seerr' || matrix.plugins == 'je' && 'je,pr' || '' }}
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
           SIM_HOOK: http://hook:8000
           SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # titres hostiles de la bibliothèque : vérifiés à l'écran

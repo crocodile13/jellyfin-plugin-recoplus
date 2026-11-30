@@ -2347,10 +2347,14 @@ def browser_check():
     if not imp or any(c >= 400 for c in imp):
         problems.append(f"navigateur : titres montrés jamais envoyés, ou refusés ({imp})")
     if "mbe" in EXPECT:
-        # Media Bar Enhanced : ce que sa barre demande vraiment, et sa configuration (option des recommandations personnelles)
-        mid = plugin_id("Media Bar")
-        out["Media Bar Enhanced"] = {"routes": {k: v for k, v in (m.get("routes") or {}).items() if "RecoPlus" not in k},
-                                     "configuration": call("GET", f"/Plugins/{mid}/Configuration") if mid else None}
+        # Media Bar Enhanced, option des recommandations personnelles active : sa barre lit les routes que Reco+ remplace
+        routes = m.get("routes") or {}
+        used = {k: v for k, v in routes.items() if k in ("/Users/{id}/Suggestions", "/Items/Suggestions", "/Movies/Recommendations")}
+        out["Media Bar Enhanced"] = {"routes remplacées appelées": used}
+        if not used:
+            problems.append(f"Media Bar Enhanced (recommandations personnelles) : aucune route remplacée par Reco+ appelée sur l'accueil ({sorted(routes)})")
+        elif any(c >= 400 for v in used.values() for c in v):
+            problems.append(f"Media Bar Enhanced : routes remplacées en erreur {used}")
     on, off = out["mode étendu"].get("sections", 0), out["sans mode étendu"].get("sections", 0)
     m = out["mode étendu"]
     if "seerr" in EXPECT and "je" in EXPECT and m.get("je_obj") and m.get("own", 0) > 0:
@@ -2525,6 +2529,17 @@ def run():
         r["valeurs hors bornes"] = bounds_check(users)
     except Exception as e:
         problems.append(f"valeurs hors bornes : {e}")
+    if "mbe" in EXPECT:
+        try:
+            mid = plugin_id("Media Bar Enhanced")
+            if not mid:
+                problems.append("Media Bar Enhanced attendu mais pas chargé par Jellyfin")
+            else:
+                mc = call("GET", f"/Plugins/{mid}/Configuration")
+                mc["UseRecommendations"] = True
+                call("POST", f"/Plugins/{mid}/Configuration", mc)
+        except Exception as e:
+            problems.append(f"Media Bar Enhanced : réglage impossible ({type(e).__name__}: {e})")
     if "hss" in EXPECT and os.environ.get("SIM_BROWSER"):
         r["navigateur"] = browser_check()
     if "seerr" in EXPECT and "hss" not in EXPECT and os.environ.get("SIM_BROWSER"):

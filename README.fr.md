@@ -111,7 +111,7 @@ Les réglages se présentent sur trois niveaux — **essentiels** (par défaut),
 | [Seerr](https://github.com/seerr-team/seerr) (Jellyseerr / Overseerr) | recommandé | demandes et listes de suivi prises en compte, rangées tendances / plus populaires / nouvelles sorties / à venir, suggestions hors bibliothèque (mode étendu) |
 | [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced) | recommandé | avis et titres masqués ; ses cartes et son bouton *Demander* pour les titres hors bibliothèque |
 | [Playback Reporting](https://github.com/jellyfin/jellyfin-plugin-playbackreporting) | complément | dates de premier visionnage précises, utiles au calibrage |
-| [Media Bar Enhanced](https://github.com/IAmParadox27/jellyfin-plugin-media-bar) | complément | affiche les recommandations de Reco+ lorsque son option « Personalized Recommendations » est activée |
+| [Media Bar Enhanced](https://github.com/CodeDevMLH/jellyfin-plugin-media-bar-enhanced) | complément | affiche les recommandations de Reco+ lorsque son option « Personalized Recommendations » est activée |
 
 LocalRecs, s'il est installé, produit des recommandations en double : il est conseillé de le désinstaller.
 

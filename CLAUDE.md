@@ -103,7 +103,8 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
 - `tests/integration/` + `integration.yml` : vrai Jellyfin (Docker, 12.2 et 12.4) ; matrice calculée par le job `gate` depuis
   `compat.json` (aucune version écrite dans le workflow) : chaque variante sur la plus ancienne et la plus récente version,
   la version du milieu en `full`. Variantes : `reco` (seul), `hss` (+ File Transformation, Plugin Pages), `full` (+ Jellyfin
-  Enhanced, Playback Reporting, Media Bar Enhanced), `eco` (full + vrai Seerr), `seerr` (Seerr sans HSS : cartes Reco+ de
+  Enhanced, Playback Reporting, barre d'IAmParadox27 pour le ticket #50), `eco` (Jellyfin Enhanced, Playback Reporting, vrai
+  Media Bar Enhanced de CodeDevMLH avec ses recommandations personnelles, vrai Seerr), `seerr` (Seerr sans HSS : cartes Reco+ de
   l'accueil Jellyfin), `je` (Jellyfin Enhanced sans HSS), `bench` (banc réaliste, pas sur les PR). Bibliothèque de vrais
   titres (fichiers factices, métadonnées figées `nfo/`), comptes simulés (`catalog.py`), tous les points d'accroche
   vérifiés, rapport de pertinence par compte (résumé du job, artifact) à lire en entier à chaque run. `sim.py` vérifie
@@ -372,8 +373,10 @@ de la CI.
   le choix d'un compte qui suit le tableau le figerait.
 - Les titres hors bibliothèque n'existent que dans le client web (script) ; les applications TV ne voient que la
   bibliothèque.
-- Media Bar Enhanced : n'utilise Reco+ que si son option « Personalized Recommendations » est active
-  (`/Movies/Recommendations`, `/Users/{id}/Suggestions`, `/Items/{id}/Similar`) ; bibliothèque seulement.
+- Media Bar Enhanced (CodeDevMLH, assembly `Jellyfin.Plugin.MediaBarEnhanced`) : n'utilise Reco+ que si son option
+  « Personalized Recommendations » (`UseRecommendations`) est active (`/Movies/Recommendations`, `/Users/{id}/Suggestions`) ;
+  bibliothèque seulement ; vérifié dans un vrai navigateur (variante `eco`). La barre d'IAmParadox27
+  (`Jellyfin.Plugin.MediaBar`) est un autre plugin, sans cette option ni appel à ces routes.
 - Jellyfin Enhanced : cartes et fiche Seerr réutilisées s'il est présent et relié à Seerr ; sinon cartes Reco+. Depuis
   12.17, son module Seerr n'est chargé que sur ses pages : `client.js` le demande par son chargeur public
   (`JE.loader.ensure(['seerr-api', 'seerr'])`, une fois). Le test d'intégration le vérifie dans un vrai navigateur.
@@ -423,7 +426,7 @@ de la CI.
   | Home Screen Sections (+ File Transformation, Plugin Pages) | réflexion : `RegisterSection`, `GetUserSettings`, `UpdateUserSettings`, `SectionSettings`, `ModularHomeSettings.json` | 3.0.4.0 (3.0.3.0, 3.0.3.0) |
   | Jellyfin Enhanced | `hidden-content.json`, `reviews.json`, cartes et proxy Seerr côté client | 12.17.0.0 |
   | Playback Reporting | base SQLite `PlaybackActivity` | v19 |
-  | Media Bar Enhanced | appelle les routes remplacées | 3.0.2.0 |
+  | Media Bar Enhanced (CodeDevMLH ; ne pas confondre avec la barre d'IAmParadox27, sans cette option) | option « Personalized Recommendations » : `/Movies/Recommendations`, `/Users/{id}/Suggestions` | 3.12.0.0 |
   | Seerr | API v1 (demandes, listes de suivi, découverte, fiches) | v3.5.2 |
 - `Plugin.TestedFrom` / `TestedTo` : intervalle testé (avertissement hors intervalle). `targetAbi` et les paquets
   restent sur la plus ancienne (`JellyfinVersion` du csproj) ; la CI compile aussi contre les derniers paquets 12.x.
