@@ -899,7 +899,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     };
 
     /// <summary>Au moins une rangée reçoit des titres hors bibliothèque.</summary>
-    public bool AnyExternalRow() => Array.Exists(HomeRows.SourceRows, r => SourceOf(r) != RowSource.Local);
+    public bool AnyExternalRow() => Array.Exists(HomeRows.SourceRows, r => SourceOf(r) != RowSource.Local) || Customs().Any(c => c.Enabled && c.Content != RowSource.Local);
 
     /// <summary>Bouton « Demander » (la demande est faite au nom de l'utilisateur, avec ses droits et quotas Seerr).</summary>
     public bool ExtendedRequestButton { get; set; } = true;

@@ -210,3 +210,21 @@ public class CustomSectionConfigTests
         Assert.Equal(HomeRows.PourToi, c.SuggestionsFeed());
     }
 }
+
+public class CustomSectionExternalTests
+{
+    [Fact]
+    public void AMixedCustomSectionMakesExternalTitlesPlaced()
+    {
+        var c = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration
+        {
+            SourcePourToi = RowSource.Local, SourceTendances = RowSource.Local, SourcePopulaires = RowSource.Local, SourceSorties = RowSource.Local,
+            SourceAVenir = RowSource.Local, SourceNouveautes = RowSource.Local, SourceParceQue = RowSource.Local, SourceFilms = RowSource.Local,
+        };
+        Assert.False(c.AnyExternalRow());
+        c.CustomSections.Add(new CustomSection { Id = "Perso1", Content = RowSource.Mix });
+        Assert.True(c.AnyExternalRow());
+        c.CustomSections[0].Enabled = false;
+        Assert.False(c.AnyExternalRow());
+    }
+}
