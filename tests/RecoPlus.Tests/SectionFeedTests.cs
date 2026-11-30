@@ -120,6 +120,19 @@ public class SectionFeedTests
     }
 
     [Fact]
+    public void AnotherSectionOnlyKeepsArrivedRequestsOnTopNotNewEpisodesOrTheNextSagaPart()
+    {
+        // épinglés : un nouvel épisode, le volet suivant d'une saga, une demande arrivée
+        var r = new UserRecs { Pinned = new List<string> { "episode", "suite", "demande" }, PinnedArrived = new List<string> { "demande" } };
+        Assert.Equal(new[] { "episode", "suite", "demande" }, SuggestionsFilter.PinsFor(r, HomeRows.PourToi));
+        Assert.Equal(new[] { "episode", "suite", "demande" }, SuggestionsFilter.PinsFor(r, HomeRows.ParceQue));
+        Assert.Equal(new[] { "demande" }, SuggestionsFilter.PinsFor(r, HomeRows.Nouveautes));
+        Assert.Equal(new[] { "demande" }, SuggestionsFilter.PinsFor(r, "Perso1"));
+        // cache d'avant 1.4.0 : aucune demande arrivée retenue à part, rien en tête d'une autre section
+        Assert.Empty(SuggestionsFilter.PinsFor(new UserRecs { Pinned = new List<string> { "episode" } }, "Perso1"));
+    }
+
+    [Fact]
     public void RoundRobinAlternatesAndDropsRepeats()
     {
         Assert.Equal(new[] { "a", "x", "b", "c", "y" }, HomeRows.RoundRobin(new IReadOnlyList<string>[] { new[] { "a", "b", "c" }, new[] { "x", "b", "y" } }));

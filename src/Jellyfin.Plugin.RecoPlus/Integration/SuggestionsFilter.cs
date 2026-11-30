@@ -74,6 +74,14 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
     /// Titres d'une section pour un usage (bibliothèque seulement) : « Pour toi » = la liste classée ; une autre section =
     /// son calcul à part (<see cref="UserRecs.Feeds"/>) ; null = pas de réponse Reco+ (Jellyfin, ou pas encore calculée).
     /// </summary>
+    /// <summary>
+    /// Titres mis en tête d'un usage : tous les épinglés avec « Pour toi » et les catégories « Parce que » (comme avant
+    /// 1.4.0) ; avec une autre section, seulement les demandes qui viennent d'arriver (« Demande arrivée : où ») : un
+    /// nouvel épisode ou le volet suivant d'une saga ne passent pas les filtres d'une section qui ne les a pas choisis.
+    /// </summary>
+    public static IReadOnlyList<string> PinsFor(UserRecs r, string section)
+        => section is HomeRows.PourToi or HomeRows.ParceQue ? r.Pinned : r.PinnedArrived;
+
     public static IReadOnlyList<string>? Feed(UserRecs r, string section)
         => section == Configuration.PluginConfiguration.JellyfinAnswers ? null
             : section == HomeRows.PourToi ? r.Ranked
@@ -132,13 +140,14 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
             || Array.IndexOf(types, t.Kind == TitleKind.Movie ? BaseItemKind.Movie : BaseItemKind.Series) >= 0;
         // la section choisie (onglet Général) : « Pour toi » = la liste classée ; une autre, calculée seule pour cet usage ;
         // pas encore calculée (cache d'avant le choix) : Jellyfin répond jusqu'au prochain calcul
-        var feed = Feed(r, Plugin.Instance?.Configuration?.SuggestionsFeed() ?? HomeRows.PourToi);
+        var section = Plugin.Instance?.Configuration?.SuggestionsFeed() ?? HomeRows.PourToi;
+        var feed = Feed(r, section);
         if (feed is null)
         {
             return null;
         }
 
-        var ordered = r.Pinned.Concat(feed).Distinct().Where(Wanted).Select(x => Guid.ParseExact(x, "N")).ToArray();
+        var ordered = PinsFor(r, section).Concat(feed).Distinct().Where(Wanted).Select(x => Guid.ParseExact(x, "N")).ToArray();
 
         // la liste a été calculée sur les titres accessibles au compte : on ne relit que la page demandée (plus une marge
         // pour un titre retiré ou devenu inaccessible depuis), pas toute la liste ; le total compte les identifiants

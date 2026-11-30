@@ -100,6 +100,13 @@ public sealed class UserRecs
     /// <summary>Demandés, arrivés et pas encore vus (en tête).</summary>
     public List<string> Pinned { get; set; } = new();
 
+    /// <summary>
+    /// Parmi <see cref="Pinned"/>, les demandes du compte qui viennent d'arriver : seules à rester en tête d'un usage qui
+    /// lit une autre section que « Pour toi » (les autres épinglés, nouveaux épisodes et volet suivant, sont propres à
+    /// « Pour toi »). Absent d'un cache d'avant 1.4.0 : vide.
+    /// </summary>
+    public List<string> PinnedArrived { get; set; } = new();
+
     /// <summary>Liste classée (films et séries, bibliothèque), sans les épinglés.</summary>
     public List<string> Ranked { get; set; } = new();
 

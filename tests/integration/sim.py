@@ -39,6 +39,11 @@ NOW = dt.datetime.now(dt.timezone.utc)
 problems: list[str] = []
 
 
+def version_key(v: str) -> tuple:
+    """« 1.2.0.0 » → (1, 2, 0, 0)."""
+    return tuple(int(x) for x in re.findall(r"\d+", v or ""))
+
+
 def safe(name: str) -> str:
     return re.sub(r'[<>:"/\\|?*]', "", name)
 
@@ -152,7 +157,7 @@ def call(method: str, path: str, body=None, query: dict | None = None, timeout=6
 def _call(method: str, path: str, body=None, query: dict | None = None, timeout=60, token: str | None = None):
     url = BASE + path + ("?" + urllib.parse.urlencode({k: v for k, v in query.items() if v is not None}) if query else "")
     data = None if body is None else json.dumps(body).encode()
-    tok = token or TOKEN
+    tok = None if token == "-" else (token or TOKEN)   # « - » : sans session
     auth = CLIENT + (f', Token="{tok}"' if tok else "")
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Authorization": auth, "Content-Type": "application/json", "Accept": "application/json"})
@@ -1207,7 +1212,7 @@ def config_page_check(users):
             if d.get("SuggestionsSection") == new:
                 problems.append("page : les suggestions lisent encore une section supprimée")
             out["suggestions après suppression"] = d.get("SuggestionsSection")
-            page.screenshot(path=str(OUT / "config-sections.jpg"), full_page=True, quality=60)
+            page.screenshot(path=str(OUT / "config-sections.jpg"), full_page=True, type="jpeg", quality=60)
 
             # 4. la page et l'accueil en allemand et en espagnol (réglage « Langue » du plugin)
             src = Path(__file__).resolve().parents[2] / "src" / "RecoPlus.Engine"
@@ -1258,7 +1263,7 @@ USER_ROUTES = [("GET", "/RecoPlus/Extended"), ("POST", "/RecoPlus/Impressions"),
 def status_of(method, path, token, query=None, body=None) -> int:
     """Code HTTP d'un appel (jeton donné ; « - » : aucun jeton). Une réponse 2xx vaut 200."""
     try:
-        _call(method, path, body if body is not None else ({} if method == "POST" else None), query, 30, token=None if token == "-" else token)
+        _call(method, path, body if body is not None else ({} if method == "POST" else None), query, 30, token=token)
         return 200
     except HttpError as e:
         return e.status
@@ -1402,15 +1407,417 @@ def bounds_check(users):
             for name in [x for x in ("cinephile", "anime") if x in users]:
                 rows = preview_cards(users[name])
                 sizes[name] = {k: len(v["Cards"]) for k, v in rows.items()}
-                if not rows:
-                    problems.append(f"valeurs {label}, {name} : aucune rangée")
+                # des minimums énormes peuvent tout écarter : une rangée vide n'est pas une erreur ici
                 if any(len(v["Cards"]) > 60 for v in rows.values()):
                     problems.append(f"valeurs {label}, {name} : rangée de plus de 60 titres {sizes[name]}")
             out[label] = sizes
     finally:
         call("POST", f"/Plugins/{pid}/Configuration", original)
         recompute()
+    back = {n: len(preview_cards(users[n])) for n in ("cinephile", "anime") if n in users}
+    out["remises"] = back
+    if not all(back.values()):
+        problems.append(f"valeurs hors bornes : configuration remise, mais des comptes sans rangée {back}")
     return out
+
+
+def docker(*args, check=False) -> str:
+    """Commande Docker sur le conteneur du test (sortie standard) ; vide sans Docker."""
+    if not shutil.which("docker"):
+        return ""
+    import subprocess
+    r = subprocess.run(["docker", *args], capture_output=True, text=True)
+    if check and r.returncode:
+        raise RuntimeError(f"docker {' '.join(args[:3])} : {r.stderr.strip()[:200]}")
+    return r.stdout
+
+
+def data_dir() -> str:
+    """Dossier de données de Reco+ dans le conteneur."""
+    found = docker("exec", "jf", "find", "/config", "-name", "recommandations.json", "-path", "*RecoPlus*").split()
+    return found[0].rsplit("/", 1)[0] if found else ""
+
+
+def hook_requests() -> list:
+    p = os.environ.get("SIM_HOOK_LOG")
+    if not p or not Path(p).is_file():
+        return []
+    return [json.loads(x) for x in Path(p).read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def webhook_check():
+    """
+    Notifications : le bouton de test atteint le récepteur (Gotify : jeton dans son en-tête, titre « Reco+ : … ») ; le jeton
+    enregistré ne part jamais vers une autre adresse ; une redirection n'est pas suivie (le jeton n'atteint pas l'adresse
+    de la redirection). Puis une vraie alerte : un calcul qui échoue (écriture impossible) lève l'alerte (état, journal
+    d'activité de Jellyfin, webhook) ; réparé, elle tombe et les listes précédentes ont été servies entre-temps.
+    """
+    if not os.environ.get("SIM_HOOK"):
+        return {"absent": "pas de récepteur de webhooks"}
+    hook = os.environ["SIM_HOOK"].rstrip("/")
+    pid = plugin_id("Reco+")
+    token = "tok-" + secrets.token_hex(8)
+    print(f"::add-mask::{token}", flush=True)
+    out = {}
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+    t = call("POST", "/RecoPlus/TestWebhook", {"Kind": "Gotify", "Url": hook + "/hook", "Token": token}, query={"lang": "fr"})
+    got = [r for r in hook_requests() if r["path"] == "/hook"]
+    out["test"] = t.get("message")
+    if not t.get("ok") or not got or got[-1]["headers"].get("X-Gotify-Key") != token or "Reco+ :" not in got[-1]["body"]:
+        problems.append(f"webhook de test : {t} ; reçu {[(g['path'], g['body'][:80]) for g in got[-1:]]}")
+    # enregistré : adresse et jeton dans le magasin de secrets, sorte dans la configuration
+    call("POST", "/RecoPlus/Secret", {"Name": "WebhookUrl", "Value": hook + "/hook"})
+    call("POST", "/RecoPlus/Secret", {"Name": "WebhookToken", "Value": token})
+    cfg = call("GET", f"/Plugins/{pid}/Configuration")
+    cfg["Webhook"] = "Gotify"
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    if not call("POST", "/RecoPlus/TestWebhook", {}, query={"lang": "fr"}).get("ok"):
+        problems.append("webhook enregistré : le test échoue")
+    # une autre adresse sans jeton saisi : refusée, rien n'y part
+    n0 = len(hook_requests())
+    t = call("POST", "/RecoPlus/TestWebhook", {"Kind": "Gotify", "Url": hook + "/ailleurs"}, query={"lang": "fr"})
+    if t.get("ok") or any(r["path"] == "/ailleurs" for r in hook_requests()[n0:]):
+        problems.append(f"webhook : le jeton enregistré est parti vers une autre adresse ({t})")
+    # redirection : pas suivie
+    t = call("POST", "/RecoPlus/TestWebhook", {"Kind": "Gotify", "Url": hook + "/redirect", "Token": token}, query={"lang": "fr"})
+    stolen = [r for r in hook_requests() if r["path"] == "/stolen"]
+    out["redirection"] = t.get("message")
+    if stolen:
+        problems.append("webhook : redirection suivie, le jeton est arrivé à l'adresse de redirection")
+    if t.get("ok"):
+        problems.append(f"webhook : une redirection compte comme un envoi réussi ({t})")
+    # une vraie alerte : le fichier des listes remplacé par un dossier, l'enregistrement échoue
+    d = data_dir()
+    if d:
+        before = {n: len(preview_cards(u)) for n, u in list(USERS_IDS.items())[:2]} if USERS_IDS else {}
+        n0 = len(hook_requests())
+        docker("exec", "jf", "sh", "-c", f"mv '{d}/recommandations.json' '{d}/rec.bak' && mkdir '{d}/recommandations.json'", check=True)
+        try:
+            call("POST", "/RecoPlus/Recompute")
+            st = wait("alerte d'échec du calcul", lambda: (lambda s: s if s["engine"].get("LastError") else None)(call("GET", "/RecoPlus/Status", query={"lang": "fr"})), timeout=600)
+            alerts = [a.get("Title") for a in st.get("alerts") or []]
+            out["alerte"] = alerts
+            if not alerts:
+                problems.append("calcul en échec : aucune alerte sur l'état")
+            time.sleep(5)
+            sent = [r for r in hook_requests()[n0:] if r["path"] == "/hook"]
+            if not sent:
+                problems.append("calcul en échec : aucun webhook envoyé")
+            act = call("GET", "/System/ActivityLog/Entries", query={"limit": 50}).get("Items", [])
+            if not any(e.get("Type") == "RecoPlusAlert" for e in act):
+                problems.append("calcul en échec : rien dans le journal d'activité de Jellyfin")
+            during = {n: len(preview_cards(u)) for n, u in list(USERS_IDS.items())[:2]} if USERS_IDS else {}
+            if before and during != before:
+                problems.append(f"calcul en échec : listes précédentes plus servies ({before} → {during})")
+        finally:
+            docker("exec", "jf", "sh", "-c", f"rmdir '{d}/recommandations.json'; mv '{d}/rec.bak' '{d}/recommandations.json'")
+        recompute()
+        st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})
+        if st["engine"].get("LastError") or any("calcul" in (a.get("Title") or "") for a in st.get("alerts") or []):
+            problems.append(f"calcul réparé : erreur ou alerte encore là ({st['engine'].get('LastError')}, {st.get('alerts')})")
+    call("POST", "/RecoPlus/Secret", {"Name": "WebhookUrl", "Value": ""})
+    call("POST", "/RecoPlus/Secret", {"Name": "WebhookToken", "Value": ""})
+    cur = call("GET", f"/Plugins/{pid}/Configuration")
+    cur["Webhook"] = original.get("Webhook", "None")
+    call("POST", f"/Plugins/{pid}/Configuration", cur)
+    return out
+
+
+def calibration_check():
+    """
+    Calibrage de bout en bout : historique disponible, lancement, fin sans erreur et rapport ; appliquer garde l'ancien
+    réglage, revenir le remet ; remettre le moteur par défaut se défait de même ; annuler un calibrage l'arrête ; l'export
+    du jeu de calibrage est pseudonymisé (aucun nom de compte) et lisible.
+    """
+    pid = plugin_id("Reco+")
+    out = {}
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+    data = call("GET", "/RecoPlus/Calibration/Data", query={"lang": "fr"})
+    out["cas"] = data.get("cases")
+    call("POST", "/RecoPlus/Calibration/Start")
+    st = wait("fin du calibrage", lambda: (lambda c: c if c and not c.get("running") and (c.get("report") or c.get("error")) else None)(
+        call("GET", "/RecoPlus/Status", query={"lang": "fr"}).get("calibration")), timeout=1500, every=10)
+    rep = st.get("report")
+    out["rapport"] = {k: rep.get(k) for k in ("folds", "cvDelta", "ciLow", "ciHigh", "recommended")} if rep else st.get("error")
+    if not rep:
+        problems.append(f"calibrage sans rapport : {st.get('error')} ({data.get('cases')} cas)")
+    else:
+        call("POST", "/RecoPlus/Calibration/Apply")
+        a = call("GET", f"/Plugins/{pid}/Configuration")
+        if config_diff(a.get("PreviousEngine") or {}, original["Engine"]):
+            problems.append("calibrage appliqué : l'ancien réglage n'est pas gardé pour revenir en arrière")
+        call("POST", "/RecoPlus/Calibration/Rollback")
+        if config_diff(call("GET", f"/Plugins/{pid}/Configuration")["Engine"], original["Engine"]):
+            problems.append("calibrage : revenir en arrière ne remet pas le réglage d'avant")
+    # moteur par défaut, puis retour
+    cfg = call("GET", f"/Plugins/{pid}/Configuration")
+    key = next((k for k, v in cfg["Engine"].items() if isinstance(v, float) and 0 < v < 1), None)
+    if key:
+        cfg["Engine"][key] = round(cfg["Engine"][key] / 2, 4)
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+        tuned = call("GET", f"/Plugins/{pid}/Configuration")["Engine"]
+        call("POST", "/RecoPlus/Engine/Reset")
+        r = call("GET", f"/Plugins/{pid}/Configuration")
+        if r["Engine"].get(key) == tuned.get(key) or config_diff(r.get("PreviousEngine") or {}, tuned):
+            problems.append(f"moteur par défaut : {key} pas remis, ou réglage d'avant non gardé")
+        call("POST", "/RecoPlus/Calibration/Rollback")
+        if config_diff(call("GET", f"/Plugins/{pid}/Configuration")["Engine"], tuned):
+            problems.append("moteur par défaut puis retour : le réglage d'avant ne revient pas")
+    # annuler
+    call("POST", "/RecoPlus/Calibration/Start")
+    time.sleep(3)
+    call("POST", "/RecoPlus/Calibration/Cancel")
+    try:
+        wait("calibrage annulé", lambda: not call("GET", "/RecoPlus/Status").get("calibration", {}).get("running"), timeout=120, every=3)
+    except RuntimeError:
+        problems.append("calibrage : annuler ne l'arrête pas en deux minutes")
+    # export pseudonymisé
+    raw = urllib.request.urlopen(urllib.request.Request(BASE + "/RecoPlus/Calibration/Export", headers={"Authorization": CLIENT + f', Token="{TOKEN}"'}), timeout=300).read()
+    text = raw.decode("utf-8", "replace")
+    try:
+        ds = json.loads(text)
+    except ValueError:
+        ds = None
+        problems.append("export du jeu de calibrage : pas du JSON")
+    leaked = [n for n in list(PERSONAS) + ["admin"] if re.search(r'"' + re.escape(n) + r'"', text)]
+    leaked += [u.replace("-", "") for u in USERS_IDS.values() if u.replace("-", "") in text.replace("-", "")]
+    out["export"] = f"{len(raw)} octets, clés {sorted(ds)[:8] if isinstance(ds, dict) else '?'}"
+    if leaked:
+        problems.append(f"export du jeu de calibrage : comptes non pseudonymisés {leaked[:5]}")
+    cur = call("GET", f"/Plugins/{pid}/Configuration")
+    cur["Engine"], cur["PreviousEngine"] = original["Engine"], original.get("PreviousEngine")
+    call("POST", f"/Plugins/{pid}/Configuration", cur)
+    return out
+
+
+def activity_check(lib, users):
+    """Recalcul sur l'activité, sans « Recalculer » : un titre en tête de « Pour toi », marqué vu, en sort après le délai
+    de regroupement ; et deux demandes de calcul complet d'affilée (la seconde pendant le premier) font deux calculs."""
+    pid = plugin_id("Reco+")
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+    cfg = dict(original)
+    cfg.update(DebounceSeconds=10, UserMinIntervalMinutes=0)
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    out = {}
+    try:
+        name = "cinephile" if "cinephile" in users else next(iter(PERSONAS))
+        uid = users[name]
+        rows = preview_cards(uid)
+        top = next((x for r in ("PourToi", "PourToiFilms") for x in local_cards(rows.get(r)) if not x.get("Pinned") and not x.get("Series")), None)
+        if not top:
+            return {"rien à vérifier": "aucun film en tête de « Pour toi »"}
+        iid = top["ItemId"]
+        post_either([f"/UserPlayedItems/{iid}", f"/Users/{uid}/PlayedItems/{iid}"], {"userId": uid, "datePlayed": iso(0)})
+        t0 = time.time()
+        try:
+            wait(f"{top['Name']} retiré après avoir été vu", lambda: all(x["Name"] != top["Name"] for r in preview_cards(uid).values() for x in r["Cards"]), timeout=300, every=5)
+            out["vu puis retiré"] = f"« {top['Name']} » en {time.time() - t0:.0f} s"
+        except RuntimeError:
+            problems.append(f"{name} : « {top['Name']} » vu, encore proposé cinq minutes après (recalcul sur l'activité)")
+        # deux demandes : la seconde pendant le premier calcul n'est pas perdue
+        call("POST", "/RecoPlus/Recompute")
+        running = wait("calcul en cours", lambda: (lambda t: t if t and t.get("State") == "Running" else None)(task("RecoPlusNightly")), timeout=120, every=1)
+        first = running.get("CurrentProgressPercentage")
+        computed_after(lambda: call("POST", "/RecoPlus/Recompute"), "calcul demandé pendant un autre")
+        out["deux demandes"] = f"seconde demande faite à {first} % du premier calcul, servie"
+    finally:
+        cur = call("GET", f"/Plugins/{pid}/Configuration")
+        cur.update(DebounceSeconds=original.get("DebounceSeconds"), UserMinIntervalMinutes=original.get("UserMinIntervalMinutes"))
+        call("POST", f"/Plugins/{pid}/Configuration", cur)
+    return out
+
+
+def similar_check(lib, users):
+    """« Plus comme ceci » sur le dernier volet vu d'une saga dont le suivant est dans la bibliothèque et pas vu : le
+    suivant vient en premier."""
+    out = {}
+    coll = {}
+    for it in lib.values():
+        c = (it.get("ProviderIds") or {}).get("TmdbCollection")
+        if c and it["Type"] == "Movie":
+            coll.setdefault(c, []).append(it)
+    for name, p in PERSONAS.items():
+        seen = {find(lib, t)["Id"] for t, _ in p.get("watched", [])}
+        for parts in coll.values():
+            parts = sorted(parts, key=lambda x: x.get("ProductionYear") or 0)
+            for a, b in zip(parts, parts[1:]):
+                if a["Id"] in seen and b["Id"] not in seen and not any(x["Id"] in seen for x in parts[parts.index(b):]):
+                    sim_ = call("GET", f"/Items/{a['Id']}/Similar", query={"userId": users[name], "limit": 8}).get("Items", [])
+                    out[f"{name} : {a['Name']}"] = [x["Name"] for x in sim_][:4]
+                    if not sim_ or sim_[0]["Id"] != b["Id"]:
+                        problems.append(f"{name} : « Plus comme ceci » de « {a['Name']} » ne commence pas par « {b['Name']} » ({[x['Name'] for x in sim_][:3]})")
+                    break
+    return out or {"rien à vérifier": "aucune saga à moitié vue"}
+
+
+def playback_reporting_check(lib, users):
+    """Lectures enregistrées par Playback Reporting (vraies sessions de lecture d'un compte) : Reco+ les lit (état) et un
+    titre lancé puis arrêté tôt compte comme commencé (il quitte les propositions du compte comme un titre entamé)."""
+    name = "famille" if "famille" in users else next(iter(PERSONAS))
+    uid, tok = users[name], as_user(name)
+    rows = preview_cards(uid)
+    films = [x for r in rows.values() for x in local_cards(r) if not x.get("Series")][:2]
+    for it in films:
+        full = call("GET", f"/Items/{it['ItemId']}", query={"userId": uid})
+        ticks = int(full.get("RunTimeTicks") or 72_000_000_000)
+        ps = secrets.token_hex(8)
+        call("POST", "/Sessions/Playing", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": 0, "CanSeek": True, "PlayMethod": "DirectPlay"}, token=tok)
+        time.sleep(12)
+        call("POST", "/Sessions/Playing/Progress", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": ticks // 10, "PlayMethod": "DirectPlay"}, token=tok)
+        time.sleep(3)
+        call("POST", "/Sessions/Playing/Stopped", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": ticks // 10}, token=tok)
+    time.sleep(5)
+    recompute()
+    st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})["engine"].get("PlaybackReporting") or ""
+    m = re.search(r"(\d+)", st)
+    out = {"état": st, "lancés": [x["Name"] for x in films]}
+    if not m or int(m.group(1)) == 0:
+        problems.append(f"Playback Reporting : lectures non lues par Reco+ ({st})")
+    return out
+
+
+def plugin_off_check(users):
+    """Plugin coupé : Jellyfin répond lui-même (aucune réponse de Reco+, rangées HSS vides) ; compte ignoré : pareil pour
+    lui seul ; compte supprimé de Jellyfin : oublié par Reco+ (aucune trace dans ses fichiers après un calcul)."""
+    pid = plugin_id("Reco+")
+    out = {}
+    name = "cinephile" if "cinephile" in users else next(iter(PERSONAS))
+    uid = users[name]
+    feed = [x.removesuffix(" (série)") for x in next((f["Titles"] for f in call("GET", "/RecoPlus/Preview", query={"userId": uid, "lang": "fr"}).get("feeds") or [] if f["Usage"] == "Suggestions"), [])]
+
+    def served():
+        return [i["Name"] for i in call("GET", "/Items/Suggestions", query={"userId": uid, "limit": 10, "type": "Movie,Series"}).get("Items", [])]
+
+    def hss_rows():
+        if "hss" not in EXPECT:
+            return None
+        try:
+            return len(call("GET", "/HomeScreen/Section/RecoPlusPourToi", query={"userId": uid}, token=as_user(name)).get("Items") or [])
+        except HttpError:
+            return None
+
+    on = served()
+    for label, change in (("plugin coupé", {"Enabled": False}), ("compte ignoré", {"ExcludedUsers": [uid]})):
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg.update(change)
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+        time.sleep(2)
+        off, rows = served(), hss_rows()
+        out[label] = {"suggestions": off[:5], "rangée HSS Pour toi": rows}
+        if feed and off[:10] == feed[:10]:
+            problems.append(f"{label} : /Items/Suggestions sert encore la liste de Reco+")
+        if rows:
+            problems.append(f"{label} : rangée HSS « Pour toi » encore remplie ({rows} titres)")
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg.update({"Enabled": True, "ExcludedUsers": []})
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    if served()[:10] != on[:10]:
+        problems.append("plugin remis : les suggestions ne reviennent pas à la liste de Reco+")
+    # compte supprimé
+    pw = secrets.token_urlsafe(12)
+    u = call("POST", "/Users/New", {"Name": "ephemere", "Password": pw})
+    any_movie = next(iter(library().values()))
+    post_either([f"/UserPlayedItems/{any_movie['Id']}", f"/Users/{u['Id']}/PlayedItems/{any_movie['Id']}"], {"userId": u["Id"], "datePlayed": iso(1)})
+    recompute()
+    present = call("GET", "/RecoPlus/Preview", query={"userId": u["Id"], "lang": "fr"}).get("items") is not None
+    call("DELETE", f"/Users/{u['Id']}")
+    recompute()
+    d, key = data_dir(), u["Id"].replace("-", "")
+    left = docker("exec", "jf", "grep", "-rl", key, d).split() if d else []
+    out["compte supprimé"] = f"calculé avant : {present} ; fichiers qui le citent encore : {left or 'aucun'}"
+    if left:
+        problems.append(f"compte supprimé de Jellyfin encore dans les fichiers de Reco+ {left}")
+    return out
+
+
+def seerr_outage_check(users):
+    """Seerr arrêté : le calcul aboutit vite (coupe-circuit), les titres de la bibliothèque restent servis, l'état le dit ;
+    relancé, Reco+ le retrouve."""
+    out = {}
+    name = "cinephile" if "cinephile" in users else next(iter(PERSONAS))
+    docker("stop", "seerr", check=True)
+    try:
+        t0 = time.time()
+        recompute()
+        out["calcul sans Seerr"] = f"{time.time() - t0:.0f} s"
+        st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})
+        out["état"] = st["engine"].get("Seerr")
+        if st["engine"].get("LastError"):
+            problems.append(f"Seerr arrêté : calcul en échec ({st['engine']['LastError']})")
+        if (st["engine"].get("Seerr") or "").startswith("connecté"):
+            problems.append(f"Seerr arrêté : l'état dit encore « {st['engine'].get('Seerr')} »")
+        if time.time() - t0 > 300:
+            problems.append(f"Seerr arrêté : calcul de {time.time() - t0:.0f} s (coupe-circuit)")
+        if not call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("items"):
+            problems.append("Seerr arrêté : plus aucune liste de la bibliothèque")
+        if status_of("GET", "/RecoPlus/Extended", as_user(name)) != 200:
+            problems.append("Seerr arrêté : RecoPlus/Extended en erreur")
+    finally:
+        docker("start", "seerr")
+    wait("Seerr relancé", lambda: call("POST", "/RecoPlus/TestSeerr", {}, query={"lang": "fr"}).get("ok"), timeout=420, every=15)
+    time.sleep(310)   # fin du coupe-circuit (5 min)
+    recompute()
+    st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})["engine"].get("Seerr") or ""
+    out["relancé"] = st
+    if not st.startswith("connecté"):
+        problems.append(f"Seerr relancé : Reco+ ne le retrouve pas ({st})")
+    return out
+
+
+def reco_export_check():
+    """Outil reco-export sur ce vrai serveur (clé d'API créée pour l'occasion, puis supprimée) : export lisible, comptes
+    pseudonymisés, aucun nom de compte ni identifiant, la clé nulle part."""
+    import subprocess
+    import tempfile
+    call("POST", "/Auth/Keys", query={"app": "reco-export-ci"})
+    key = next(k["AccessToken"] for k in call("GET", "/Auth/Keys").get("Items", []) if k.get("AppName") == "reco-export-ci")
+    print(f"::add-mask::{key}", flush=True)
+    out = {}
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = Path(tmp) / "api.env"
+            env.write_text(f"JF_URL={BASE}\nJF_KEY={key}\n", encoding="utf-8")
+            env.chmod(0o600)
+            dest = Path(tmp) / "export"
+            tool = Path(__file__).resolve().parents[2] / "tools" / "reco-export" / "reco-export.py"
+            r = subprocess.run([sys.executable, str(tool), "--env", str(env), "--out", str(dest)], capture_output=True, text=True, timeout=900)
+            files = sorted(p.name for p in dest.rglob("*") if p.is_file())
+            out["code"], out["fichiers"] = r.returncode, files
+            if r.returncode:
+                problems.append(f"reco-export : code {r.returncode} {r.stderr[-300:]}")
+            blob = "".join(p.read_text(encoding="utf-8", errors="replace") for p in dest.rglob("*") if p.is_file() and "mapping" not in p.name.lower() and "correspond" not in p.name.lower())
+            leaked = [n for n in PERSONAS if re.search(r'"' + re.escape(n) + r'"', blob)] + [u for u in USERS_IDS.values() if u.replace("-", "") in blob.replace("-", "")]
+            if key in blob or key in r.stdout + r.stderr:
+                problems.append("reco-export : la clé d'API apparaît dans l'export ou la sortie")
+            if leaked:
+                problems.append(f"reco-export : comptes non pseudonymisés {leaked[:5]}")
+    finally:
+        call("DELETE", f"/Auth/Keys/{key}")
+    return out
+
+
+def with_resources(fn) -> dict:
+    """Durée de `fn` et mémoire maximale du conteneur Jellyfin pendant ce temps (relevée toutes les 2 s)."""
+    import threading
+    samples: list[float] = []
+    stop = threading.Event()
+    units = {"KiB": 1 / 1024, "MiB": 1, "GiB": 1024, "kB": 1 / 1000, "MB": 1, "GB": 1000, "B": 1 / 1048576}
+
+    def loop():
+        while not stop.is_set():
+            m = re.match(r"([\d.]+)\s*([A-Za-z]+)", docker("stats", "jf", "--no-stream", "--format", "{{.MemUsage}}").strip())
+            if m and m.group(2) in units:
+                samples.append(float(m.group(1)) * units[m.group(2)])
+            stop.wait(2)
+    th = threading.Thread(target=loop, daemon=True)
+    th.start()
+    t0 = time.time()
+    try:
+        fn()
+    finally:
+        stop.set()
+        th.join(10)
+    return {"secondes": round(time.time() - t0), "mémoire max (Mio)": round(max(samples or [0]))}
 
 
 def user_page_check():
@@ -1628,6 +2035,15 @@ def browser_check():
             problems.append(f"navigateur, {label} : section personnalisée « mélange » sans titre hors bibliothèque")
         if res.get("xss"):
             problems.append(f"navigateur, {label} : le HTML du titre d'une section a été exécuté")
+    m = out["mode étendu"]
+    imp = (m.get("routes") or {}).get("/RecoPlus/Impressions") or []
+    if not imp or any(c >= 400 for c in imp):
+        problems.append(f"navigateur : titres montrés jamais envoyés, ou refusés ({imp})")
+    if "mbe" in EXPECT:
+        # Media Bar Enhanced : ce que sa barre demande vraiment, et sa configuration (option des recommandations personnelles)
+        mid = plugin_id("Media Bar")
+        out["Media Bar Enhanced"] = {"routes": {k: v for k, v in (m.get("routes") or {}).items() if "RecoPlus" not in k},
+                                     "configuration": call("GET", f"/Plugins/{mid}/Configuration") if mid else None}
     on, off = out["mode étendu"].get("sections", 0), out["sans mode étendu"].get("sections", 0)
     m = out["mode étendu"]
     if "seerr" in EXPECT and "je" in EXPECT and m.get("je_obj") and m.get("own", 0) > 0:
@@ -1689,6 +2105,10 @@ def markdown(r) -> str:
         for n, m in bench_rows:
             L.append(f"| {n} | {', '.join(m['gardes'])} | {', '.join(str(x or '—') for x in m['reco'])} | {', '.join(str(x or '—') for x in m['popularite'])} | "
                      f"{'—' if m['dans_ses_gouts'] is None else format(m['dans_ses_gouts'], '.0%')} |")
+    shown_keys = {"jellyfin", "status", "accounts", "seerr", "nouvelles_sorties", "page utilisateur", "audace", "index", "navigateur", "problems", "tmdb", "captures"}
+    for k, v in r.items():
+        if k not in shown_keys:
+            L.append(f"**{k}** : `{json.dumps(v, ensure_ascii=False)[:1500]}`  ")
     L.append("")
     L.append("### Problèmes" if problems else "### Aucun problème détecté")
     L += [f"- {p}" for p in problems]
@@ -1719,6 +2139,7 @@ def run():
     if os.environ.get("SIM_EXPORT_NFO") or not OFFLINE:   # pas encore de métadonnées figées : on les exporte (artifact)
         export_nfo(OUT / "nfo")
     users = {u["Name"]: u["Id"] for u in call("GET", "/Users")}
+    USERS_IDS.update({n: u for n, u in users.items() if n in PERSONAS})
     simulate(lib, users)
     if "je" in EXPECT:
         setup_je(lib, users)
@@ -1737,8 +2158,12 @@ def run():
             log(f"Home Screen Sections, avec Seerr : {r.get('message')}")
     # Reco+ : vérifications de compatibilité 20 s après le démarrage, planificateur 60 s après
     wait("vérifications de Reco+", lambda: call("GET", "/RecoPlus/Status").get("checks"), timeout=300)
-    recompute()
+    res = with_resources(recompute)
     r = report(lib, users)
+    r["calcul complet"] = res
+    # banc (~400 titres, 30 comptes) : un serveur modeste doit tenir (Jellyfin compris)
+    if os.environ.get("SIM_BENCH") and (res["mémoire max (Mio)"] > 3000 or res["secondes"] > 600):
+        problems.append(f"banc : calcul complet trop lourd {res}")
     try:
         r["page utilisateur"] = user_page_check()
     except Exception as e:
@@ -1795,11 +2220,39 @@ def run():
         problems.append(f"valeurs hors bornes : {e}")
     if "hss" in EXPECT and os.environ.get("SIM_BROWSER"):
         r["navigateur"] = browser_check()
+    if "seerr" in EXPECT and "hss" not in EXPECT and os.environ.get("SIM_BROWSER"):
+        try:
+            import browser
+            info, errors = call("GET", "/System/Info/Public"), []
+            res = browser.own_request(BASE, info.get("Id", ""), users["action"], as_user("action"), "action", PASSWORDS["action"], OUT / "accueil-cartes-recoplus.jpg", errors)
+            res["erreurs"] = errors[:10]
+            r["navigateur, cartes Reco+"] = res
+            if res.get("demande") != 200 or "✓" not in (res.get("bouton après") or ""):
+                problems.append(f"navigateur : bouton « Demander » d'une carte Reco+ ({res.get('demande')}, « {res.get('bouton après')} »)")
+            if errors:
+                problems.append(f"navigateur, cartes Reco+ : {len(errors)} erreur(s) JavaScript {errors[:2]}")
+        except Exception as e:
+            problems.append(f"navigateur, cartes Reco+ sans HSS : {type(e).__name__}: {e}")
     if os.environ.get("SIM_SHOTS"):
         try:
             r["captures"] = shots_take()
         except Exception as e:
             problems.append(f"captures : {e}")
+    for label, fn, when in (
+            ("Plus comme ceci", lambda: similar_check(lib, users), True),
+            ("recalcul sur l'activité", lambda: activity_check(lib, users), True),
+            ("Playback Reporting", lambda: playback_reporting_check(lib, users), "pr" in EXPECT),
+            ("notifications", webhook_check, bool(os.environ.get("SIM_HOOK"))),
+            ("calibrage", calibration_check, bool(os.environ.get("SIM_CALIBRATION"))),
+            ("reco-export", reco_export_check, bool(os.environ.get("SIM_CALIBRATION"))),
+            ("plugin coupé, compte ignoré, compte supprimé", lambda: plugin_off_check(users), True),
+            ("Seerr arrêté", lambda: seerr_outage_check(users), "seerr" in EXPECT and "hss" not in EXPECT)):
+        if not when:
+            continue
+        try:
+            r[label] = fn()
+        except Exception as e:
+            problems.append(f"{label} : {type(e).__name__}: {e}")
     try:   # en dernier : une route mal protégée ferait vraiment son effet
         r["sécurité"] = security_check(users)
     except Exception as e:
