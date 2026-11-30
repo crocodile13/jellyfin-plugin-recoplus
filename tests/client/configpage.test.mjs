@@ -268,18 +268,56 @@ await test('calibrage : méthode enregistrée au changement, avertissement si l\
     assert.ok([...sel.options].some((o) => o.value === 'Neural'), 'réseau de neurones proposé');
 });
 
+await test('onglet Accueil : une rangée coupée garde ses réglages, grisés avec la raison (filtres de sa liste compris), et l\'interrupteur est enregistré', async () => {
+    const { w, d, saved } = await open({ ...cfg, SeerrEnabled: true, ExtendedEnabled: true });
+    await wait(50);
+    const on = d.getElementById('rp_c_ShowTendances');
+    assert.equal(on.checked, true, 'absente de la configuration reçue : active (son défaut)');
+    assert.equal(d.getElementById('rp_c__RowMain').tagName, 'DIV', '« Pour toi » : pas d\'interrupteur');
+    on.checked = false; on.dispatchEvent(new w.Event('change', { bubbles: true }));
+    const why = (id) => d.getElementById(id).closest('.rp-field').getAttribute('data-why');
+    for (const id of ['rp_c_RowTrendingTitle', 'rp_c_KindTendances', 'rp_c_SourceTendances', 'rp_c_TrendingWindow', 'rp_c_TrendingMinVotes']) {
+        assert.equal(d.getElementById(id).disabled, true, id);
+        assert.equal(why(id), 'rangée coupée (onglet Accueil)', id);
+    }
+    assert.equal(d.getElementById('rp_c_KindPopulaires').disabled, false, 'les autres rangées restent');
+    assert.equal(on.disabled, false, 'l\'interrupteur reste utilisable');
+    const sn = d.getElementById('rp_c_ShowNouveautes'); sn.checked = false; sn.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.equal(why('rp_c_RowNewDays'), 'rangée coupée (onglet Accueil)', 'réglages de la rangée ailleurs sur la page');
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    assert.equal(saved.at(-1).ShowTendances, false);
+    assert.equal(saved.at(-1).ShowNouveautes, false);
+    assert.equal(saved.at(-1).ShowSuite, true);
+});
+
+await test('onglet Accueil : la note « deux rangées » ne paraît que tant que le changement n\'est pas enregistré', async () => {
+    const { w, d } = await open({ ...cfg, KindTendances: 'Split', SeerrEnabled: true });
+    await wait(50);
+    const note = d.getElementById('rp_c_KindTendances_split'), kind = d.getElementById('rp_c_KindTendances');
+    assert.ok(note.classList.contains('rp-hidden'), 'déjà séparée : rien à annoncer');
+    kind.value = 'Both'; kind.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.ok(!note.classList.contains('rp-hidden'));
+    assert.match(note.textContent, /une seule rangée dans Home Screen Sections à la place des deux/);
+    kind.value = 'Split'; kind.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.ok(note.classList.contains('rp-hidden'), 'revenu à l\'état enregistré');
+});
+
 await test('onglet Accueil : une ligne par rangée (titre, films ou séries, contenu), dans l\'ordre où elles se servent', async () => {
     const { d } = await open({ ...cfg, RowNewTitle: 'Nouveautés pour vous', ExtendedTitle: 'À découvrir' });
     await wait(50);
     const rows = d.querySelector('[data-fields="rows"]');
     assert.equal(rows.closest('.rp-pane').getAttribute('data-pane'), 'accueil');
     const ids = [...rows.querySelectorAll('input, select')].map((e) => e.id.replace('rp_c_', ''));
-    const line = (k, title, src) => [title, 'Kind' + k, src, 'Title' + k + 'Films', 'Title' + k + 'Series'];
+    // chaque rangée commence par son interrupteur (sauf « Pour toi », toujours calculée)
+    const line = (k, title, src) => [...(k === 'PourToi' ? [] : ['Show' + k]), title, 'Kind' + k, src, 'Title' + k + 'Films', 'Title' + k + 'Series'];
     assert.deepEqual(ids, [...line('PourToi', 'HssSectionTitle', 'SourcePourToi'), ...line('Tendances', 'RowTrendingTitle', 'SourceTendances'),
         ...line('Populaires', 'RowPopularTitle', 'SourcePopulaires'), ...line('Sorties', 'RowReleasesTitle', 'SourceSorties'),
         ...line('AVenir', 'RowUpcomingTitle', 'SourceAVenir'),
         ...line('Nouveautes', 'RowNewTitle', 'SourceNouveautes'), ...line('ParceQue', 'RowBecauseTitle', 'SourceParceQue'),
-        'RowSuiteTitle', 'KindSuite', 'SourceFilms', 'RowMoviesTitle', 'RowSeriesTitle']);
+        'ShowSuite', 'RowSuiteTitle', 'KindSuite', 'SourceFilms', 'RowMoviesTitle', 'RowSeriesTitle']);
+    assert.deepEqual([...rows.querySelectorAll('.rp-rowhead')].map((e) => e.textContent), ['Rangée', 'Titre', 'Films ou séries', 'Contenu'], 'en-têtes de colonnes, une fois');
+    assert.ok(d.querySelector('label[for="rp_c_KindTendances"]').classList.contains('rp-vh'), 'libellé de case identique à son en-tête : pour les lecteurs d\'écran');
     // titres des moitiés : visibles seulement quand la rangée est séparée ; la suite du classement l'est par défaut
     const shown = (id) => !d.getElementById(id).closest('.rp-field').classList.contains('rp-hidden');
     assert.ok(!shown('rp_c_TitleTendancesFilms') && !shown('rp_c__SubTendancesFilms'));
@@ -290,7 +328,7 @@ await test('onglet Accueil : une ligne par rangée (titre, films ou séries, con
     ks.value = 'Both'; ks.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.ok(!shown('rp_c_RowMoviesTitle') && !shown('rp_c_RowSeriesTitle') && !d.getElementById('rp_c_RowSuiteTitle').closest('.rp-field').classList.contains('rp-off'));
     // chaque ligne occupe exactement 4 cases de la grille (rangée, titre, sortes, contenu)
-    const cells = [...rows.children].filter((e) => !e.classList.contains('rp-rowsep') && !e.classList.contains('rp-splitnote'));
+    const cells = [...rows.children].filter((e) => !e.classList.contains('rp-rowsep') && !e.classList.contains('rp-splitnote') && !e.classList.contains('rp-rowline'));
     assert.equal(cells.length % 4, 0);
     assert.deepEqual([...d.getElementById('rp_c_KindParceQue').options].map((o) => o.value), ['Both', 'Movies', 'Series', 'Split']);
     assert.deepEqual([...d.getElementById('rp_c_SourceAVenir').options].map((o) => o.value), ['Local', 'Mix', 'Seerr']);
@@ -334,7 +372,7 @@ await test('contenu de chaque rangée, rangées séparées, réglages du mélang
     assert.ok(note.classList.contains('rp-hidden'));
     kind.value = 'Split'; kind.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.ok(!note.classList.contains('rp-hidden'));
-    assert.match(note.textContent, /Deux rangées dans Home Screen Sections/);
+    assert.match(note.textContent, /À l'enregistrement : deux rangées dans Home Screen Sections/);
     assert.equal(d.getElementById('rp_c_TitleParceQueFilms').placeholder, 'Parce que tu as aimé {titre} : films');
     assert.ok(!d.getElementById('rp_c_TitleParceQueSeries').closest('.rp-field').classList.contains('rp-hidden'));
     const nt = d.getElementById('rp_c_RowBecauseTitle'); nt.value = 'Comme {titre}'; nt.dispatchEvent(new d.defaultView.Event('input', { bubbles: true }));
@@ -382,7 +420,7 @@ await test('réglages sans effet : grisés, désactivés, avec la raison (une fo
     assert.equal(why('rp_c_SourceFilms'), 'Seerr non utilisé (onglet Seerr) : bibliothèque seule');
     assert.ok(!off('rp_c_RowMoviesTitle') && !off('rp_c_KindPourToi'), 'sans Seerr, les rangées de la bibliothèque restent réglables');
     // listes du moment : sans Seerr, ces rangées n'existent pas
-    for (const id of ['rp_c__RowTrending', 'rp_c_RowTrendingTitle', 'rp_c_KindTendances', 'rp_c_SourceAVenir', 'rp_c_TrendingWindow', 'rp_c_UpcomingTaste']) {
+    for (const id of ['rp_c_ShowTendances', 'rp_c_RowTrendingTitle', 'rp_c_KindTendances', 'rp_c_SourceAVenir', 'rp_c_TrendingWindow', 'rp_c_UpcomingTaste']) {
         assert.equal(why(id), 'Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil', id);
     }
     const lbox = d.querySelector('[data-fields="ltr"]').closest('.rp-box');
