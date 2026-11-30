@@ -38,6 +38,9 @@ jobs:
     outputs:
       shots: ${{ steps.v.outputs.shots }}
       version: ${{ steps.v.outputs.version }}
+      matrix: ${{ steps.m.outputs.matrix }}
+      newest: ${{ steps.m.outputs.newest }}
+      upgrades: ${{ steps.m.outputs.upgrades }}
     steps:
       - uses: actions/checkout@v7
       - id: v
@@ -52,6 +55,37 @@ jobs:
           else
             echo "shots=false" >> "$GITHUB_OUTPUT"
           fi
+      # variantes lancées : Jellyfin × plugins présents
+      #   reco : Reco+ seul ; hss : + Home Screen Sections (+ File Transformation, Plugin Pages) ; full : + Jellyfin Enhanced,
+      #   Playback Reporting, Media Bar Enhanced ; eco : full + un vrai Seerr ; seerr : Reco+ + Seerr sans HSS ;
+      #   je : Reco+ + Jellyfin Enhanced + Playback Reporting sans HSS ; bench : banc réaliste (~400 titres, 30 comptes).
+      # Chaque variante sur la plus ancienne et la plus récente version ; la version du milieu avec full seulement ; le banc
+      # sur la plus récente, sauf sur les pull requests ; après une publication : eco sur la plus récente (captures).
+      - id: m
+        env:
+          EVENT: ${{ github.event_name }}
+          SHOTS: ${{ steps.v.outputs.shots }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          ev = os.environ["EVENT"]
+          # fenêtre de compatibilité : compat.json, seul endroit où elle est écrite
+          c = json.load(open("compat.json"))
+          major, lo, hi = c["from"].split(".")[0], int(c["from"].split(".")[1]), int(c["to"].split(".")[1])
+          versions = [f"{major}.{m}" for m in range(lo, hi + 1)]
+          old, new = versions[0], versions[-1]
+          variants = ["reco", "hss", "full", "eco", "seerr", "je"]
+          if ev == "workflow_run":
+              runs = [(new, "eco")]
+          else:
+              runs = [(v, p) for v in (old, new) for p in variants] + [(v, "full") for v in versions[1:-1]]
+              if ev != "pull_request":
+                  runs.append((new, "bench"))
+          print("matrix=" + json.dumps([{"jellyfin": v, "plugins": p} for v, p in runs]))
+          print("newest=" + new)
+          # mise à jour réelle depuis chaque version publiée qui vise encore cette fenêtre (dernière de chaque série)
+          print("upgrades=" + json.dumps([] if ev == "workflow_run" else ["1.0.55.0", "1.1.3.0", "1.2.0.0", "1.3.0.0"]))
+          PY
 
   jellyfin:
     name: Jellyfin ${{ matrix.jellyfin }} — ${{ matrix.plugins }}
@@ -62,12 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        jellyfin: ['12.2', '12.4']
-        plugins: ['reco', 'hss', 'full', 'eco', 'bench']
-        # bench (banc réaliste : ~400 titres, 30 comptes, mesure objective) : dernière version, lundi, à la main, branches sim-* ;
-        # pull requests : pas de banc, et l'écosystème (Seerr) sur la dernière version seulement
-        # après une publication : eco sur la dernière version seulement (captures)
-        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"jellyfin":"12.2","plugins":"eco"},{"jellyfin":"12.2","plugins":"bench"},{"jellyfin":"12.4","plugins":"bench"}]' || github.event_name == 'workflow_run' && '[{"jellyfin":"12.2","plugins":"reco"},{"jellyfin":"12.2","plugins":"hss"},{"jellyfin":"12.2","plugins":"full"},{"jellyfin":"12.2","plugins":"eco"},{"jellyfin":"12.2","plugins":"bench"},{"jellyfin":"12.4","plugins":"reco"},{"jellyfin":"12.4","plugins":"hss"},{"jellyfin":"12.4","plugins":"full"},{"jellyfin":"12.4","plugins":"bench"}]' || '[{"jellyfin":"12.2","plugins":"bench"}]') }}
+        include: ${{ fromJSON(needs.gate.outputs.matrix) }}
     env:
       SIM_OUT: ${{ github.workspace }}/sim-out
       SIM_MEDIA: ${{ github.workspace }}/media
@@ -99,12 +128,12 @@ jobs:
             gh release download -R "$1" -p "$2" -D dl --clobber
             unzip -q -o "dl/$2" -d "$P/$3"
           }
-          if [ "${{ matrix.plugins }}" != reco ]; then
+          case "${{ matrix.plugins }}" in hss|full|eco|bench)
             get IAmParadox27/jellyfin-plugin-file-transformation "Release-$JV.zip" FileTransformation
             get IAmParadox27/jellyfin-plugin-pages "Release-$JV.zip" PluginPages
             get IAmParadox27/jellyfin-plugin-home-sections "Release-$JV.zip" HomeScreenSections
-          fi
-          if [ "${{ matrix.plugins }}" = full ] || [ "${{ matrix.plugins }}" = eco ] || [ "${{ matrix.plugins }}" = bench ]; then
+          esac
+          if [ "${{ matrix.plugins }}" = full ] || [ "${{ matrix.plugins }}" = eco ] || [ "${{ matrix.plugins }}" = bench ] || [ "${{ matrix.plugins }}" = je ]; then
             get n00bcodr/Jellyfin-Enhanced "Jellyfin.Plugin.JellyfinEnhanced_12.0.0.zip" JellyfinEnhanced
             V=$(gh release view -R jellyfin/jellyfin-plugin-playbackreporting --json assets -q '.assets[].name' | grep -E '^playback-reporting_.*\.zip$' | head -1)
             get jellyfin/jellyfin-plugin-playbackreporting "$V" PlaybackReporting
@@ -131,19 +160,19 @@ jobs:
           docker network create eco
           docker run -d --name jf --network eco -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" -v "$PWD/media:/media:ro" \
             jellyfin/jellyfin:${{ matrix.jellyfin }}
-          if [ "${{ matrix.plugins }}" = eco ] || [ "${{ matrix.plugins }}" = bench ]; then
+          if [ "${{ matrix.plugins }}" = eco ] || [ "${{ matrix.plugins }}" = bench ] || [ "${{ matrix.plugins }}" = seerr ]; then
             mkdir -p seerr && chmod 777 seerr
             docker run -d --name seerr --network eco -p 5055:5055 -e TZ=UTC -v "$PWD/seerr:/app/config" seerr/seerr:latest
           fi
 
       - name: Browser (Playwright)
-        if: matrix.plugins == 'hss' || matrix.plugins == 'full' || matrix.plugins == 'eco'
+        if: matrix.plugins != 'reco' && matrix.plugins != 'bench'
         run: pip install -q playwright==1.49.1 && python -m playwright install --with-deps chromium >/dev/null
 
       - name: Simulate and check
         env:
-          SIM_BROWSER: ${{ (matrix.plugins == 'hss' || matrix.plugins == 'full' || matrix.plugins == 'eco') && '1' || '' }}
-          SIM_EXPECT: ${{ matrix.plugins == 'hss' && 'hss' || matrix.plugins == 'full' && 'hss,je,pr' || (matrix.plugins == 'eco' || matrix.plugins == 'bench') && 'hss,je,pr,seerr' || '' }}
+          SIM_BROWSER: ${{ (matrix.plugins != 'reco' && matrix.plugins != 'bench') && '1' || '' }}
+          SIM_EXPECT: ${{ matrix.plugins == 'hss' && 'hss' || matrix.plugins == 'full' && 'hss,je,pr,mbe' || matrix.plugins == 'eco' && 'hss,je,pr,mbe,seerr' || matrix.plugins == 'bench' && 'hss,je,pr,seerr' || matrix.plugins == 'seerr' && 'seerr' || matrix.plugins == 'je' && 'je,pr' || '' }}
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
           SIM_BOLDNESS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && '1' || '' }}   # branches sim-* : audace prudente / aventureuse
           SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == '12.4' && '1' || '' }}   # branches sim-* et après une publication : captures README / wiki
@@ -169,6 +198,89 @@ jobs:
           path: sim-out/
           retention-days: 14
 
+  # mise à jour réelle : une version publiée réglée et utilisée, remplacée par celle-ci, puis retour en arrière
+  upgrade:
+    name: Upgrade from ${{ matrix.from }} — Jellyfin ${{ needs.gate.outputs.newest }}
+    needs: gate
+    if: needs.gate.outputs.upgrades != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.gate.outputs.upgrades) }}
+    env:
+      SIM_OUT: ${{ github.workspace }}/sim-out
+      SIM_MEDIA: ${{ github.workspace }}/media
+      JF: ${{ needs.gate.outputs.newest }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Build Reco+
+        run: SKIP_TESTS=1 ./build.sh
+
+      - name: Plugins (published Reco+ ${{ matrix.from }}, Home Screen Sections)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          P=jf/config/plugins
+          mkdir -p "$P" jf/cache media old dl
+          gh release download "v${{ matrix.from }}" -p "RecoPlus_${{ matrix.from }}.zip" -D dl --clobber
+          unzip -q -o "dl/RecoPlus_${{ matrix.from }}.zip" -d old
+          cp -r old "$P/RecoPlus_old"
+          get() {
+            mkdir -p "$P/$3"
+            gh release download -R "$1" -p "$2" -D dl --clobber
+            unzip -q -o "dl/$2" -d "$P/$3"
+          }
+          get IAmParadox27/jellyfin-plugin-file-transformation "Release-$JF.0.zip" FileTransformation
+          get IAmParadox27/jellyfin-plugin-pages "Release-$JF.0.zip" PluginPages
+          get IAmParadox27/jellyfin-plugin-home-sections "Release-$JF.0.zip" HomeScreenSections
+          ls "$P"
+
+      - name: Library and Jellyfin
+        run: |
+          IMG=jellyfin/jellyfin:$JF
+          docker pull -q "$IMG"
+          docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$PWD/media:/m" "$IMG" -loglevel error \
+            -f lavfi -i testsrc=duration=2:size=320x240:rate=10 -f lavfi -i anullsrc -shortest -c:v libx264 -c:a aac /m/sample.mkv
+          python tests/integration/sim.py layout media media/sample.mkv
+          rm media/sample.mkv
+          docker run -d --name jf -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" -v "$PWD/media:/media:ro" "$IMG"
+
+      - name: Upgrade and check
+        env:
+          UPGRADE_FROM: ${{ matrix.from }}
+          UPGRADE_BACK: '1'
+          SIM_EXPECT: hss
+        run: |
+          cd tests/integration
+          SIM_PLUGINS="$GITHUB_WORKSPACE/jf/config/plugins" SIM_OLD="$GITHUB_WORKSPACE/old" SIM_NEW="$(ls -d "$GITHUB_WORKSPACE"/out/RecoPlus_* | head -1)" python upgrade.py
+
+      - name: Server log (Reco+ and errors only)
+        if: always()
+        run: |
+          mkdir -p "$SIM_OUT"
+          docker logs jf 2>&1 | grep -E 'Reco\+|RecoPlus|\[ERR\]|\[FTL\]|Exception' \
+            | sed -E 's/((api_?key|token|password|pw)[=:" ]+)[^ ,"&]+/\1***/Ig' > "$SIM_OUT/jellyfin.log" || true
+          tail -60 "$SIM_OUT/jellyfin.log"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: upgrade-${{ matrix.from }}
+          path: sim-out/
+          retention-days: 14
+
   # captures refaites après une publication : copiées dans assets/screenshots et committées sur main par le bot si elles
   # ont changé (comme le catalogue après une publication ; ce commit ne relance rien)
   screenshots:
@@ -183,7 +295,7 @@ jobs:
           ref: main
       - uses: actions/download-artifact@v7
         with:
-          name: integration-12.4-eco
+          name: integration-${{ needs.gate.outputs.newest }}-eco
           path: sim-out
       - name: Commit the new screenshots
         env:

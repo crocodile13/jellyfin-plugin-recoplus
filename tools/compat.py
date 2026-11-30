@@ -40,7 +40,6 @@ RULES = [
      "alt=\"Jellyfin {f} à {t}\" src=\"https://img.shields.io/badge/Jellyfin-{f}%E2%80%93{t}-00a4dc\""),
     ("README.fr.md", r"\*\*Jellyfin " + V + " à " + V + r"\*\*", "**Jellyfin {f} à {t}**"),
     ("README.fr.md", r"Construit et testé pour Jellyfin " + V + " à " + V + " uniquement", "Construit et testé pour Jellyfin {f} à {t} uniquement"),
-    (".github/workflows/integration.yml", r"jellyfin: \['" + V + "', '" + V + r"'\]", "jellyfin: ['{f}', '{t}']"),
     ("CLAUDE.md", r"Plugin Jellyfin " + V + " à " + V + r" \(\.NET 10 ; compilé contre " + V,
      "Plugin Jellyfin {f} à {t} (.NET 10 ; compilé contre {f}"),
     ("CLAUDE.md", r"vrai Jellyfin \(Docker, " + V + " et " + V, "vrai Jellyfin (Docker, {f} et {t}"),
@@ -68,11 +67,6 @@ def check() -> int:
             bad.append(f"{path}: motif introuvable ({tpl})")
         elif want not in text:
             bad.append(f"{path}: {found} au lieu de « {want} »")
-    # les exclusions de la matrice du test d'intégration visent l'une des deux bornes de la fenêtre
-    integ = (ROOT / ".github/workflows/integration.yml").read_text(encoding="utf-8")
-    ex = set(re.findall(r'"jellyfin":"' + V + '"', integ))
-    if not ex <= {f, t}:
-        bad.append(f".github/workflows/integration.yml: exclusions sur {sorted(ex)}, hors de la fenêtre {f} → {t}")
     # l'ABI de la prochaine entrée du catalogue vient de meta.json (règle ci-dessus) : la publication l'y copie ; les
     # entrées déjà publiées ne se modifient pas
     print(f"fenêtre {f} → {t} (compat.json)")
@@ -99,10 +93,6 @@ def set_window(f: str, t: str) -> int:
             print(f"  ✗ {path}: motif introuvable")
             return 1
         p.write_text(new, encoding="utf-8")
-    # exclusions : chaque borne passe à sa nouvelle valeur (en deux temps : l'ancienne borne haute peut être la nouvelle basse)
-    p = ROOT / ".github/workflows/integration.yml"
-    text = p.read_text(encoding="utf-8").replace(f'"jellyfin":"{of}"', '"jellyfin":"\x00F"').replace(f'"jellyfin":"{ot}"', '"jellyfin":"\x00T"')
-    p.write_text(text.replace('"jellyfin":"\x00F"', f'"jellyfin":"{f}"').replace('"jellyfin":"\x00T"', f'"jellyfin":"{t}"'), encoding="utf-8")
     SOURCE.write_text(json.dumps({"from": f, "to": t}, indent=2) + "\n", encoding="utf-8")
     print(f"fenêtre {f} → {t} écrite ; meta.json vise {f}.0.0 : la prochaine version publiée l'ajoutera ainsi au catalogue")
     return check()
