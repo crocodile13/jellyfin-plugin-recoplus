@@ -377,8 +377,8 @@ de la CI.
   « Personalized Recommendations » (`UseRecommendations`) est active (`/Movies/Recommendations`, `/Users/{id}/Suggestions`) ;
   bibliothèque seulement ; vérifié dans un vrai navigateur (variante `eco`). La barre d'IAmParadox27
   (`Jellyfin.Plugin.MediaBar`) est un autre plugin, sans cette option ni appel à ces routes. Media Bar Enhanced 3.12 insère
-  le titre, les genres et le résumé d'un titre comme du HTML (`innerHTML`) : un script placé dans les métadonnées s'y
-  exécute (trouvé par la bibliothèque piégée du test, 2026-11-30 ; signalement au projet : à la main de Marien). Le test
+  le titre (sans logo) et les genres d'un titre comme du HTML (`innerHTML` ; le résumé passe par `textContent`) : un script
+  placé dans les métadonnées s'y exécute (trouvé par la bibliothèque piégée du test, 2026-11-30 ; signalement au projet : à la main de Marien). Le test
   attribue un script exécuté sur l'accueil en rechargeant sans ses scripts.
 - Jellyfin Enhanced : cartes et fiche Seerr réutilisées s'il est présent et relié à Seerr ; sinon cartes Reco+. Depuis
   12.17, son module Seerr n'est chargé que sur ses pages : `client.js` le demande par son chargeur public
