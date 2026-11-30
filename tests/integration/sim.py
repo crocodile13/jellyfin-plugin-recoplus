@@ -782,52 +782,633 @@ def feed_check(users):
     return out
 
 
+def norm_id(x) -> str:
+    return str(x or "").replace("-", "").lower()
+
+
+def item_meta(ids) -> dict:
+    """Fiches de la bibliothèque (année, sortie, note, genres, saga, type) par identifiant sans tirets."""
+    ids = sorted({norm_id(i) for i in ids if i})
+    out = {}
+    for k in range(0, len(ids), 100):
+        r = call("GET", "/Items", query={"Ids": ",".join(ids[k:k + 100]), "Recursive": "true", "Limit": 100,
+                                           "Fields": "ProductionYear,PremiereDate,Genres,ProviderIds,DateCreated"})
+        for it in r.get("Items", []):
+            out[norm_id(it["Id"])] = it
+    return out
+
+
+def preview_cards(uid, lang="fr") -> dict:
+    """Rangées de l'aperçu d'un compte (identifiant → cartes), seulement celles qui ont des cartes."""
+    return {c["Id"]: c for c in call("GET", "/RecoPlus/Preview", query={"userId": uid, "lang": lang}).get("cards") or [] if c.get("Cards")}
+
+
+def local_cards(row) -> list:
+    return [x for x in (row or {}).get("Cards", []) if not x.get("External")]
+
+
+def order_breaks(cards, meta, key) -> list:
+    """Paires voisines dans le mauvais ordre (décroissant attendu) ; une saga peut avoir remplacé un volume par le premier
+    pas encore vu (règle de saga) : une paire qui touche un titre de saga ne compte pas."""
+    bad = []
+    for a, b in zip(cards, cards[1:]):
+        ma, mb = meta.get(norm_id(a.get("ItemId")), {}), meta.get(norm_id(b.get("ItemId")), {})
+        if (ma.get("ProviderIds") or {}).get("TmdbCollection") or (mb.get("ProviderIds") or {}).get("TmdbCollection"):
+            continue
+        va, vb = key(ma), key(mb)
+        if va is not None and vb is not None and va < vb:
+            bad.append(f"{a['Name']} ({va}) avant {b['Name']} ({vb})")
+    return bad
+
+
+def hss_registered() -> set:
+    """Sections que Home Screen Sections connaît vraiment (déclarées, dans ce démarrage de Jellyfin)."""
+    return {x.get("Section") for x in call("GET", "/ModularHomeViews/Sections").get("Items", [])}
+
+
+def hss_table() -> list:
+    return [x.get("SectionId") for x in call("GET", f"/Plugins/{plugin_id('Home Screen')}/Configuration").get("SectionSettings") or []]
+
+
 def custom_section_check(lib, users):
     """
-    Section personnalisée (« Ajouter une section ») sur un vrai serveur : une section « Animation » (genre filtré) est
-    calculée pour chaque compte avec seulement des titres d'animation, jamais repris d'une autre rangée ; avec Home Screen
-    Sections, elle entre dans son tableau ; supprimée, elle en sort. La configuration est remise comme avant.
+    Sections personnalisées sur un vrai serveur, plusieurs à la fois, de toutes les formes :
+    A « Animation » (classement, genre, en 2 rangées), B (titre vide, bibliothèque Films, année, note, ordre par note,
+    6 titres), C (nouveautés, ordre par sortie), D (coupée), E (liste du moment, mélange : avec Seerr seulement).
+    Chacune ne montre que ce que ses filtres acceptent, aucune ne reprend un titre d'une autre rangée ; la section coupée
+    et la liste sans Seerr ne sont ni calculées ni déclarées ; avec HSS, déclarées, dans son tableau et cochées chez un
+    compte qui a son propre choix. Puis : ordre de priorité (A en tête prend les titres d'animation de « Pour toi »),
+    les deux usages qui lisent une section personnalisée, un redémarrage de Jellyfin (configuration et déclarations
+    intactes, rangée coupée enfin retirée de HSS, remise : déclarée à nouveau), la suppression (tableau et choix du compte).
+    La configuration est remise comme avant.
     """
     pid = plugin_id("Reco+")
     before = call("GET", f"/Plugins/{pid}/Configuration")
+    facets = call("GET", "/RecoPlus/Facets")
+    films = next((x["id"] for x in facets.get("libraries") or [] if x.get("name") == "Films"), None)
+    out = {"bibliothèques (Facets)": [x.get("name") for x in facets.get("libraries") or []]}
+    if not films or "Animation" not in (facets.get("genres") or []):
+        problems.append(f"RecoPlus/Facets : bibliothèque « Films » ou genre « Animation » absents ({out['bibliothèques (Facets)']}, {(facets.get('genres') or [])[:10]})")
     n = int(before.get("NextCustomId") or 1)
-    sid = f"Perso{n}"
-    genres = {it["Id"].replace("-", ""): [g.lower() for g in it.get("Genres") or []] for it in lib.values()}
-    cfg = dict(before)
-    cfg.update(CustomSections=[{"Id": sid, "Title": "Animation test", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local",
-                                "OrderBy": "Taste", "Genres": ["Animation"]}], NextCustomId=n + 1)
+    A, B, C, D, E = (f"Perso{n + k}" for k in range(5))
+    seerr = "seerr" in EXPECT
+    base = {"Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local", "OrderBy": "Taste"}
+    sections = [
+        {**base, "Id": A, "Title": "Animation test", "Kind": "Split", "Genres": ["Animation"]},
+        {**base, "Id": B, "Title": "", "Libraries": [films] if films else [], "YearMin": 2000, "MinRating": 7, "OrderBy": "Rating", "Size": 6},
+        {**base, "Id": C, "Title": "Sorties test", "Source": "New", "NewDays": 3650, "OrderBy": "Released"},
+        {**base, "Id": D, "Title": "Coupée test", "Enabled": False},
+        {**base, "Id": E, "Title": "Tendances test", "Source": "List", "List": "Tendances", "Content": "Mix"},
+    ]
+    names_ = [x for x in ("anime", "famille", "cinephile", "potter") if x in users]
+
+    def save(**kw):
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg.update(kw)
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+
+    # avant : premier titre d'animation de « Pour toi » de « anime » (pas épinglé), pour l'ordre de priorité
+    first_anim = None
+    if "anime" in users:
+        rows0 = preview_cards(users["anime"])
+        pt = [x for r in ("PourToi", "PourToiFilms", "PourToiSeries") for x in local_cards(rows0.get(r)) if not x.get("Pinned")]
+        m0 = item_meta(x.get("ItemId") for x in pt)
+        first_anim = next((x["Name"] for x in pt if "Animation" in (m0.get(norm_id(x.get("ItemId")), {}).get("Genres") or [])), None)
+
+    save(CustomSections=sections, NextCustomId=n + 5)
+    recompute()
+    try:
+        for name in names_:
+            rows = preview_cards(users[name])
+            meta = item_meta(x.get("ItemId") for r in rows.values() for x in local_cards(r))
+            g = lambda x: meta.get(norm_id(x.get("ItemId")), {})
+            res = {}
+            # A : animation seulement, films d'un côté, séries de l'autre
+            for half, want in ((A + "Films", "Movie"), (A + "Series", "Series")):
+                cards = local_cards(rows.get(half))
+                res[half] = [x["Name"] for x in cards]
+                wrong = [x["Name"] for x in cards if "Animation" not in (g(x).get("Genres") or []) or g(x).get("Type") != want]
+                if wrong:
+                    problems.append(f"{name} : section « Animation test », moitié {half}, titres hors filtre {wrong[:5]}")
+            if A in rows:
+                problems.append(f"{name} : section en 2 rangées servie aussi en une seule ({A})")
+            if name in ("anime", "famille") and not (res[A + "Films"] or res[A + "Series"]):
+                problems.append(f"{name} : section « Animation test » vide ({sorted(rows)})")
+            # B : bibliothèque Films, depuis 2000, note ≥ 7, par note décroissante, 6 titres au plus
+            cards = local_cards(rows.get(B))
+            res[B] = [f"{x['Name']} ({g(x).get('ProductionYear')}, {g(x).get('CommunityRating')})" for x in cards]
+            wrong = [x["Name"] for x in cards if g(x).get("Type") != "Movie" or (g(x).get("ProductionYear") or 0) < 2000 or (g(x).get("CommunityRating") or 0) < 7]
+            if wrong:
+                problems.append(f"{name} : section B (bibliothèque Films, depuis 2000, note ≥ 7) avec {wrong[:5]}")
+            if len(cards) > 6:
+                problems.append(f"{name} : section B réglée à 6 titres, {len(cards)} montrés")
+            if name == "cinephile" and not cards:
+                problems.append(f"{name} : section B (bibliothèque Films, depuis 2000, note ≥ 7) vide")
+            if bad := order_breaks(cards, meta, lambda m: m.get("CommunityRating")):
+                problems.append(f"{name} : section B pas rangée par note {bad[:3]}")
+            # C : nouveautés, par date de sortie
+            cards = local_cards(rows.get(C))
+            res[C] = [f"{x['Name']} ({(g(x).get('PremiereDate') or '')[:10]})" for x in cards]
+            if name in ("anime", "cinephile") and not cards:
+                problems.append(f"{name} : section C (nouveautés) vide")
+            if bad := order_breaks(cards, meta, lambda m: (m.get("PremiereDate") or "")[:10] or None):
+                problems.append(f"{name} : section C pas rangée par date de sortie {bad[:3]}")
+            # D coupée : rien ; E : seulement avec Seerr, avec des titres hors bibliothèque
+            if D in rows:
+                problems.append(f"{name} : section coupée calculée ({len(rows[D]['Cards'])} cartes)")
+            if not seerr and E in rows:
+                problems.append(f"{name} : section « liste du moment » sans Seerr calculée")
+            if seerr:
+                res[E] = [("↗ " if x.get("External") else "") + x["Name"] for x in (rows.get(E) or {}).get("Cards", [])]
+            # aucune section ne reprend un titre d'une autre rangée (reprises coupées par défaut)
+            seen, dup = {}, set()
+            for rid, r in rows.items():
+                for x in local_cards(r):
+                    if x["Name"] in seen and seen[x["Name"]] != rid:
+                        dup.add(f"{x['Name']} ({seen[x['Name']]}, {rid})")
+                    seen[x["Name"]] = rid
+            if dup:
+                problems.append(f"{name} : titres dans deux rangées avec des sections personnalisées {sorted(dup)[:5]}")
+            out[name] = res
+        if seerr and not any(x.get("External") for nm in names_ for x in (preview_cards(users[nm]).get(E) or {}).get("Cards", [])):
+            problems.append("section « Tendances test » (mélange) sans aucun titre hors bibliothèque, pour aucun compte")
+        # titre vide : « Ma sélection », traduit
+        if names_:
+            en = call("GET", "/RecoPlus/Preview", query={"userId": users[names_[-1]], "lang": "en"}).get("cards") or []
+            t_en = next((c["Title"] for c in en if c["Id"] == B), None)
+            out["titre par défaut (anglais)"] = t_en
+            if t_en is not None and t_en != "My selection":
+                problems.append(f"section sans titre : « {t_en} » en anglais au lieu de « My selection »")
+        if "hss" in EXPECT:
+            reg, table = hss_registered(), hss_table()
+            want = {"RecoPlus" + x for x in (A + "Films", A + "Series", B, C)} | ({"RecoPlus" + E} if seerr else set())
+            never = {"RecoPlus" + x for x in (A, D)} | (set() if seerr else {"RecoPlus" + E})
+            out["déclarées à HSS"] = sorted(x for x in reg if "Perso" in (x or ""))
+            if want - reg or never & reg:
+                problems.append(f"HSS, sections personnalisées déclarées : manquent {sorted(want - reg)}, en trop {sorted(never & reg)}")
+            if want - set(table) or never & set(table):
+                problems.append(f"HSS, tableau : manquent {sorted(want - set(table))}, en trop {sorted(never & set(table))}")
+            mine = call("GET", "/ModularHomeViews/UserSettings", token=as_user("potter")).get("EnabledSections") or []
+            if want - set(mine):
+                problems.append(f"HSS : nouvelles sections pas cochées chez un compte qui a son propre choix {sorted(want - set(mine))}")
+
+        # ordre de priorité : A en tête prend le meilleur titre d'animation que « Pour toi » avait
+        order = [A] + [x for x in ("PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue")] + [B, C, D, E, "Suite"]
+        save(SectionOrder=order)
+        recompute()
+        if "anime" in users and first_anim:
+            rows = preview_cards(users["anime"])
+            in_a = {x["Name"] for h in (A + "Films", A + "Series") for x in local_cards(rows.get(h))}
+            in_pt = {x["Name"] for r in ("PourToi", "PourToiFilms", "PourToiSeries") for x in local_cards(rows.get(r))}
+            out["priorité"] = f"« {first_anim} » : dans Animation test {first_anim in in_a}, dans Pour toi {first_anim in in_pt}"
+            if first_anim not in in_a or first_anim in in_pt:
+                problems.append(f"ordre de priorité, Animation test en tête : « {first_anim} » (premier titre d'animation de Pour toi avant) "
+                                f"{'absent de la section' if first_anim not in in_a else 'encore dans Pour toi'}")
+        else:
+            out["priorité"] = "rien à vérifier : aucun titre d'animation dans « Pour toi » de anime"
+        save(SectionOrder=[])
+
+        # usages : suggestions → B, recommandations de films → A
+        save(SuggestionsSection=B, MovieRecsSection=A)
+        recompute()
+        for name in [x for x in ("cinephile", "anime") if x in users]:
+            uid = users[name]
+            sugg = call("GET", "/Items/Suggestions", query={"userId": uid, "limit": 15, "type": "Movie,Series", "fields": "ProductionYear"}).get("Items", [])
+            recs = call("GET", "/Movies/Recommendations", query={"userId": uid, "categoryLimit": 5, "itemLimit": 20, "fields": "Genres"}) or []
+            m = item_meta([i["Id"] for i in sugg] + [x["Id"] for r in recs for x in r.get("Items", [])])
+            bad = [i["Name"] for i in sugg if m.get(norm_id(i["Id"]), {}).get("Type") != "Movie" or (m.get(norm_id(i["Id"]), {}).get("ProductionYear") or 0) < 2000
+                   or (m.get(norm_id(i["Id"]), {}).get("CommunityRating") or 0) < 7]
+            if bad:
+                problems.append(f"{name} : /Items/Suggestions lit la section B, mais sert {bad[:5]}")
+            if name == "cinephile" and not sugg:
+                problems.append(f"{name} : /Items/Suggestions vide avec la section B")
+            items = [x for r in recs for x in r.get("Items", [])]
+            bad = [x["Name"] for x in items if "Animation" not in (m.get(norm_id(x["Id"]), {}).get("Genres") or [])]
+            if bad:
+                problems.append(f"{name} : /Movies/Recommendations lit « Animation test », mais sert {bad[:5]}")
+            if len(recs) > 1:
+                problems.append(f"{name} : /Movies/Recommendations en {len(recs)} catégories avec une section personnalisée")
+            out[f"usages ({name})"] = {"suggestions": [i["Name"] for i in sugg][:8], "films": [(r.get("BaselineItemName"), len(r.get("Items", []))) for r in recs]}
+        save(SuggestionsSection=before.get("SuggestionsSection") or "PourToi", MovieRecsSection=before.get("MovieRecsSection") or "ParceQue")
+
+        out["redémarrage"] = restart_check(A, B, C)
+    finally:
+        cur = call("GET", f"/Plugins/{pid}/Configuration")
+        restored = dict(before)
+        restored["NextCustomId"] = cur.get("NextCustomId")      # un identifiant n'est jamais réutilisé
+        restored["CustomsOffered"] = cur.get("CustomsOffered")
+        call("POST", f"/Plugins/{pid}/Configuration", restored)
+        if "hss" in EXPECT:
+            gone = [x for x in hss_table() if "Perso" in (x or "")]
+            if gone:
+                problems.append(f"sections personnalisées supprimées encore dans le tableau de HSS {gone}")
+            mine = call("GET", "/ModularHomeViews/UserSettings", token=as_user("potter")).get("EnabledSections") or []
+            if [x for x in mine if "Perso" in (x or "")]:
+                problems.append(f"sections personnalisées supprimées encore dans le choix d'un compte {[x for x in mine if 'Perso' in x]}")
+        recompute()
+    return out
+
+
+def restart_check(A, B, C):
+    """
+    Redémarrage de Jellyfin avec des sections personnalisées et une rangée coupée : configuration identique, sections
+    déclarées et calculées à nouveau ; HSS n'a pas de retrait, la rangée coupée ne disparaît de ses sections qu'au
+    redémarrage ; remise ensuite, elle est déclarée tout de suite (sans redémarrer).
+    """
+    if not shutil.which("docker"):
+        return "pas de Docker ici : redémarrage non vérifié"
+    pid = plugin_id("Reco+")
+    cfg = call("GET", f"/Plugins/{pid}/Configuration")
+    cfg["ShowNouveautes"] = False
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    before = call("GET", f"/Plugins/{pid}/Configuration")
+    import subprocess
+    subprocess.run(["docker", "restart", "jf"], check=True, capture_output=True)
+    time.sleep(5)
+    wait("redémarrage de Jellyfin", lambda: (lambda i: isinstance(i, dict) and i.get("Version"))(call("GET", "/System/Info/Public", tries=1)), timeout=300, every=3)
+    wait("Reco+ après le redémarrage", lambda: call("GET", "/RecoPlus/Status").get("checks"), timeout=300)
+    after = call("GET", f"/Plugins/{pid}/Configuration")
+    diff = config_diff(before, after)
+    if diff:
+        problems.append(f"redémarrage : configuration changée {diff[:8]}")
+    out = {"configuration": "identique" if not diff else diff[:8]}
+    if "hss" in EXPECT:
+        want = {"RecoPlus" + x for x in (A + "Films", A + "Series", B, C)}
+        reg = wait("sections Reco+ déclarées à HSS", lambda: (lambda r: r if want <= r else None)(hss_registered()), timeout=180)
+        if "RecoPlusNouveautes" in reg:
+            problems.append("redémarrage : rangée coupée encore déclarée à Home Screen Sections")
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg["ShowNouveautes"] = True
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+        time.sleep(3)
+        back = "RecoPlusNouveautes" in hss_registered()
+        if not back:
+            problems.append("rangée remise après un redémarrage : pas déclarée à nouveau à Home Screen Sections (il faudrait redémarrer)")
+        out["HSS"] = f"rangée coupée retirée au redémarrage : {'RecoPlusNouveautes' not in reg} ; remise, déclarée aussitôt : {back}"
+    else:
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg["ShowNouveautes"] = True
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    recompute()
+    return out
+
+
+def config_diff(a, b, path="") -> list:
+    """Valeurs différentes entre deux configurations (clés absentes d'un côté comprises), chemin par chemin."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        res = []
+        for k in sorted(set(a) | set(b)):
+            res += config_diff(a.get(k), b.get(k), f"{path}.{k}" if path else k)
+        return res
+    if isinstance(a, float) or isinstance(b, float):
+        try:
+            return [] if abs(float(a) - float(b)) < 1e-9 else [f"{path} : {a!r} → {b!r}"]
+        except (TypeError, ValueError):
+            pass
+    return [] if a == b else [f"{path} : {str(a)[:80]!r} → {str(b)[:80]!r}"]
+
+
+def pour_toi_off_check(users):
+    """« Pour toi » coupée : ni calculée ni montrée, et ses meilleurs titres passent aux rangées suivantes (avant 1.4.0,
+    masquée par HSS, elle les gardait pour elle et ils disparaissaient de l'accueil)."""
+    pid = plugin_id("Reco+")
+    names_ = [x for x in ("cinephile", "anime") if x in users]
+    top = {}
+    for name in names_:
+        rows = preview_cards(users[name])
+        top[name] = [x["Name"] for r in ("PourToi", "PourToiFilms", "PourToiSeries") for x in local_cards(rows.get(r)) if not x.get("Pinned")][:3]
+    cfg = call("GET", f"/Plugins/{pid}/Configuration")
+    cfg["ShowPourToi"] = False
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
     out = {}
     try:
-        for name in [x for x in ("anime", "famille", "cinephile") if x in users]:
-            cards = call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("cards") or []
-            mine = next((c for c in cards if c["Id"] == sid), None)
-            local = [x for x in (mine or {}).get("Cards", []) if not x.get("External")]
-            out[name] = [x["Name"] for x in local]
-            if name in ("anime", "famille") and not local:
-                problems.append(f"{name} : section personnalisée « Animation » vide ou absente ({[c['Id'] for c in cards]})")
-            wrong = [x["Name"] for x in local if "animation" not in genres.get(str(x.get("ItemId") or "").replace("-", ""), ["animation"])]
-            if wrong:
-                problems.append(f"{name} : section « Animation » avec des titres d'un autre genre {wrong[:5]}")
-            others = {x["Name"] for c in cards if c["Id"] != sid for x in c.get("Cards", []) if not x.get("External")}
-            if set(out[name]) & others:
-                problems.append(f"{name} : titres à la fois dans la section personnalisée et dans une autre rangée {sorted(set(out[name]) & others)[:5]}")
-        if "hss" in EXPECT:
-            hid = plugin_id("Home Screen")
-            table = [x.get("SectionId") for x in call("GET", f"/Plugins/{hid}/Configuration").get("SectionSettings") or []]
-            out["tableau HSS"] = "RecoPlus" + sid in table
-            if "RecoPlus" + sid not in table:
-                problems.append(f"section personnalisée absente du tableau de Home Screen Sections ({[x for x in table if x and x.startswith('RecoPlus')]})")
+        for name in names_:
+            rows = preview_cards(users[name])
+            where = {t: next((rid for rid, r in rows.items() for x in local_cards(r) if x["Name"] == t), None) for t in top[name]}
+            out[name] = where
+            if any(r in rows for r in ("PourToi", "PourToiFilms", "PourToiSeries")):
+                problems.append(f"{name} : « Pour toi » coupée mais encore calculée")
+            if top[name] and not where[top[name][0]]:
+                problems.append(f"{name} : « Pour toi » coupée, son premier titre « {top[name][0]} » n'est plus sur l'accueil ({sorted(rows)})")
     finally:
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
-        cfg.update(CustomSections=[])
+        cfg["ShowPourToi"] = True
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
-        if "hss" in EXPECT:
-            hid = plugin_id("Home Screen")
-            table = [x.get("SectionId") for x in call("GET", f"/Plugins/{hid}/Configuration").get("SectionSettings") or []]
-            if "RecoPlus" + sid in table:
-                problems.append("section personnalisée supprimée encore dans le tableau de Home Screen Sections")
+        recompute()
+    return out
+
+
+def config_page_check(users):
+    """
+    Page de configuration dans un vrai navigateur, en administrateur : chaque onglet s'ouvre sans erreur JavaScript ;
+    Enregistrer sans rien toucher ne change aucune valeur (une section aux valeurs inconnues de la bibliothèque comprise) ;
+    une section créée dans la page (titre, films seulement, genre coché, taille, montée d'un cran dans la priorité, lue par
+    les suggestions) est enregistrée telle quelle ; dupliquer et supprimer aussi. La configuration est remise comme avant.
+    """
+    try:
+        from playwright.sync_api import sync_playwright
+        import shots
+    except ImportError:
+        return {"absent": "Playwright non installé"}
+    pid = plugin_id("Reco+")
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+    n = int(original.get("NextCustomId") or 1)
+    keep = {"Id": f"Perso{n}", "Title": "Gardée telle quelle", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local",
+            "OrderBy": "Rating", "Genres": ["Genre absent de la bibliothèque"], "People": ["Personne inconnue"], "YearMin": 1990, "MinRating": 6.5, "Size": 9}
+    cfg = dict(original)
+    cfg.update(CustomSections=[keep], NextCustomId=n + 1)
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    start = call("GET", f"/Plugins/{pid}/Configuration")
+    info = call("GET", "/System/Info/Public")
+    admin_id = next(u["Id"] for u in call("GET", "/Users") if u["Name"] == "admin")
+    errors: list = []
+    out = {}
+    get = lambda: call("GET", f"/Plugins/{pid}/Configuration")
+
+    def submit(page):
+        page.evaluate("() => document.querySelector('#rpSaved').classList.add('rp-hidden')")
+        page.click("#rpSaveBar button[type=submit]")
+        page.wait_for_selector("#rpSaved:not(.rp-hidden)", state="visible", timeout=30000)
+        time.sleep(1)
+
+    try:
+        with sync_playwright() as p:
+            b, ctx = shots._context(p, BASE, info.get("Id", ""), admin_id, TOKEN, "fr-FR")
+            page = ctx.new_page()
+            page.on("dialog", lambda d: d.accept())   # « Supprimer la section … ? »
+            page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
+            page.on("console", lambda m: errors.append(f"console : {m.text}"[:300]) if m.type == "error" and "Failed to load resource" not in m.text else None)
+            shots._open(page, BASE, "configurationpage?name=RecoPlus", "admin", ADMIN_PASSWORD, "#RecoPlusConfigPage .rp-tab", OUT, "config-ui")
+            time.sleep(3)
+            page.select_option("#rpLevel", "3")
+            page.dispatch_event("#rpLevel", "change")
+            tabs = page.evaluate("() => [...document.querySelectorAll('#RecoPlusConfigPage .rp-tab')].filter(b => b.offsetParent && !b.classList.contains('rp-dev')).map(b => b.dataset.tab)")
+            for tab in tabs:
+                page.click(f'.rp-tab[data-tab="{tab}"]')
+                time.sleep(1)
+            out["onglets"] = tabs
+
+            # 1. enregistrer sans rien toucher
+            page.click('.rp-tab[data-tab="general"]')
+            submit(page)
+            diff = config_diff(start, get())
+            out["enregistrer sans changement"] = diff[:10] or "aucune valeur changée"
+            if diff:
+                problems.append(f"page : enregistrer sans rien toucher change {len(diff)} valeur(s) {diff[:6]}")
+
+            # 2. une section créée dans la page
+            page.click('.rp-tab[data-tab="accueil"]')
+            page.select_option("#rpCustomFrom", "Ranking")
+            page.click("#rpCustomAdd")
+            new = page.evaluate("() => [...document.querySelectorAll('#rpCustoms .rp-custom')].pop().getAttribute('data-id')")
+            page.fill(f"#rp_cs_{new}_Title", "Créée dans la page")
+            page.select_option(f"#rp_cs_{new}_Kind", "Movies")
+            page.click(f'#rp_cs_{new}_Genres label:has(input[value="Animation"])')
+            page.fill(f"#rp_cs_{new}_Size", "7")
+            order_before = page.evaluate("() => [...document.querySelectorAll('#rpOrder li')].map(l => l.dataset.id)")
+            page.click(f'#rpOrder li[data-id="{new}"] button >> nth=0')
+            order_page = page.evaluate("() => [...document.querySelectorAll('#rpOrder li')].map(l => l.dataset.id)")
+            page.click('.rp-tab[data-tab="general"]')
+            page.select_option("#rp_c_SuggestionsSection", new)
+            submit(page)
+            c = get()
+            made = next((x for x in c.get("CustomSections") or [] if x.get("Id") == new), None)
+            out["section créée"] = made
+            want = {"Title": "Créée dans la page", "Kind": "Movies", "Genres": ["Animation"], "Size": 7, "Enabled": True, "Source": "Ranking"}
+            if not made or any(made.get(k) != v for k, v in want.items()):
+                problems.append(f"page : section créée mal enregistrée {made} (attendu {want})")
+            i = order_before.index(new) if new in order_before else -1
+            saved_order = c.get("SectionOrder") or []
+            if i <= 0 or new not in saved_order or order_page.index(new) != i - 1 or saved_order[: len(order_page)] != order_page:
+                problems.append(f"page : priorité montée d'un cran mal enregistrée (page {order_page}, enregistrée {saved_order})")
+            if c.get("SuggestionsSection") != new:
+                problems.append(f"page : suggestions réglées sur la section créée, enregistré {c.get('SuggestionsSection')}")
+            k0 = next((x for x in c.get("CustomSections") or [] if x.get("Id") == keep["Id"]), None)
+            if config_diff(next(x for x in start["CustomSections"] if x["Id"] == keep["Id"]), k0 or {}):
+                problems.append(f"page : la section existante a changé en en créant une autre {config_diff(next(x for x in start['CustomSections'] if x['Id'] == keep['Id']), k0 or {})[:5]}")
+            other = [d for d in config_diff(start, c) if d.split(" ")[0].split(".")[0] not in ("CustomSections", "SectionOrder", "NextCustomId", "SuggestionsSection", "CustomsOffered")]
+            if other:
+                problems.append(f"page : créer une section a changé d'autres réglages {other[:6]}")
+
+            # 3. dupliquer la section existante, supprimer celle créée
+            page.click('.rp-tab[data-tab="accueil"]')
+            page.click(f'#rpCustoms .rp-custom[data-id="{keep["Id"]}"] .rp-custom-head > button >> nth=0')
+            page.click(f'#rpCustoms .rp-custom[data-id="{new}"] .rp-custom-head > button >> nth=1')
+            submit(page)
+            d = get()
+            ids = [x.get("Id") for x in d.get("CustomSections") or []]
+            copy = next((x for x in d.get("CustomSections") or [] if x.get("Id") not in (keep["Id"], new)), None)
+            out["après duplication et suppression"] = ids
+            if new in ids:
+                problems.append("page : section supprimée encore enregistrée")
+            if not copy or [x for x in config_diff({**keep, "Id": "", "Title": ""}, {**copy, "Id": "", "Title": ""}) if not x.startswith(("TitleMovies", "TitleSeries", "List", "NewDays", "ExcludeGenres", "Studios", "Tags", "Countries", "Languages", "Libraries", "YearMax"))]:
+                problems.append(f"page : copie d'une section différente de l'originale {copy}")
+            if d.get("SuggestionsSection") == new:
+                problems.append("page : les suggestions lisent encore une section supprimée")
+            out["suggestions après suppression"] = d.get("SuggestionsSection")
+            page.screenshot(path=str(OUT / "config-sections.jpg"), full_page=True, quality=60)
+
+            # 4. la page et l'accueil en allemand et en espagnol (réglage « Langue » du plugin)
+            src = Path(__file__).resolve().parents[2] / "src" / "RecoPlus.Engine"
+            for lang_name, file in (("German", "german"), ("Spanish", "spanish")):
+                tr = json.loads((src / f"{file}.json").read_text(encoding="utf-8"))
+                c = get()
+                c["Language"] = lang_name
+                call("POST", f"/Plugins/{pid}/Configuration", c)
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_selector("#RecoPlusConfigPage .rp-tab", state="attached", timeout=90000)
+                time.sleep(3)
+                labels = dict(page.evaluate("() => [...document.querySelectorAll('#RecoPlusConfigPage .rp-tab')].map(b => [b.dataset.tab, b.textContent.trim()])"))
+                want = {"etat": tr["État"], "general": tr["Général"], "accueil": tr["Accueil"], "listes": tr["Listes"], "apercu": tr["Aperçu"]}
+                add = page.evaluate("() => (document.querySelector('#rpCustomAdd') || {}).textContent || ''").strip()
+                wrong = {k: labels.get(k) for k, v in want.items() if labels.get(k) != v}
+                if add != tr["Ajouter une section"]:
+                    wrong["#rpCustomAdd"] = add
+                rows = preview_cards(next(iter(users.values())) if not users.get("cinephile") else users["cinephile"], lang="fr")
+                pt = next((r["Title"] for k, r in rows.items() if k == "PourToi"), None)
+                if pt is not None and not (original.get("HssSectionTitle") or "") and pt != tr["Pour toi"]:
+                    wrong["rangée Pour toi"] = pt
+                out[f"langue {lang_name}"] = wrong or "page et rangées traduites"
+                if wrong:
+                    problems.append(f"page en {lang_name} : textes non traduits {wrong}")
+            b.close()
+    finally:
+        cur = get()
+        restored = dict(original)
+        restored["NextCustomId"] = cur.get("NextCustomId")
+        restored["CustomsOffered"] = cur.get("CustomsOffered")
+        call("POST", f"/Plugins/{pid}/Configuration", restored)
+    errors = [e for e in errors if "favicon" not in e]
+    out["erreurs"] = errors[:10]
+    if errors:
+        problems.append(f"page de configuration : {len(errors)} erreur(s) JavaScript {errors[:3]}")
+    return out
+
+
+ADMIN_ROUTES = [("GET", "/RecoPlus/Status"), ("GET", "/RecoPlus/Genres"), ("GET", "/RecoPlus/Facets"), ("GET", "/RecoPlus/Preview"),
+                ("GET", "/RecoPlus/Logs"), ("POST", "/RecoPlus/Recompute"), ("POST", "/RecoPlus/HomeSections/Setup"), ("POST", "/RecoPlus/Checks"),
+                ("POST", "/RecoPlus/Secret"), ("POST", "/RecoPlus/TestSeerr"), ("POST", "/RecoPlus/TestWebhook"), ("POST", "/RecoPlus/Calibration/Start"),
+                ("GET", "/RecoPlus/Calibration/Data"), ("GET", "/RecoPlus/Calibration/Export"), ("POST", "/RecoPlus/Calibration/Cancel"),
+                ("POST", "/RecoPlus/Calibration/Apply"), ("POST", "/RecoPlus/Calibration/Rollback"), ("POST", "/RecoPlus/Engine/Reset")]
+USER_ROUTES = [("GET", "/RecoPlus/Extended"), ("POST", "/RecoPlus/Impressions"), ("POST", "/RecoPlus/Request"), ("POST", "/RecoPlus/Client"),
+               ("GET", "/RecoPlus/Me"), ("POST", "/RecoPlus/Me"), ("GET", "/RecoPlus/UserPage"), ("GET", "/RecoPlus/I18n")]
+
+
+def status_of(method, path, token, query=None, body=None) -> int:
+    """Code HTTP d'un appel (jeton donné ; « - » : aucun jeton). Une réponse 2xx vaut 200."""
+    try:
+        _call(method, path, body if body is not None else ({} if method == "POST" else None), query, 30, token=None if token == "-" else token)
+        return 200
+    except HttpError as e:
+        return e.status
+
+
+def security_check(users):
+    """
+    Droits : un compte ordinaire n'atteint aucune route d'administration de Reco+ (configuration, aperçu, secrets,
+    calibrage, journal…) ; sans session, aucune route du plugin sauf le script et l'icône ; un compte ne lit que ses propres
+    réglages. Secrets : la clé de Seerr n'apparaît nulle part en entier (configuration, état, journal du plugin et du
+    serveur, fichiers de Jellyfin) sauf dans le magasin de secrets, lisible par le seul serveur. Lancé en dernier : une
+    route mal protégée ferait vraiment son effet.
+    """
+    out = {}
+    name = next(x for x in ("famille", "cinephile", "anime") if x in users)
+    tok = as_user(name)
+    other = next(u for n, u in users.items() if n not in (name, "admin"))
+    open_ = [f"{m} {p}" for m, p in ADMIN_ROUTES if status_of(m, p, tok, {"userId": other}) not in (401, 403)]
+    if open_:
+        problems.append(f"sécurité : routes d'administration atteintes par un compte ordinaire {open_}")
+    anon = [f"{m} {p}" for m, p in ADMIN_ROUTES + USER_ROUTES if status_of(m, p, "-") not in (401, 403)]
+    if anon:
+        problems.append(f"sécurité : routes atteintes sans session {anon}")
+    pid = plugin_id("Reco+")
+    cfg_user = status_of("GET", f"/Plugins/{pid}/Configuration", tok)
+    out["configuration lue par un compte ordinaire"] = cfg_user
+    if cfg_user == 200:
+        problems.append("sécurité : la configuration de Reco+ est lisible par un compte ordinaire (Jellyfin)")
+    if status_of("POST", f"/Plugins/{pid}/Configuration", tok, body=call("GET", f"/Plugins/{pid}/Configuration")) == 200:
+        problems.append("sécurité : la configuration de Reco+ est modifiable par un compte ordinaire")
+    # un compte ne voit que ses réglages, même en demandant ceux d'un autre
+    if call("GET", "/RecoPlus/Me", query={"lang": "fr", "userId": other}, token=tok) != call("GET", "/RecoPlus/Me", query={"lang": "fr"}, token=tok):
+        problems.append("sécurité : RecoPlus/Me avec l'identifiant d'un autre compte ne rend pas les réglages du compte connecté")
+    out["routes vérifiées"] = len(ADMIN_ROUTES) + len(USER_ROUTES)
+    key = getattr(eco, "SEERR_KEY", None)
+    if key and shutil.which("docker"):
+        import subprocess
+        where = []
+        if key in json.dumps(call("GET", f"/Plugins/{pid}/Configuration")):
+            where.append("configuration")
+        if key in json.dumps(call("GET", "/RecoPlus/Status", query={"lang": "fr"})):
+            where.append("état")
+        if key in json.dumps(call("GET", "/RecoPlus/Logs", query={"all": "true"})):
+            where.append("journal du plugin")
+        logs = subprocess.run(["docker", "logs", "jf"], capture_output=True, text=True)
+        if key in logs.stdout + logs.stderr:
+            where.append("journal du serveur")
+        files = subprocess.run(["docker", "exec", "jf", "grep", "-rlF", key, "/config"], capture_output=True, text=True).stdout.split()
+        # Jellyfin Enhanced garde sa propre copie de la clé (sa configuration) : son affaire, pas celle de Reco+
+        where += [f for f in files if not f.endswith("/secrets.json") and "JellyfinEnhanced" not in f]
+        if where:
+            problems.append(f"sécurité : clé de Seerr en clair dans {where}")
+        found = subprocess.run(["docker", "exec", "jf", "find", "/config", "-path", "*RecoPlus*", "-name", "secrets.json", "-exec", "stat", "-c", "%a %n", "{}", "+"],
+                               capture_output=True, text=True).stdout
+        modes = sorted(x for x in found.split("\n") if x.strip())
+        out["magasin de secrets"] = modes
+        if any(not m.startswith("600 ") for m in modes):
+            problems.append(f"sécurité : magasin de secrets lisible par d'autres {modes}")
+        out["clé de Seerr en clair"] = where or "nulle part"
+    return out
+
+
+def split_merge_check(users):
+    """
+    Rangée préréglée séparée puis réunie, avec HSS : dans le tableau, la nouvelle forme prend la place de l'ancienne ;
+    seul un compte qui a son propre choix est mis à jour ; un compte qui suit le tableau n'obtient pas de choix figé.
+    """
+    import subprocess
+    pid = plugin_id("Reco+")
+
+    def entries():
+        if not shutil.which("docker"):
+            return None
+        raw = subprocess.run(["docker", "exec", "jf", "sh", "-c", "cat /config/plugins/configurations/*HomeScreenSections*/ModularHomeSettings.json 2>/dev/null"],
+                             capture_output=True, text=True).stdout
+        try:
+            data = json.loads(raw or "null")
+        except ValueError:
+            return None
+        lst = data.get("UserSettings") if isinstance(data, dict) else data
+        return len(lst or [])
+
+    def table_ids():
+        return [x for x in hss_table() if x and x.startswith("RecoPlusNouveautes")]
+
+    out = {"avant": table_ids()}
+    n0, pos0 = entries(), hss_table().index("RecoPlusNouveautes") if "RecoPlusNouveautes" in hss_table() else None
+    mine0 = call("GET", "/ModularHomeViews/UserSettings", token=as_user("potter")).get("EnabledSections") or []
+    try:
+        for kind, want in (("Split", ["RecoPlusNouveautesFilms", "RecoPlusNouveautesSeries"]), ("Both", ["RecoPlusNouveautes"])):
+            cfg = call("GET", f"/Plugins/{pid}/Configuration")
+            cfg["KindNouveautes"] = kind
+            call("POST", f"/Plugins/{pid}/Configuration", cfg)
+            time.sleep(2)
+            ids = table_ids()
+            mine = call("GET", "/ModularHomeViews/UserSettings", token=as_user("potter")).get("EnabledSections") or []
+            out[kind] = {"tableau": ids, "potter": [x for x in mine if x.startswith("RecoPlusNouveautes")], "choix enregistrés": entries()}
+            if sorted(ids) != sorted(want):
+                problems.append(f"rangée « Nouveautés » en {kind} : tableau HSS {ids} au lieu de {want}")
+            if pos0 is not None and ids and hss_table().index(ids[0]) != pos0:
+                problems.append(f"rangée « Nouveautés » en {kind} : plus à sa place dans le tableau ({hss_table().index(ids[0])} au lieu de {pos0})")
+            if ("RecoPlusNouveautes" in mine0) and sorted(x for x in mine if x.startswith("RecoPlusNouveautes")) != sorted(want):
+                problems.append(f"rangée « Nouveautés » en {kind} : choix propre du compte {mine} au lieu de {want}")
+            if n0 is not None and entries() != n0:
+                problems.append(f"rangée « Nouveautés » en {kind} : {entries()} comptes avec un choix enregistré au lieu de {n0} (comptes figés)")
+    finally:
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg["KindNouveautes"] = "Both"
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    return out
+
+
+def bounds_check(users):
+    """Valeurs absurdes écrites par l'API (énormes, négatives, textes inconnus) : le serveur les borne, le calcul tient,
+    chaque rangée garde une taille raisonnable ; puis la configuration est remise."""
+    pid = plugin_id("Reco+")
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+    skip = {"NextCustomId", "ListThresholdsVersion", "ExtendedBoldness"}
+    out = {}
+    try:
+        for label, big in (("énormes", 10 ** 9), ("négatives", -(10 ** 9))):
+            cfg = json.loads(json.dumps(original))
+            def walk(d):
+                for k, v in list(d.items()):
+                    if k in skip:
+                        continue
+                    if isinstance(v, bool):
+                        continue
+                    if isinstance(v, (int, float)):
+                        d[k] = big if isinstance(v, int) else float(big)
+                    elif isinstance(v, dict):
+                        walk(v)
+            walk(cfg)
+            cfg.update(TimeZone="Pas/UnFuseau", Region="ZZ,??", RegionFallback="Atlantide", RatingCountry="XX", SectionOrder=["Inconnue", "Suite", "Suite"])
+            call("POST", f"/Plugins/{pid}/Configuration", cfg)
+            recompute()
+            st = call("GET", "/RecoPlus/Status")
+            if st["engine"].get("LastError"):
+                problems.append(f"valeurs {label} : calcul en échec ({st['engine']['LastError']})")
+            sizes = {}
+            for name in [x for x in ("cinephile", "anime") if x in users]:
+                rows = preview_cards(users[name])
+                sizes[name] = {k: len(v["Cards"]) for k, v in rows.items()}
+                if not rows:
+                    problems.append(f"valeurs {label}, {name} : aucune rangée")
+                if any(len(v["Cards"]) > 60 for v in rows.values()):
+                    problems.append(f"valeurs {label}, {name} : rangée de plus de 60 titres {sizes[name]}")
+            out[label] = sizes
+    finally:
+        call("POST", f"/Plugins/{pid}/Configuration", original)
         recompute()
     return out
 
@@ -1004,6 +1585,17 @@ def browser_check():
     uid = {u["Name"]: u["Id"] for u in call("GET", "/Users")}[name]
     pid = plugin_id("Reco+")
     out = {}
+    # une section personnalisée sur le vrai accueil (mélange avec Seerr : ses titres hors bibliothèque aussi), dont le titre
+    # contient du HTML : affiché comme texte, jamais exécuté
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+    n = int(original.get("NextCustomId") or 1)
+    sid = f"Perso{n}"
+    cfg = dict(original)
+    cfg.update(CustomSections=[{"Id": sid, "Title": 'Animation <img src=x onerror="window.__rpxss=1">', "Enabled": True, "Source": "Ranking",
+                                "Kind": "Both", "Content": "Mix" if "seerr" in EXPECT else "Local", "OrderBy": "Taste", "Genres": ["Animation"]}],
+               NextCustomId=n + 1)
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    recompute()
     for label, ext in (("mode étendu", True), ("sans mode étendu", False), ("mode étendu remis", True)):
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
         if cfg.get("ExtendedEnabled") != ext:
@@ -1024,6 +1616,18 @@ def browser_check():
         res["erreurs"] = errors[:15]
         out[label] = res
         log(f"navigateur, {label} : {res.get('sections')} sections, {res.get('reco')} rangées Reco+, {res.get('ext')} cartes hors bibliothèque, erreurs {len(errors)}")
+    cur = call("GET", f"/Plugins/{pid}/Configuration")
+    original["NextCustomId"], original["CustomsOffered"] = cur.get("NextCustomId"), cur.get("CustomsOffered")
+    call("POST", f"/Plugins/{pid}/Configuration", original)
+    for label, res in out.items():
+        row = next((x for x in res.get("rows") or [] if x.get("cls") == "RecoPlus" + sid), None)
+        res["section personnalisée"] = row
+        if not row or not row.get("cards"):
+            problems.append(f"navigateur, {label} : section personnalisée absente ou vide sur l'accueil ({[x.get('cls') for x in res.get('rows') or []]})")
+        elif "seerr" in EXPECT and label != "sans mode étendu" and not row.get("ext"):
+            problems.append(f"navigateur, {label} : section personnalisée « mélange » sans titre hors bibliothèque")
+        if res.get("xss"):
+            problems.append(f"navigateur, {label} : le HTML du titre d'une section a été exécuté")
     on, off = out["mode étendu"].get("sections", 0), out["sans mode étendu"].get("sections", 0)
     m = out["mode étendu"]
     if "seerr" in EXPECT and "je" in EXPECT and m.get("je_obj") and m.get("own", 0) > 0:
@@ -1155,6 +1759,15 @@ def run():
         r["section personnalisée"] = custom_section_check(lib, users)
     except Exception as e:
         problems.append(f"section personnalisée : {e}")
+    try:
+        r["Pour toi coupée"] = pour_toi_off_check(users)
+    except Exception as e:
+        problems.append(f"« Pour toi » coupée : {e}")
+    if os.environ.get("SIM_BROWSER"):
+        try:
+            r["page de configuration"] = config_page_check(users)
+        except Exception as e:
+            problems.append(f"page de configuration dans le navigateur : {e}")
     if "seerr" in EXPECT:
         try:
             r["seerr"] = after_report(lib, users)
@@ -1171,6 +1784,15 @@ def run():
             r["audace"] = boldness_experiment()
         except Exception as e:
             problems.append(f"expérience d'audace : {e}")
+    if "hss" in EXPECT:
+        try:
+            r["rangée séparée puis réunie"] = split_merge_check(users)
+        except Exception as e:
+            problems.append(f"rangée séparée puis réunie : {e}")
+    try:
+        r["valeurs hors bornes"] = bounds_check(users)
+    except Exception as e:
+        problems.append(f"valeurs hors bornes : {e}")
     if "hss" in EXPECT and os.environ.get("SIM_BROWSER"):
         r["navigateur"] = browser_check()
     if os.environ.get("SIM_SHOTS"):
@@ -1178,6 +1800,10 @@ def run():
             r["captures"] = shots_take()
         except Exception as e:
             problems.append(f"captures : {e}")
+    try:   # en dernier : une route mal protégée ferait vraiment son effet
+        r["sécurité"] = security_check(users)
+    except Exception as e:
+        problems.append(f"sécurité : {e}")
     r["problems"] = problems
     (OUT / "report.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     md = markdown(r)

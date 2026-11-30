@@ -21,6 +21,9 @@ SECTIONS_JS = """() => {
     je_tag: !!document.querySelector('script[src*="JellyfinEnhanced/script"]'),
     je_obj: !!window.JellyfinEnhanced,
     titles: secs.map(s => (s.querySelector('.sectionTitle') || {}).textContent || '').map(t => t.trim()).slice(0, 30),
+    rows: secs.map(s => ({cls: [...s.classList].find(c => c.startsWith('RecoPlus')) || '', title: ((s.querySelector('.sectionTitle') || {}).textContent || '').trim(),
+                          cards: s.querySelectorAll('.card').length, ext: s.querySelectorAll('.recoplus-ext').length})).filter(r => r.cls),
+    xss: !!window.__rpxss,
   };
 }"""
 
