@@ -81,10 +81,13 @@
                 #RecoPlusConfigPage .rp-custom { border: 1px solid var(--rp-line); border-radius: 6px; padding: .8em 1em; margin: 0 0 1em; }
                 #RecoPlusConfigPage .rp-custom.rp-cs-off > :not(.rp-custom-head) { opacity: .5; }
                 #RecoPlusConfigPage .rp-custom-head { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; margin-bottom: .6em; }
-                #RecoPlusConfigPage .rp-custom-head .inputContainer { flex: 1 1 16em; margin: 0; }
+                #RecoPlusConfigPage .rp-custom-head .rp-field { flex: 1 1 22em; }
+                #RecoPlusConfigPage .rp-custom-head .inputContainer { margin: 0; }
                 #RecoPlusConfigPage .rp-custom-head .checkboxContainer { margin: 0; }
                 #RecoPlusConfigPage .rp-cs-checks { display: flex; flex-wrap: wrap; gap: 0 1.2em; max-height: 12em; overflow: auto; }
                 #RecoPlusConfigPage .rp-addsection { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; }
+                #RecoPlusConfigPage .rp-addsection select { max-width: 24em; }
+                #RecoPlusConfigPage .rp-cs-checkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 2em; align-items: start; margin-bottom: .6em; }
                 #RecoPlusConfigPage .rp-order { margin: 0; padding-left: 1.6em; }
                 #RecoPlusConfigPage .rp-order li { display: flex; align-items: center; gap: .6em; padding: .15em 0; border-bottom: 1px solid var(--rp-line); }
                 #RecoPlusConfigPage .rp-order li span { flex: 1; }
@@ -1046,7 +1049,8 @@
                 if (note) { note.textContent = bad ? tf('Code de pays inconnu : {0} (deux lettres ISO, par exemple FR, BE, GB, CA).', codes.join(', ')) : ''; note.classList.toggle('rp-hidden', !bad); }
             });
         }
-        var NO_MIX = function () { return SOURCES.some(function (k) { return val(k) === 'Mix'; }) ? '' : t('aucune rangée au contenu « mélange »'); };
+        // une section personnalisée active au contenu « mélange » compte aussi
+        var NO_MIX = function () { return SOURCES.some(function (k) { return val(k) === 'Mix'; }) || CS.some(function (c) { return c.Enabled !== false && c.Content === 'Mix'; }) ? '' : t('aucune rangée au contenu « mélange »'); };
         var WHY = {
             ExtendedMixMode: function () { return NO_MIX(); },
             ExtendedMixEvery: function () { return NO_MIX() || (val('ExtendedMixMode') === 'Score' ? t('mélange libre choisi') : ''); },
@@ -1396,6 +1400,7 @@
         function csChanged(titleOnly) {
             renderOrder();
             usageOptions();
+            applyWhen();   // boîte « Mélange » : une section au contenu « mélange » la rend utile
             if (!titleOnly) { renderCustoms(); }
         }
 
@@ -1461,11 +1466,13 @@
                 card.appendChild(g);
 
                 card.appendChild(el('h5', { 'class': 'rp-h5' }, t('Filtres (vides : aucun)')));
+                // listes à cocher dans leur propre grille, alignées en haut ; les autres filtres dessous
+                var cg = el('div', { 'class': 'rp-cs-checkgrid' });
                 var fg = el('div', { 'class': 'rp-grid' });
                 var gl = (facets && facets.genres || genres).map(function (x) { return [x, x]; });
-                fg.appendChild(csField(c, 'Genres', t('Genres (au moins un)'), 'checks', '', gl));
-                fg.appendChild(csField(c, 'ExcludeGenres', t('Genres exclus'), 'checks', '', gl));
-                fg.appendChild(csField(c, 'Libraries', t('Bibliothèques'), 'checks', t('Seulement les titres de ces bibliothèques Jellyfin ; un titre hors bibliothèque n\'en fait partie d\'aucune.'), (facets && facets.libraries || []).map(function (l) { return [l.id, l.name]; })));
+                cg.appendChild(csField(c, 'Genres', t('Genres (au moins un)'), 'checks', '', gl));
+                cg.appendChild(csField(c, 'ExcludeGenres', t('Genres exclus'), 'checks', '', gl));
+                cg.appendChild(csField(c, 'Libraries', t('Bibliothèques'), 'checks', t('Seulement les titres de ces bibliothèques Jellyfin ; un titre hors bibliothèque n\'en fait partie d\'aucune.'), (facets && facets.libraries || []).map(function (l) { return [l.id, l.name]; })));
                 fg.appendChild(csField(c, 'YearMin', t('Année minimale'), 'int', t('0 = aucune.'), [0, 2200, 1]));
                 fg.appendChild(csField(c, 'YearMax', t('Année maximale'), 'int', t('0 = aucune.'), [0, 2200, 1]));
                 fg.appendChild(csField(c, 'MinRating', t('Note du public minimale (sur 10)'), 'num', t('0 = aucune.'), [0, 10, 0.1]));
@@ -1474,6 +1481,7 @@
                 fg.appendChild(csField(c, 'Studios', t('Studios ou chaînes'), 'list', '', facets ? facets.studios : []));
                 fg.appendChild(csField(c, 'People', t('Personnes'), 'list', t('Réalisation, distribution, scénario… : le nom tel qu\'il est dans Jellyfin.')));
                 fg.appendChild(csField(c, 'Tags', t('Étiquettes ou mots-clés'), 'list', '', facets ? facets.tags : []));
+                card.appendChild(cg);
                 card.appendChild(fg);
                 // langues : leur nom dans la langue de la page à côté du code
                 card.querySelectorAll('datalist[id$="_Languages_dl"] option').forEach(function (o) { o.setAttribute('label', langName(o.value)); });
