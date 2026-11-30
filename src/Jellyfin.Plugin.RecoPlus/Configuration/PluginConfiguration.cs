@@ -152,10 +152,13 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     }
 
     /// <summary>Section des suggestions, nettoyée (méthode : rien de plus dans la configuration enregistrée).</summary>
-    public string SuggestionsFeed() => FeedOf(SuggestionsSection, HomeRows.PourToi);
+    public string SuggestionsFeed() => CustomFeed(SuggestionsSection) ?? FeedOf(SuggestionsSection, HomeRows.PourToi);
 
     /// <summary>Section de /Movies/Recommendations, nettoyée.</summary>
-    public string MovieRecsFeed() => FeedOf(MovieRecsSection, HomeRows.ParceQue);
+    public string MovieRecsFeed() => CustomFeed(MovieRecsSection) ?? FeedOf(MovieRecsSection, HomeRows.ParceQue);
+
+    // une section personnalisée existante (même coupée sur l'accueil), sinon null
+    private string? CustomFeed(string? value) => Custom((value ?? string.Empty).Trim())?.Id;
 
     /// <summary>Remplace « Plus comme ceci » pour les films et séries (aujourd'hui : séries au hasard).</summary>
     public bool OverrideSimilar { get; set; } = true;
@@ -300,7 +303,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
         (HomeRows.Nouveautes, false) => TitleNouveautesSeries,
         (HomeRows.ParceQue, true) => TitleParceQueFilms,
         (HomeRows.ParceQue, false) => TitleParceQueSeries,
-        _ => null,
+        _ => Custom(kindRow) is { } c ? (half == KindFilter.Movies ? c.TitleMovies : c.TitleSeries) : null,
     };
 
     /// <summary>Rangée des tendances active (coupée : ni déclarée à Home Screen Sections, ni calculée, ni lue sur TMDb).</summary>
@@ -311,6 +314,55 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// les usages qui la lisent, suggestions et bandeaux, la gardent : elle reste leur classement).
     /// </summary>
     public bool ShowPourToi { get; set; } = true;
+
+    /// <summary>
+    /// Sections personnalisées (« Ajouter une section »), dans l'ordre de leur création. Une nouvelle installation, ou une
+    /// configuration d'avant 1.4.0, n'en a aucune : rien ne change.
+    /// </summary>
+    public List<CustomSection> CustomSections { get; set; } = new();
+
+    /// <summary>
+    /// Ordre de priorité des sections dans la répartition (identifiants de rangées de base, préréglées et personnalisées).
+    /// Vide : l'ordre d'avant 1.4.0. Réparé à la lecture (<see cref="global::RecoPlus.Engine.SectionOrder.Effective"/>) : rien d'inconnu, rien d'oublié.
+    /// </summary>
+    public List<string> SectionOrder { get; set; } = new();
+
+    /// <summary>
+    /// Sections personnalisées déjà ajoutées une fois au tableau de Home Screen Sections (tenu par Reco+) : retirées ensuite
+    /// par l'administrateur, elles n'y sont pas remises.
+    /// </summary>
+    public List<string> CustomsOffered { get; set; } = new();
+
+    /// <summary>Numéro de la prochaine section personnalisée (« Perso7 ») : un identifiant n'est jamais réutilisé.</summary>
+    public int NextCustomId { get; set; } = 1;
+
+    /// <summary>Section personnalisée (bornée) d'un identifiant de rangée de base, ou null.</summary>
+    public CustomSection? Custom(string? baseRow)
+        => baseRow is null || !CustomSection.IsId(baseRow) ? null : CustomSections?.FirstOrDefault(c => c is not null && c.Id == baseRow)?.Sanitized();
+
+    /// <summary>Sections personnalisées valides (bornées), sans doublon d'identifiant, dans l'ordre de leur création.</summary>
+    public List<CustomSection> Customs()
+        => (CustomSections ?? new List<CustomSection>()).Where(c => c is not null && CustomSection.IsId(c.Id)).GroupBy(c => c.Id, StringComparer.Ordinal)
+            .Select(g => g.First().Sanitized()).ToList();
+
+    /// <summary>Titres montrés d'une rangée : la taille propre d'une section personnalisée, sinon celle des rangées.</summary>
+    public int RowSizeOf(string row) => Custom(HomeRows.KindOfRow(row)) is { Size: > 0 } c ? Math.Clamp(c.Size, 5, 60) : Math.Clamp(RowSize, 5, 60);
+
+    /// <summary>Toutes les rangées de base dans l'ordre de priorité (préréglées et personnalisées), réparé.</summary>
+    public List<string> Order() => global::RecoPlus.Engine.SectionOrder.Effective(SectionOrder, HomeRows.KindRows, Customs().Select(c => c.Id).ToList());
+
+    /// <summary>
+    /// Sections personnalisées : identifiants valides et uniques, numéro suivant au-delà du plus grand (un identifiant n'est
+    /// jamais réutilisé). Vrai si quelque chose a changé (enregistré par l'appelant).
+    /// </summary>
+    public bool RepairCustoms()
+    {
+        var before = (CustomSections?.Count ?? -1, NextCustomId);
+        CustomSections = Customs();
+        int max = CustomSections.Select(c => int.Parse(c.Id[5..], System.Globalization.CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max();
+        NextCustomId = Math.Max(Math.Max(1, NextCustomId), max + 1);
+        return before != (CustomSections.Count, NextCustomId);
+    }
 
     /// <summary>Rangée des plus populaires de tous les temps active.</summary>
     public bool ShowPopulaires { get; set; } = true;
@@ -341,7 +393,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
         HomeRows.Nouveautes => ShowNouveautes,
         HomeRows.ParceQue => ShowParceQue,
         HomeRows.Suite => ShowSuite,
-        _ => true,
+        var b => Custom(b) is not { } c || c.Enabled,
     };
 
     /// <summary>Sortes de titres choisies pour une rangée de base (« ParceQue2 » → celles de « ParceQue »).</summary>
@@ -355,7 +407,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
         HomeRows.Nouveautes => KindNouveautes,
         HomeRows.ParceQue => KindParceQue,
         HomeRows.Suite => KindSuite,
-        _ => KindFilter.Both,
+        var b => Custom(b)?.Kind ?? KindFilter.Both,
     };
 
     // rangées tirées des listes TMDb (via Seerr)
@@ -843,7 +895,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
         HomeRows.Populaires => SourcePopulaires,
         HomeRows.Sorties => SourceSorties,
         HomeRows.AVenir => SourceAVenir,
-        _ => RowSource.Local,
+        var b => Custom(b)?.Content ?? RowSource.Local,
     };
 
     /// <summary>Au moins une rangée reçoit des titres hors bibliothèque.</summary>

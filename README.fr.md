@@ -32,7 +32,7 @@ Les recommandations intégrées à Jellyfin reposent en grande partie sur le has
 | **Suggestions** | des titres tirés au hasard | vos titres, classés selon vos goûts |
 | **« Parce que vous avez regardé X »** | les 7 derniers films vus | tout l'historique, films et séries, les titres récents comptant davantage |
 | **« Plus comme ceci »** | genres communs pour les films, séries au hasard | similarité réelle du contenu, et le volet suivant d'une saga en premier |
-| **Accueil** | ajouts récents, reprise de lecture | jusqu'à 10 rangées personnelles, sans aucun doublon |
+| **Accueil** | ajouts récents, reprise de lecture | des rangées personnelles préréglées et vos propres sections, sans aucun doublon |
 | **Titres absents de la bibliothèque** | — | suggérés selon vos goûts, demandés en un clic (facultatif, avec Seerr) |
 
 ## Fonctionnement en bref
@@ -76,7 +76,7 @@ Les réglages se présentent sur trois niveaux — **essentiels** (par défaut),
 ## Fonctionnalités
 
 - **Partout où Jellyfin recommande** : Suggestions, « Parce que vous avez regardé », « Plus comme ceci » et la Media Bar.
-- **Rangées d'accueil** avec [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) : « Pour toi », « Tendances », « Les plus populaires de tous les temps », « Nouvelles sorties » (sorties récentes dans votre pays), « À venir », « Nouveautés pour toi », jusqu'à trois « Parce que tu as aimé … », « Films pour toi » et « Séries pour toi ». Chaque rangée peut présenter des films, des séries, les deux, ou être scindée en deux.
+- **Rangées d'accueil** avec [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) : « Pour toi », « Tendances », « Les plus populaires de tous les temps », « Nouvelles sorties » (sorties récentes dans votre pays), « À venir », « Nouveautés pour toi », jusqu'à trois « Parce que tu as aimé … », « Films pour toi » et « Séries pour toi ». Chaque rangée peut présenter des films, des séries, les deux, ou être scindée en deux, et se coupe. **Ajoutez vos propres sections** : d'où viennent leurs titres (classement de l'utilisateur, nouveautés, liste du moment), genres, bibliothèques, années, note, pays, langue, studios, personnes, ordre et taille ; vous choisissez aussi quelle section remplit les suggestions et les bandeaux comme Media Bar Enhanced.
 - **Tous les signaux exprimés sont pris en compte** : favoris (série, saison ou épisode), notes, avis et titres masqués de Jellyfin Enhanced, demandes et listes de suivi Seerr, titres affichés mais jamais ouverts.
 - **Suggestions hors bibliothèque** (mode étendu, facultatif) : des titres du catalogue TMDb choisis d'après vos goûts et classés par le même moteur, avec un curseur d'**audace des découvertes**, de prudente à aventureuse.
 - **Recommandations expliquées** : sur la fiche d'un titre ouvert depuis une rangée Reco+, une ligne discrète en donne la raison (« Parce que tu as aimé X », « Suite de X », « Nouveaux épisodes »…).

@@ -32,7 +32,7 @@ Jellyfin's built-in recommendations rely largely on chance. **Reco+ replaces the
 | **Suggestions** | randomly picked titles | your titles, ranked by your tastes |
 | **"Because you watched X"** | the last 7 movies watched | the whole history, movies and series, with recent titles weighing more |
 | **"More like this"** | shared genres for movies, random series | real content similarity, with the next part of a saga first |
-| **Home screen** | recently added, continue watching | up to 10 personal rows, with no duplicates |
+| **Home screen** | recently added, continue watching | preset personal rows and your own sections, with no duplicates |
 | **Titles missing from the library** | — | suggested from your tastes, requested in one click (optional, with Seerr) |
 
 ## How it works
@@ -76,7 +76,7 @@ Settings come in three levels — **essential** (default), **advanced** and **ex
 ## Features
 
 - **Everywhere Jellyfin recommends**: Suggestions, "Because you watched", "More like this" and the Media Bar.
-- **Home rows** with [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections): "For you", "Trending", "Most popular of all time", "New releases" (released lately in your country), "Upcoming", "New for you", up to three "Because you liked …", "Movies for you" and "Series for you". Each row can show movies, series, both, or be split in two.
+- **Home rows** with [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections): "For you", "Trending", "Most popular of all time", "New releases" (released lately in your country), "Upcoming", "New for you", up to three "Because you liked …", "Movies for you" and "Series for you". Each row can show movies, series, both, or be split in two, and can be switched off. **Add your own sections**: where their titles come from (the user's ranking, new arrivals, a current list), genres, libraries, years, rating, country, language, studios, people, order and size; you also choose which section fills the suggestions and banners such as Media Bar Enhanced.
 - **Every signal counts**: favourites (series, season or episode), ratings, Jellyfin Enhanced reviews and hidden titles, Seerr requests and watchlists, titles shown but never opened.
 - **Suggestions beyond the library** (extended mode, optional): titles from the TMDb catalogue chosen from your tastes and ranked by the same engine, with a **discovery boldness** slider from cautious to bold.
 - **Explained recommendations**: on the page of a title opened from a Reco+ row, a discreet line gives the reason ("Because you liked X", "Sequel to X", "New episodes"…).

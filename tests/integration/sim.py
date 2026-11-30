@@ -754,6 +754,20 @@ def feed_check(users):
             old = [i["Name"] for i in sugg + [x for r in recs for x in r.get("Items", [])]
                    if dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", str(i.get("DateCreated") or "1970-01-01T00:00:00Z")).replace("Z", "+00:00")) < cut]
             out[name] = {"suggestions": [i["Name"] for i in sugg], "categories": [(r.get("BaselineItemName"), len(r.get("Items", []))) for r in recs]}
+            # ce que l'aperçu dit que lit chaque usage = ce que Jellyfin sert vraiment (la section choisie, pas « Pour toi »)
+            feeds = {f["Usage"]: f for f in call("GET", "/RecoPlus/Preview", query={"userId": uid, "lang": "fr"}).get("feeds") or []}
+            want = [x.removesuffix(" (série)") for x in (feeds.get("Suggestions") or {}).get("Titles", [])]
+            out[name]["apercu"] = want[:10]
+            if (feeds.get("Suggestions") or {}).get("Section") != "Nouveautes":
+                problems.append(f"{name} : l'aperçu ne lit pas la section « Nouveautés » pour les suggestions ({feeds.get('Suggestions')})")
+            if [i["Name"] for i in sugg][:10] != want[:10]:
+                problems.append(f"{name} : /Items/Suggestions ne sert pas la section choisie ({[i['Name'] for i in sugg][:5]} au lieu de {want[:5]})")
+            rec_items = {x["Name"] for r in recs for x in r.get("Items", [])}
+            feed_recs = {x.removesuffix(" (série)") for x in (feeds.get("MovieRecs") or {}).get("Titles", [])}
+            if rec_items - feed_recs and len(feed_recs) >= 15:
+                pass   # l'aperçu ne montre que les 15 premiers : rien à conclure au-delà
+            elif rec_items - feed_recs:
+                problems.append(f"{name} : /Movies/Recommendations sert des titres hors de la section choisie {sorted(rec_items - feed_recs)[:5]}")
             if not sugg:
                 problems.append(f"{name} : suggestions vides avec la section « Nouveautés »")
             if old:
@@ -764,6 +778,56 @@ def feed_check(users):
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
         cfg.update(SuggestionsSection="PourToi", MovieRecsSection="ParceQue")
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
+        recompute()
+    return out
+
+
+def custom_section_check(lib, users):
+    """
+    Section personnalisée (« Ajouter une section ») sur un vrai serveur : une section « Animation » (genre filtré) est
+    calculée pour chaque compte avec seulement des titres d'animation, jamais repris d'une autre rangée ; avec Home Screen
+    Sections, elle entre dans son tableau ; supprimée, elle en sort. La configuration est remise comme avant.
+    """
+    pid = plugin_id("Reco+")
+    before = call("GET", f"/Plugins/{pid}/Configuration")
+    n = int(before.get("NextCustomId") or 1)
+    sid = f"Perso{n}"
+    genres = {it["Id"].replace("-", ""): [g.lower() for g in it.get("Genres") or []] for it in lib.values()}
+    cfg = dict(before)
+    cfg.update(CustomSections=[{"Id": sid, "Title": "Animation test", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local",
+                                "OrderBy": "Taste", "Genres": ["Animation"]}], NextCustomId=n + 1)
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    recompute()
+    out = {}
+    try:
+        for name in [x for x in ("anime", "famille", "cinephile") if x in users]:
+            cards = call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("cards") or []
+            mine = next((c for c in cards if c["Id"] == sid), None)
+            local = [x for x in (mine or {}).get("Cards", []) if not x.get("External")]
+            out[name] = [x["Name"] for x in local]
+            if name in ("anime", "famille") and not local:
+                problems.append(f"{name} : section personnalisée « Animation » vide ou absente ({[c['Id'] for c in cards]})")
+            wrong = [x["Name"] for x in local if "animation" not in genres.get(str(x.get("ItemId") or "").replace("-", ""), ["animation"])]
+            if wrong:
+                problems.append(f"{name} : section « Animation » avec des titres d'un autre genre {wrong[:5]}")
+            others = {x["Name"] for c in cards if c["Id"] != sid for x in c.get("Cards", []) if not x.get("External")}
+            if set(out[name]) & others:
+                problems.append(f"{name} : titres à la fois dans la section personnalisée et dans une autre rangée {sorted(set(out[name]) & others)[:5]}")
+        if "hss" in EXPECT:
+            hid = plugin_id("Home Screen")
+            table = [x.get("SectionId") for x in call("GET", f"/Plugins/{hid}/Configuration").get("SectionSettings") or []]
+            out["tableau HSS"] = "RecoPlus" + sid in table
+            if "RecoPlus" + sid not in table:
+                problems.append(f"section personnalisée absente du tableau de Home Screen Sections ({[x for x in table if x and x.startswith('RecoPlus')]})")
+    finally:
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg.update(CustomSections=[])
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+        if "hss" in EXPECT:
+            hid = plugin_id("Home Screen")
+            table = [x.get("SectionId") for x in call("GET", f"/Plugins/{hid}/Configuration").get("SectionSettings") or []]
+            if "RecoPlus" + sid in table:
+                problems.append("section personnalisée supprimée encore dans le tableau de Home Screen Sections")
         recompute()
     return out
 
@@ -1087,6 +1151,10 @@ def run():
         r["usages"] = feed_check(users)
     except Exception as e:
         problems.append(f"usages (suggestions, recommandations de films) : {e}")
+    try:
+        r["section personnalisée"] = custom_section_check(lib, users)
+    except Exception as e:
+        problems.append(f"section personnalisée : {e}")
     if "seerr" in EXPECT:
         try:
             r["seerr"] = after_report(lib, users)

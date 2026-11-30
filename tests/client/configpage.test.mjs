@@ -316,6 +316,92 @@ await test('usages : suggestions et recommandations de films choisissent leur se
     assert.equal(again.d.getElementById('rp_c_MovieRecsSection').value, 'Jellyfin');
 });
 
+const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }, { id: 'lib2', name: 'Anime' }], genres: ['Animation', 'Drame'], countries: ['Japan', 'France'], languages: ['ja', 'fr'], studios: ['Studio Ghibli'], tags: ['witch'] } };
+
+await test('sections personnalisées : ajouter, régler, filtrer, enregistrer ; ordre de priorité ; usages', async () => {
+    const { w, d, saved } = await open({ ...cfg, SeerrEnabled: true, ExtendedEnabled: true }, FACETS);
+    await wait(50);
+    assert.equal(d.getElementById('rpCustomBox').closest('.rp-pane').getAttribute('data-pane'), 'accueil');
+    assert.match(d.getElementById('rpCustoms').textContent, /Aucune section personnalisée/);
+    // l'ordre par défaut : celui d'avant, « Pour toi » en tête, la suite à la fin
+    const order = () => [...d.querySelectorAll('#rpOrder li')].map((li) => li.getAttribute('data-id'));
+    assert.deepEqual(order(), ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue', 'Suite']);
+    d.getElementById('rpCustomFrom').value = 'New';
+    d.getElementById('rpCustomAdd').click();
+    const card = d.querySelector('.rp-custom[data-id="Perso1"]');
+    assert.ok(card, 'nouvelle carte');
+    assert.equal(d.activeElement.id, 'rp_cs_Perso1_Title', 'titre prêt à être saisi');
+    assert.deepEqual(order().slice(-2), ['Perso1', 'Suite'], 'avant la suite du classement');
+    assert.equal(d.getElementById('rp_cs_Perso1_Source').value, 'New');
+    assert.ok(d.getElementById('rp_cs_Perso1_NewDays'), 'nouveautés : leur nombre de jours');
+    const title = d.getElementById('rp_cs_Perso1_Title'); title.value = 'Anime récents'; title.dispatchEvent(new w.Event('input', { bubbles: true }));
+    assert.equal(d.querySelector('#rpOrder li[data-id="Perso1"] span').textContent, 'Anime récents', 'l\'ordre suit le titre saisi');
+    // filtres : genres et bibliothèques de la bibliothèque, listes saisies
+    const anim = [...d.querySelectorAll('#rp_cs_Perso1_Genres input')].find((x) => x.value === 'Animation'); anim.checked = true; anim.dispatchEvent(new w.Event('change', { bubbles: true }));
+    const lib2 = [...d.querySelectorAll('#rp_cs_Perso1_Libraries input')].find((x) => x.value === 'lib2'); lib2.checked = true; lib2.dispatchEvent(new w.Event('change', { bubbles: true }));
+    const countries = d.getElementById('rp_cs_Perso1_Countries'); countries.value = 'Japan ; France,'; countries.dispatchEvent(new w.Event('input', { bubbles: true }));
+    assert.ok(d.querySelector('#rp_cs_Perso1_Countries_dl option[value="Japan"]'), 'pays proposés depuis la bibliothèque');
+    const kind = d.getElementById('rp_cs_Perso1_Kind'); kind.value = 'Split'; kind.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.ok(d.getElementById('rp_cs_Perso1_TitleMovies'), 'séparée : titres des deux rangées');
+    // la section est proposée aux usages
+    const sugg = d.getElementById('rp_c_SuggestionsSection');
+    assert.ok([...sugg.options].some((o) => o.value === 'Perso1' && o.textContent === 'Anime récents'));
+    sugg.value = 'Perso1'; sugg.dispatchEvent(new w.Event('change', { bubbles: true }));
+    // priorité : monter la section en tête
+    for (let i = 0; i < 8; i++) { const up = d.querySelector('#rpOrder li[data-id="Perso1"] button'); if (!up.disabled) { up.click(); } }
+    assert.equal(order()[0], 'Perso1');
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    const c = saved.at(-1);
+    assert.equal(c.NextCustomId, 2);
+    assert.deepEqual(c.SectionOrder.slice(0, 2), ['Perso1', 'PourToi']);
+    const cs = c.CustomSections[0];
+    assert.deepEqual([cs.Id, cs.Title, cs.Source, cs.Kind, cs.NewDays], ['Perso1', 'Anime récents', 'New', 'Split', 30]);
+    assert.deepEqual([cs.Genres, cs.Libraries, cs.Countries], [['Animation'], ['lib2'], ['Japan', 'France']]);
+    assert.equal(c.SuggestionsSection, 'Perso1');
+});
+
+await test('sections personnalisées : relues telles quelles (valeurs d\'une version plus récente gardées), dupliquer, supprimer, raisons', async () => {
+    const stored = { ...cfg, SeerrEnabled: false, NextCustomId: 5, SectionOrder: ['Perso4', 'PourToi', 'Inconnue'], MovieRecsSection: 'Perso4',
+        CustomSections: [{ Id: 'Perso4', Title: 'Tendances anime', Source: 2, List: 'Tendances', Kind: 0, Content: 2, OrderBy: 4, Genres: ['Animation'], Futur: 42 }] };
+    const { w, d, saved } = await open(stored, FACETS);
+    await wait(50);
+    assert.equal(d.getElementById('rp_cs_Perso4_Source').value, 'List', 'énumération enregistrée en nombre');
+    assert.equal(d.getElementById('rp_cs_Perso4_OrderBy').value, 'Random');
+    assert.equal(d.getElementById('rp_c_MovieRecsSection').value, 'Perso4', 'usage sur une section personnalisée');
+    assert.deepEqual([...d.querySelectorAll('#rpOrder li')].map((li) => li.getAttribute('data-id')).slice(0, 2), ['Perso4', 'PourToi'], 'ordre enregistré, réparé');
+    // sans Seerr : la liste du moment n'existe pas, le contenu reste à la bibliothèque — dit sur la carte
+    const why = d.querySelector('.rp-custom[data-id="Perso4"] .rp-cs-why').textContent;
+    assert.match(why, /Seerr non utilisé/);
+    assert.equal(d.getElementById('rp_cs_Perso4_Content').disabled, true);
+    // dupliquer : nouveau numéro, juste après
+    d.querySelector('.rp-custom[data-id="Perso4"] .rp-custom-head button').click();
+    assert.ok(d.querySelector('.rp-custom[data-id="Perso5"]'));
+    assert.equal(d.getElementById('rp_cs_Perso5_Title').value, 'Tendances anime (copie)');
+    // supprimer l'original : il sort de l'ordre et de l'usage qui le lisait
+    const del = [...d.querySelectorAll('.rp-custom[data-id="Perso4"] .rp-custom-head button')][1];
+    del.click();
+    assert.ok(!d.querySelector('.rp-custom[data-id="Perso4"]'));
+    assert.equal(d.getElementById('rp_c_MovieRecsSection').value, 'ParceQue', 'usage revenu à son défaut');
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    const c = saved.at(-1);
+    assert.deepEqual(c.CustomSections.map((x) => x.Id), ['Perso5']);
+    assert.equal(c.CustomSections[0].Futur, 42, 'valeur inconnue de la page gardée');
+    assert.equal(c.NextCustomId, 6, 'jamais réutilisé');
+    assert.ok(!c.SectionOrder.includes('Perso4') && !c.SectionOrder.includes('Inconnue'));
+    assert.equal(c.MovieRecsSection, 'ParceQue');
+});
+
+await test('sections personnalisées en anglais', async () => {
+    const en = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/english.json'), 'utf8'));
+    const { d } = await open({ ...cfg, Language: 'English', CustomSections: [{ Id: 'Perso1', Title: '', Source: 'Ranking', Kind: 'Both', Content: 'Local', OrderBy: 'Taste' }] }, { ...FACETS, '/RecoPlus/I18n': { lang: 'en', dict: en } });
+    await wait(50);
+    assert.equal(d.querySelector('label[for="rp_cs_Perso1_Source"]').textContent, 'Where its titles come from');
+    assert.equal(d.querySelector('#rpCustomAdd span').textContent, 'Add a section');
+    assert.equal(d.querySelector('#rpOrder li[data-id="Perso1"] span').textContent, 'My selection', 'sans titre : le titre par défaut, traduit');
+});
+
 await test('onglet Accueil : la note « deux rangées » ne paraît que tant que le changement n\'est pas enregistré', async () => {
     const { w, d } = await open({ ...cfg, KindTendances: 'Split', SeerrEnabled: true });
     await wait(50);

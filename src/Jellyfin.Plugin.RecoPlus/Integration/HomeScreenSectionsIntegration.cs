@@ -96,7 +96,7 @@ public sealed class HssSectionHandler
                 return new QueryResult<BaseItemDto>();
             }
 
-            int size = Math.Clamp(cfg.RowSize, 5, 60);
+            int size = cfg.RowSizeOf(row);
             var src = row == HomeRows.PourToi && !r.Rows.ContainsKey(HomeRows.PourToi)
                 ? r.Pinned.Concat(r.Ranked)                                   // cache d'une version précédente
                 : r.Rows.GetValueOrDefault(row) ?? new List<string>();
@@ -150,8 +150,8 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     {
         lang ??= I18n.Lang();
         var res = new List<(string, string, string, string)>();
-        // les listes TMDb seulement avec Seerr
-        foreach (var b in HomeRows.BaseRows(cfg.SeerrEnabled))
+        // les listes TMDb seulement avec Seerr ; puis les sections personnalisées (une liste du moment : avec Seerr)
+        foreach (var b in HomeRows.BaseRows(cfg.SeerrEnabled).Concat(cfg.Customs().Where(c => c.Source != SectionSource.List || cfg.SeerrEnabled).Select(c => c.Id)))
         {
             foreach (var row in HomeRows.Expand(b, cfg.KindOf(b)).Where(cfg.RowOn))
             {
@@ -213,7 +213,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     /// <summary>Titres par défaut des rangées (français : la clé de traduction ; voir <see cref="Texts"/>).</summary>
     public const string DefaultPourToi = "Pour toi", DefaultNew = "Nouveautés pour toi", DefaultMovies = "Films pour toi",
         DefaultSeries = "Séries pour toi", DefaultBecause = "Parce que tu as aimé {titre}", DefaultExtended = "À découvrir pour toi",
-        DefaultTrending = "Tendances", DefaultSuite = "Encore pour toi", DefaultPopular = "Les plus populaires de tous les temps", DefaultReleases = "Nouvelles sorties", DefaultUpcoming = "À venir";
+        DefaultTrending = "Tendances", DefaultCustom = "Ma sélection", DefaultSuite = "Encore pour toi", DefaultPopular = "Les plus populaires de tous les temps", DefaultReleases = "Nouvelles sorties", DefaultUpcoming = "À venir";
 
     /// <summary>
     /// Titre choisi par l'administrateur, sinon le titre par défaut dans la langue voulue. Un titre resté égal au défaut
@@ -233,6 +233,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         HomeRows.Sorties => Title(cfg.RowReleasesTitle, DefaultReleases, lang),
         HomeRows.AVenir => Title(cfg.RowUpcomingTitle, DefaultUpcoming, lang),
         HomeRows.Suite => Title(cfg.RowSuiteTitle, DefaultSuite, lang),
+        var b when cfg.Custom(b) is { } c => string.IsNullOrWhiteSpace(c.Title) ? Texts.T(DefaultCustom, lang) : c.Title,
         _ => Title(cfg.HssSectionTitle, DefaultPourToi, lang),
     };
 
@@ -565,6 +566,111 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         return added;
     }
 
+    /// <summary>Identifiant HSS d'une rangée d'une section personnalisée (« RecoPlusPerso3 », « RecoPlusPerso3Films »), sinon null : sa base.</summary>
+    private static string? CustomBaseOf(string sectionId)
+        => sectionId.StartsWith(Prefix, StringComparison.Ordinal) && HomeRows.SplitOf(sectionId[Prefix.Length..]).Base is var b && CustomSection.IsId(b) ? b : null;
+
+    /// <summary>
+    /// Sections personnalisées et tableau de Home Screen Sections : une section nouvelle y est ajoutée une fois (affichée,
+    /// modifiable par chaque compte, à la suite) ; retirée ensuite par l'administrateur, elle n'est pas remise. Une section
+    /// supprimée dans Reco+ sort du tableau et du choix des comptes qui l'avaient. Rien si HSS est absent ou d'une autre forme.
+    /// </summary>
+    private void SyncCustomRows(Configuration.PluginConfiguration cfg)
+    {
+        try
+        {
+            if (AdminConfig() is not { } a)
+            {
+                return;
+            }
+
+            var customs = cfg.Customs();
+            var alive = customs.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+            var items = (a.Table.GetValue(a.Conf) as Array ?? Array.CreateInstance(a.Row, 0)).Cast<object>().ToList();
+            string Id(object o) => a.Id.GetValue(o) as string ?? string.Empty;
+            bool changed = items.RemoveAll(o => CustomBaseOf(Id(o)) is { } b && !alive.Contains(b)) > 0;
+
+            // nouvelles sections : leurs rangées, une fois
+            var offered = (cfg.CustomsOffered ?? new List<string>()).ToHashSet(StringComparer.Ordinal);
+            var have = items.Select(Id).ToHashSet(StringComparer.Ordinal);
+            var order = a.Row.GetProperty("OrderIndex");
+            int next = items.Count == 0 || order is null ? 0 : items.Max(o => order.GetValue(o) is int i ? i : 0) + 1;
+            var declared = Sections(cfg).Where(x => CustomBaseOf(x.Id) is not null).ToList();
+            foreach (var (id, _, _, row) in declared.Where(x => !have.Contains(x.Id) && !offered.Contains(HomeRows.SplitOf(x.Row).Base)))
+            {
+                var o = Activator.CreateInstance(a.Row)!;
+                a.Id.SetValue(o, id);
+                void Set(string name, object v)
+                {
+                    if (a.Row.GetProperty(name) is { CanWrite: true } p && p.PropertyType == v.GetType())
+                    {
+                        p.SetValue(o, v);
+                    }
+                }
+
+                Set("Enabled", true);
+                Set("AllowUserOverride", true);
+                Set("LowerLimit", 1);
+                Set("UpperLimit", 1);
+                Set("OrderIndex", next++);
+                items.Add(o);
+                changed = true;
+            }
+
+            if (changed)
+            {
+                var arr = Array.CreateInstance(a.Row, items.Count);
+                for (int i = 0; i < items.Count; i++)
+                {
+                    arr.SetValue(items[i], i);
+                }
+
+                a.Table.SetValue(a.Conf, arr);
+                a.Save?.Invoke(a.Inst, null);
+                _log.LogInformation("Reco+: Home Screen Sections table updated for custom sections");
+            }
+
+            // proposées une fois : retenues (et oubliées une fois supprimées)
+            var nowOffered = offered.Where(alive.Contains).Concat(declared.Select(x => HomeRows.SplitOf(x.Row).Base)).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+            if (!nowOffered.SequenceEqual((cfg.CustomsOffered ?? new List<string>()).OrderBy(x => x, StringComparer.Ordinal)))
+            {
+                cfg.CustomsOffered = nowOffered;
+                Plugin.Instance?.SaveConfiguration();
+            }
+
+            // comptes qui ont leur propre choix : une section supprimée en sort
+            RemoveFromUsers(id => CustomBaseOf(id) is { } b && !alive.Contains(b));
+        }
+        catch (Exception ex) when (ex is TargetInvocationException or TargetException or InvalidOperationException or InvalidCastException or ArgumentException or MissingMethodException or MemberAccessException)
+        {
+            _log.LogWarning("Reco+: could not update Home Screen Sections for custom sections ({Msg})", (ex.InnerException ?? ex).Message);
+        }
+    }
+
+    /// <summary>Retire des sections du choix des comptes qui ont enregistré le leur (jamais ceux qui suivent le tableau).</summary>
+    private void RemoveFromUsers(Func<string, bool> gone)
+    {
+        var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(x => x.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
+        var t = asm?.GetType("Jellyfin.Plugin.HomeScreenSections.Library.IHomeScreenManager");
+        var mgr = t is null ? null : _services.GetService(t);
+        var get = t?.GetMethod("GetUserSettings", new[] { typeof(Guid) });
+        var upd = t?.GetMethods().FirstOrDefault(m => m.Name == "UpdateUserSettings" && m.GetParameters().Length == 2);
+        if (mgr is null || get is null || upd is null)
+        {
+            return;
+        }
+
+        var saved = SavedHssUsers();
+        foreach (var u in _users.GetUsers().Where(u => saved.Contains(u.Id)))
+        {
+            var settings = get.Invoke(mgr, new object[] { u.Id });
+            if (settings?.GetType().GetProperty("EnabledSections")?.GetValue(settings) is List<string> list && list.RemoveAll(x => gone(x)) > 0)
+            {
+                upd.Invoke(mgr, new[] { u.Id, settings });
+            }
+        }
+    }
+
     /// <summary>
     /// Tableau des sections de l'administrateur (Home Screen Sections) : une rangée séparée ou réunie y prend la place de
     /// l'ancienne forme, avec ses réglages (ordre, affichage, droits). Sans cela, les comptes qui suivent le tableau par
@@ -646,8 +752,9 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                 return 0;
             }
 
-            // toutes les rangées séparables, listes TMDb comprises (même Seerr coupé : l'accueil reste cohérent)
-            var bases = HomeRows.BaseRows(true).ToList();
+            // toutes les rangées séparables, listes TMDb et sections personnalisées comprises (même Seerr coupé : l'accueil
+            // reste cohérent)
+            var bases = HomeRows.BaseRows(true).Concat(cfg.Customs().Select(c => c.Id)).ToList();
             if (ReconcileAdminTable(asm, bases, cfg))
             {
                 _log.LogInformation("Reco+: Home Screen Sections table updated after a row was split or merged");
@@ -768,6 +875,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
 
             Registered = true;
             ReconcileSplits(asm, cfg);
+            SyncCustomRows(cfg);
             EnableNewRows();
             State = Texts.Pack("{0} rangées déclarées ({1}) — à choisir et ordonner dans la configuration de Home Screen Sections", sections.Count, string.Join(" · ", sections.Select(x => x.Title).Distinct()));
             _notifier.Clear("off-" + Feature.HomeScreenSection);

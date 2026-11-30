@@ -77,6 +77,20 @@
                 @media (max-width: 900px) { #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr 1fr; } #RecoPlusConfigPage .rp-rowhead { display: none; } #RecoPlusConfigPage .rp-rows .rp-vh { position: static !important; width: auto; height: auto; clip: auto; } }
                 #RecoPlusConfigPage .rp-note { margin-bottom: 1.2em; padding-top: 1.4em; font-weight: 600; }
                 #RecoPlusConfigPage .rp-hidden { display: none !important; }
+                /* sections personnalisées : une carte par section ; ordre de priorité : une ligne par section */
+                #RecoPlusConfigPage .rp-custom { border: 1px solid var(--rp-line); border-radius: 6px; padding: .8em 1em; margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-custom.rp-cs-off > :not(.rp-custom-head) { opacity: .5; }
+                #RecoPlusConfigPage .rp-custom-head { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; margin-bottom: .6em; }
+                #RecoPlusConfigPage .rp-custom-head .inputContainer { flex: 1 1 16em; margin: 0; }
+                #RecoPlusConfigPage .rp-custom-head .checkboxContainer { margin: 0; }
+                #RecoPlusConfigPage .rp-cs-checks { display: flex; flex-wrap: wrap; gap: 0 1.2em; max-height: 12em; overflow: auto; }
+                #RecoPlusConfigPage .rp-addsection { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; }
+                #RecoPlusConfigPage .rp-order { margin: 0; padding-left: 1.6em; }
+                #RecoPlusConfigPage .rp-order li { display: flex; align-items: center; gap: .6em; padding: .15em 0; border-bottom: 1px solid var(--rp-line); }
+                #RecoPlusConfigPage .rp-order li span { flex: 1; }
+                #RecoPlusConfigPage .rp-order li.rp-cs-off span { opacity: .5; }
+                #RecoPlusConfigPage .rp-order button { background: none; border: 1px solid var(--rp-line); color: inherit; border-radius: 4px; cursor: pointer; padding: .1em .55em; font: inherit; }
+                #RecoPlusConfigPage .rp-order button:disabled { opacity: .3; cursor: default; }
                 /* réglage sans effet dans la configuration actuelle : grisé, raison dessous (ou une fois en tête de boîte) */
                 #RecoPlusConfigPage .rp-off > :not(.rp-why):not(.rp-tip) { opacity: .4; }
                 #RecoPlusConfigPage .rp-off input, #RecoPlusConfigPage .rp-off select { cursor: not-allowed; }
@@ -197,6 +211,18 @@
                         <p>Pour chaque rangée : active ou non, son titre, films et/ou séries, et son contenu. Leur ordre et les comptes qui les voient se règlent dans Home Screen Sections. Un titre n'apparaît jamais dans deux rangées.</p>
                         <p>Une rangée décochée n'existe plus sur l'accueil : ni calculée, ni lue sur TMDb, et absente de Home Screen Sections au prochain redémarrage de Jellyfin (d'ici là, vide donc masquée). Ses titres vont aux rangées suivantes, ses réglages sont gardés. Les suggestions et les recommandations de films lisent la section choisie dans l'onglet Général, même coupée ici (et les tendances entrent dans la popularité).</p>
                         <div class="rp-rows" data-fields="rows"></div>
+                    </div>
+                    <div class="rp-box" id="rpCustomBox"><h3>Sections personnalisées</h3>
+                        <p>Une section entièrement à votre goût : d'où viennent ses titres, films ou séries, ses filtres, son ordre, sa taille. Elle rejoint les rangées de Home Screen Sections comme les autres (cochée une fois dans son tableau et chez les comptes qui ont leur propre choix) ; les rangées ci-dessus en sont des versions préréglées. Un titre n'apparaît jamais dans deux sections.</p>
+                        <div id="rpCustoms"></div>
+                        <div class="rp-row rp-addsection">
+                            <select is="emby-select" id="rpCustomFrom" aria-label="Point de départ"><option value="Ranking">à partir du classement du compte</option><option value="New">à partir des nouveautés de la bibliothèque</option><option value="List">à partir d'une liste du moment</option></select>
+                            <button is="emby-button" type="button" class="raised" id="rpCustomAdd"><span>Ajouter une section</span></button>
+                        </div>
+                    </div>
+                    <div class="rp-box" id="rpOrderBox" data-level="2"><h3>Ordre de priorité</h3>
+                        <p>Quand un titre conviendrait à plusieurs sections, la première de cette liste le prend ; les suivantes choisissent parmi ce qui reste. L'ordre d'affichage sur l'accueil, lui, se règle dans Home Screen Sections.</p>
+                        <ol class="rp-order" id="rpOrder"></ol>
                     </div>
                     <div class="rp-box" data-level="2"><h3>Listes du moment (TMDb)</h3>
                         <p>Rangées Tendances, Les plus populaires de tous les temps, Nouvelles sorties et À venir : les listes de TMDb lues via Seerr à chaque calcul complet (en cache 6 heures), pour les films et pour les séries. Chaque compte n'y voit que ce qu'il n'a pas vu, rangé selon ses goûts autant que réglé ici, et tiré à nouveau chaque jour selon le renouvellement. Sans Seerr, ces rangées n'existent pas dans Home Screen Sections.</p><div class="rp-grid" data-fields="lcommon"></div>
@@ -1178,6 +1204,7 @@
                 if (all && !n) { n = el('p', { 'class': 'rp-boxwhy' }); var h3 = b.querySelector(':scope > h3'); if (h3) { h3.after(n); } else { b.prepend(n); } }
                 if (n) { n.textContent = all ? tf('Sans effet : {0}.', whys[0]) : ''; n.classList.toggle('rp-hidden', !all); }
             });
+            customsWhen();
         }
         page.addEventListener('change', applyWhen);
         page.addEventListener('input', applyWhen);
@@ -1243,6 +1270,7 @@
             applyWhen();
             splitNotes();
             boldLabel();
+            customsFill(cfg);
         }
 
         function read(cfg) {
@@ -1266,6 +1294,274 @@
                 else if (f[2] === 'num') { var n = parseFloat(String(e.value).replace(',', '.')); dst[f[0]] = isNaN(n) ? 0 : n; }
                 else { dst[f[0]] = String(e.value).trim(); }
             });
+            customsRead(cfg);
+        }
+
+        // ---- sections personnalisées et ordre de priorité ----
+        // État de la page (enregistré avec le reste) : les sections (CustomSections), l'ordre (SectionOrder), le numéro
+        // suivant (NextCustomId, jamais réutilisé). Les valeurs inconnues d'une section sont gardées telles quelles.
+        var CS = [], ORDER = [], NEXT = 1, facets = null;
+        var PRESETS = ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue', 'Suite'];
+        var CS_KIND = ['Both', 'Movies', 'Series', 'Split'], CS_CONTENT = ['Local', 'Seerr', 'Mix'], CS_SOURCE = ['Ranking', 'New', 'List'], CS_ORDER = ['Taste', 'Added', 'Released', 'Rating', 'Random'];
+        function enumName(v, names) { return typeof v === 'number' ? (names[v] || names[0]) : (names.indexOf(v) >= 0 ? v : names[0]); }
+        function csDefault(source) {
+            return { Id: 'Perso' + NEXT++, Enabled: true, Title: t('Ma sélection'), Source: source || 'Ranking', List: 'Tendances', NewDays: 30, Kind: 'Both', TitleMovies: '', TitleSeries: '',
+                Content: 'Local', OrderBy: 'Taste', Size: 0, Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [], Countries: [], Languages: [], Libraries: [], YearMin: 0, YearMax: 0, MinRating: 0 };
+        }
+        // même réparation que le serveur (SectionOrder.Effective) : rien d'inconnu, rien d'oublié
+        function effectiveOrder(saved) {
+            var known = PRESETS.concat(CS.map(function (c) { return c.Id; }));
+            var res = [];
+            (saved || []).forEach(function (x) { if (known.indexOf(x) >= 0 && res.indexOf(x) < 0) { res.push(x); } });
+            PRESETS.forEach(function (p, i) {
+                if (res.indexOf(p) >= 0) { return; }
+                var at = 0;
+                for (var j = i - 1; j >= 0; j--) { var k = res.indexOf(PRESETS[j]); if (k >= 0) { at = k + 1; break; } }
+                res.splice(at, 0, p);
+            });
+            CS.forEach(function (c) { if (res.indexOf(c.Id) < 0) { var s0 = res.indexOf('Suite'); res.splice(s0 >= 0 ? s0 : res.length, 0, c.Id); } });
+            return res;
+        }
+        function csTitle(c) { return (c.Title || '').trim() || t('Ma sélection'); }
+        function sectionName(id) {
+            var c = CS.filter(function (x) { return x.Id === id; })[0];
+            if (c) { return csTitle(c); }
+            var f = KIND_TITLE['Kind' + id];
+            return f ? fillTpl('{T:' + f + '}') : id;
+        }
+        function presetOn(id) { var f = fOf('Show' + id); return !f || sw('Show' + id); }
+        function listValues(v) { return String(v || '').split(/[,;\n]/).map(function (x) { return x.trim(); }).filter(function (x) { return x; }); }
+        function csTip(text, def) { return tip(['', '', 'text', text, 0, 0, 0, '', 'c', def || '']); }
+
+        function csField(c, key, label, kind, help, opts) {
+            var wrap = el('div', { 'class': 'rp-field rp-cfield' }), inner, id = 'rp_cs_' + c.Id + '_' + key;
+            if (kind === 'select') {
+                inner = el('div', { 'class': 'selectContainer' });
+                inner.appendChild(el('label', { 'class': 'selectLabel', 'for': id }, label));
+                var sel = el('select', { is: 'emby-select', id: id });
+                opts.forEach(function (o) { sel.appendChild(el('option', { value: o[0] }, o[1])); });
+                sel.value = String(c[key]);
+                sel.addEventListener('change', function () { c[key] = sel.value; csChanged(); });
+                inner.appendChild(sel);
+            } else if (kind === 'checks') {
+                inner = el('div', { 'class': 'inputContainer' });
+                inner.appendChild(el('div', { 'class': 'inputLabel' }, label));
+                var box = el('div', { 'class': 'rp-cs-checks', id: id });
+                var cur = (c[key] || []).map(function (x) { return String(x).toLowerCase(); });
+                var items = opts.slice();
+                // une valeur choisie absente de la bibliothèque reste visible (et décochable)
+                (c[key] || []).forEach(function (v) { if (!items.some(function (o) { return String(o[0]).toLowerCase() === String(v).toLowerCase(); })) { items.push([v, v]); } });
+                if (!items.length) { box.appendChild(el('span', { 'class': 'mute' }, t('Disponibles après le premier calcul.'))); }
+                items.forEach(function (o) {
+                    var lab = el('label', { 'class': 'checkboxContainer' });
+                    var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', value: o[0] });
+                    cb.checked = cur.indexOf(String(o[0]).toLowerCase()) >= 0;
+                    cb.addEventListener('change', function () {
+                        c[key] = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (x) { return x.value; });
+                        csChanged();
+                    });
+                    lab.appendChild(cb);
+                    lab.appendChild(el('span', {}, o[1]));
+                    box.appendChild(lab);
+                });
+                inner.appendChild(box);
+            } else {
+                inner = el('div', { 'class': 'inputContainer' });
+                inner.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, label));
+                var a = { is: 'emby-input', id: id, type: kind === 'list' || kind === 'text' ? 'text' : 'number' };
+                if (kind === 'int' || kind === 'num') { a.min = opts[0]; a.max = opts[1]; a.step = opts[2]; }
+                if (kind === 'list') { a.placeholder = t('séparés par des virgules'); if (opts && opts.length) { a.list = id + '_dl'; } }
+                var inp = el('input', a);
+                inp.value = kind === 'list' ? (c[key] || []).join(', ') : (c[key] === undefined || c[key] === null ? '' : String(c[key]));
+                inp.addEventListener('input', function () {
+                    if (kind === 'list') { c[key] = listValues(inp.value); }
+                    else if (kind === 'int') { var i = parseInt(inp.value, 10); c[key] = isNaN(i) ? 0 : i; }
+                    else if (kind === 'num') { var n = parseFloat(String(inp.value).replace(',', '.')); c[key] = isNaN(n) ? 0 : n; }
+                    else { c[key] = inp.value; }
+                    csChanged(key === 'Title');
+                });
+                inner.appendChild(inp);
+                if (kind === 'list' && opts && opts.length) {
+                    var dl = el('datalist', { id: id + '_dl' });
+                    opts.forEach(function (o) { dl.appendChild(el('option', { value: o })); });
+                    inner.appendChild(dl);
+                }
+            }
+            wrap.appendChild(inner);
+            if (help) { wrap.appendChild(csTip(help)); }
+            return wrap;
+        }
+
+        // une modification : l'ordre et les menus des usages suivent (titre, section coupée) sans tout reconstruire
+        function csChanged(titleOnly) {
+            renderOrder();
+            usageOptions();
+            if (!titleOnly) { renderCustoms(); }
+        }
+
+        function renderCustoms() {
+            var host = $('#rpCustoms');
+            if (!host) { return; }
+            var focus = document.activeElement && document.activeElement.id;
+            host.innerHTML = '';
+            if (!CS.length) { host.appendChild(el('p', { 'class': 'mute' }, t('Aucune section personnalisée.'))); }
+            var langName = function (code) { try { return new Intl.DisplayNames([LANG], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
+            CS.forEach(function (c) {
+                var card = el('div', { 'class': 'rp-custom' + (c.Enabled ? '' : ' rp-cs-off'), 'data-id': c.Id });
+                var head = el('div', { 'class': 'rp-custom-head' });
+                var on = el('label', { 'class': 'checkboxContainer' });
+                var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: 'rp_cs_' + c.Id + '_Enabled' });
+                cb.checked = c.Enabled !== false;
+                cb.addEventListener('change', function () { c.Enabled = cb.checked; csChanged(); });
+                on.appendChild(cb);
+                on.appendChild(el('span', {}, t('Active')));
+                head.appendChild(on);
+                head.appendChild(csField(c, 'Title', t('Titre'), 'text', t('Titre de la section sur l\'accueil (séparée : suivi de « : films » ou « : séries », sauf titre propre ci-dessous).')));
+                var dup = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); dup.appendChild(el('span', {}, t('Dupliquer')));
+                dup.addEventListener('click', function () {
+                    var copy = JSON.parse(JSON.stringify(c));
+                    copy.Id = 'Perso' + NEXT++;
+                    copy.Title = tf('{0} (copie)', csTitle(c));
+                    CS.push(copy);
+                    ORDER.splice(ORDER.indexOf(c.Id) + 1, 0, copy.Id);
+                    csChanged();
+                });
+                var del = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); del.appendChild(el('span', {}, t('Supprimer')));
+                del.addEventListener('click', function () {
+                    if (!window.confirm(tf('Supprimer la section « {0} » ? Elle sort aussi de Home Screen Sections.', csTitle(c)))) { return; }
+                    CS = CS.filter(function (x) { return x.Id !== c.Id; });
+                    ORDER = ORDER.filter(function (x) { return x !== c.Id; });
+                    csChanged();
+                });
+                head.appendChild(dup);
+                head.appendChild(del);
+                card.appendChild(head);
+
+                var g = el('div', { 'class': 'rp-grid' });
+                g.appendChild(csField(c, 'Source', t('D\'où viennent ses titres'), 'select', t('Classement du compte : tous ses titres possibles, du plus au moins à son goût. Nouveautés : arrivés dans la bibliothèque depuis le nombre de jours choisi. Liste du moment : une liste TMDb (avec Seerr), dans l\'ordre réglé pour cette liste.'),
+                    [['Ranking', t('classement du compte')], ['New', t('nouveautés de la bibliothèque')], ['List', t('liste du moment')]]));
+                if (c.Source === 'List') {
+                    g.appendChild(csField(c, 'List', t('Liste'), 'select', '', [['Tendances', t('Tendances')], ['Populaires', t('Les plus populaires de tous les temps')], ['Sorties', t('Nouvelles sorties')], ['AVenir', t('À venir')]]));
+                }
+                if (c.Source === 'New') {
+                    g.appendChild(csField(c, 'NewDays', t('Arrivés depuis (jours)'), 'int', '', [1, 3650, 1]));
+                }
+                g.appendChild(csField(c, 'Kind', t('Films ou séries'), 'select', t('En 2 rangées : deux rangées dans Home Screen Sections, films et séries.'), [['Both', t('films et séries')], ['Movies', t('films seulement')], ['Series', t('séries seulement')], ['Split', t('en 2 rangées')]]));
+                if (c.Kind === 'Split') {
+                    g.appendChild(csField(c, 'TitleMovies', t('Titre de la rangée des films'), 'text', t('Vide : le titre suivi de « : films ».')));
+                    g.appendChild(csField(c, 'TitleSeries', t('Titre de la rangée des séries'), 'text', t('Vide : le titre suivi de « : séries ».')));
+                }
+                var content = csField(c, 'Content', t('Contenu'), 'select', t('Hors bibliothèque : titres du mode étendu qui passent les mêmes filtres (une bibliothèque choisie les écarte tous). Interface web seulement : les applications TV gardent la bibliothèque.'),
+                    [['Local', t('bibliothèque seule')], ['Mix', t('mélange')], ['Seerr', t('hors bibliothèque')]]);
+                content.classList.add('rp-cs-content');
+                g.appendChild(content);
+                g.appendChild(csField(c, 'OrderBy', t('Ordre'), 'select', t('Goût du compte (liste du moment : l\'ordre réglé pour la liste) ; arrivés ou sortis récemment ; mieux notés (note du public) ; hasard du jour (le même toute la journée, propre à chaque compte).'),
+                    [['Taste', t('goût du compte')], ['Added', t('arrivés récemment')], ['Released', t('sortis récemment')], ['Rating', t('mieux notés')], ['Random', t('hasard du jour')]]));
+                g.appendChild(csField(c, 'Size', t('Titres'), 'int', t('0 = la taille des rangées.'), [0, 60, 1]));
+                card.appendChild(g);
+
+                card.appendChild(el('h5', { 'class': 'rp-h5' }, t('Filtres (vides : aucun)')));
+                var fg = el('div', { 'class': 'rp-grid' });
+                var gl = (facets && facets.genres || genres).map(function (x) { return [x, x]; });
+                fg.appendChild(csField(c, 'Genres', t('Genres (au moins un)'), 'checks', '', gl));
+                fg.appendChild(csField(c, 'ExcludeGenres', t('Genres exclus'), 'checks', '', gl));
+                fg.appendChild(csField(c, 'Libraries', t('Bibliothèques'), 'checks', t('Seulement les titres de ces bibliothèques Jellyfin ; un titre hors bibliothèque n\'en fait partie d\'aucune.'), (facets && facets.libraries || []).map(function (l) { return [l.id, l.name]; })));
+                fg.appendChild(csField(c, 'YearMin', t('Année minimale'), 'int', t('0 = aucune.'), [0, 2200, 1]));
+                fg.appendChild(csField(c, 'YearMax', t('Année maximale'), 'int', t('0 = aucune.'), [0, 2200, 1]));
+                fg.appendChild(csField(c, 'MinRating', t('Note du public minimale (sur 10)'), 'num', t('0 = aucune.'), [0, 10, 0.1]));
+                fg.appendChild(csField(c, 'Countries', t('Pays de production'), 'list', '', facets ? facets.countries : []));
+                fg.appendChild(csField(c, 'Languages', t('Langue originale'), 'list', t('Codes de langue (fr, ja, en…).'), facets ? facets.languages : []));
+                fg.appendChild(csField(c, 'Studios', t('Studios ou chaînes'), 'list', '', facets ? facets.studios : []));
+                fg.appendChild(csField(c, 'People', t('Personnes'), 'list', t('Réalisation, distribution, scénario… : le nom tel qu\'il est dans Jellyfin.')));
+                fg.appendChild(csField(c, 'Tags', t('Étiquettes ou mots-clés'), 'list', '', facets ? facets.tags : []));
+                card.appendChild(fg);
+                // langues : leur nom dans la langue de la page à côté du code
+                card.querySelectorAll('datalist[id$="_Languages_dl"] option').forEach(function (o) { o.setAttribute('label', langName(o.value)); });
+                var note = el('p', { 'class': 'rp-why rp-cs-why' });
+                card.appendChild(note);
+                host.appendChild(card);
+            });
+            if (focus && $('#' + focus)) { $('#' + focus).focus(); }
+            customsWhen();
+        }
+
+        // ce qui est sans effet dans une section : dit sur la carte (contenu sans Seerr ni mode étendu, liste sans Seerr)
+        function customsWhen() {
+            page.querySelectorAll('#rpCustoms .rp-custom').forEach(function (card) {
+                var c = CS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];
+                if (!c) { return; }
+                var sel = card.querySelector('select[id$="_Content"]');
+                var why = !G.seerr ? t('Seerr non utilisé (onglet Seerr) : bibliothèque seule') : !G.ext ? t('mode étendu coupé (onglet Mode étendu) : bibliothèque seule') : '';
+                if (sel) { sel.disabled = !!why; sel.closest('.rp-field').classList.toggle('rp-off', !!why); }
+                var msgs = [];
+                if (!G.enabled) { msgs.push(t('plugin coupé (onglet Général)')); }
+                if (c.Source === 'List' && !G.seerr) { msgs.push(t('Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil')); }
+                else if (why && c.Content !== 'Local') { msgs.push(tf('Contenu : {0}', why)); }
+                var n = card.querySelector('.rp-cs-why');
+                n.textContent = msgs.length ? tf('Sans effet : {0}.', msgs.join(' ; ')) : '';
+            });
+        }
+
+        function renderOrder() {
+            var host = $('#rpOrder');
+            if (!host) { return; }
+            host.innerHTML = '';
+            ORDER.forEach(function (id, i) {
+                var c = CS.filter(function (x) { return x.Id === id; })[0];
+                var on = c ? c.Enabled !== false : presetOn(id);
+                var li = el('li', { 'class': on ? '' : 'rp-cs-off', 'data-id': id });
+                li.appendChild(el('span', {}, sectionName(id) + (on ? '' : ' ' + t('(coupée)'))));
+                [[-1, '↑', 'Monter'], [1, '↓', 'Descendre']].forEach(function (m) {
+                    var b = el('button', { type: 'button', 'aria-label': tf('{0} : {1}', t(m[2]), sectionName(id)) }, m[1]);
+                    b.disabled = i + m[0] < 0 || i + m[0] >= ORDER.length;
+                    b.addEventListener('click', function () {
+                        var j = i + m[0];
+                        ORDER[i] = ORDER[j]; ORDER[j] = id;
+                        renderOrder();
+                        var again = host.querySelector('li[data-id="' + id + '"] button:not(:disabled)');
+                        if (again) { again.focus(); }
+                    });
+                    li.appendChild(b);
+                });
+                host.appendChild(li);
+            });
+        }
+
+        // menus des usages (onglet Général) : les sections personnalisées après les rangées préréglées ; une section
+        // supprimée : le défaut de l'usage
+        function usageOptions() {
+            [['SuggestionsSection', 'PourToi'], ['MovieRecsSection', 'ParceQue']].forEach(function (u) {
+                var sel = $('#' + idOf(u[0]));
+                if (!sel) { return; }
+                var cur = sel.__want || sel.value;
+                Array.prototype.slice.call(sel.options).forEach(function (o) { if (/^Perso\d+$/.test(o.value)) { o.remove(); } });
+                var jf = sel.querySelector('option[value="Jellyfin"]');
+                CS.forEach(function (c) { sel.insertBefore(el('option', { value: c.Id }, csTitle(c)), jf); });
+                sel.value = cur;
+                if (sel.value !== cur) { sel.value = u[1]; }
+                sel.__want = null;
+            });
+        }
+
+        function customsFill(cfg) {
+            CS = JSON.parse(JSON.stringify(cfg.CustomSections || [])).filter(function (c) { return c && /^Perso[1-9]\d*$/.test(c.Id || ''); });
+            CS.forEach(function (c) {
+                c.Source = enumName(c.Source, CS_SOURCE); c.Kind = enumName(c.Kind, CS_KIND); c.Content = enumName(c.Content, CS_CONTENT); c.OrderBy = enumName(c.OrderBy, CS_ORDER);
+                ['Genres', 'ExcludeGenres', 'People', 'Studios', 'Tags', 'Countries', 'Languages', 'Libraries'].forEach(function (k) { c[k] = Array.isArray(c[k]) ? c[k] : []; });
+            });
+            var max = CS.reduce(function (m, c) { return Math.max(m, parseInt(c.Id.slice(5), 10) || 0); }, 0);
+            NEXT = Math.max(parseInt(cfg.NextCustomId, 10) || 1, max + 1);
+            ORDER = effectiveOrder(cfg.SectionOrder);
+            // la valeur enregistrée d'un usage peut être une section personnalisée : retenue avant d'en créer l'option
+            [['SuggestionsSection'], ['MovieRecsSection']].forEach(function (u) { var sel = $('#' + idOf(u[0])); if (sel && cfg[u[0]]) { sel.__want = cfg[u[0]]; } });
+            renderCustoms();
+            renderOrder();
+            usageOptions();
+        }
+        function customsRead(cfg) {
+            cfg.CustomSections = CS.map(function (c) { return JSON.parse(JSON.stringify(c)); });
+            cfg.SectionOrder = ORDER.slice();
+            cfg.NextCustomId = NEXT;
         }
 
         function api(method, path, body) {
@@ -1397,6 +1693,7 @@
             Dashboard.showLoadingMsg();
             ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { fill(cfg); Dashboard.hideLoadingMsg(); });
             api('GET', 'Genres').then(function (g) { genres = Array.isArray(g) ? g : []; renderChecks(); }, function () { genres = []; });
+            api('GET', 'Facets').then(function (f) { facets = f && typeof f === 'object' ? f : null; renderCustoms(); }, function () { facets = null; });
             refresh();
         }
         function say(id, ok, text) { var e = $('#' + id); e.className = 'rp-result ' + (ok === null ? 'mute' : (ok ? 'ok' : 'ko')); e.textContent = text; }
@@ -1545,6 +1842,18 @@
 
         // événements des champs construits par build()
         function wire() {
+            // sections personnalisées : une nouvelle, à partir du point de départ choisi, placée avant la suite du classement
+            $('#rpCustomAdd').addEventListener('click', function () {
+                var c = csDefault($('#rpCustomFrom').value);
+                CS.push(c);
+                ORDER = effectiveOrder(ORDER);
+                csChanged();
+                var ti = $('#rp_cs_' + c.Id + '_Title');
+                if (ti) { ti.focus(); ti.select(); }
+            });
+            // l'ordre de priorité montre les titres et l'état des rangées préréglées tels qu'ils sont saisis
+            page.addEventListener('change', function (e) { if (e.target && /^rp_c_Show/.test(e.target.id || '')) { renderOrder(); } });
+            page.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('[data-fields="rows"]')) { renderOrder(); } });
             // Un seul « Enregistrer » : réglages + secrets saisis
             var langBefore = 'System';
             $('#rpForm').addEventListener('submit', function (ev) {

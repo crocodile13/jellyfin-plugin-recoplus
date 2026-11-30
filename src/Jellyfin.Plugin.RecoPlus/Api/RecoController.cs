@@ -546,6 +546,11 @@ public sealed class RecoController : ControllerBase
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Genres() => Ok(_reco.Genres());
 
+    /// <summary>Valeurs de la bibliothèque pour les filtres des sections personnalisées (bibliothèques, genres, pays…).</summary>
+    [HttpGet("Facets")]
+    [Authorize(Policy = Policies.RequiresElevation)]
+    public ActionResult Facets() => Ok(_reco.Facets());
+
     /// <summary>Aperçu des 20 premiers titres d'un compte.</summary>
     [HttpGet("Preview")]
     [Authorize(Policy = Policies.RequiresElevation)]
@@ -563,6 +568,8 @@ public sealed class RecoController : ControllerBase
             extended = r?.Extended.Take(30).Select(e => $"{e.Name} ({e.Year}) — {Why(e)}{(cfg.AnyExternalRow() ? RowOf(e) : string.Empty)}"),
             rows = _reco.PreviewRows(userId, Lang),
             cards = _reco.PreviewCards(userId, Lang),
+            // ce que lisent les suggestions (bandeaux) et les recommandations de films pour ce compte
+            feeds = _reco.PreviewFeeds(userId, Lang),
             // rangées Reco+ que Home Screen Sections ne montre pas à ce compte (son propre choix, ou absentes du tableau)
             hiddenRows = HiddenRows(cfg, userId),
             sources = r?.Sources,
