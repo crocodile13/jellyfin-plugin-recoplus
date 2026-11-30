@@ -1277,7 +1277,8 @@ def config_page_check(users):
             submit(page)
             d = get()
             ids = [x.get("Id") for x in d.get("CustomSections") or []]
-            copy = next((x for x in d.get("CustomSections") or [] if x.get("Id") not in (keep["Id"], new)), None)
+            start_ids = {x.get("Id") for x in start.get("CustomSections") or []}
+            copy = next((x for x in d.get("CustomSections") or [] if x.get("Id") not in start_ids and x.get("Id") != new), None)
             out["après duplication et suppression"] = ids
             if new in ids:
                 problems.append("page : section supprimée encore enregistrée")
