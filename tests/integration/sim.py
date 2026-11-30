@@ -1149,8 +1149,16 @@ def config_page_check(users):
     keep = {"Id": f"Perso{n}", "Title": "Gardée telle quelle", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local",
             "OrderBy": "Rating", "Genres": ["Genre absent de la bibliothèque"], "People": ["Personne inconnue"], "YearMin": 1990, "MinRating": 6.5, "Size": 9}
     cfg = dict(original)
-    cfg.update(CustomSections=[keep], NextCustomId=n + 1)
+    sections = [keep]
+    if os.environ.get("SIM_HOSTILE"):
+        # titres aux métadonnées hostiles, forcés dans l'aperçu (étiquettes qu'eux seuls portent, en tête de la priorité)
+        sections.append({"Id": f"Perso{n + 1}", "Title": "Pièges", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local",
+                         "OrderBy": "Taste", "Tags": ["javascript:window.__rpxss=1", "../../etc/passwd"]})
+        cfg["SectionOrder"] = [f"Perso{n + 1}"] + ["PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue"] + [keep["Id"], "Suite"]   # ordre complet : la section en tête
+    cfg.update(CustomSections=sections, NextCustomId=n + 2)
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    if os.environ.get("SIM_HOSTILE"):
+        recompute()
     start = call("GET", f"/Plugins/{pid}/Configuration")
     info = call("GET", "/System/Info/Public")
     admin_id = next(u["Id"] for u in call("GET", "/Users") if u["Name"] == "admin")
@@ -1211,6 +1219,11 @@ def config_page_check(users):
             if page.evaluate("() => !!window.__rpxss"):
                 problems.append("page de configuration, aperçu : un script venu des métadonnées s'est exécuté")
             out["aperçu, script exécuté"] = page.evaluate("() => !!window.__rpxss")
+            if os.environ.get("SIM_HOSTILE"):
+                shown = page.evaluate("() => (document.querySelector('#rpPreviewCards') || {}).textContent || ''")
+                out["aperçu, titres hostiles affichés"] = "Piège" in shown or "AAAAAAAAAA" in shown
+                if not out["aperçu, titres hostiles affichés"]:
+                    problems.append("page de configuration, aperçu : titres hostiles jamais affichés (contrôle des scripts sans objet)")
 
             # 1. enregistrer sans rien toucher
             page.click('.rp-tab[data-tab="general"]')
@@ -2080,11 +2093,13 @@ def corrupted_files_check(users):
         import subprocess
         sql = ("INSERT INTO PlaybackActivity (DateCreated, UserId, ItemId, ItemType, ItemName, PlaybackMethod, ClientName, DeviceName, PlayDuration) VALUES "
                "('pas une date', 'pas-un-guid', NULL, '<b>x</b>', '<img src=x onerror=1>', 'x', 'x', 'x', -5), "
-               "(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), "
+               "('', '', '', '', '', '', '', '', 0), "
                "('9999-99-99', '00000000000000000000000000000000', 'ffffffffffffffffffffffffffffffff', 'Movie', '" + "x" * 5000 + "', 'x', 'x', 'x', 999999999)")
         code = ("import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(sys.argv[2]); c.commit(); c.close()")
         r = subprocess.run(["sudo", "python3", "-c", code, str(db), sql], capture_output=True, text=True)
         out["Playback Reporting, lignes absurdes"] = "ajoutées" if r.returncode == 0 else r.stderr[-200:]
+        if r.returncode != 0:   # sinon le test passerait sans avoir rien vérifié
+            problems.append(f"lignes absurdes dans Playback Reporting : insertion impossible ({r.stderr.strip()[-160:]})")
         try:
             recompute()
             st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})["engine"]
@@ -2092,7 +2107,7 @@ def corrupted_files_check(users):
             if st.get("LastError"):
                 problems.append(f"lignes absurdes dans Playback Reporting : calcul en échec {st['LastError']}")
         finally:
-            subprocess.run(["sudo", "python3", "-c", "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(\"DELETE FROM PlaybackActivity WHERE PlaybackMethod='x' OR DateCreated IS NULL\"); c.commit(); c.close()", str(db)],
+            subprocess.run(["sudo", "python3", "-c", "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(\"DELETE FROM PlaybackActivity WHERE PlaybackMethod IN ('x', '')\"); c.commit(); c.close()", str(db)],
                            capture_output=True)
     return out
 
@@ -2275,9 +2290,15 @@ def browser_check():
     n = int(original.get("NextCustomId") or 1)
     sid = f"Perso{n}"
     cfg = dict(original)
-    cfg.update(CustomSections=[{"Id": sid, "Title": 'Animation <img src=x onerror="window.__rpxss=1">', "Enabled": True, "Source": "Ranking",
-                                "Kind": "Both", "Content": "Mix" if "seerr" in EXPECT else "Local", "OrderBy": "Taste", "Genres": ["Animation"]}],
-               NextCustomId=n + 1)
+    sections = [{"Id": sid, "Title": 'Animation <img src=x onerror="window.__rpxss=1">', "Enabled": True, "Source": "Ranking",
+                 "Kind": "Both", "Content": "Mix" if "seerr" in EXPECT else "Local", "OrderBy": "Taste", "Genres": ["Animation"]}]
+    trap = f"Perso{n + 1}"
+    if os.environ.get("SIM_HOSTILE"):
+        # titres aux métadonnées hostiles, forcés à l'écran (étiquettes qu'eux seuls portent, section en tête de la priorité)
+        sections.append({"Id": trap, "Title": "Pièges", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local", "OrderBy": "Taste",
+                         "Tags": ["javascript:window.__rpxss=1", "../../etc/passwd"]})
+    # ordre complet : un ordre partiel remet les rangées préréglées à leur place par défaut, donc avant la section
+    cfg.update(CustomSections=sections, NextCustomId=n + 2, SectionOrder=[trap, sid] + ["PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue"] + ["Suite"] if os.environ.get("SIM_HOSTILE") else [])
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
     for label, ext in (("mode étendu", True), ("sans mode étendu", False), ("mode étendu remis", True)):
@@ -2311,7 +2332,12 @@ def browser_check():
         elif "seerr" in EXPECT and label != "sans mode étendu" and not row.get("ext"):
             problems.append(f"navigateur, {label} : section personnalisée « mélange » sans titre hors bibliothèque")
         if res.get("xss"):
-            problems.append(f"navigateur, {label} : le HTML du titre d'une section a été exécuté")
+            problems.append(f"navigateur, {label} : du HTML venu d'un titre (section ou métadonnées) a été exécuté")
+        if os.environ.get("SIM_HOSTILE"):
+            pieges = next((x for x in res.get("rows") or [] if x.get("cls") == "RecoPlus" + trap), None)
+            res["titres hostiles affichés"] = (pieges or {}).get("cards", 0)
+            if not pieges or not pieges.get("cards"):
+                problems.append(f"navigateur, {label} : titres hostiles jamais affichés (contrôle des scripts sans objet) {[x.get('cls') for x in res.get('rows') or []]}")
     m = out["mode étendu"]
     imp = (m.get("routes") or {}).get("/RecoPlus/Impressions") or []
     if not imp or any(c >= 400 for c in imp):
