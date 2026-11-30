@@ -413,6 +413,31 @@ await test('enregistrer sans rien toucher : l\'ordre de priorité par défaut re
     assert.deepEqual(saved.at(-1).SectionOrder, []);
 });
 
+await test('sections personnalisées : une frappe caractère par caractère garde espaces, virgules et décimales ; titre par défaut non figé', async () => {
+    const { w, d, saved } = await open({ ...cfg, CustomSections: [], NextCustomId: 1 }, FACETS);
+    await wait(50);
+    d.getElementById('rpCustomAdd').click();
+    const title = d.getElementById('rp_cs_Perso1_Title');
+    assert.equal(title.value, '', 'titre vide : le titre par défaut suit la langue de chaque lecteur');
+    assert.equal(title.placeholder, 'Ma sélection');
+    // comme au clavier : une touche, un événement input, le champ relu entre deux touches
+    const type = (id, text) => { const el = d.getElementById(id); el.focus(); el.value = ''; for (const ch of text) { d.getElementById(id).value += ch; d.getElementById(id).dispatchEvent(new w.Event('input', { bubbles: true })); } };
+    type('rp_cs_Perso1_People', 'Tom Hanks, Meg Ryan');
+    assert.equal(d.getElementById('rp_cs_Perso1_People').value, 'Tom Hanks, Meg Ryan');
+    // champ numérique : jsdom vide la valeur intermédiaire « 7. » (un navigateur la garde à l'écran) ; ce qui compte, c'est
+    // que le champ ne soit jamais reconstruit pendant la frappe, et la valeur finale
+    const rating = d.getElementById('rp_cs_Perso1_MinRating');
+    for (const v of ['7', '7.', '7.5']) { rating.value = v; rating.dispatchEvent(new w.Event('input', { bubbles: true })); }
+    assert.equal(d.getElementById('rp_cs_Perso1_MinRating'), rating, 'champ jamais reconstruit pendant la frappe');
+    assert.equal(rating.value, '7.5');
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    const c = saved.at(-1).CustomSections[0];
+    assert.deepEqual(c.People, ['Tom Hanks', 'Meg Ryan']);
+    assert.equal(c.MinRating, 7.5);
+    assert.equal(c.Title, '');
+});
+
 await test('sections personnalisées en anglais', async () => {
     const en = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/english.json'), 'utf8'));
     const { d } = await open({ ...cfg, Language: 'English', CustomSections: [{ Id: 'Perso1', Title: '', Source: 'Ranking', Kind: 'Both', Content: 'Local', OrderBy: 'Taste' }] }, { ...FACETS, '/RecoPlus/I18n': { lang: 'en', dict: en } });

@@ -81,6 +81,9 @@ public sealed class SecretBody
     public string Name { get; set; } = string.Empty;
 
     public string? Value { get; set; }
+
+    /// <summary>Adresse pour laquelle le secret est saisi (URL de Seerr ou du webhook du formulaire) ; vide = celle enregistrée.</summary>
+    public string? For { get; set; }
 }
 
 /// <summary>API du plugin. Tout ce qui touche à la configuration exige un administrateur.</summary>
@@ -88,6 +91,9 @@ public sealed class SecretBody
 [Route("RecoPlus")]
 public sealed class RecoController : ControllerBase
 {
+    /// <summary>Taille maximale du corps d'une requête d'un compte (titres montrés, réglages, demande) : 64 Kio.</summary>
+    private const int UserBodyLimit = 64 * 1024;
+
     private readonly RecoService _reco;
     private readonly SeerrService _seerr;
     private readonly SecretStore _secrets;
@@ -219,12 +225,15 @@ public sealed class RecoController : ControllerBase
             track = cfg.Enabled && cfg.TrackImpressions && (cfg.Engine?.WImpression ?? 0) > 0 && r is not null,
             enabled = on,
             // sans Home Screen Sections : rangée à part si « Pour toi » reçoit des titres hors bibliothèque
-            homeRow = on && cfg.SourcePourToi != RowSource.Local && CompatibilityGuard.Allowed(Feature.ClientScript),
+            homeRow = on && cfg.ShowPourToi && cfg.SourcePourToi != RowSource.Local && CompatibilityGuard.Allowed(Feature.ClientScript),
             hss,
             // avec HSS : composition de chaque rangée qui reçoit des titres hors bibliothèque (« » = carte de la bibliothèque)
             layouts = on && hss ? (r?.Layouts ?? new Dictionary<string, List<string>>()).Where(kv => cfg.SourceOf(kv.Key) != RowSource.Local)
                 .ToDictionary(kv => HomeScreenSectionsIntegration.Prefix + kv.Key, kv => kv.Value, StringComparer.Ordinal) : new Dictionary<string, List<string>>(),
             rowSize = Math.Clamp(cfg.RowSize, 5, 60),
+            // taille propre de chaque rangée composée (une section personnalisée peut avoir la sienne)
+            rowSizes = on && hss ? (r?.Layouts ?? new Dictionary<string, List<string>>()).Keys.Where(k => cfg.SourceOf(k) != RowSource.Local)
+                .ToDictionary(k => HomeScreenSectionsIntegration.Prefix + k, cfg.RowSizeOf, StringComparer.Ordinal) : new Dictionary<string, int>(),
             title = HomeScreenSectionsIntegration.ExtendedTitle(cfg, Lang),
             // textes du script de l'accueil
             texts = new
@@ -252,6 +261,7 @@ public sealed class RecoController : ControllerBase
     /// ouvert. Rien n'est compté pour un autre compte : l'identité vient du jeton de session.
     /// </summary>
     [HttpPost("Impressions")]
+    [RequestSizeLimit(UserBodyLimit)]
     [Authorize]
     public ActionResult Impressions([FromBody] ImpressionsBody body)
     {
@@ -278,6 +288,7 @@ public sealed class RecoController : ControllerBase
 
     /// <summary>Demande un titre du mode étendu, au nom du compte connecté (ses droits et quotas Seerr).</summary>
     [HttpPost("Request")]
+    [RequestSizeLimit(UserBodyLimit)]
     [Authorize]
     public async Task<ActionResult> RequestTitle([FromBody] RequestBody body, CancellationToken ct)
     {
@@ -326,6 +337,7 @@ public sealed class RecoController : ControllerBase
     /// appareil), seulement pour ce compte (identité du jeton de session), valeurs vérifiées.
     /// </summary>
     [HttpPost("Client")]
+    [RequestSizeLimit(UserBodyLimit)]
     [Authorize]
     public ActionResult Client([FromBody] ClientBody body)
     {
@@ -411,6 +423,7 @@ public sealed class RecoController : ControllerBase
 
     /// <summary>Enregistre les réglages du compte connecté (seulement ceux que l'administrateur lui ouvre) ; recalcule ses listes.</summary>
     [HttpPost("Me")]
+    [RequestSizeLimit(UserBodyLimit)]
     [Authorize]
     public ActionResult SetMe([FromBody] MeBody body)
     {
@@ -495,9 +508,9 @@ public sealed class RecoController : ControllerBase
             seerrOk = _seerr.Configured && _seerr.Last.Ok,
             secrets = new
             {
-                seerrApiKey = L(_secrets.Describe(SecretStore.SeerrApiKey)),
+                seerrApiKey = L(_secrets.BoundElsewhere(SecretStore.SeerrApiKey, Plugin.Instance!.Configuration.SeerrUrl) ? Texts.Pack("défini pour une autre adresse : à saisir à nouveau") : _secrets.Describe(SecretStore.SeerrApiKey)),
                 webhookUrl = L(_secrets.Get(SecretStore.WebhookUrl) is null ? "non défini" : "défini"),
-                webhookToken = L(_secrets.Describe(SecretStore.WebhookToken)),
+                webhookToken = L(_secrets.BoundElsewhere(SecretStore.WebhookToken, _secrets.Get(SecretStore.WebhookUrl)) ? Texts.Pack("défini pour une autre adresse : à saisir à nouveau") : _secrets.Describe(SecretStore.WebhookToken)),
             },
             calibration = new
             {
@@ -665,7 +678,15 @@ public sealed class RecoController : ControllerBase
             return BadRequest(Msg("valeur trop longue"));
         }
 
-        _secrets.Set(body.Name, body.Value);
+        // clé de Seerr et jeton du webhook : liés à l'adresse pour laquelle ils sont saisis (jamais envoyés à une autre)
+        var forUrl = string.IsNullOrWhiteSpace(body.For) ? null : body.For.Trim();
+        string? bound = body.Name switch
+        {
+            SecretStore.SeerrApiKey => forUrl ?? Plugin.Instance!.Configuration.SeerrUrl,
+            SecretStore.WebhookToken => forUrl ?? _secrets.Get(SecretStore.WebhookUrl),
+            _ => null,
+        };
+        _secrets.Set(body.Name, body.Value, bound);
         return Ok(new { state = L(_secrets.Describe(body.Name)) });
     }
 
@@ -679,13 +700,13 @@ public sealed class RecoController : ControllerBase
     {
         var saved = Plugin.Instance!.Configuration.SeerrUrl;
         var url = string.IsNullOrWhiteSpace(body.Url) ? saved : body.Url.Trim();
-        // la clé enregistrée ne part que vers l'URL enregistrée : un secret n'est jamais envoyé à une adresse saisie
-        if (string.IsNullOrWhiteSpace(body.ApiKey) && !SameUrl(url, saved))
+        // la clé enregistrée ne part que vers l'URL pour laquelle elle a été saisie : jamais vers une adresse saisie
+        var key = string.IsNullOrWhiteSpace(body.ApiKey) ? _secrets.GetFor(SecretStore.SeerrApiKey, url) : body.ApiKey.Trim();
+        if (key is null && _secrets.Get(SecretStore.SeerrApiKey) is not null)
         {
             return Ok(new { ok = false, message = L("nouvelle URL : saisissez aussi la clé (la clé enregistrée n'est envoyée qu'à l'URL enregistrée)") });
         }
 
-        var key = string.IsNullOrWhiteSpace(body.ApiKey) ? _secrets.Get(SecretStore.SeerrApiKey) : body.ApiKey.Trim();
         if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(key))
         {
             return Ok(new { ok = false, message = L("URL ou clé manquante") });
@@ -721,21 +742,13 @@ public sealed class RecoController : ControllerBase
     {
         // le jeton enregistré ne part que vers l'URL enregistrée
         if (string.IsNullOrWhiteSpace(body.Token) && !string.IsNullOrWhiteSpace(body.Url) && _secrets.Get(SecretStore.WebhookToken) is not null
-            && !SameUrl(body.Url, _secrets.Get(SecretStore.WebhookUrl)))
+            && _secrets.GetFor(SecretStore.WebhookToken, body.Url) is null)
         {
             return Ok(new { ok = false, message = L("nouvelle URL : saisissez aussi le jeton (le jeton enregistré n'est envoyé qu'à l'URL enregistrée)") });
         }
 
         var state = await _notifier.SendWebhookAsync("test", Texts.T("Notification de test de Reco+.", Lang), body.Kind, body.Url, body.Token).ConfigureAwait(false);
         return Ok(new { ok = state == Notifier.Sent, message = L(state) });
-    }
-
-    /// <summary>Même adresse (casse de l'hôte, barre finale et espaces ignorés).</summary>
-    internal static bool SameUrl(string? a, string? b)
-    {
-        static string? Norm(string? u)
-            => Uri.TryCreate(u?.Trim().TrimEnd('/'), UriKind.Absolute, out var x) ? x.GetLeftPart(UriPartial.Path).TrimEnd('/').ToLowerInvariant() : null;
-        return Norm(a) is { } na && na == Norm(b);
     }
 
     /// <summary>Lance le calibrage.</summary>

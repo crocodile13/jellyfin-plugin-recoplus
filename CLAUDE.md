@@ -430,6 +430,50 @@ de la CI.
 - Nouvelle version de Jellyfin : lire ses notes de version (changements d'API, de base de données, de plugins), CI
   verte contre ses paquets, points d'accroche verts sur un serveur réel, puis élargir `TestedTo` (README, badge).
 
+## Règles générales (erreurs déjà faites ou faciles à faire)
+
+À relire avant d'écrire ou de livrer, quel que soit le sujet. Chacune vient d'une erreur réelle.
+
+- **Fonctionnement**
+  - Couper ou rendre conditionnelle une étape : chercher qui consommait ses sorties (« Pour toi » masquée faisait
+    disparaître les titres épinglés, qui n'existaient que là).
+  - Changer la source d'une donnée : relire ce qui s'y ajoutait implicitement avant (les épinglés en tête de chaque
+    usage passaient outre les filtres d'une section).
+  - Chaque réglage a un test qui montre son effet, activé contre coupé (« vus il y a longtemps » n'avait aucun effet).
+  - Un cache dit exactement ce qui l'invalide ; jamais de cache sur un objet modifiable sans clé de contenu (sinon
+    copie périmée invisible).
+  - Rien au démarrage (constructeur, migration) ne peut lever une exception sur une donnée enregistrée : `TryParse`,
+    bornes cohérentes avec le type (un identifiant à 11 chiffres débordait un `int` et empêchait le plugin de démarrer).
+  - Une valeur qui répète une source de vérité (fenêtre Jellyfin, version) se calcule depuis elle, jamais en dur.
+- **Écritures et concurrence**
+  - Chaque fichier : un verrou d'écriture qui englobe la préparation du contenu, l'écriture et le renommage. Lister
+    tous les appelants (minuterie, arrêt, requêtes, calculs parallèles). Préparer le contenu sous verrou puis écrire
+    dehors ne suffit pas : même fichier temporaire, et un contenu ancien peut être écrit après un récent.
+  - Oublier une donnée personnelle (compte supprimé) s'écrit tout de suite, pas à la prochaine minuterie.
+  - Une écriture qui échoue prévient (alerte), elle ne se contente pas d'un journal.
+  - Avant d'affirmer « protégé » ou « sous verrou », relire le code exact de chaque appel.
+- **Sécurité**
+  - Toute entrée est hostile : requête d'un compte, réponse de Seerr ou TMDb, métadonnées de la bibliothèque,
+    fichiers des autres plugins, journal du serveur. Bornes de taille avant lecture (corps de requête, réponse HTTP),
+    délais, types vérifiés, rien d'interprété parce qu'il « ressemble » à un format interne.
+  - Une regex sur du texte non maîtrisé : quantificateurs bornés et délai.
+  - Un secret est lié à son destinataire ; ce lien ne s'établit jamais à partir d'une valeur de la requête (un secret
+    sans lien se liait à la première adresse demandée, donc à celle d'un test).
+  - Requête qui porte un secret : aucune redirection suivie, outils annexes compris ; aucun journal qui écrive l'adresse
+    complète.
+- **Interface**
+  - Un champ n'est jamais réécrit pendant la frappe : valeur retenue telle quelle, nettoyée à l'enregistrement.
+  - Ne jamais figer une traduction dans une donnée : un texte par défaut reste vide et se rend dans la langue du lecteur.
+  - Enregistrer sans rien changer ne change aucune valeur : l'implicite reste implicite (ordre vide = ordre par défaut).
+  - Chaque contrôle a un nom accessible, chaque texte un contraste suffisant (audit axe dans le test d'intégration).
+- **Tests**
+  - Un test imite l'usage réel : frappe caractère par caractère, vraie durée d'une lecture, vraie mise à jour
+    (installer, utiliser, remplacer, redémarrer), sinon il passe à côté du défaut.
+  - Un test qui ne peut pas prouver ce qu'il annonce le dit dans le rapport, il ne passe pas en silence.
+  - Vérifier une structure (alias, identifiants), pas la présence d'un mot dans un texte (faux positifs : un nom de compte
+    est aussi un genre).
+  - Une erreur trouvée : chercher le même schéma ailleurs dans le code avant de la dire corrigée.
+
 ## Pièges rencontrés
 
 - Une recherche qui garde un index par valeur essayée épuise la mémoire : tout cache par réglage doit être borné.

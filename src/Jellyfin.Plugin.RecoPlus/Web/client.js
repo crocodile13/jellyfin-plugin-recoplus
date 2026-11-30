@@ -298,7 +298,7 @@
 
     var EMPTY_ROW = {};   // repère d'une rangée traitée qui n'avait aucune carte de la bibliothèque
 
-    function mix(container, d, layout) {
+    function mix(container, d, layout, size) {
         var isCard = function (c) { return c.classList.contains('card') && !c.classList.contains(EXT); };
         // cartes Reco+ de secours alors que Jellyfin Enhanced est maintenant prêt : on refait la rangée avec les siennes
         if (!container.__recoPlusBusy && container.querySelector('.recoplus-own') && jeReady() && !container.__recoPlusUpgraded) {
@@ -328,7 +328,7 @@
             if (ext[0].classList.contains('recoplus-own') && !container.__recoPlusUpgraded) { setTimeout(check, 10000); }
             var byKey = {};
             ext.forEach(function (c) { byKey[(c.getAttribute('data-rp-id') || '').replace(/^tmdb:/, '')] = c; });
-            var seq = compose(lib, layout, byKey, d.rowSize || lib.length);
+            var seq = compose(lib, layout, byKey, size || d.rowSize || lib.length);
             lib.forEach(function (l) { if (seq.indexOf(l) < 0) { l.remove(); } });   // sortis de la rangée
             seq.forEach(function (n) { container.appendChild(n); });
             var section = container.closest('.verticalSection');
@@ -499,7 +499,7 @@
                     var layout = d.layouts[id];
                     if (!/^RecoPlus[A-Za-z0-9]+$/.test(id) || !Array.isArray(layout)) { return; }
                     var c = document.querySelector('.verticalSection.' + id + ' .itemsContainer');
-                    if (c) { mix(c, d, layout); }
+                    if (c) { mix(c, d, layout, (d.rowSizes || {})[id]); }
                 });
             } else if (d.homeRow && !document.getElementById(ROW_ID)) {
                 var s = homeSections();

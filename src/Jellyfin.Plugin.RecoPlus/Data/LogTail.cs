@@ -34,11 +34,23 @@ public static partial class LogTail
     [GeneratedRegex(@"^\[(?<t>[^\]]{1,40})\] \[(?<l>[A-Z]{3})\] \[\d+\] (?<c>[^:\s]{1,200}): ?(?<m>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Line();
 
-    [GeneratedRegex(@"(?i)(api[_-]?key|x-api-key|x-emby-token|x-mediabrowser-token|access[_-]?token|apitoken|token|password|authorization|bearer)(\s*[""']?\s*[:=]\s*[""']?|\s+)((?:bearer|basic|mediabrowser)\s+)?([^\s""'&,;}]+)", RegexOptions.CultureInvariant)]
+    // groupes atomiques (?>…) : les espaces lus ne sont jamais rendus, donc aucun retour arrière, même sur une longue suite
+    // d'espaces après « token » (ligne de journal fabriquée) ; délai en plus, au cas où
+    [GeneratedRegex(@"(?i)(api[_-]?key|x-api-key|x-emby-token|x-mediabrowser-token|access[_-]?token|apitoken|token|password|authorization|bearer)((?>[ \t]*)[""']?(?>[ \t]*)[:=](?>[ \t]*)[""']?|(?>[ \t]+))((?:bearer|basic|mediabrowser)(?>[ \t]+))?([^\s""'&,;}]+)", RegexOptions.CultureInvariant, 250)]
     private static partial Regex Secret();
 
-    /// <summary>Masque les valeurs qui suivent un nom de secret (clé d'API, jeton, mot de passe…).</summary>
-    public static string Redact(string s) => Secret().Replace(s, m => m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value + "***");
+    /// <summary>Masque les valeurs qui suivent un nom de secret (clé d'API, jeton, mot de passe…) ; délai dépassé : tout est masqué.</summary>
+    public static string Redact(string s)
+    {
+        try
+        {
+            return Secret().Replace(s, m => m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value + "***");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return "***";
+        }
+    }
 
     /// <summary>Entrée de Reco+ (catégorie du plugin, ou message qui le nomme).</summary>
     public static bool IsReco(LogEntry e)
@@ -59,10 +71,11 @@ public static partial class LogTail
         {
             if (head is { } h && msg is not null)
             {
-                var e = new LogEntry(h.T, h.L, h.C, Redact(msg.ToString()));
+                // filtrées d'abord, masquées ensuite : seules les entrées rendues passent par le masquage
+                var e = new LogEntry(h.T, h.L, h.C, msg.ToString());
                 if (keep || all || IsReco(e))
                 {
-                    res.Add(e);
+                    res.Add(e with { Message = Redact(e.Message) });
                 }
             }
 
@@ -77,7 +90,8 @@ public static partial class LogTail
             {
                 Close();
                 head = (m.Groups["t"].Value, m.Groups["l"].Value, m.Groups["c"].Value);
-                msg = new StringBuilder(m.Groups["m"].Value);
+                var first = m.Groups["m"].Value;
+                msg = new StringBuilder(first.Length > MaxMessage ? first[..MaxMessage] : first);
                 keep = head.Value.C.StartsWith("Jellyfin.Plugin.RecoPlus", StringComparison.Ordinal);
             }
             else if (msg is not null && line.Length > 0 && msg.Length < MaxMessage)

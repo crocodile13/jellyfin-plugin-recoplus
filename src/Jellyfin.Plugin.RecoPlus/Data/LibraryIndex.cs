@@ -329,8 +329,10 @@ public sealed class LibraryIndex
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NullReferenceException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // n'importe quelle erreur (base de données comprise) : ce filtre sans effet, l'index reste construit
+            _log.LogWarning("Reco+: libraries unreadable ({Type}), the library filter of custom sections is off", ex.GetType().Name);
             libraries.Clear();
             libraryNames.Clear();
         }

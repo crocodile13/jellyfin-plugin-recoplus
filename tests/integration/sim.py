@@ -75,7 +75,34 @@ def layout(media: Path, sample: Path):
             d.mkdir(parents=True, exist_ok=True)
             for e in range(1, eps + 1):
                 shutil.copyfile(sample, d / f"{safe(title)} S{s:02d}E{e:02d}.mkv")
+    if os.environ.get("SIM_HOSTILE"):
+        hostile_titles(media, sample)
     log(f"bibliothèque : {len(MOVIES)} films, {len(SERIES)} séries ({'métadonnées figées (.nfo)' if OFFLINE else 'métadonnées TMDb en ligne'})")
+
+
+XSS = '<img src=x onerror="window.__rpxss=1"><script>window.__rpxss=1</script>'
+HOSTILE = [
+    {"title": "Piège " + XSS, "genres": ["Animation", "<b>Drame</b>"], "tags": ["\u0001[1,2]", "\u0001[\"x\""], "studio": "S" * 3000, "plot": XSS},
+    {"title": "\u0001[\"Parce que tu as aimé {0}\", 1]", "genres": ["Animation", "Action"], "tags": ["javascript:window.__rpxss=1"], "studio": "\u202e<i>", "plot": ""},
+    {"title": "A" * 2000, "genres": ["Comedy", "Animation"], "tags": ["../../etc/passwd"], "studio": "{0}{1}{99}", "plot": "\u0000"},
+]
+
+
+def hostile_titles(media: Path, sample: Path):
+    """Films aux métadonnées hostiles (HTML et scripts, faux messages emballés, textes immenses, caractères de contrôle) :
+    l'accueil, l'aperçu et l'API doivent les montrer comme du texte, sans erreur."""
+    for k, h in enumerate(HOSTILE, 1):
+        d = media / "movies" / f"Hostile {k} (2021)"
+        d.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(sample, d / f"Hostile {k} (2021).mkv")
+        root = ET.Element("movie")
+        for tag, val in (("title", h["title"]), ("year", "2021"), ("premiered", "2021-05-01"), ("rating", "8.4"), ("plot", h["plot"]), ("studio", h["studio"])):
+            ET.SubElement(root, tag).text = "".join(c for c in val if c in "\t\n" or ord(c) >= 32)   # XML : pas de caractère de contrôle
+        for g in h["genres"]:
+            ET.SubElement(root, "genre").text = g
+        for t in h["tags"]:
+            ET.SubElement(root, "tag").text = "".join(c for c in t if ord(c) >= 32)
+        ET.ElementTree(root).write(d / "movie.nfo", encoding="utf-8", xml_declaration=True)
 
 
 def export_nfo(out: Path):
@@ -1160,13 +1187,30 @@ def config_page_check(users):
                 time.sleep(1)
                 if "axe" not in a11y:
                     v = page.evaluate("""async () => (await axe.run('#RecoPlusConfigPage', {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}}))
-                        .violations.map(x => ({id: x.id, impact: x.impact, n: x.nodes.length, exemple: (x.nodes[0] || {}).target}))""")
+                        .violations.map(x => ({id: x.id, impact: x.impact, n: x.nodes.length,
+                            exemples: x.nodes.slice(0, 4).map(n => [String(n.target), ((n.any || [])[0] || {}).data || null])}))""")
                     for x in v:
                         k = f"{x['id']} ({x['impact']})"
                         a11y.setdefault(k, {})[tab] = x["n"]
-                        a11y[k]["exemple"] = x.get("exemple")
+                        a11y[k].setdefault("exemples", []).extend(x.get("exemples") or [])
+                        a11y[k]["exemples"] = a11y[k]["exemples"][:8]
             out["onglets"] = tabs
             out["accessibilité"] = a11y or "aucune violation WCAG A / AA"
+            # aperçu d'un compte (titres de la bibliothèque, hostiles compris) : affiché comme du texte, aucun script exécuté
+            page.click('.rp-tab[data-tab="apercu"]')
+            try:
+                page.select_option("#rpPreviewUser", users.get("anime") or next(iter(users.values())))
+            except Exception:
+                pass
+            page.click("#rpPreviewBtn")
+            try:
+                page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
+            except Exception:
+                pass
+            time.sleep(2)
+            if page.evaluate("() => !!window.__rpxss"):
+                problems.append("page de configuration, aperçu : un script venu des métadonnées s'est exécuté")
+            out["aperçu, script exécuté"] = page.evaluate("() => !!window.__rpxss")
 
             # 1. enregistrer sans rien toucher
             page.click('.rp-tab[data-tab="general"]')
@@ -1425,8 +1469,27 @@ def bounds_check(users):
                 if any(len(v["Cards"]) > 60 for v in rows.values()):
                     problems.append(f"valeurs {label}, {name} : rangée de plus de 60 titres {sizes[name]}")
             out[label] = sizes
+        # beaucoup de sections, beaucoup de filtres : le calcul tient en temps borné, l'enregistrement aussi
+        cfg = json.loads(json.dumps(original))
+        n = int(cfg.get("NextCustomId") or 1)
+        cfg["CustomSections"] = [{"Id": f"Perso{n + k}", "Title": f"Masse {k}", "Enabled": True, "Source": ["Ranking", "New", "List"][k % 3], "Kind": "Split",
+                                  "Content": "Mix", "OrderBy": ["Taste", "Random", "Rating"][k % 3], "Genres": [f"g{j}" for j in range(100)] + ["Animation"],
+                                  "People": [f"p{j}" for j in range(100)]} for k in range(300)]
+        cfg["NextCustomId"] = n + 300
+        t0 = time.time()
+        code, _ = raw_call("POST", f"/Plugins/{pid}/Configuration", json.dumps(cfg).encode())
+        recompute()
+        dt = time.time() - t0
+        st = call("GET", "/RecoPlus/Status")
+        out["300 sections"] = {"enregistrement": code, "secondes": round(dt), "erreur": st["engine"].get("LastError")}
+        if code >= 500 or st["engine"].get("LastError") or dt > 600:
+            problems.append(f"300 sections personnalisées : {out['300 sections']}")
     finally:
-        call("POST", f"/Plugins/{pid}/Configuration", original)
+        cur = call("GET", f"/Plugins/{pid}/Configuration")
+        restored = dict(original)
+        restored["NextCustomId"] = max(int(original.get("NextCustomId") or 1), int(cur.get("NextCustomId") or 1))   # jamais réutilisé
+        restored["CustomsOffered"] = cur.get("CustomsOffered")
+        call("POST", f"/Plugins/{pid}/Configuration", restored)
         recompute()
     back = {n: len(preview_cards(users[n])) for n in ("cinephile", "anime") if n in users}
     out["remises"] = back
@@ -1844,6 +1907,194 @@ def with_resources(fn) -> dict:
         stop.set()
         th.join(10)
     return {"secondes": round(time.time() - t0), "mémoire max (Mio)": round(max(samples or [0]))}
+
+
+def raw_call(method: str, path: str, data: bytes | None = None, query: dict | None = None, token: str | None = None, ctype="application/json", timeout=30):
+    """Requête brute (corps tel quel) : code HTTP et durée ; 0 = pas de réponse (serveur tombé, délai dépassé)."""
+    url = BASE + path + ("?" + urllib.parse.urlencode(query) if query else "")
+    tok = None if token == "-" else (token or TOKEN)
+    req = urllib.request.Request(url, data=data, method=method, headers={"Authorization": CLIENT + (f', Token="{tok}"' if tok else ""), "Content-Type": ctype})
+    t0 = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            r.read(1 << 20)
+            return r.status, time.time() - t0
+    except urllib.error.HTTPError as e:
+        e.close()
+        return e.code, time.time() - t0
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return 0, time.time() - t0
+
+
+FUZZ_BODIES = {
+    "vide": b"",
+    "pas du JSON": b"{pas du json",
+    "null": b"null",
+    "tableau": b"[]",
+    "types faux": b'{"Shown": "x", "Opened": 5, "TimeZone": ["a"], "Languages": "fr", "MediaType": 7, "TmdbId": "abc", "Region": {"a": 1}, "Url": 12, "Kind": "nope", "Name": null}',
+    "profond": b"[" * 5000 + b"]" * 5000,
+    "énorme": b'{"Shown": ["' + b"a" * 1_500_000 + b'"]}',
+    "contrôle": '{"TimeZone": "\\u0000\\u202e<script>", "Languages": ["../../etc/passwd", "\\u0001[1]"], "Region": "ZZ,\\u0000"}'.encode(),
+}
+FUZZ_QUERIES = [{"userId": "pas-un-guid", "lang": "../../etc"}, {"userId": "00000000-0000-0000-0000-000000000000", "cursor": "x" * 5000, "all": "peut-être"},
+                {"lang": "\u0001[1]", "userId": ""}]
+# routes d'administration sans effet durable sur l'état (celles qui recalculent, calibrent ou remettent à zéro : à part)
+FUZZ_ADMIN = [("GET", "/RecoPlus/Status"), ("GET", "/RecoPlus/Genres"), ("GET", "/RecoPlus/Facets"), ("GET", "/RecoPlus/Preview"),
+              ("GET", "/RecoPlus/Logs"), ("POST", "/RecoPlus/Checks"), ("POST", "/RecoPlus/Secret"), ("POST", "/RecoPlus/TestSeerr"),
+              ("POST", "/RecoPlus/TestWebhook"), ("GET", "/RecoPlus/Calibration/Data")]
+
+
+def api_fuzz_check(users):
+    """
+    Toutes les routes de Reco+ (et celles de Jellyfin qu'il remplace) reçoivent des corps et des paramètres hostiles :
+    jamais d'erreur 500, jamais plus de 10 s, Jellyfin toujours debout ; un corps de plus de 64 Kio sur une route d'un
+    compte est refusé avant d'être lu (413).
+    """
+    name = next(x for x in ("famille", "cinephile", "anime") if x in users)
+    tok = as_user(name)
+    bad, slow, big = [], [], []
+    routes = [(m, p, None) for m, p in FUZZ_ADMIN] + [(m, p, tok) for m, p in USER_ROUTES]
+    uid = users[name]
+    item = next(iter(library().values()))["Id"]
+    routes += [("GET", "/Items/Suggestions", tok), ("GET", "/Movies/Recommendations", tok), ("GET", f"/Items/{item}/Similar", tok)]
+    n = 0
+    for method, path, token in routes:
+        payloads = [(k, v) for k, v in FUZZ_BODIES.items()] if method == "POST" else [("", None)]
+        for label, body in payloads:
+            for q in FUZZ_QUERIES:
+                code, dt = raw_call(method, path, body, q, token=token)
+                n += 1
+                if code == 0 or code >= 500:
+                    bad.append(f"{method} {path} [{label}] {q} → {code or 'pas de réponse'}")
+                if dt > 10:
+                    slow.append(f"{method} {path} [{label}] {dt:.0f} s")
+                if token is tok and method == "POST" and label == "énorme" and code != 413:
+                    big.append(f"{method} {path} → {code}")
+    alive = raw_call("GET", "/System/Info/Public", token="-")[0] == 200 and raw_call("GET", "/RecoPlus/Status")[0] == 200
+    if bad:
+        problems.append(f"entrées hostiles sur l'API : {len(bad)} réponse(s) 500 ou sans réponse {bad[:6]}")
+    if slow:
+        problems.append(f"entrées hostiles sur l'API : réponses de plus de 10 s {slow[:4]}")
+    if big:
+        problems.append(f"corps de plus de 64 Kio accepté sur une route d'un compte {big[:4]}")
+    if not alive:
+        problems.append("entrées hostiles sur l'API : Jellyfin ou Reco+ ne répond plus")
+    # le compte de la requête est toujours celui du jeton
+    if call("GET", "/RecoPlus/Me", query={"lang": "fr", "userId": users.get("admin", uid)}, token=tok) != call("GET", "/RecoPlus/Me", query={"lang": "fr"}, token=tok):
+        problems.append("entrées hostiles : RecoPlus/Me suit un identifiant de la requête")
+    return {"requêtes": n, "erreurs": len(bad), "lentes": len(slow), "debout": alive}
+
+
+def hostile_seerr_check(users):
+    """
+    Seerr malveillant (proxy « hostile » devant le vrai Seerr) : HTML et scripts dans les titres, adresses javascript:,
+    types faux, listes gonflées, réponse énorme, JSON tronqué, réponse lente, erreur 500. Le calcul aboutit à chaque fois
+    sans erreur, en temps borné, Jellyfin reste debout, et rien de dangereux n'atteint l'accueil : chemins d'images
+    validés, titres jamais exécutés (vérifié dans un vrai navigateur en mode HTML).
+    """
+    proxy = os.environ.get("SIM_HOSTILE_SEERR")
+    key = getattr(eco, "SEERR_KEY", None)
+    if not proxy or not key:
+        return {"absent": "pas de Seerr malveillant"}
+    pid = plugin_id("Reco+")
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+
+    def mode(m):
+        urllib.request.urlopen(urllib.request.Request(os.environ.get("SIM_HOSTILE_CTL", "http://127.0.0.1:8001") + "/__mode?m=" + m, method="POST"), timeout=10).read()
+
+    cfg = dict(original)
+    cfg["SeerrUrl"] = proxy
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    call("POST", "/RecoPlus/Secret", {"Name": "SeerrApiKey", "Value": key, "For": proxy})   # lié à cette adresse
+    out = {}
+    name = next(x for x in ("action", "cinephile", "anime") if x in users)
+    tok = as_user(name)
+    img = re.compile(r"^/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|svg)$")
+    try:
+        for m in ("html", "types", "big", "broken", "huge", "error", "slow"):
+            mode(m)
+            t0 = time.time()
+            try:
+                recompute()
+            except RuntimeError as e:
+                problems.append(f"Seerr malveillant ({m}) : calcul jamais fini ({e})")
+            dt = time.time() - t0
+            st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})
+            ext = call("GET", "/RecoPlus/Extended", query={"lang": "fr"}, token=tok) or {}
+            items = ext.get("items") or []
+            bad_img = [x.get(k) for x in items for k in ("PosterPath", "BackdropPath") if x.get(k) and not img.match(str(x.get(k)))]
+            out[m] = {"secondes": round(dt), "titres hors bibliothèque": len(items), "erreur": st["engine"].get("LastError"), "Seerr": st["engine"].get("Seerr")}
+            if st["engine"].get("LastError"):
+                problems.append(f"Seerr malveillant ({m}) : calcul en échec {st['engine']['LastError']}")
+            if dt > 420:
+                problems.append(f"Seerr malveillant ({m}) : calcul de {dt:.0f} s")
+            if bad_img:
+                problems.append(f"Seerr malveillant ({m}) : chemins d'image non validés servis à l'accueil {bad_img[:3]}")
+            if any(len(str(x.get("Name") or "")) > 2000 for x in items):
+                problems.append(f"Seerr malveillant ({m}) : titre de plus de 2 000 caractères servi")
+            if raw_call("GET", "/System/Info/Public", token="-")[0] != 200:
+                problems.append(f"Seerr malveillant ({m}) : Jellyfin ne répond plus")
+                break
+            if m == "html" and os.environ.get("SIM_BROWSER") and "hss" in EXPECT:
+                try:
+                    import browser
+                    errors: list = []
+                    info = call("GET", "/System/Info/Public")
+                    res = browser.home(BASE, info.get("Id", ""), users[name], tok, name, PASSWORDS[name], OUT / "accueil-seerr-malveillant.png", errors)
+                    out[m]["navigateur"] = {"script exécuté": res.get("xss"), "cartes hors bibliothèque": res.get("ext")}
+                    if res.get("xss"):
+                        problems.append("Seerr malveillant : un script venu de Seerr s'est exécuté sur l'accueil")
+                except Exception as e:
+                    problems.append(f"Seerr malveillant, navigateur : {type(e).__name__}: {e}")
+    finally:
+        mode("off")
+        cur = call("GET", f"/Plugins/{pid}/Configuration")
+        cur["SeerrUrl"] = original["SeerrUrl"]
+        call("POST", f"/Plugins/{pid}/Configuration", cur)
+        call("POST", "/RecoPlus/Secret", {"Name": "SeerrApiKey", "Value": key, "For": original["SeerrUrl"]})
+        recompute()
+    return out
+
+
+def corrupted_files_check(users):
+    """Fichiers des autres plugins abîmés : avis et masquages de Jellyfin Enhanced illisibles, de mauvais types ou énormes ;
+    lignes absurdes dans la base de Playback Reporting. Le calcul aboutit sans erreur, puis tout est remis."""
+    out = {}
+    if "je" in EXPECT:
+        files = docker("exec", "jf", "sh", "-c", "find /config -path '*JellyfinEnhanced*' \\( -name reviews.json -o -name hidden-content.json \\) 2>/dev/null").split()
+        out["Jellyfin Enhanced"] = len(files)
+        for variant, content in (("illisible", "{pas du json"), ("types faux", '{"Reviews": "x", "Items": [1, "a", null]}'), ("profond", "[" * 5000 + "]" * 5000)):
+            for f in files:
+                docker("exec", "jf", "sh", "-c", f"cp '{f}' '{f}.bak' && printf '%s' '{content}' > '{f}'")
+            try:
+                recompute()
+                st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})["engine"]
+                out[f"JE {variant}"] = st.get("JellyfinEnhanced")
+                if st.get("LastError"):
+                    problems.append(f"fichiers de Jellyfin Enhanced {variant} : calcul en échec {st['LastError']}")
+            finally:
+                for f in files:
+                    docker("exec", "jf", "sh", "-c", f"mv '{f}.bak' '{f}'")
+    db = os.environ.get("SIM_JF_CONFIG") and Path(os.environ["SIM_JF_CONFIG"]) / "data" / "playback_reporting.db"
+    if "pr" in EXPECT and db and shutil.which("sudo"):
+        import subprocess
+        sql = ("INSERT INTO PlaybackActivity (DateCreated, UserId, ItemId, ItemType, ItemName, PlaybackMethod, ClientName, DeviceName, PlayDuration) VALUES "
+               "('pas une date', 'pas-un-guid', NULL, '<b>x</b>', '<img src=x onerror=1>', 'x', 'x', 'x', -5), "
+               "(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), "
+               "('9999-99-99', '00000000000000000000000000000000', 'ffffffffffffffffffffffffffffffff', 'Movie', '" + "x" * 5000 + "', 'x', 'x', 'x', 999999999)")
+        code = ("import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(sys.argv[2]); c.commit(); c.close()")
+        r = subprocess.run(["sudo", "python3", "-c", code, str(db), sql], capture_output=True, text=True)
+        out["Playback Reporting, lignes absurdes"] = "ajoutées" if r.returncode == 0 else r.stderr[-200:]
+        try:
+            recompute()
+            st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})["engine"]
+            out["Playback Reporting, état"] = st.get("PlaybackReporting")
+            if st.get("LastError"):
+                problems.append(f"lignes absurdes dans Playback Reporting : calcul en échec {st['LastError']}")
+        finally:
+            subprocess.run(["sudo", "python3", "-c", "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(\"DELETE FROM PlaybackActivity WHERE PlaybackMethod='x' OR DateCreated IS NULL\"); c.commit(); c.close()", str(db)],
+                           capture_output=True)
+    return out
 
 
 def user_page_check():
@@ -2272,7 +2523,10 @@ def run():
             ("calibrage", calibration_check, bool(os.environ.get("SIM_CALIBRATION"))),
             ("reco-export", reco_export_check, bool(os.environ.get("SIM_CALIBRATION"))),
             ("plugin coupé, compte ignoré, compte supprimé", lambda: plugin_off_check(users), True),
-            ("Seerr arrêté", lambda: seerr_outage_check(users), "seerr" in EXPECT and "hss" not in EXPECT)):
+            ("Seerr arrêté", lambda: seerr_outage_check(users), "seerr" in EXPECT and "hss" not in EXPECT),
+            ("entrées hostiles sur l'API", lambda: api_fuzz_check(users), True),
+            ("Seerr malveillant", lambda: hostile_seerr_check(users), "seerr" in EXPECT and bool(os.environ.get("SIM_HOSTILE_SEERR"))),
+            ("fichiers des autres plugins abîmés", lambda: corrupted_files_check(users), "je" in EXPECT or "pr" in EXPECT)):
         if not when:
             continue
         try:

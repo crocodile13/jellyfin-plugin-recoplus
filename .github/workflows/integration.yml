@@ -160,6 +160,7 @@ jobs:
       - name: Library
         env:
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
+          SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # films aux métadonnées hostiles (pas dans le banc mesuré)
         run: |
           IMG=jellyfin/jellyfin:${{ matrix.jellyfin }}
           docker pull -q "$IMG"
@@ -180,6 +181,8 @@ jobs:
           if [ "${{ matrix.plugins }}" = eco ] || [ "${{ matrix.plugins }}" = bench ] || [ "${{ matrix.plugins }}" = seerr ]; then
             mkdir -p seerr && chmod 777 seerr
             docker run -d --name seerr --network eco -p 5055:5055 -e TZ=UTC -v "$PWD/seerr:/app/config" seerr/seerr:latest
+            # Seerr malveillant : relaie le vrai Seerr et abîme ses réponses (mode choisi par le test)
+            docker run -d --name hostile --network eco -p 8001:8000 -e UPSTREAM=http://seerr:5055 -v "$PWD/tests/integration:/s:ro" python:3.12-slim python /s/hostile.py
           fi
 
       - name: Browser (Playwright)
@@ -192,12 +195,16 @@ jobs:
           SIM_EXPECT: ${{ matrix.plugins == 'hss' && 'hss' || matrix.plugins == 'full' && 'hss,je,pr,mbe' || matrix.plugins == 'eco' && 'hss,je,pr,mbe,seerr' || matrix.plugins == 'bench' && 'hss,je,pr,seerr' || matrix.plugins == 'seerr' && 'seerr' || matrix.plugins == 'je' && 'je,pr' || '' }}
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
           SIM_HOOK: http://hook:8000
+          # entrées hostiles : Seerr malveillant (variantes avec Seerr, sauf le banc), base de Playback Reporting
+          SIM_HOSTILE_SEERR: ${{ matrix.plugins != 'bench' && 'http://hostile:8000' || '' }}
+          SIM_HOSTILE_CTL: http://127.0.0.1:8001
+          SIM_JF_CONFIG: ${{ github.workspace }}/jf/config
           SIM_HOOK_LOG: ${{ github.workspace }}/hook/requests.jsonl
           # calibrage de bout en bout et reco-export : variante complète sur la plus récente, et le banc
           SIM_CALIBRATION: ${{ ((matrix.plugins == 'full' && matrix.jellyfin == needs.gate.outputs.newest) || matrix.plugins == 'bench') && '1' || '' }}
           SIM_BOLDNESS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && '1' || '' }}   # branches sim-* : audace prudente / aventureuse
-          SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == '12.4' && '1' || '' }}   # branches sim-* et après une publication : captures README / wiki
-          SIM_TMDB_STATS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && matrix.jellyfin == '12.4' && '1' || '' }}   # branches sim-* : relevé TMDb (tmdb-stats.json)
+          SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # branches sim-* et après une publication : captures README / wiki
+          SIM_TMDB_STATS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # branches sim-* : relevé TMDb (tmdb-stats.json)
         run: cd tests/integration && python sim.py run
 
       - name: Server log (Reco+ and errors only)

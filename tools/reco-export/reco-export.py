@@ -41,6 +41,17 @@ ITEM_FIELDS = "Genres,Tags,People,Studios,ProviderIds,DateCreated,OfficialRating
 PEOPLE_KEEP = {"Actor": 15, "Director": 5, "Writer": 5, "Creator": 5, "Producer": 3, "Composer": 2}
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Aucune redirection suivie : urllib recopierait l'en-tête Authorization (la clé d'administration) vers l'adresse de
+    destination, quelle qu'elle soit."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"redirection refusée vers {newurl.split('?')[0]} : utilisez l'adresse finale dans JF_URL", headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 class ApiError(RuntimeError):
     pass
 
@@ -58,7 +69,7 @@ class Api:
         last = None
         for attempt in range(4):
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                with _OPENER.open(req, timeout=self.timeout) as r:
                     self.calls += 1
                     return json.load(r)
             except urllib.error.HTTPError as e:          # le message ne contient pas la clé (passée en en-tête)

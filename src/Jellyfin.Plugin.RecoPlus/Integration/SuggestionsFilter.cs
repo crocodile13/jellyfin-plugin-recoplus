@@ -71,10 +71,6 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
     }
 
     /// <summary>
-    /// Titres d'une section pour un usage (bibliothèque seulement) : « Pour toi » = la liste classée ; une autre section =
-    /// son calcul à part (<see cref="UserRecs.Feeds"/>) ; null = pas de réponse Reco+ (Jellyfin, ou pas encore calculée).
-    /// </summary>
-    /// <summary>
     /// Titres mis en tête d'un usage : tous les épinglés avec « Pour toi » et les catégories « Parce que » (comme avant
     /// 1.4.0) ; avec une autre section, seulement les demandes qui viennent d'arriver (« Demande arrivée : où ») : un
     /// nouvel épisode ou le volet suivant d'une saga ne passent pas les filtres d'une section qui ne les a pas choisis.
@@ -82,6 +78,10 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
     public static IReadOnlyList<string> PinsFor(UserRecs r, string section)
         => section is HomeRows.PourToi or HomeRows.ParceQue ? r.Pinned : r.PinnedArrived;
 
+    /// <summary>
+    /// Titres d'une section pour un usage (bibliothèque seulement) : « Pour toi » = la liste classée ; une autre section =
+    /// son calcul à part (<see cref="UserRecs.Feeds"/>) ; null = pas de réponse Reco+ (Jellyfin, ou pas encore calculée).
+    /// </summary>
     public static IReadOnlyList<string>? Feed(UserRecs r, string section)
         => section == Configuration.PluginConfiguration.JellyfinAnswers ? null
             : section == HomeRows.PourToi ? r.Ranked

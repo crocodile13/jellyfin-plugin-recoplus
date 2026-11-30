@@ -133,7 +133,7 @@ public sealed class SeerrService
         get
         {
             var c = Plugin.Instance?.Configuration;
-            return c is not null && c.SeerrEnabled && !string.IsNullOrWhiteSpace(c.SeerrUrl) && _secrets.Get(SecretStore.SeerrApiKey) is not null;
+            return c is not null && c.SeerrEnabled && !string.IsNullOrWhiteSpace(c.SeerrUrl) && _secrets.GetFor(SecretStore.SeerrApiKey, c.SeerrUrl) is not null;
         }
     }
 
@@ -146,7 +146,8 @@ public sealed class SeerrService
         var http = _http.CreateClient(SeerrClient.HttpName);
         http.Timeout = TimeSpan.FromSeconds(20);
         http.MaxResponseContentBufferSize = SeerrClient.MaxResponseBytes;
-        return new SeerrClient(http, c.SeerrUrl, _secrets.Get(SecretStore.SeerrApiKey) ?? string.Empty);
+        // la clé ne part qu'à l'adresse pour laquelle elle a été saisie
+        return new SeerrClient(http, c.SeerrUrl, _secrets.GetFor(SecretStore.SeerrApiKey, c.SeerrUrl) ?? string.Empty);
     }
 
     /// <summary>Lit comptes et demandes. N'échoue jamais : renvoie un instantané « non disponible » en cas de problème.</summary>
@@ -303,6 +304,17 @@ public sealed class SeerrService
 
     /// <summary>Sauvegarde le cache des fiches, seulement s'il a changé (fiches expirées retirées au passage).</summary>
     public void SaveCache()
+    {
+        // une sauvegarde à la fois : calcul complet, calcul d'un compte et jeu de calibrage peuvent se chevaucher
+        lock (_saveLock)
+        {
+            SaveCacheLocked();
+        }
+    }
+
+    private readonly object _saveLock = new();
+
+    private void SaveCacheLocked()
     {
         EnsureLoaded(); // jamais écraser sur disque des caches pas encore relus
         var now = DateTime.UtcNow;

@@ -63,6 +63,12 @@ public sealed class RowOptions
     public List<string>? Order { get; set; }
 
     /// <summary>Sections personnalisées (réglées par <see cref="Kinds"/> comme les autres pour leurs sortes).</summary>
+    /// <summary>
+    /// Titres vus il y a très longtemps qui peuvent revenir dans les listes du moment (réglage « vus il y a longtemps ») :
+    /// acceptés dans les rangées des listes et les sections qui lisent une liste, bien qu'ils ne soient plus candidats.
+    /// </summary>
+    public HashSet<string> Revivable { get; set; } = new(StringComparer.Ordinal);
+
     public List<SectionSpec> Custom { get; set; } = new();
 
     /// <summary>Réglage de sortes d'une rangée de base (« ParceQue2 » → celui de « ParceQue »).</summary>
@@ -449,7 +455,7 @@ public static class HomeRows
         {
             if (o.Lists.TryGetValue(lr, out var list))
             {
-                Emit(lr, null, k => Sagaed(list.Where(id => candidates.Contains(id) && Kind(k, id)), id => Kind(k, id)));
+                Emit(lr, null, k => Sagaed(list.Where(id => (candidates.Contains(id) || o.Revivable.Contains(id)) && Kind(k, id)), id => Kind(k, id)));
             }
         }
 
@@ -561,9 +567,14 @@ public static class HomeRows
         // section personnalisée : sa source, ses filtres, son ordre, sa taille ; règle de saga comme les autres rangées
         void DoCustom(SectionSpec c)
         {
+            if (!Expand(c.Id, o.KindSetting(c.Id)).Any(Visible))
+            {
+                return;   // aucune de ses formes montrée à ce compte : rien à filtrer ni à trier
+            }
+
             IEnumerable<string> pool = c.Source switch
             {
-                SectionSource.List => c.List.Where(candidates.Contains),
+                SectionSource.List => c.List.Where(id => candidates.Contains(id) || o.Revivable.Contains(id)),
                 SectionSource.New => ordered.Where(x => (T[x].Added ?? 0) >= ctx.Now - (Math.Clamp(c.NewDays, 1, 3650) * Core.Day)),
                 _ => ordered,
             };

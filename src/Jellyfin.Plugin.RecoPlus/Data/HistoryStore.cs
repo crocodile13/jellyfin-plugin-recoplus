@@ -20,6 +20,9 @@ public sealed class HistoryStore : IDisposable
 
     private readonly ILogger<HistoryStore> _log;
     private readonly ConcurrentDictionary<string, double> _first = new(StringComparer.Ordinal);
+
+    // une écriture à la fois (minuterie, arrêt, appel direct) : même fichier temporaire pour toutes
+    private readonly object _writeLock = new();
     private readonly Timer _flush;
     private int _dirty;
     private bool _loaded;
@@ -52,6 +55,14 @@ public sealed class HistoryStore : IDisposable
 
     /// <summary>Écrit sur disque si nécessaire (atomique).</summary>
     public void Flush()
+    {
+        lock (_writeLock)
+        {
+            FlushLocked();
+        }
+    }
+
+    private void FlushLocked()
     {
         if (Interlocked.Exchange(ref _dirty, 0) == 0 || Plugin.Instance is null)
         {

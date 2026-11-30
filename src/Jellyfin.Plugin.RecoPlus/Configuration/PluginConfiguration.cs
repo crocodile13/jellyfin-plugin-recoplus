@@ -338,12 +338,18 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Section personnalisée (bornée) d'un identifiant de rangée de base, ou null.</summary>
     public CustomSection? Custom(string? baseRow)
-        => baseRow is null || !CustomSection.IsId(baseRow) ? null : CustomSections?.FirstOrDefault(c => c is not null && c.Id == baseRow)?.Sanitized();
+        => baseRow is null || !CustomSection.IsId(baseRow) ? null : SanitizedCustoms().FirstOrDefault(c => c.Id == baseRow);
 
     /// <summary>Sections personnalisées valides (bornées), sans doublon d'identifiant, dans l'ordre de leur création.</summary>
-    public List<CustomSection> Customs()
-        => (CustomSections ?? new List<CustomSection>()).Where(c => c is not null && CustomSection.IsId(c.Id)).GroupBy(c => c.Id, StringComparer.Ordinal)
-            .Select(g => g.First().Sanitized()).ToList();
+    public List<CustomSection> Customs() => new(SanitizedCustoms());
+
+    // copies bornées, relues à chaque appel : jamais une copie périmée (une section modifiée sur place se voit aussitôt)
+    private List<CustomSection> SanitizedCustoms() => ValidCustoms(CustomSections).Select(x => x.Sanitized()).ToList();
+
+    // sections d'identifiant valide, la première de chaque identifiant, telles qu'enregistrées
+    private static List<CustomSection> ValidCustoms(List<CustomSection>? src)
+        => (src ?? new List<CustomSection>()).Where(c => c is not null && CustomSection.IsId(c.Id)).GroupBy(c => c.Id, StringComparer.Ordinal)
+            .Select(g => g.First()).ToList();
 
     /// <summary>Titres montrés d'une rangée : la taille propre d'une section personnalisée, sinon celle des rangées.</summary>
     public int RowSizeOf(string row) => Custom(HomeRows.KindOfRow(row)) is { Size: > 0 } c ? Math.Clamp(c.Size, 5, 60) : Math.Clamp(RowSize, 5, 60);
@@ -353,13 +359,15 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>
     /// Sections personnalisées : identifiants valides et uniques, numéro suivant au-delà du plus grand (un identifiant n'est
-    /// jamais réutilisé). Vrai si quelque chose a changé (enregistré par l'appelant).
+    /// jamais réutilisé). Seuls les identifiants sont réparés : chaque section garde ses valeurs telles qu'enregistrées
+    /// (bornées seulement à la lecture), une valeur qu'une autre version connaît n'est jamais perdue. Vrai si quelque chose a
+    /// changé (enregistré par l'appelant).
     /// </summary>
     public bool RepairCustoms()
     {
         var before = (CustomSections?.Count ?? -1, NextCustomId);
-        CustomSections = Customs();
-        int max = CustomSections.Select(c => int.Parse(c.Id[5..], System.Globalization.CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max();
+        CustomSections = ValidCustoms(CustomSections);
+        int max = CustomSections.Select(c => int.TryParse(c.Id[5..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0).DefaultIfEmpty(0).Max();
         NextCustomId = Math.Max(Math.Max(1, NextCustomId), max + 1);
         return before != (CustomSections.Count, NextCustomId);
     }

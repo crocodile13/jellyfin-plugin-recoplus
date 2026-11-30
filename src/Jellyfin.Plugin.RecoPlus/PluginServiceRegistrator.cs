@@ -25,8 +25,9 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         services.AddHttpClient();
         // Seerr et webhook : jamais de redirection suivie. .NET ne retire que l'en-tête Authorization en suivant une
         // redirection ; X-Api-Key (Seerr) et X-Gotify-Key partiraient vers l'adresse de destination, quelle qu'elle soit.
-        services.AddHttpClient(SeerrClient.HttpName).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false });
-        services.AddHttpClient(Notifier.HttpName).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false });
+        // sans journal HTTP : il écrirait l'adresse de chaque requête, et celle d'un webhook Discord contient son jeton
+        services.AddHttpClient(SeerrClient.HttpName).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
+        services.AddHttpClient(Notifier.HttpName).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
         services.AddSingleton<SecretStore>();
         services.AddSingleton<HistoryStore>();
         services.AddSingleton<PlaybackReportingReader>();
