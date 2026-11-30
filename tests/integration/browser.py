@@ -95,8 +95,13 @@ def _stable(page, timeout=45):
     return page.evaluate(SECTIONS_JS)
 
 
-def home(url: str, server_id: str, user_id: str, token: str, name: str, password: str, shot, errors: list) -> dict:
-    """Ouvre l'accueil du compte et renvoie ce qui s'y affiche."""
+# messages de console des autres plugins (leurs erreurs ne sont pas celles de Reco+)
+FOREIGN = ("🎬 Media Bar",)
+
+
+def home(url: str, server_id: str, user_id: str, token: str, name: str, password: str, shot, errors: list, block: tuple = ()) -> dict:
+    """Ouvre l'accueil du compte et renvoie ce qui s'y affiche ; `block` : adresses des scripts d'autres plugins à ne pas
+    charger (pour attribuer un défaut à l'un d'eux)."""
     from playwright.sync_api import sync_playwright
 
     creds = {"Servers": [{"Id": server_id, "ManualAddress": url, "LocalAddress": url, "UserId": user_id,
@@ -107,8 +112,10 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
         ctx.add_init_script("localStorage.setItem('jellyfin_credentials', %s);" % json.dumps(json.dumps(creds)))
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
-        page.on("console", lambda m: errors.append(f"console : {m.text}"[:400]) if m.type == "error" and "Failed to load resource" not in m.text else None)
-        page.on("response", lambda r: errors.append(f"HTTP {r.status} : {r.url.split('?')[0]}") if r.status >= 400 else None)
+        page.on("console", lambda m: errors.append(f"console : {m.text}"[:400]) if m.type == "error" and "Failed to load resource" not in m.text and not m.text.startswith(FOREIGN) else None)
+        page.on("response", lambda r: errors.append(f"HTTP {r.status} : {r.url.split('?')[0]}") if r.status >= 400 and not any(b in r.url for b in block) else None)
+        for b in block:
+            page.route(f"**/*{b}*", lambda route: route.abort())
         # routes que Reco+ remplace, appelées par l'accueil (bandeaux comme Media Bar Enhanced), et titres montrés envoyés
         routes: dict = {}
         page.on("response", lambda r: _route(routes, r))

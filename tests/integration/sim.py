@@ -1319,7 +1319,7 @@ def config_page_check(users):
         restored["NextCustomId"] = cur.get("NextCustomId")
         restored["CustomsOffered"] = cur.get("CustomsOffered")
         call("POST", f"/Plugins/{pid}/Configuration", restored)
-    errors = [e for e in errors if "favicon" not in e]
+    errors = [e for e in errors if "favicon" not in e and "🎬 Media Bar" not in e]   # erreurs des autres plugins : pas celles de Reco+
     out["erreurs"] = errors[:10]
     if errors:
         problems.append(f"page de configuration : {len(errors)} erreur(s) JavaScript {errors[:3]}")
@@ -2336,7 +2336,18 @@ def browser_check():
         elif "seerr" in EXPECT and label != "sans mode étendu" and not row.get("ext"):
             problems.append(f"navigateur, {label} : section personnalisée « mélange » sans titre hors bibliothèque")
         if res.get("xss"):
-            problems.append(f"navigateur, {label} : du HTML venu d'un titre (section ou métadonnées) a été exécuté")
+            # un autre plugin de l'accueil peut insérer lui-même du HTML venu des métadonnées : l'accueil est rechargé sans
+            # ses scripts ; s'il est alors propre, la faille est la sienne (rapportée à part), sinon celle de Reco+
+            foreign = None
+            if "mbe" in EXPECT:
+                errs2: list = []
+                again = browser.home(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name], OUT / f"accueil-{safe(label)}-sans-media-bar.png", errs2, block=("MediaBarEnhanced",))
+                foreign = "Media Bar Enhanced" if not again.get("xss") else None
+            if foreign:
+                out.setdefault("failles d'autres plugins", {})[foreign] = ("insère du HTML venu des métadonnées (titre, genres, résumé) : un script "
+                                                                          "placé dans les métadonnées s'exécute sur l'accueil ; sans lui, rien ne s'exécute")
+            else:
+                problems.append(f"navigateur, {label} : du HTML venu d'un titre (section ou métadonnées) a été exécuté")
         if os.environ.get("SIM_HOSTILE"):
             pieges = next((x for x in res.get("rows") or [] if x.get("cls") == "RecoPlus" + trap), None)
             res["titres hostiles affichés"] = (pieges or {}).get("cards", 0)
