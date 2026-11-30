@@ -160,13 +160,37 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
     private IReadOnlyList<SimilarItemsRecommendation>? MovieRecommendations(User user, Guid parentId, int categoryLimit, int itemLimit)
     {
         var r = Reco.For(user.Id);
-        if (r is null || r.MovieCategories.Count == 0)
+        if (r is null)
+        {
+            return null;
+        }
+
+        // section choisie (onglet Général) : « Parce que » = des catégories « Parce que tu as aimé X » ; une autre = une
+        // seule catégorie, ses films (bibliothèque) ; pas encore calculée : Jellyfin
+        var cfg = Plugin.Instance?.Configuration;
+        var section = cfg?.MovieRecsFeed() ?? HomeRows.ParceQue;
+        var categories = r.MovieCategories;
+        if (section != HomeRows.ParceQue)
+        {
+            var feed = SuggestionsFilter.Feed(r, section);
+            if (feed is null || cfg is null)
+            {
+                return null;
+            }
+
+            categories = new List<AnchorCategory>
+            {
+                new() { AnchorId = string.Empty, AnchorName = HomeScreenSectionsIntegration.DisplayTitle(cfg, section, null, I18n.Lang()), Items = feed.ToList() },
+            };
+        }
+
+        if (categories.Count == 0)
         {
             return null;
         }
 
         // filtre bibliothèque (parentId) + droits du compte, en une requête
-        var all = r.MovieCategories.SelectMany(c => c.Items).Concat(r.Pinned).Distinct().Select(x => Guid.ParseExact(x, "N")).ToArray();
+        var all = categories.SelectMany(c => c.Items).Concat(r.Pinned).Distinct().Select(x => Guid.ParseExact(x, "N")).ToArray();
         var q = new InternalItemsQuery(user)
         {
             ItemIds = all,
@@ -182,7 +206,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         var allowed = Lib.GetItemList(q).ToDictionary(i => i.Id.ToString("N"), StringComparer.Ordinal);
         var res = new List<SimilarItemsRecommendation>();
         var pinned = r.Pinned.Where(allowed.ContainsKey).Select(x => allowed[x]).ToList();
-        foreach (var c in r.MovieCategories)
+        foreach (var c in categories)
         {
             var items = c.Items.Where(allowed.ContainsKey).Select(x => allowed[x]).ToList();
             if (res.Count == 0 && pinned.Count > 0)

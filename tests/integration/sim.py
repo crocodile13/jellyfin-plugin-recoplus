@@ -732,6 +732,42 @@ def row_switch_check(users):
     return {"avant": before, "coupées " + ", ".join(off): during, "remises": after}
 
 
+def feed_check(users):
+    """
+    Usages : les suggestions (/Items/Suggestions, bandeaux) et les recommandations de films lisent la section choisie
+    (onglet Général). Section « Nouveautés » : seulement des titres de la bibliothèque arrivés depuis RowNewDays, une seule
+    catégorie pour les recommandations de films ; puis remis à leurs défauts (« Pour toi », catégories « Parce que »).
+    """
+    pid = plugin_id("Reco+")
+    cfg = call("GET", f"/Plugins/{pid}/Configuration")
+    days = int(cfg.get("RowNewDays") or 30)
+    cfg.update(SuggestionsSection="Nouveautes", MovieRecsSection="Nouveautes")
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    recompute()
+    out = {}
+    try:
+        cut = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days + 1)
+        for name in [n for n in ("cinephile", "anime", "famille") if n in users]:
+            uid = users[name]
+            sugg = call("GET", "/Items/Suggestions", query={"userId": uid, "limit": 15, "type": "Movie,Series", "fields": "DateCreated"}).get("Items", [])
+            recs = call("GET", "/Movies/Recommendations", query={"userId": uid, "categoryLimit": 5, "itemLimit": 20, "fields": "DateCreated"}) or []
+            old = [i["Name"] for i in sugg + [x for r in recs for x in r.get("Items", [])]
+                   if dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", str(i.get("DateCreated") or "1970-01-01T00:00:00Z")).replace("Z", "+00:00")) < cut]
+            out[name] = {"suggestions": [i["Name"] for i in sugg], "categories": [(r.get("BaselineItemName"), len(r.get("Items", []))) for r in recs]}
+            if not sugg:
+                problems.append(f"{name} : suggestions vides avec la section « Nouveautés »")
+            if old:
+                problems.append(f"{name} : section « Nouveautés » pour les usages, mais des titres anciens servis {old[:5]}")
+            if len(recs) > 1:
+                problems.append(f"{name} : recommandations de films en {len(recs)} catégories au lieu d'une (section « Nouveautés »)")
+    finally:
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg.update(SuggestionsSection="PourToi", MovieRecsSection="ParceQue")
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+        recompute()
+    return out
+
+
 def user_page_check():
     """
     Page Reco+ de l'utilisateur et pays du compte : le navigateur signale fuseau et langues, le pays détecté en découle ;
@@ -1047,6 +1083,10 @@ def run():
         r["interrupteurs de rangée"] = row_switch_check(users)
     except Exception as e:
         problems.append(f"interrupteurs de rangée : {e}")
+    try:
+        r["usages"] = feed_check(users)
+    except Exception as e:
+        problems.append(f"usages (suggestions, recommandations de films) : {e}")
     if "seerr" in EXPECT:
         try:
             r["seerr"] = after_report(lib, users)

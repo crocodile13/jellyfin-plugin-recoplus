@@ -273,7 +273,7 @@ await test('onglet Accueil : une rangée coupée garde ses réglages, grisés av
     await wait(50);
     const on = d.getElementById('rp_c_ShowTendances');
     assert.equal(on.checked, true, 'absente de la configuration reçue : active (son défaut)');
-    assert.equal(d.getElementById('rp_c__RowMain').tagName, 'DIV', '« Pour toi » : pas d\'interrupteur');
+    assert.equal(d.getElementById('rp_c_ShowPourToi').checked, true, '« Pour toi » : son interrupteur aussi');
     on.checked = false; on.dispatchEvent(new w.Event('change', { bubbles: true }));
     const why = (id) => d.getElementById(id).closest('.rp-field').getAttribute('data-why');
     for (const id of ['rp_c_RowTrendingTitle', 'rp_c_KindTendances', 'rp_c_SourceTendances', 'rp_c_TrendingWindow', 'rp_c_TrendingMinVotes']) {
@@ -289,6 +289,31 @@ await test('onglet Accueil : une rangée coupée garde ses réglages, grisés av
     assert.equal(saved.at(-1).ShowTendances, false);
     assert.equal(saved.at(-1).ShowNouveautes, false);
     assert.equal(saved.at(-1).ShowSuite, true);
+});
+
+await test('usages : suggestions et recommandations de films choisissent leur section ou Jellyfin ; défauts = comportement d\'avant', async () => {
+    const { w, d, saved } = await open({ ...cfg });
+    await wait(50);
+    const sugg = d.getElementById('rp_c_SuggestionsSection'), recs = d.getElementById('rp_c_MovieRecsSection');
+    assert.equal(sugg.closest('.rp-pane').getAttribute('data-pane'), 'general');
+    assert.equal(sugg.value, 'PourToi', 'absente de la configuration reçue : « Pour toi », comme avant');
+    assert.equal(recs.value, 'ParceQue', 'absente : les catégories « Parce que », comme avant');
+    const values = (e) => [...e.options].map((o) => o.value);
+    for (const e of [sugg, recs]) {
+        assert.deepEqual(values(e).slice().sort(), ['AVenir', 'Jellyfin', 'Nouveautes', 'ParceQue', 'Populaires', 'PourToi', 'Sorties', 'Suite', 'Tendances']);
+    }
+    assert.ok(!d.getElementById('rp_c_OverrideSuggestions') && !d.getElementById('rp_c_OverrideMovieRecommendations'), 'anciens interrupteurs retirés');
+    sugg.value = 'Populaires'; sugg.dispatchEvent(new w.Event('change', { bubbles: true }));
+    recs.value = 'Jellyfin'; recs.dispatchEvent(new w.Event('change', { bubbles: true }));
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    assert.equal(saved.at(-1).SuggestionsSection, 'Populaires');
+    assert.equal(saved.at(-1).MovieRecsSection, 'Jellyfin');
+    // valeur enregistrée relue telle quelle
+    const again = await open({ ...cfg, SuggestionsSection: 'Suite', MovieRecsSection: 'Jellyfin' });
+    await wait(50);
+    assert.equal(again.d.getElementById('rp_c_SuggestionsSection').value, 'Suite');
+    assert.equal(again.d.getElementById('rp_c_MovieRecsSection').value, 'Jellyfin');
 });
 
 await test('onglet Accueil : la note « deux rangées » ne paraît que tant que le changement n\'est pas enregistré', async () => {
@@ -309,8 +334,8 @@ await test('onglet Accueil : une ligne par rangée (titre, films ou séries, con
     const rows = d.querySelector('[data-fields="rows"]');
     assert.equal(rows.closest('.rp-pane').getAttribute('data-pane'), 'accueil');
     const ids = [...rows.querySelectorAll('input, select')].map((e) => e.id.replace('rp_c_', ''));
-    // chaque rangée commence par son interrupteur (sauf « Pour toi », toujours calculée)
-    const line = (k, title, src) => [...(k === 'PourToi' ? [] : ['Show' + k]), title, 'Kind' + k, src, 'Title' + k + 'Films', 'Title' + k + 'Series'];
+    // chaque rangée commence par son interrupteur
+    const line = (k, title, src) => ['Show' + k, title, 'Kind' + k, src, 'Title' + k + 'Films', 'Title' + k + 'Series'];
     assert.deepEqual(ids, [...line('PourToi', 'HssSectionTitle', 'SourcePourToi'), ...line('Tendances', 'RowTrendingTitle', 'SourceTendances'),
         ...line('Populaires', 'RowPopularTitle', 'SourcePopulaires'), ...line('Sorties', 'RowReleasesTitle', 'SourceSorties'),
         ...line('AVenir', 'RowUpcomingTitle', 'SourceAVenir'),

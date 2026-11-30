@@ -755,12 +755,22 @@ public sealed class RecoService : IDisposable
                     bool LongAgo(string id) => cfg.ListsLongAgoWatched && h.TryGetValue(id, out var ox) && !ox.Hidden && ox.Played && ox.Last > 0 && ox.Last < oldCut
                         && uc.Sig.GetValueOrDefault(key)?.GetValueOrDefault(id) >= 0 && accessible.Contains(id) && titles.TryGetValue(id, out var otl) && ListPolicy.Allows(otl, lo);
                     string daySeed = key + "|" + Exploration.Day(DateTime.UtcNow);
-                    ro.Lists = lists.Where(kv => RowShown(ro, kv.Key)).ToDictionary(
-                        kv => kv.Key,
-                        kv => (IReadOnlyList<string>)Trending.Order(CapPerKind(kv.Key, kv.Value.Ids.Where(id => (candSet.Contains(id) || LongAgo(id)) && kv.Value.NewIn(id, region, now, cfg.ReleasesDays)), titles, cfg),
-                            kv.Value.Score, sc, cfg.ListSettings(kv.Key).Taste, cfg.ListSettings(kv.Key).Rotation, daySeed + "|" + kv.Key),
-                        StringComparer.Ordinal);
+                    IReadOnlyList<string> ListOrder(string lk, TmdbList tl) => Trending.Order(CapPerKind(lk, tl.Ids.Where(id => (candSet.Contains(id) || LongAgo(id)) && tl.NewIn(id, region, now, cfg.ReleasesDays)), titles, cfg),
+                        tl.Score, sc, cfg.ListSettings(lk).Taste, cfg.ListSettings(lk).Rotation, daySeed + "|" + lk);
+                    ro.Lists = lists.Where(kv => RowShown(ro, kv.Key)).ToDictionary(kv => kv.Key, kv => ListOrder(kv.Key, kv.Value), StringComparer.Ordinal);
                     var home = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, ro);
+                    // usages (suggestions, recommandations de films) : la section qu'ils lisent, calculée seule, comme si elle
+                    // était la seule rangée (ni coupée par les autres, ni dépendante de ce que HSS montre au compte) ;
+                    // titres de la bibliothèque seulement. « Pour toi » : la liste classée elle-même (Ranked).
+                    var feeds = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                    foreach (var fs in FeedSections(cfg))
+                    {
+                        var fo = FeedOptions(cfg, fs);
+                        fo.Lists = lists.Where(kv => RowShown(fo, kv.Key)).ToDictionary(kv => kv.Key, kv => ListOrder(kv.Key, kv.Value), StringComparer.Ordinal);
+                        var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, fo);
+                        feeds[fs] = HomeRows.RoundRobin(FeedForms(cfg, fs).Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
+                    }
+
                     var view = new SlotRecs
                     {
                         Ranked = shaped,
@@ -768,6 +778,7 @@ public sealed class RecoService : IDisposable
                         Rows = home.Rows,
                         RowAnchors = home.Anchors,
                         RowAnchorIds = home.AnchorIds,
+                        Feeds = feeds,
                     };
                     views.Add(new HomeView(slot, view, shaped, ordered, sc) { Opts = ro });
                     if (slot is int sl)
@@ -778,7 +789,7 @@ public sealed class RecoService : IDisposable
                     if (slot is null || slot == uc.Ds.HourOf(now) / 6)
                     {
                         // vue par défaut (et seule vue sans heure de la journée)
-                        (r.Ranked, r.Taste, r.Rows, r.RowAnchors, r.RowAnchorIds) = (view.Ranked, view.Taste, view.Rows, view.RowAnchors, view.RowAnchorIds);
+                        (r.Ranked, r.Taste, r.Rows, r.RowAnchors, r.RowAnchorIds, r.Feeds) = (view.Ranked, view.Taste, view.Rows, view.RowAnchors, view.RowAnchorIds, view.Feeds);
                         r.MovieCategories = Categories(uc, vec, key, ranked, titles);
                         views[^1].Default = true;
                     }
@@ -966,12 +977,13 @@ public sealed class RecoService : IDisposable
 
     /// <summary>
     /// Rangées d'accueil à remplir pour un compte : celles que Home Screen Sections lui affiche (null = toutes, si HSS
-    /// ne dit rien). « Pour toi » est toujours remplie (Suggestions, mode étendu).
+    /// ne dit rien), sans les rangées coupées dans Reco+. Les usages (suggestions, recommandations de films) ont leur propre
+    /// calcul de la section qu'ils lisent (<see cref="FeedOptions"/>).
     /// </summary>
-    internal static RowOptions RowOptionsOf(Configuration.PluginConfiguration cfg, HashSet<string>? shown)
+    internal static RowOptions RowOptionsOf(Configuration.PluginConfiguration cfg, HashSet<string>? shown, bool switches = true)
     {
         // rangées coupées dans Reco+ : comme si HSS ne les montrait à personne (ni calculées, ni réservant de titre)
-        if (HomeRows.KindRows.Any(r => !cfg.RowOn(r)))
+        if (switches && HomeRows.KindRows.Any(r => !cfg.RowOn(r)))
         {
             shown = shown is null
                 ? HomeScreenSectionsIntegration.Sections(cfg, "en").Select(x => x.Row).ToHashSet(StringComparer.Ordinal)
@@ -1002,6 +1014,47 @@ public sealed class RecoService : IDisposable
             Kinds = HomeRows.KindRows.ToDictionary(k => k, cfg.KindOf, StringComparer.Ordinal),
             Shown = shown,
         };
+    }
+
+    /// <summary>
+    /// Sections à calculer seules pour les usages (suggestions, recommandations de films) : celles choisies, sauf
+    /// « Pour toi » (la liste classée elle-même) et les catégories « Parce que » des recommandations de films (calculées à
+    /// part, <see cref="Categories"/>).
+    /// </summary>
+    internal static IEnumerable<string> FeedSections(Configuration.PluginConfiguration cfg)
+    {
+        var res = new List<string>();
+        var sugg = cfg.SuggestionsFeed();
+        if (sugg != Configuration.PluginConfiguration.JellyfinAnswers && sugg != HomeRows.PourToi)
+        {
+            res.Add(sugg);
+        }
+
+        var recs = cfg.MovieRecsFeed();
+        if (recs != Configuration.PluginConfiguration.JellyfinAnswers && recs != HomeRows.PourToi && recs != HomeRows.ParceQue && !res.Contains(recs))
+        {
+            res.Add(recs);
+        }
+
+        return res;
+    }
+
+    /// <summary>Formes d'une section de base (moitiés séparées, « Parce que » 1 à 3), dans l'ordre.</summary>
+    internal static IEnumerable<string> FeedForms(Configuration.PluginConfiguration cfg, string baseRow) => baseRow == HomeRows.ParceQue
+        ? Enumerable.Range(1, 3).SelectMany(i => HomeRows.Expand(HomeRows.ParceQue + i, cfg.KindOf(HomeRows.ParceQue)))
+        : HomeRows.Expand(baseRow, cfg.KindOf(baseRow));
+
+    /// <summary>
+    /// Rangées d'un usage : seulement la section qu'il lit, même coupée sur l'accueil (l'interrupteur vaut pour la rangée) et
+    /// quel que soit ce que HSS montre au compte ; plus large qu'une rangée (60 titres).
+    /// </summary>
+    internal static RowOptions FeedOptions(Configuration.PluginConfiguration cfg, string baseRow)
+    {
+        var o = RowOptionsOf(cfg, FeedForms(cfg, baseRow).ToHashSet(StringComparer.Ordinal), switches: false);
+        o.Size = 60;
+        o.RepeatShare = 0;
+        o.RepeatMax = 1;
+        return o;
     }
 
     /// <summary>Rangée de base affichée au compte (l'une de ses moitiés si elle est séparée).</summary>
@@ -1577,7 +1630,9 @@ public sealed class RecoService : IDisposable
         int read = 0, inLib = 0;
         var counts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         // rangée coupée : sa liste n'est pas lue, sauf les tendances quand elles entrent dans la popularité (Dataset.Trending)
-        foreach (var row in HomeRows.ListRows.Where(r => cfg.RowOn(r) || (r == HomeRows.Tendances && cfg.Engine.TrendingShare > 0)))
+        // (et toujours celle qu'un usage lit, même coupée sur l'accueil)
+        var feeds = FeedSections(cfg).ToHashSet(StringComparer.Ordinal);
+        foreach (var row in HomeRows.ListRows.Where(r => cfg.RowOn(r) || feeds.Contains(r) || (r == HomeRows.Tendances && cfg.Engine.TrendingShare > 0)))
         {
             var set = cfg.ListSettings(row);
             int count = set.Count;

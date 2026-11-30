@@ -49,6 +49,24 @@ public class HomeRowsTests
     }
 
     [Fact]
+    public void ForYouHiddenReservesNothingAndTheContinuationStartsAtTheTop()
+    {
+        var (ctx, vec, cands, sc) = Setup();
+        var ordered = cands.OrderByDescending(c => sc[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
+        var shown = new RowOptions { Size = 10, Movies = true, Series = true, Kinds = { [HomeRows.Suite] = KindFilter.Both } };
+        var withRow = HomeRows.Allocate(ctx, vec, "u", ordered.Take(30).ToList(), ordered, sc, shown);
+        Assert.Equal(ordered.Take(16), withRow.Rows[HomeRows.PourToi]);
+        Assert.DoesNotContain(withRow.Rows[HomeRows.Suite], withRow.Rows[HomeRows.PourToi].Contains);
+
+        // « Pour toi » ni montrée par HSS ni active : la suite commence au premier titre du compte (avant 1.4.0, les 16
+        // premiers restaient réservés et disparaissaient de l'accueil)
+        var hidden = new RowOptions { Size = 10, Movies = true, Series = true, Kinds = { [HomeRows.Suite] = KindFilter.Both }, Shown = new HashSet<string> { HomeRows.Suite } };
+        var without = HomeRows.Allocate(ctx, vec, "u", ordered.Take(30).ToList(), ordered, sc, hidden);
+        Assert.False(without.Rows.ContainsKey(HomeRows.PourToi));
+        Assert.Equal(ordered.First(), without.Rows[HomeRows.Suite].First());
+    }
+
+    [Fact]
     public void RowsNeverRepeatATitleAndBecauseRowsUseDifferentAnchors()
     {
         var (ctx, vec, cands, sc) = Setup();
