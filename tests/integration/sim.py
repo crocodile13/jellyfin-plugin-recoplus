@@ -1204,6 +1204,9 @@ def config_page_check(users):
                         a11y[k]["exemples"] = a11y[k]["exemples"][:8]
             out["onglets"] = tabs
             out["accessibilité"] = a11y or "aucune violation WCAG A / AA"
+            grave = {k: {t: n for t, n in v.items() if t != "exemples"} for k, v in a11y.items() if "(serious)" in k or "(critical)" in k}
+            if grave:
+                problems.append(f"page de configuration : accessibilité, violations WCAG A / AA sérieuses ou critiques {grave} (exemples dans le rapport)")
             # aperçu d'un compte (titres de la bibliothèque, hostiles compris) : affiché comme du texte, aucun script exécuté
             page.click('.rp-tab[data-tab="apercu"]')
             try:

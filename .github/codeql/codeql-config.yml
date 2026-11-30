@@ -1,0 +1,5 @@
+# Analyse CodeQL : tout le dépôt, sauf le faux Seerr malveillant du test d'intégration. Il relaie par construction les
+# requêtes reçues vers le vrai Seerr (réseau isolé du test, jamais livré) : CodeQL y voit à bon droit une requête dont le
+# chemin vient de la requête, ce qui est son rôle même. Il n'accepte que les chemins de l'API Seerr, vers un hôte fixe.
+paths-ignore:
+  - tests/integration/hostile.py

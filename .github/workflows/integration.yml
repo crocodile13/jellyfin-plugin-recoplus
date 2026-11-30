@@ -195,6 +195,7 @@ jobs:
           SIM_EXPECT: ${{ matrix.plugins == 'hss' && 'hss' || matrix.plugins == 'full' && 'hss,je,pr,mbe' || matrix.plugins == 'eco' && 'hss,je,pr,mbe,seerr' || matrix.plugins == 'bench' && 'hss,je,pr,seerr' || matrix.plugins == 'seerr' && 'seerr' || matrix.plugins == 'je' && 'je,pr' || '' }}
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
           SIM_HOOK: http://hook:8000
+          SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # titres hostiles de la bibliothèque : vérifiés à l'écran
           # entrées hostiles : Seerr malveillant (variantes avec Seerr, sauf le banc), base de Playback Reporting
           SIM_HOSTILE_SEERR: ${{ matrix.plugins != 'bench' && 'http://hostile:8000' || '' }}
           SIM_HOSTILE_CTL: http://127.0.0.1:8001
