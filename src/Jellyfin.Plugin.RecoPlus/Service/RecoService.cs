@@ -970,6 +970,14 @@ public sealed class RecoService : IDisposable
     /// </summary>
     internal static RowOptions RowOptionsOf(Configuration.PluginConfiguration cfg, HashSet<string>? shown)
     {
+        // rangées coupées dans Reco+ : comme si HSS ne les montrait à personne (ni calculées, ni réservant de titre)
+        if (HomeRows.KindRows.Any(r => !cfg.RowOn(r)))
+        {
+            shown = shown is null
+                ? HomeScreenSectionsIntegration.Sections(cfg, "en").Select(x => x.Row).ToHashSet(StringComparer.Ordinal)
+                : shown.Where(cfg.RowOn).ToHashSet(StringComparer.Ordinal);
+        }
+
         // une rangée séparée compte comme affichée si l'une de ses deux moitiés l'est
         bool On(string row) => shown is null || shown.Contains(row) || HomeRows.Expand(row, cfg.KindOf(row)).Any(shown.Contains);
         int because = 0;
@@ -1568,7 +1576,8 @@ public sealed class RecoService : IDisposable
         string window = cfg.TrendingWindow == Configuration.TrendWindow.Day ? "day" : "week";
         int read = 0, inLib = 0;
         var counts = new Dictionary<string, int[]>(StringComparer.Ordinal);
-        foreach (var row in HomeRows.ListRows)
+        // rangée coupée : sa liste n'est pas lue, sauf les tendances quand elles entrent dans la popularité (Dataset.Trending)
+        foreach (var row in HomeRows.ListRows.Where(r => cfg.RowOn(r) || (r == HomeRows.Tendances && cfg.Engine.TrendingShare > 0)))
         {
             var set = cfg.ListSettings(row);
             int count = set.Count;

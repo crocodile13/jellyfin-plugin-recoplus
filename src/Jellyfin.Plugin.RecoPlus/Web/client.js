@@ -516,9 +516,10 @@
     style.textContent = '#' + ROW_ID + ' .itemsContainer::-webkit-scrollbar{display:none}';
     (document.head || document.documentElement).appendChild(style);
 
-    // Menu du tableau de bord : l'entrée Reco+ (icône Material « style » donnée par le serveur) prend le logo du plugin.
-    // Rien n'est ajouté ni retiré dans le DOM géré par l'interface (React) : l'icône existante est seulement marquée
-    // (attribut) et une règle CSS la remplace par le logo. Sans le script, l'icône Material reste.
+    // Menu du tableau de bord : l'entrée Reco+ (icône Material « style » donnée par le serveur) prend le logo du plugin,
+    // d'une seule couleur : la forme du logo sert de masque à la couleur du texte de l'entrée, comme les icônes voisines
+    // (thème, entrée sélectionnée). Rien n'est ajouté ni retiré dans le DOM géré par l'interface (React) : l'icône
+    // existante est seulement marquée (attribut) et une règle CSS la remplace. Sans le script, l'icône Material reste.
     var iconCss = null;
     function menuIcon() {
         var links = document.querySelectorAll('a[href*="configurationpage?name=RecoPlus"]');
@@ -527,7 +528,8 @@
             var a = api();
             var url = a && a.getUrl ? a.getUrl('RecoPlus/icon.svg') : '../RecoPlus/icon.svg';
             iconCss = el('style');
-            iconCss.textContent = '[data-recoplus-icon]{color:transparent!important;background:url("' + url.replace(/["\\]/g, '') + '") center/contain no-repeat;}'
+            var m = 'url("' + url.replace(/["\\]/g, '') + '") center/contain no-repeat';
+            iconCss.textContent = '[data-recoplus-icon]{-webkit-text-fill-color:transparent;background-color:currentColor;-webkit-mask:' + m + ';mask:' + m + ';}'
                 + '[data-recoplus-icon]>*{visibility:hidden}';
             (document.head || document.documentElement).appendChild(iconCss);
         }

@@ -74,7 +74,9 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   - `I18n.cs` : réglage de langue (`UiLanguage` : celle de Jellyfin, français, anglais), langue et pays des
     métadonnées du serveur (valeurs par défaut de la langue TMDb et du pays des classifications).
   - `Web/icon.svg` : icône de l'entrée « Reco+ » du menu du tableau de bord (`EnableInMainMenu`, icône Material
-    « style » de secours ; `client.js` la remplace par le logo par CSS, sans toucher au DOM de l'interface).
+    « style » de secours ; `client.js` la remplace par CSS, sans toucher au DOM de l'interface). Logo d'une seule couleur
+    servant de masque (`mask`) à la couleur du texte du menu, comme les icônes voisines (choix de Marien : le logo en
+    couleur détonnait).
   - `Web/configPage.html` (page de configuration) et `Web/client.js` (script de l'accueil : titres des rangées
     « Parce que … », titres montrés, titres hors bibliothèque ; sur la fiche d'un titre ouvert depuis une rangée Reco+,
     la raison de la proposition, `Reasons.For` côté moteur). Choix de Marien : la raison est discrète, sur la fiche
@@ -204,6 +206,13 @@ de la CI.
   `TrendingShare`, OU probabiliste avec la popularité du foyer, parité avec le prototype) ; avec des titres hors bibliothèque, `PlaceExternals` choisit leur place selon le contenu de chaque rangée
   (bibliothèque seule, Seerr seul, mélange) et les titres de la bibliothèque remplacés passent aux rangées suivantes.
   Le serveur compose (`UserRecs.Layouts`), le script applique ; chaque rangée garde sa taille.
+- Interrupteur de chaque rangée (`Show<Rangée>`, `PluginConfiguration.RowOn`, première colonne de l'onglet Accueil) : une
+  rangée coupée n'est pas déclarée à HSS (`Sections`), sa méthode renvoie vide, `RowOptionsOf` la retire des rangées
+  montrées (donc ni calculée ni réservant de titre ; sans HSS, les rangées déclarées servent de liste) et sa liste TMDb
+  n'est pas lue (sauf Tendances quand `TrendingShare` > 0 : elle entre dans la popularité). Le moteur n'en sait rien.
+  HSS n'a pas de retrait : une rangée déjà déclarée reste dans sa liste jusqu'au redémarrage (vide, donc masquée) ; ses
+  réglages dans HSS sont gardés pour son retour. « Pour toi » n'a pas d'interrupteur (suggestions, bandeaux, mode
+  étendu) : HSS peut la masquer.
 - Listes du moment : « Les plus populaires de tous les temps » (`Populaires`) = découverte Seerr triée par `vote_count.desc`
   (la popularité du moment doublait Tendances). Renouvellement du jour par liste (`…Rotation`, `Trending.Daily` : clé en
   logarithme + Gumbel(compte, jour, rangée, titre) × renouvellement, même graine dans `Trending.Order` et `PlaceExternals`) ;
@@ -340,6 +349,9 @@ de la CI.
   jsdom (`client`, `configpage`), diagnostics Roslyn du plugin comparés à la base, `golden.py` régénéré puis tests de
   parité, cohérence des versions (csproj, `meta.json`, `manifest.json`), traductions, docs fr/en, ce fichier ; test
   d'intégration vert sur la PR, et son rapport relu (pertinence de chaque rangée, hors bibliothèque compris).
+- Le projet de tests référence `Jellyfin.Controller` et `Jellyfin.Model` (le plugin les compile sans les copier) et voit
+  les membres `internal` du plugin (`InternalsVisibleTo`) : la configuration et les fonctions statiques du calcul se
+  testent directement (`RowSwitchTests`).
 - Tout nouveau comportement a son test (moteur : xUnit ; page : jsdom), y compris le cas sans Seerr, sans HSS et la
   langue anglaise. Tests sans `[Theory]` (le substitut local de xUnit ne connaît que `[Fact]`).
 - Ce fichier se met à jour dans le même commit qu'un changement d'organisation, de convention ou un nouveau piège.

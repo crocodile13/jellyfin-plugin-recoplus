@@ -470,7 +470,7 @@ await test('menu du tableau de bord : l\'icône de l\'entrée Reco+ devient le l
     assert.ok(!other.hasAttribute('data-recoplus-icon'), 'les autres extensions ne bougent pas');
     assert.equal(mine.textContent, 'style', 'nœud de l\'interface intact');
     const css = [...d.querySelectorAll('style')].map((x) => x.textContent).join('');
-    assert.match(css, /\[data-recoplus-icon\]\{color:transparent!important;background:url\("\/RecoPlus\/icon\.svg"\)/);
+    assert.match(css, /\[data-recoplus-icon\]\{-webkit-text-fill-color:transparent;background-color:currentColor;-webkit-mask:url\("\/RecoPlus\/icon\.svg"\) center\/contain no-repeat;mask:url\("\/RecoPlus\/icon\.svg"\)/, 'logo d\'une seule couleur, celle du texte du menu');
 });
 
 await test('fiche d\'un titre ouvert depuis une rangée Reco+ : une ligne discrète dit pourquoi ; rien venant d\'ailleurs, rien sur les cartes', async () => {

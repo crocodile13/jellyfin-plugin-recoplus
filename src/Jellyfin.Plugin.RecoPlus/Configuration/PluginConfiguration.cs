@@ -229,6 +229,43 @@ public sealed class PluginConfiguration : BasePluginConfiguration
         _ => null,
     };
 
+    /// <summary>Rangée des tendances active (coupée : ni déclarée à Home Screen Sections, ni calculée, ni lue sur TMDb).</summary>
+    public bool ShowTendances { get; set; } = true;
+
+    /// <summary>Rangée des plus populaires de tous les temps active.</summary>
+    public bool ShowPopulaires { get; set; } = true;
+
+    /// <summary>Rangée des nouvelles sorties active.</summary>
+    public bool ShowSorties { get; set; } = true;
+
+    /// <summary>Rangée des titres à venir active.</summary>
+    public bool ShowAVenir { get; set; } = true;
+
+    /// <summary>Rangée des nouveautés active.</summary>
+    public bool ShowNouveautes { get; set; } = true;
+
+    /// <summary>Rangées « Parce que tu as aimé … » actives (les trois).</summary>
+    public bool ShowParceQue { get; set; } = true;
+
+    /// <summary>Suite du classement active (ses deux moitiés quand elle est séparée).</summary>
+    public bool ShowSuite { get; set; } = true;
+
+    /// <summary>
+    /// Rangée active (« ParceQue2 », « TendancesFilms », « Films » → leur rangée de base). « Pour toi » l'est toujours : elle
+    /// sert aussi aux suggestions, aux bandeaux et au mode étendu ; Home Screen Sections peut la masquer.
+    /// </summary>
+    public bool RowOn(string row) => HomeRows.KindOfRow(row) switch
+    {
+        HomeRows.Tendances => ShowTendances,
+        HomeRows.Populaires => ShowPopulaires,
+        HomeRows.Sorties => ShowSorties,
+        HomeRows.AVenir => ShowAVenir,
+        HomeRows.Nouveautes => ShowNouveautes,
+        HomeRows.ParceQue => ShowParceQue,
+        HomeRows.Suite => ShowSuite,
+        _ => true,
+    };
+
     /// <summary>Sortes de titres choisies pour une rangée de base (« ParceQue2 » → celles de « ParceQue »).</summary>
     public KindFilter KindOf(string baseRow) => HomeRows.KindOfRow(baseRow) switch
     {

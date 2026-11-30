@@ -62,9 +62,19 @@
                 #RecoPlusConfigPage .rp-factor .rp-tip { position: relative; }
                 @media (max-width: 600px) { #RecoPlusConfigPage .rp-factors { grid-template-columns: 1fr; } #RecoPlusConfigPage .rp-factor { grid-template-columns: 1fr 1fr 1.6em; } #RecoPlusConfigPage .rp-factor .rp-mult { grid-column: 1 / 3; } }
                 #RecoPlusConfigPage .rp-rows { display: grid; grid-template-columns: minmax(11em, 1.1fr) minmax(12em, 1.5fr) minmax(11em, 1.1fr) minmax(10em, 1fr); gap: 0 1.6em; align-items: end; }
-                #RecoPlusConfigPage .rp-rowsep { grid-column: 1 / -1; margin: .6em 0 0; padding-top: .5em; border-top: 1px solid var(--rp-line); font-size: .85em; color: var(--rp-mute); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+                /* une rangée = un bloc : filet au-dessus de chaque rangée, intertitre net pour chaque groupe, en-têtes de colonnes une
+                   fois en haut (les libellés des cases, identiques, ne restent que pour les lecteurs d'écran et sur petit écran) */
+                #RecoPlusConfigPage .rp-rowsep { grid-column: 1 / -1; margin: 1.4em 0 .2em; padding: .35em .6em; border-radius: 4px; background: var(--rp-line); font-size: .9em; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+                #RecoPlusConfigPage .rp-rowline { grid-column: 1 / -1; border-top: 1px solid var(--rp-line); margin-top: .4em; }
+                #RecoPlusConfigPage .rp-rowhead { font-size: .8em; color: var(--rp-mute); font-weight: 600; padding-bottom: .3em; }
+                #RecoPlusConfigPage .rp-rows .rp-vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+                #RecoPlusConfigPage .rp-rows .rp-field { padding-right: 1.9em; }
+                #RecoPlusConfigPage .rp-rows .rp-field > .rp-tip { top: .9em; }
+                #RecoPlusConfigPage .rp-rows .rp-rowstart { display: flex; align-items: center; gap: .5em; padding-right: 0; margin-top: .9em; }
+                #RecoPlusConfigPage .rp-rows .rp-rowstart .checkboxContainer { margin: 0; padding-right: 0; font-weight: 600; }
+                #RecoPlusConfigPage .rp-rows .rp-rowstart > .rp-tip, #RecoPlusConfigPage .rp-rows .rp-note > .rp-tip { position: relative; top: auto; right: auto; display: inline-block; margin-left: .5em; vertical-align: middle; }
                 #RecoPlusConfigPage .rp-splitnote { grid-column: 1 / -1; margin: -.6em 0 1em; font-size: .85em; color: var(--rp-accent); }
-                @media (max-width: 900px) { #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr 1fr; } }
+                @media (max-width: 900px) { #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr 1fr; } #RecoPlusConfigPage .rp-rowhead { display: none; } #RecoPlusConfigPage .rp-rows .rp-vh { position: static !important; width: auto; height: auto; clip: auto; } }
                 #RecoPlusConfigPage .rp-note { margin-bottom: 1.2em; padding-top: 1.4em; font-weight: 600; }
                 #RecoPlusConfigPage .rp-hidden { display: none !important; }
                 /* réglage sans effet dans la configuration actuelle : grisé, raison dessous (ou une fois en tête de boîte) */
@@ -173,7 +183,7 @@
             <form id="rpForm" novalidate>
                 <!-- GÉNÉRAL -->
                 <div class="rp-pane" data-pane="general">
-                    <div class="rp-box"><h3>Ce que Reco+ remplace</h3><p>Chaque interrupteur coupé rend la main à Jellyfin pour cette partie.</p><div class="rp-grid" data-fields="replace"></div></div>
+                    <div class="rp-box"><h3>Ce que Reco+ remplace dans Jellyfin</h3><p>Coché : Reco+ répond à la place de Jellyfin, pour chaque compte qui n'est pas ignoré. Décoché : Jellyfin répond comme sans le plugin. Les rangées d'accueil se règlent dans l'onglet Accueil.</p><div class="rp-grid" data-fields="replace"></div><p id="rpReplaceState" class="rp-sub"></p></div>
                     <div class="rp-box" data-level="2"><h3>Ce qui est lu en plus de l'historique</h3><p>En plus de l'historique de lecture et des favoris (films, séries, saisons et épisodes) : ce que les comptes ont dit explicitement, et des données TMDb lues via Seerr.</p><div class="rp-grid" data-fields="sources"></div></div>
                     <div class="rp-box"><h3>Comptes ignorés</h3><p>Ces comptes n'ont pas de recommandations Reco+ (Jellyfin leur répond normalement) et leur historique ne compte pas pour le foyer : compte invité, de test, d'un enfant…</p><div data-fields="users"></div></div>
                     <div class="rp-box"><h3>Langue</h3><div class="rp-grid" data-fields="lang"></div></div>
@@ -184,8 +194,8 @@
                 <!-- ACCUEIL -->
                 <div class="rp-pane" data-pane="accueil">
                     <div class="rp-box"><h3>Rangées d'accueil</h3>
-                        <p>Quelles rangées afficher, dans quel ordre et pour quels comptes : cela se règle dans Home Screen Sections (« Add Section »), où figurent toutes les rangées Reco+. Ici, pour chacune : son titre, films et/ou séries, et son contenu. Un titre n'apparaît jamais dans deux rangées : chacune prend dans l'ordre de ce tableau, et seulement parmi les rangées que HSS montre au compte.</p>
-                        <p><b>Films et séries, en deux rangées</b> : la rangée devient deux rangées dans Home Screen Sections, « … : films » et « … : séries ». À l'enregistrement, chaque compte qui affichait la rangée reçoit les deux à sa place (et les retrouve réunies si l'on revient en arrière) ; un compte qui n'en a gardé qu'une moitié la garde. Contenu : bibliothèque seule, titres hors bibliothèque seuls (mode étendu, interface web seulement : les applications TV gardent la bibliothèque), ou les deux mélangés.</p>
+                        <p>Pour chaque rangée : active ou non, son titre, films et/ou séries, et son contenu. Leur ordre et les comptes qui les voient se règlent dans Home Screen Sections. Un titre n'apparaît jamais dans deux rangées.</p>
+                        <p>Une rangée décochée n'existe plus : ni calculée, ni lue sur TMDb (sauf les tendances quand elles entrent dans la popularité), et absente de Home Screen Sections au prochain redémarrage de Jellyfin (d'ici là, vide donc masquée). Ses titres vont aux rangées suivantes, ses réglages sont gardés. La rangée principale est toujours calculée : elle sert aussi aux suggestions, aux bandeaux et au mode étendu ; Home Screen Sections peut la masquer.</p>
                         <div class="rp-rows" data-fields="rows"></div>
                     </div>
                     <div class="rp-box" data-level="2"><h3>Listes du moment (TMDb)</h3>
@@ -446,9 +456,9 @@
         var F = [
             // ---- Général
             ['Enabled', 'Plugin actif', 'bool', 'Coupé : Jellyfin se comporte exactement comme sans le plugin, partout.', 0, 0, 0, 'replace', 'c'],
-            ['OverrideMovieRecommendations', 'Recommandations de films', 'bool', 'Onglet « Suggestions » des films, Media Bar, et tout ce qui appelle /Movies/Recommendations. Reco+ y met des catégories « Parce que tu as aimé X » tirées de tout l\'historique (Jellyfin : les 7 derniers films vus).', 0, 0, 0, 'replace', 'c'],
-            ['OverrideSuggestions', 'Suggestions', 'bool', '/Items/Suggestions : chez Jellyfin, des titres au hasard. Reco+ y met la liste classée du compte.', 0, 0, 0, 'replace', 'c'],
-            ['OverrideSimilar', '« Plus comme ceci »', 'bool', 'Sur la fiche d\'un film ou d\'une série. Jellyfin : recouvrement de genres et de personnes pour les films, séries au hasard. Reco+ : ressemblance de contenu, un peu des goûts du compte, et le volet suivant d\'une saga en premier.', 0, 0, 0, 'replace', 'c'],
+            ['OverrideMovieRecommendations', 'Recommandations de films', 'bool', 'Où : l\'onglet « Suggestions » de la bibliothèque de films (interface web et applications), et ce qui lit les mêmes recommandations, comme Media Bar Enhanced quand son option « Personalized Recommendations » est active. Jellyfin : des catégories tirées des 7 derniers films vus. Reco+ : des catégories « Parce que tu as aimé X » tirées de tout l\'historique.', 0, 0, 0, 'replace', 'c'],
+            ['OverrideSuggestions', 'Suggestions', 'bool', 'Où : les suggestions de Jellyfin, lues par certaines applications et par les bandeaux comme Media Bar Enhanced (avec « Personalized Recommendations »). Jellyfin : des titres au hasard. Reco+ : la liste classée du compte, la demande qui vient d\'arriver en tête selon « Demande arrivée : où » (onglet Listes).', 0, 0, 0, 'replace', 'c'],
+            ['OverrideSimilar', '« Plus comme ceci »', 'bool', 'Où : « Plus comme ceci » sur la fiche d\'un film ou d\'une série (interface web et applications), et Media Bar Enhanced avec « Personalized Recommendations ». Jellyfin : recouvrement de genres et de personnes pour les films, séries au hasard. Reco+ : ressemblance de contenu, un peu des goûts du compte, et le volet suivant d\'une saga en premier.', 0, 0, 0, 'replace', 'c'],
             // Rangées d'accueil : une ligne par rangée (titre, sortes, contenu), dans l'ordre où elles se servent
             ['_RowMain', 'Rangée principale', 'note', 'Le classement du compte : demandes arrivées et nouvelles saisons en tête, puis ses titres.', 0, 0, 0, 'rows', 'c'],
             ['HssSectionTitle', 'Titre', 'text', 'Titre de la rangée principale. Vide = le titre par défaut, dans la langue de chacun. Partout ailleurs sur cette page, {ROW} désigne cette rangée.', 0, 0, 0, 'rows', 'c', 'Pour toi'],
@@ -463,7 +473,7 @@
             ['_Blank1PourToiSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_Blank2PourToiSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_RowLists', 'Listes du moment (TMDb, via Seerr)', 'sep', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowTrending', 'Tendances', 'note', 'Ce qui fait parler en ce moment sur TMDb (tendances de la semaine ou du jour), rangé selon les goûts du compte (réglage plus bas). Nécessite Seerr.', 0, 0, 0, 'rows', 'c'],
+            ['ShowTendances', 'Tendances', 'bool', 'Ce qui fait parler en ce moment sur TMDb (tendances de la semaine ou du jour), rangé selon les goûts du compte (réglage plus bas). Nécessite Seerr.', 0, 0, 0, 'rows', 'c', 'activée'],
             ['RowTrendingTitle', 'Titre', 'text', 'Titre de la rangée des tendances.', 0, 0, 0, 'rows', 'c', 'Tendances'],
             ['KindTendances', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
             ['SourceTendances', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Bibliothèque seule : les tendances déjà présentes. Hors bibliothèque : celles qui manquent (non demandées). Mélange : les deux.', 0, 0, 0, 'rows', 'c', 'mélange'],
@@ -475,7 +485,7 @@
             ['TitleTendancesSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
             ['_Blank1TendancesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_Blank2TendancesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowPopular', 'Les plus populaires de tous les temps', 'note', 'Les titres les plus votés sur TMDb, toutes époques confondues : des valeurs sûres que le compte n\'a pas encore vues, tirées à nouveau chaque jour. Les tendances, elles, suivent le moment. Nécessite Seerr.', 0, 0, 0, 'rows', 'c'],
+            ['ShowPopulaires', 'Les plus populaires de tous les temps', 'bool', 'Les titres les plus votés sur TMDb, toutes époques confondues : des valeurs sûres que le compte n\'a pas encore vues, tirées à nouveau chaque jour. Les tendances, elles, suivent le moment. Nécessite Seerr.', 0, 0, 0, 'rows', 'c', 'activée'],
             ['RowPopularTitle', 'Titre', 'text', 'Titre de la rangée des plus populaires de tous les temps.', 0, 0, 0, 'rows', 'c', 'Les plus populaires de tous les temps'],
             ['KindPopulaires', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
             ['SourcePopulaires', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Bibliothèque seule : ceux qui sont déjà présents. Hors bibliothèque : ceux qui manquent (non demandés). Mélange : les deux.', 0, 0, 0, 'rows', 'c', 'mélange'],
@@ -487,7 +497,7 @@
             ['TitlePopulairesSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
             ['_Blank1PopulairesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_Blank2PopulairesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowReleases', 'Nouvelles sorties', 'note', 'Les films sortis depuis peu dans le pays de chaque compte (en salle, en vidéo ou à la télévision) et les séries qui viennent de commencer, parmi ce que le public attend vraiment (popularité, votes et note TMDb minimum). Peu de goûts par défaut : l\'actualité d\'abord. Nécessite Seerr.', 0, 0, 0, 'rows', 'c'],
+            ['ShowSorties', 'Nouvelles sorties', 'bool', 'Les films sortis depuis peu dans le pays de chaque compte (en salle, en vidéo ou à la télévision) et les séries qui viennent de commencer, parmi ce que le public attend vraiment (popularité, votes et note TMDb minimum). Peu de goûts par défaut : l\'actualité d\'abord. Nécessite Seerr.', 0, 0, 0, 'rows', 'c', 'activée'],
             ['RowReleasesTitle', 'Titre', 'text', 'Titre de la rangée des nouvelles sorties.', 0, 0, 0, 'rows', 'c', 'Nouvelles sorties'],
             ['KindSorties', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
             ['SourceSorties', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Bibliothèque seule : les nouvelles sorties déjà présentes. Hors bibliothèque : celles qui manquent (non demandées). Mélange : les deux.', 0, 0, 0, 'rows', 'c', 'mélange'],
@@ -499,7 +509,7 @@
             ['TitleSortiesSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
             ['_Blank1SortiesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_Blank2SortiesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowUpcoming', 'À venir', 'note', 'Les prochaines sorties (films en salle bientôt, séries qui commencent), comme « À venir » dans Seerr : à demander d\'avance. Nécessite Seerr.', 0, 0, 0, 'rows', 'c'],
+            ['ShowAVenir', 'À venir', 'bool', 'Les prochaines sorties (films en salle bientôt, séries qui commencent), comme « À venir » dans Seerr : à demander d\'avance. Nécessite Seerr.', 0, 0, 0, 'rows', 'c', 'activée'],
             ['RowUpcomingTitle', 'Titre', 'text', 'Titre de la rangée des titres à venir.', 0, 0, 0, 'rows', 'c', 'À venir'],
             ['KindAVenir', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
             ['SourceAVenir', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Un titre pas encore sorti n\'est presque jamais dans la bibliothèque : hors bibliothèque seuls par défaut.', 0, 0, 0, 'rows', 'c', 'hors bibliothèque'],
@@ -512,7 +522,7 @@
             ['_Blank1AVenirSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_Blank2AVenirSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_RowMine', 'Selon les goûts du compte', 'sep', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowNew', 'Nouveautés', 'note', 'Les titres arrivés récemment (voir « Nouveautés : arrivées depuis », boîte « Taille et reprises des rangées »), dans l\'ordre des goûts du compte, sans ceux des rangées au-dessus. Moins de 4 titres : vide.', 0, 0, 0, 'rows', 'c'],
+            ['ShowNouveautes', 'Nouveautés', 'bool', 'Les titres arrivés récemment (voir « Nouveautés : arrivées depuis », boîte « Taille et reprises des rangées »), dans l\'ordre des goûts du compte, sans ceux des rangées au-dessus. Moins de 4 titres : vide.', 0, 0, 0, 'rows', 'c', 'activée'],
             ['RowNewTitle', 'Titre', 'text', 'Titre de la rangée des nouveautés.', 0, 0, 0, 'rows', 'c', 'Nouveautés pour toi'],
             ['KindNouveautes', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
             ['SourceNouveautes', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : les titres sortis récemment (voir « Nouveautés hors bibliothèque : sorties depuis », boîte « Taille et reprises des rangées »).', 0, 0, 0, 'rows', 'c', 'mélange'],
@@ -524,7 +534,7 @@
             ['TitleNouveautesSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
             ['_Blank1NouveautesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_Blank2NouveautesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowBecause', '« Parce que tu as aimé … » (1 à 3)', 'note', 'Jusqu\'à trois rangées dans Home Screen Sections, chacune autour d\'un titre que le compte a aimé (les plus aimés et récents d\'abord, jamais deux d\'une même saga), avec les titres qui lui ressemblent le plus, sans ceux des rangées au-dessus. Moins de 6 titres proches : vide.', 0, 0, 0, 'rows', 'c'],
+            ['ShowParceQue', '« Parce que tu as aimé … » (1 à 3)', 'bool', 'Jusqu\'à trois rangées dans Home Screen Sections, chacune autour d\'un titre que le compte a aimé (les plus aimés et récents d\'abord, jamais deux d\'une même saga), avec les titres qui lui ressemblent le plus, sans ceux des rangées au-dessus. Moins de 6 titres proches : vide.', 0, 0, 0, 'rows', 'c', 'activée'],
             ['RowBecauseTitle', 'Titre', 'text', '{titre} (ou {title}) est remplacé par le titre aimé, propre à chaque compte, dans l\'interface web. Les autres clients (TV, applications) affichent le titre sans lui (« Parce que tu as aimé… »).', 0, 0, 0, 'rows', 'c', 'Parce que tu as aimé {titre}'],
             ['KindParceQue', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
             ['SourceParceQue', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : les titres proches du titre aimé de chaque rangée, surtout par la ressemblance, comme ceux de la bibliothèque.', 0, 0, 0, 'rows', 'c', 'mélange'],
@@ -536,7 +546,7 @@
             ['TitleParceQueSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ». {titre} (ou {title}) est remplacé par le titre aimé.', 0, 0, 0, 'rows', 'c'],
             ['_Blank1ParceQueSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
             ['_Blank2ParceQueSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowSuite', 'Suite du classement', 'note', 'Les titres suivants du classement du compte, sans ceux des rangées au-dessus. Par défaut séparée en deux rangées, films et séries ; réunie, une seule rangée de films et de séries.', 0, 0, 0, 'rows', 'c'],
+            ['ShowSuite', 'Suite du classement', 'bool', 'Les titres suivants du classement du compte, sans ceux des rangées au-dessus. Par défaut séparée en deux rangées, films et séries ; réunie, une seule rangée de films et de séries.', 0, 0, 0, 'rows', 'c', 'activée'],
             ['RowSuiteTitle', 'Titre', 'text', 'Titre de la rangée réunie (films et séries). Séparée ou d\'une seule sorte, ce sont les titres des rangées films et séries ci-dessous.', 0, 0, 0, 'rows', 'c', 'Encore pour toi'],
             ['KindSuite', 'Films ou séries', 'enum:Split=en 2 rangées,Both=films et séries,Movies=films seulement,Series=séries seulement', 'En 2 rangées (par défaut) : deux rangées, films et séries, chacune avec son titre. Films ou séries seulement : une rangée. Films et séries : une rangée réunie.', 0, 0, 0, 'rows', 'c', 'en 2 rangées'],
             ['SourceFilms', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : les films et séries du mode étendu, selon la sorte de chaque rangée.', 0, 0, 0, 'rows', 'c', 'mélange'],
@@ -857,8 +867,16 @@
                 }
                 if (type === 'blank') { host.appendChild(el('div', { 'aria-hidden': 'true', id: id })); return; }
                 if (type === 'sep') { host.appendChild(el('div', { 'class': 'rp-rowsep', id: id }, t(f[1]))); return; }
+                // onglet Accueil : en-têtes de colonnes en haut, un filet au-dessus de chaque rangée (pas de ses sous-lignes)
+                var rowStart = f[7] === 'rows' && (type === 'bool' || (type === 'note' && f[0].indexOf('_Sub') !== 0));
+                if (f[7] === 'rows' && !host.firstChild) {
+                    ['Rangée', 'Titre', 'Films ou séries', 'Contenu'].forEach(function (h) { host.appendChild(el('div', { 'class': 'rp-rowhead', 'aria-hidden': 'true' }, t(h))); });
+                }
+                if (rowStart && host.lastChild && !host.lastChild.classList.contains('rp-rowsep') && !host.lastChild.classList.contains('rp-rowhead')) {
+                    host.appendChild(el('div', { 'class': 'rp-rowline', 'aria-hidden': 'true' }));
+                }
                 if (type === 'note') {
-                    var n = el('div', { 'class': 'rp-field rp-note', id: id }, t(f[1]));
+                    var n = el('div', { 'class': 'rp-field rp-note' + (rowStart ? ' rp-rowstart' : ''), id: id }, t(f[1]));
                     n.appendChild(tip(f));
                     host.appendChild(n);
                     return;
@@ -895,6 +913,10 @@
                 }
                 wrap.appendChild(inner);
                 if (f[3]) { wrap.appendChild(tip(f)); }
+                if (rowStart) { wrap.classList.add('rp-rowstart'); }
+                // libellé identique à l'en-tête de sa colonne : gardé pour les lecteurs d'écran et les petits écrans
+                var lb = f[7] === 'rows' && inner.querySelector('.inputLabel, .selectLabel');
+                if (lb && /^(Titre|Films ou séries|Contenu)$/.test(f[1])) { lb.classList.add('rp-vh'); }
                 host.appendChild(wrap);
             });
             page.querySelectorAll('[data-fields="rows"] input').forEach(function (i) { i.addEventListener('input', applyTpl); });
@@ -919,7 +941,6 @@
                 var n = $('#' + idOf(k) + '_split');
                 if (!n) { return; }
                 var split = val(k) === 'Split';
-                n.classList.toggle('rp-hidden', !split);
                 var base = k.slice(4);
                 var kind = val(k);
                 // suite du classement : une moitié se montre aussi quand la rangée n'a que cette sorte
@@ -930,11 +951,14 @@
                 });
                 if (base !== 'Suite') {
                     var lab = page.querySelector('label[for="' + idOf(KIND_TITLE[k]) + '"]');
-                    if (lab) { lab.textContent = t(split ? 'Titre de base' : 'Titre'); }
+                    if (lab) { lab.textContent = t(split ? 'Titre de base' : 'Titre'); lab.classList.toggle('rp-vh', !split); }
                 }
-                if (split) {
-                    n.textContent = '⇉ ' + t('Deux rangées dans Home Screen Sections, à la place de celle-ci chez les comptes qui l\'affichaient (à l\'enregistrement).');
-                }
+                // ce que l'enregistrement changera dans Home Screen Sections : seulement quand la forme change
+                var saved = lastCfg && lastCfg[k] !== undefined && lastCfg[k] !== null ? String(lastCfg[k]) : (base === 'Suite' ? 'Split' : 'Both');
+                n.classList.toggle('rp-hidden', (saved === 'Split') === split);
+                n.textContent = split
+                    ? '⇉ ' + t('À l\'enregistrement : deux rangées dans Home Screen Sections (« … : films » et « … : séries ») à la place de celle-ci, chez les comptes qui l\'affichaient.')
+                    : '⇇ ' + t('À l\'enregistrement : une seule rangée dans Home Screen Sections à la place des deux, chez les comptes qui les affichaient.');
                 if (split && base !== 'Suite') {
                     var raw = $('#' + idOf(KIND_TITLE[k])), def = fOf(KIND_TITLE[k]);
                     var tpl = raw && raw.value.trim() ? raw.value.trim() : t(def[9]);   // {titre} gardé : filigrane fidèle
@@ -965,8 +989,8 @@
         var SOURCES = ['SourcePourToi', 'SourceTendances', 'SourcePopulaires', 'SourceSorties', 'SourceAVenir', 'SourceNouveautes', 'SourceParceQue', 'SourceFilms'];
         var EXT_GROUPS = ['ext', 'extmix', 'extsrc', 'xstart', 'xfilt', 'xalone'].concat(F.map(function (f) { return f[7]; }).filter(function (g) { return /^xs_/.test(g); }));
         // rangées tirées des listes TMDb : sans Seerr, elles n'existent pas dans Home Screen Sections
-        var LIST_ROWS = ['_RowLists', '_RowTrending', 'RowTrendingTitle', 'KindTendances', 'SourceTendances', '_RowPopular', 'RowPopularTitle', 'KindPopulaires', 'SourcePopulaires',
-            '_RowReleases', 'RowReleasesTitle', 'KindSorties', 'SourceSorties', '_RowUpcoming', 'RowUpcomingTitle', 'KindAVenir', 'SourceAVenir', 'TrendingWindow', 'TrendingCount', 'TrendingTaste',
+        var LIST_ROWS = ['_RowLists', 'ShowTendances', 'RowTrendingTitle', 'KindTendances', 'SourceTendances', 'ShowPopulaires', 'RowPopularTitle', 'KindPopulaires', 'SourcePopulaires',
+            'ShowSorties', 'RowReleasesTitle', 'KindSorties', 'SourceSorties', 'ShowAVenir', 'RowUpcomingTitle', 'KindAVenir', 'SourceAVenir', 'TrendingWindow', 'TrendingCount', 'TrendingTaste',
             'PopularCount', 'PopularTaste', 'TrendingRotation', 'PopularRotation', 'ReleasesRotation', 'UpcomingRotation', 'ListsLongAgoWatched', 'ListsLongAgoYears', 'ReleasesCount', 'ReleasesTaste', 'ReleasesDays', 'ReleasesMinPopularity', 'ReleasesMinVotes', 'ReleasesMinRating', 'UpcomingCount', 'UpcomingTaste']
             .concat(F.map(function (f) { return f[0]; }).filter(function (n) { return /^(_Sub|Title)(Tendances|Populaires|Sorties|AVenir)(Films|Series)$/.test(n) || LIST_FILTER.test(n); }));
         var LIST_SRC = { Trending: 'SourceTendances', Popular: 'SourcePopulaires', Releases: 'SourceSorties', Upcoming: 'SourceAVenir' };
@@ -1060,16 +1084,33 @@
                     ? t('les deux rangées ont leur propre titre') : '';
             };
         });
+        // rangée coupée (onglet Accueil, première colonne) : ses réglages restent visibles, grisés, valeurs gardées
+        var ROW_OFF = {};
+        ['Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue'].forEach(function (b) {
+            ['Kind' + b, 'Source' + b, KIND_TITLE['Kind' + b], 'Title' + b + 'Films', 'Title' + b + 'Series'].forEach(function (n) { ROW_OFF[n] = 'Show' + b; });
+        });
+        ['KindSuite', 'SourceFilms', 'RowSuiteTitle', 'RowMoviesTitle', 'RowSeriesTitle'].forEach(function (n) { ROW_OFF[n] = 'ShowSuite'; });
+        ['RowNewDays', 'RowNewReleasedDays'].forEach(function (n) { ROW_OFF[n] = 'ShowNouveautes'; });
+        var LIST_GROUPS = { ltr: 'ShowTendances', lto: 'ShowTendances', lta: 'ShowTendances', lpr: 'ShowPopulaires', lpo: 'ShowPopulaires', lpa: 'ShowPopulaires',
+            lsr: 'ShowSorties', lso: 'ShowSorties', lsf: 'ShowSorties', lsa: 'ShowSorties', lur: 'ShowAVenir', luo: 'ShowAVenir', lua: 'ShowAVenir' };
+        var LIST_SHOW = { Trending: 'ShowTendances', Popular: 'ShowPopulaires', Releases: 'ShowSorties', Upcoming: 'ShowAVenir' };
+        function rowOff(f) {
+            var lf = LIST_FILTER.exec(f[0]);
+            var show = ROW_OFF[f[0]] || LIST_GROUPS[f[7]] || (lf ? LIST_SHOW[lf[1] || lf[3]] : null);
+            return show && !sw(show) ? t('rangée coupée (onglet Accueil)') : '';
+        }
         var G = {};
         function reason(f) {
             var name = f[0];
             if (name === 'Enabled') { return ''; }
             if (!G.enabled) { return t('plugin coupé (onglet Général)'); }
             var ext = EXT_GROUPS.indexOf(f[7]) >= 0;
+            if (G.seerr && rowOff(f)) { return rowOff(f); }
             var lf = LIST_FILTER.exec(name);
             if (lf && G.seerr && !G.ext) { return t('mode étendu coupé (onglet Mode étendu) : bibliothèque seule'); }
             if (lf && G.seerr && val(LIST_SRC[lf[1] || lf[3]]) === 'Local') { return t('rangée en bibliothèque seule'); }
             if (LIST_ROWS.indexOf(name) >= 0 && !G.seerr) { return t('Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil'); }
+            if (rowOff(f)) { return rowOff(f); }
             if ((ext || NEEDS_SEERR.indexOf(name) >= 0) && !G.seerr) { return t('Seerr non utilisé (onglet Seerr)'); }
             if (SOURCES.indexOf(name) >= 0 && (!G.seerr || !G.ext)) { return !G.seerr ? t('Seerr non utilisé (onglet Seerr) : bibliothèque seule') : t('mode étendu coupé (onglet Mode étendu) : bibliothèque seule'); }
             if (ext && name !== 'ExtendedEnabled' && !G.ext) { return t('mode étendu coupé (onglet Mode étendu)'); }
@@ -1192,7 +1233,7 @@
                     e.closest('.rp-factor').__sync();
                     return;
                 }
-                if (f[2] === 'bool') { e.checked = !!v; }
+                if (f[2] === 'bool') { e.checked = v === undefined || v === null ? /^activée?$/.test(f[9] || '') : !!v; }   // absent : son défaut
                 else if (f[2].indexOf('enum:') === 0 && (v === null || v === undefined)) { e.selectedIndex = 0; }   // réglage absent : valeur par défaut (première)
                 else { e.value = v === null || v === undefined ? '' : v; }
             });
@@ -1283,6 +1324,8 @@
             if (e.LastError) { var d = el('div', { 'class': 'rp-alert' }); d.appendChild(el('b', {}, t('Dernière erreur de calcul'))); d.appendChild(el('span', {}, e.LastError)); al.appendChild(d); }
             renderMeasure(e.Measure);
             var ct = $('#rpChecks'); ct.innerHTML = '';
+            var mbe = (s.checks || []).filter(function (c) { return /Media Bar/.test(c.check); })[0];
+            $('#rpReplaceState').textContent = mbe ? tf('Media Bar Enhanced : {0}.', mbe.detail) : '';
             (s.checks || []).forEach(function (c) { var tr = el('tr'); tr.appendChild(el('td', { 'class': c.ok ? 'ok' : 'ko' }, c.ok ? '✔' : '✖')); tr.appendChild(el('td', {}, c.check)); tr.appendChild(el('td', { 'class': 'mute' }, c.detail)); ct.appendChild(tr); });
             Object.keys(s.disabled || {}).forEach(function (n) { var tr = el('tr'); tr.appendChild(el('td', { 'class': 'ko' }, '⏻')); tr.appendChild(el('td', {}, tf('Coupé : {0}', n))); tr.appendChild(el('td', { 'class': 'mute' }, s.disabled[n])); ct.appendChild(tr); });
             $('#rpSeerrKeyState').textContent = s.secrets.seerrApiKey;
@@ -1518,6 +1561,7 @@
                         Dashboard.processPluginConfigurationUpdateResult(r);
                         if ((lastCfg.Language || 'System') !== langBefore) { window.location.reload(); return; }   // nouvelle langue : page reconstruite
                         $('#rpSaved').classList.remove('rp-hidden');   // la suite logique : recalculer et voir l'effet
+                        splitNotes();
                         refresh();
                     })
                     .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert(t('Enregistrement impossible.')); });

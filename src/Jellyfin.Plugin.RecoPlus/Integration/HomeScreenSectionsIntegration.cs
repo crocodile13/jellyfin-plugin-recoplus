@@ -84,9 +84,9 @@ public sealed class HssSectionHandler
             }
 
             var cfg = Plugin.Instance?.Configuration;
-            if (cfg is null || !cfg.Enabled)
+            if (cfg is null || !cfg.Enabled || !cfg.RowOn(row))
             {
-                return new QueryResult<BaseItemDto>();
+                return new QueryResult<BaseItemDto>();   // rangée coupée : vide, donc masquée par HSS
             }
 
             var user = _users.GetUserById(payload.UserId);
@@ -139,8 +139,10 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     public const string Prefix = "RecoPlus";
 
     /// <summary>
-    /// Toutes les rangées Reco+, toujours déclarées (identifiant, titre affiché, méthode) : elles figurent dans la liste
-    /// de Home Screen Sections, où l'on choisit lesquelles afficher, dans quel ordre et pour quels comptes.
+    /// Les rangées Reco+ actives (identifiant, titre affiché, méthode) : elles figurent dans la liste de Home Screen
+    /// Sections, où l'on choisit lesquelles afficher, dans quel ordre et pour quels comptes. Une rangée coupée dans Reco+
+    /// n'est pas déclarée (Home Screen Sections n'a pas de retrait : déjà déclarée, elle reste dans sa liste jusqu'au
+    /// redémarrage de Jellyfin, vide donc masquée) ; ses réglages dans HSS sont gardés pour son retour.
     /// </summary>
     /// <param name="cfg">Configuration.</param>
     /// <param name="lang">Langue des titres par défaut (« fr », « en ») ; null = celle du serveur (rangées déclarées à HSS).</param>
@@ -151,7 +153,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         // les listes TMDb seulement avec Seerr
         foreach (var b in HomeRows.BaseRows(cfg.SeerrEnabled))
         {
-            foreach (var row in HomeRows.Expand(b, cfg.KindOf(b)))
+            foreach (var row in HomeRows.Expand(b, cfg.KindOf(b)).Where(cfg.RowOn))
             {
                 res.Add((Prefix + row, DisplayTitle(cfg, row, null, lang), MethodOf(row), row));
             }

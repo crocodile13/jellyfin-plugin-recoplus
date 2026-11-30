@@ -22,6 +22,9 @@
     <ProjectReference Include="../RecoPlus.Engine/RecoPlus.Engine.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="RecoPlus.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="Web/configPage.html" />
     <EmbeddedResource Include="Web/client.js" />
     <EmbeddedResource Include="Web/userPage.html" />

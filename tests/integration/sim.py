@@ -613,9 +613,11 @@ def report(lib, users):
             for title, _, _ in p.get("requests", []) + p.get("watchlist", []):
                 if any(f"Parce que tu as aimé {title}" in e for e in acc["hors_bibliotheque"]):
                     problems.append(f"{name} : « Parce que tu as aimé {title} » alors qu'il est seulement demandé")
-            # saga : jamais un volet plus loin que le premier pas encore vu (Harry Potter 3 et 4 sont dans la bibliothèque)
-            if name == "potter" and any(e.startswith("Harry Potter") for e in acc["hors_bibliotheque"]):
-                problems.append(f"{name} : volet de Harry Potter hors bibliothèque proposé avant les tomes 3 et 4 {[e for e in acc['hors_bibliotheque'] if e.startswith('Harry Potter')]}")
+            # saga : jamais un volet plus loin que le premier pas encore vu (Harry Potter 3 et 4 sont dans la bibliothèque) ;
+            # les volets sont des films : une série du même nom (« Harry Potter », 2026, en tendance) n'en est pas un
+            hp = [f"{e['Name']} ({e.get('Year') or '?'})" for e in ext.get("items", []) if e.get("MediaType") == "movie" and str(e.get("Name", "")).startswith("Harry Potter")]
+            if name == "potter" and hp:
+                problems.append(f"{name} : volet de Harry Potter hors bibliothèque proposé avant les tomes 3 et 4 {hp}")
             # sans goût connu : pas de pépite tirée au hasard dans tout TMDb
             if name == "nouveau" and any(re.search(r"— Pépite peu connue( ·|$)", e) for e in acc["hors_bibliotheque"]):
                 problems.append(f"{name} : pépites tous genres proposées à un compte sans goût connu")
@@ -690,6 +692,43 @@ def after_report(lib, users):
             if len(seen_in.get(who, [])) > 1:
                 problems.append(f"{who} : « {title} » en tête et aussi dans d'autres rangées ({seen_in[who]})")
     return out
+
+
+def row_switch_check(users):
+    """
+    Interrupteur d'une rangée (onglet Accueil) : coupée, elle n'est plus calculée (absente de l'aperçu de chaque compte,
+    ses titres vont aux rangées suivantes) ; remise, elle revient. « Parce que … » toujours ; avec Seerr, aussi une liste.
+    """
+    pid = plugin_id("Reco+")
+    off = {"ShowParceQue": False}
+    if "seerr" in EXPECT:
+        off["ShowPopulaires"] = False
+    gone = lambda ids: [i for i in ids if i.startswith("ParceQue") or ("ShowPopulaires" in off and i.startswith("Populaires"))]
+
+    def ids_of(name):
+        cards = call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("cards") or []
+        return [c["Id"] for c in cards if c.get("Cards")]
+
+    names = [n for n in ("cinephile", "anime", "potter") if n in users]
+    before = {n: ids_of(n) for n in names}
+    cfg = call("GET", f"/Plugins/{pid}/Configuration")
+    cfg.update(off)
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    recompute()
+    during = {n: ids_of(n) for n in names}
+    cfg = call("GET", f"/Plugins/{pid}/Configuration")
+    cfg.update({k: True for k in off})
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    recompute()
+    after = {n: ids_of(n) for n in names}
+    if not any(gone(v) for v in before.values()):
+        problems.append(f"rangée coupée : rien à vérifier, aucune rangée « Parce que » ni « Populaires » avant ({before})")
+    for n in names:
+        if gone(during[n]):
+            problems.append(f"{n} : rangée coupée encore calculée {gone(during[n])}")
+        if gone(before[n]) and not gone(after[n]):
+            problems.append(f"{n} : rangée remise mais absente ({after[n]})")
+    return {"avant": before, "coupées " + ", ".join(off): during, "remises": after}
 
 
 def user_page_check():
@@ -1003,6 +1042,10 @@ def run():
         r["index"] = index_check()
     except Exception as e:
         problems.append(f"index.html : {e}")
+    try:
+        r["interrupteurs de rangée"] = row_switch_check(users)
+    except Exception as e:
+        problems.append(f"interrupteurs de rangée : {e}")
     if "seerr" in EXPECT:
         try:
             r["seerr"] = after_report(lib, users)
