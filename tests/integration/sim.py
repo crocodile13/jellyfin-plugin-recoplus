@@ -2328,7 +2328,8 @@ def browser_check():
     cur = call("GET", f"/Plugins/{pid}/Configuration")
     original["NextCustomId"], original["CustomsOffered"] = cur.get("NextCustomId"), cur.get("CustomsOffered")
     call("POST", f"/Plugins/{pid}/Configuration", original)
-    for label, res in out.items():
+    foreign_flaws: dict = {}
+    for label, res in list(out.items()):
         row = next((x for x in res.get("rows") or [] if x.get("cls") == "RecoPlus" + sid), None)
         res["section personnalisée"] = row
         if not row or not row.get("cards"):
@@ -2346,7 +2347,7 @@ def browser_check():
                 except Exception as e:
                     problems.append(f"navigateur, {label} : rechargement sans Media Bar Enhanced impossible ({type(e).__name__}: {e})")
             if foreign:
-                out.setdefault("failles d'autres plugins", {})[foreign] = ("insère du HTML venu des métadonnées (titre sans logo, genres) : un script "
+                foreign_flaws[foreign] = ("insère du HTML venu des métadonnées (titre sans logo, genres) : un script "
                                                                           "placé dans les métadonnées s'exécute sur l'accueil ; sans lui, rien ne s'exécute")
             else:
                 problems.append(f"navigateur, {label} : du HTML venu d'un titre (section ou métadonnées) a été exécuté")
@@ -2355,6 +2356,8 @@ def browser_check():
             res["titres hostiles affichés"] = (pieges or {}).get("cards", 0)
             if not pieges or not pieges.get("cards"):
                 problems.append(f"navigateur, {label} : titres hostiles jamais affichés (contrôle des scripts sans objet) {[x.get('cls') for x in res.get('rows') or []]}")
+    if foreign_flaws:
+        out["failles d'autres plugins"] = foreign_flaws
     m = out["mode étendu"]
     imp = (m.get("routes") or {}).get("/RecoPlus/Impressions") or []
     if not imp or any(c >= 400 for c in imp):
