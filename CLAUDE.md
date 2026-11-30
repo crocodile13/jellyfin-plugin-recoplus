@@ -421,13 +421,13 @@ de la CI.
   `RULES`. Une nouvelle version entre, la plus ancienne sort : `JellyfinVersion` (donc `targetAbi`) remonte, ses
   chemins de repli et ses tests partent, le changelog dit « nécessite Jellyfin ≥ … ». Les anciennes entrées de `manifest.json` restent : un serveur plus ancien garde la dernière
   version de Reco+ qui lui convient. Une nouvelle majeure (ABI des plugins) ouvre une nouvelle ligne de versions.
-- Suivis (dernière vérification 2026-11-23) :
+- Suivis (dernière vérification 2026-11-30) :
 
   | Projet | Ce que Reco+ en utilise | Version |
   |---|---|---|
   | Jellyfin | API des plugins, base (`UserData`), contrôleurs | 12.4 |
   | Home Screen Sections (+ File Transformation, Plugin Pages) | réflexion : `RegisterSection`, `GetUserSettings`, `UpdateUserSettings`, `SectionSettings`, `ModularHomeSettings.json` | 3.0.4.0 (3.0.3.0, 3.0.3.0) |
-  | Jellyfin Enhanced | `hidden-content.json`, `reviews.json`, cartes et proxy Seerr côté client | 12.17.0.0 |
+  | Jellyfin Enhanced | `hidden-content.json`, `reviews.json`, cartes et proxy Seerr côté client | 12.18.0.0 |
   | Playback Reporting | base SQLite `PlaybackActivity` | v19 |
   | Media Bar Enhanced (CodeDevMLH ; ne pas confondre avec la barre d'IAmParadox27, sans cette option) | option « Personalized Recommendations » : `/Movies/Recommendations`, `/Users/{id}/Suggestions` | 3.12.0.0 |
   | Seerr | API v1 (demandes, listes de suivi, découverte, fiches) | v3.5.2 |
