@@ -113,9 +113,9 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
         page.on("console", lambda m: errors.append(f"console : {m.text}"[:400]) if m.type == "error" and "Failed to load resource" not in m.text and not m.text.startswith(FOREIGN) else None)
-        page.on("response", lambda r: errors.append(f"HTTP {r.status} : {r.url.split('?')[0]}") if r.status >= 400 and not any(b in r.url for b in block) else None)
-        for b in block:
-            page.route(f"**/*{b}*", lambda route: route.abort())
+        page.on("response", lambda r: errors.append(f"HTTP {r.status} : {r.url.split('?')[0]}") if r.status >= 400 and not any(x in r.url for x in block) else None)
+        for blocked in block:
+            page.route(f"**/*{blocked}*", lambda route: route.abort())
         # routes que Reco+ remplace, appelées par l'accueil (bandeaux comme Media Bar Enhanced), et titres montrés envoyés
         routes: dict = {}
         page.on("response", lambda r: _route(routes, r))

@@ -2340,9 +2340,11 @@ def browser_check():
             # ses scripts ; s'il est alors propre, la faille est la sienne (rapportée à part), sinon celle de Reco+
             foreign = None
             if "mbe" in EXPECT:
-                errs2: list = []
-                again = browser.home(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name], OUT / f"accueil-{safe(label)}-sans-media-bar.png", errs2, block=("MediaBarEnhanced",))
-                foreign = "Media Bar Enhanced" if not again.get("xss") else None
+                try:
+                    again = browser.home(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name], OUT / f"accueil-{safe(label)}-sans-media-bar.png", [], block=("MediaBarEnhanced",))
+                    foreign = "Media Bar Enhanced" if not again.get("xss") else None
+                except Exception as e:
+                    problems.append(f"navigateur, {label} : rechargement sans Media Bar Enhanced impossible ({type(e).__name__}: {e})")
             if foreign:
                 out.setdefault("failles d'autres plugins", {})[foreign] = ("insère du HTML venu des métadonnées (titre sans logo, genres) : un script "
                                                                           "placé dans les métadonnées s'exécute sur l'accueil ; sans lui, rien ne s'exécute")
