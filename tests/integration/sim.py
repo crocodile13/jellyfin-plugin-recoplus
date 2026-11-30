@@ -697,13 +697,14 @@ def after_report(lib, users):
 def row_switch_check(users):
     """
     Interrupteur d'une rangée (onglet Accueil) : coupée, elle n'est plus calculée (absente de l'aperçu de chaque compte,
-    ses titres vont aux rangées suivantes) ; remise, elle revient. « Parce que … » toujours ; avec Seerr, aussi une liste.
+    ses titres vont aux rangées suivantes) ; remise, elle revient. La suite du classement (films, séries : présente dans
+    toutes les variantes) ; avec Seerr, aussi une liste du moment.
     """
     pid = plugin_id("Reco+")
-    off = {"ShowParceQue": False}
+    off = {"ShowSuite": False}
     if "seerr" in EXPECT:
         off["ShowPopulaires"] = False
-    gone = lambda ids: [i for i in ids if i.startswith("ParceQue") or ("ShowPopulaires" in off and i.startswith("Populaires"))]
+    gone = lambda ids: [i for i in ids if i in ("Films", "Series", "Suite") or ("ShowPopulaires" in off and i.startswith("Populaires"))]
 
     def ids_of(name):
         cards = call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("cards") or []
@@ -722,7 +723,7 @@ def row_switch_check(users):
     recompute()
     after = {n: ids_of(n) for n in names}
     if not any(gone(v) for v in before.values()):
-        problems.append(f"rangée coupée : rien à vérifier, aucune rangée « Parce que » ni « Populaires » avant ({before})")
+        problems.append(f"rangée coupée : rien à vérifier, ni suite du classement ni « Populaires » avant ({before})")
     for n in names:
         if gone(during[n]):
             problems.append(f"{n} : rangée coupée encore calculée {gone(during[n])}")
