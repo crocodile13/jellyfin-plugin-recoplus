@@ -2344,7 +2344,7 @@ def browser_check():
                 again = browser.home(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name], OUT / f"accueil-{safe(label)}-sans-media-bar.png", errs2, block=("MediaBarEnhanced",))
                 foreign = "Media Bar Enhanced" if not again.get("xss") else None
             if foreign:
-                out.setdefault("failles d'autres plugins", {})[foreign] = ("insère du HTML venu des métadonnées (titre, genres, résumé) : un script "
+                out.setdefault("failles d'autres plugins", {})[foreign] = ("insère du HTML venu des métadonnées (titre sans logo, genres) : un script "
                                                                           "placé dans les métadonnées s'exécute sur l'accueil ; sans lui, rien ne s'exécute")
             else:
                 problems.append(f"navigateur, {label} : du HTML venu d'un titre (section ou métadonnées) a été exécuté")
