@@ -306,7 +306,7 @@ jobs:
   # installation par le catalogue (dépôt ajouté à un Jellyfin neuf, avant-dernière version installée, mise à jour par la
   # tâche « Update Plugins ») : après chaque publication, chaque lundi, à la main
   catalog:
-    name: Catalogue — Jellyfin ${{ needs.gate.outputs.newest }}
+    name: Catalogue (install, then update)
     needs: gate
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.gate.outputs.shots == 'true'
     runs-on: ubuntu-latest

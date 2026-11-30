@@ -63,6 +63,12 @@ jobs:
       - name: Build, test and package
         run: ./build.sh
 
+      - name: Code coverage (engine and plugin)
+        # chaque fichier avec sa part de lignes exécutées par les tests unitaires : les trous se voient au lieu de se deviner
+        run: |
+          dotnet test tests/RecoPlus.Tests -c Release --nologo -v q --collect:"XPlat Code Coverage" --results-directory "$RUNNER_TEMP/cov" > /dev/null
+          python3 tools/coverage.py "$RUNNER_TEMP"/cov/*/coverage.cobertura.xml >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build against the latest Jellyfin 12 packages
         # The plugin targets the oldest supported version (targetAbi); this catches APIs removed or
         # changed since then (obsolete members fail the build: warnings are errors).

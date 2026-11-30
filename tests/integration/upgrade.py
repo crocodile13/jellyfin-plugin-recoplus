@@ -55,6 +55,10 @@ def swap(src: Path, label: str):
     sim.wait("Reco+ chargé", lambda: plugin_id("Reco+") and call("GET", "/RecoPlus/Status").get("checks"), timeout=300)
     st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})
     log(f"Reco+ {st.get('version')} chargé ({label})")
+    # la version chargée est bien celle du dossier installé (pas une autre restée chargée ou en cache)
+    want = json.loads((src / "meta.json").read_text(encoding="utf-8")).get("version") if (src / "meta.json").is_file() else None
+    if want and st.get("version") != want:
+        problems.append(f"{label} : Reco+ {st.get('version')} chargé au lieu de {want}")
     return st
 
 

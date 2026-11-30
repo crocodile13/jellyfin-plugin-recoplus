@@ -1149,10 +1149,24 @@ def config_page_check(users):
             page.select_option("#rpLevel", "3")
             page.dispatch_event("#rpLevel", "change")
             tabs = page.evaluate("() => [...document.querySelectorAll('#RecoPlusConfigPage .rp-tab')].filter(b => b.offsetParent && !b.classList.contains('rp-dev')).map(b => b.dataset.tab)")
+            # accessibilité (axe-core) de la page Reco+ seule, onglet par onglet : règles WCAG A et AA
+            a11y: dict = {}
+            try:
+                page.add_script_tag(url="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js")
+            except Exception as e:
+                a11y["axe"] = f"non chargé : {e}"
             for tab in tabs:
                 page.click(f'.rp-tab[data-tab="{tab}"]')
                 time.sleep(1)
+                if "axe" not in a11y:
+                    v = page.evaluate("""async () => (await axe.run('#RecoPlusConfigPage', {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}}))
+                        .violations.map(x => ({id: x.id, impact: x.impact, n: x.nodes.length, exemple: (x.nodes[0] || {}).target}))""")
+                    for x in v:
+                        k = f"{x['id']} ({x['impact']})"
+                        a11y.setdefault(k, {})[tab] = x["n"]
+                        a11y[k]["exemple"] = x.get("exemple")
             out["onglets"] = tabs
+            out["accessibilité"] = a11y or "aucune violation WCAG A / AA"
 
             # 1. enregistrer sans rien toucher
             page.click('.rp-tab[data-tab="general"]')
@@ -1463,7 +1477,12 @@ def webhook_check():
     t = call("POST", "/RecoPlus/TestWebhook", {"Kind": "Gotify", "Url": hook + "/hook", "Token": token}, query={"lang": "fr"})
     got = [r for r in hook_requests() if r["path"] == "/hook"]
     out["test"] = t.get("message")
-    if not t.get("ok") or not got or got[-1]["headers"].get("X-Gotify-Key") != token or "Reco+ :" not in got[-1]["body"]:
+    def title(r):
+        try:
+            return json.loads(r["body"]).get("title") or ""
+        except ValueError:
+            return ""
+    if not t.get("ok") or not got or got[-1]["headers"].get("X-Gotify-Key") != token or not title(got[-1]).startswith("Reco+ :"):
         problems.append(f"webhook de test : {t} ; reçu {[(g['path'], g['body'][:80]) for g in got[-1:]]}")
     # enregistré : adresse et jeton dans le magasin de secrets, sorte dans la configuration
     call("POST", "/RecoPlus/Secret", {"Name": "WebhookUrl", "Value": hook + "/hook"})
@@ -1486,35 +1505,36 @@ def webhook_check():
         problems.append("webhook : redirection suivie, le jeton est arrivé à l'adresse de redirection")
     if t.get("ok"):
         problems.append(f"webhook : une redirection compte comme un envoi réussi ({t})")
-    # une vraie alerte : le fichier des listes remplacé par un dossier, l'enregistrement échoue
+    # une vraie alerte : le fichier des listes remplacé par un dossier, son écriture échoue (comme un disque plein ou un
+    # dossier sans droits) ; l'alerte part (état, journal d'activité, webhook), les listes restent servies ; réparé, elle tombe
     d = data_dir()
     if d:
-        before = {n: len(preview_cards(u)) for n, u in list(USERS_IDS.items())[:2]} if USERS_IDS else {}
+        before = {n: len(preview_cards(u)) for n, u in list(USERS_IDS.items())[:2]}
         n0 = len(hook_requests())
         docker("exec", "jf", "sh", "-c", f"mv '{d}/recommandations.json' '{d}/rec.bak' && mkdir '{d}/recommandations.json'", check=True)
         try:
             call("POST", "/RecoPlus/Recompute")
-            st = wait("alerte d'échec du calcul", lambda: (lambda s: s if s["engine"].get("LastError") else None)(call("GET", "/RecoPlus/Status", query={"lang": "fr"})), timeout=600)
-            alerts = [a.get("Title") for a in st.get("alerts") or []]
-            out["alerte"] = alerts
-            if not alerts:
-                problems.append("calcul en échec : aucune alerte sur l'état")
+            st = wait("alerte d'écriture impossible", lambda: (lambda s: s if any(a.get("Key") == "cache" for a in s.get("alerts") or []) else None)(
+                call("GET", "/RecoPlus/Status", query={"lang": "fr"})), timeout=600)
+            out["alerte"] = [a.get("Title") for a in st.get("alerts") or []]
             time.sleep(5)
-            sent = [r for r in hook_requests()[n0:] if r["path"] == "/hook"]
+            sent = [title(r) for r in hook_requests()[n0:] if r["path"] == "/hook"]
+            out["webhook de l'alerte"] = sent
             if not sent:
-                problems.append("calcul en échec : aucun webhook envoyé")
+                problems.append("écriture impossible : aucun webhook envoyé")
             act = call("GET", "/System/ActivityLog/Entries", query={"limit": 50}).get("Items", [])
             if not any(e.get("Type") == "RecoPlusAlert" for e in act):
-                problems.append("calcul en échec : rien dans le journal d'activité de Jellyfin")
-            during = {n: len(preview_cards(u)) for n, u in list(USERS_IDS.items())[:2]} if USERS_IDS else {}
-            if before and during != before:
-                problems.append(f"calcul en échec : listes précédentes plus servies ({before} → {during})")
+                problems.append("écriture impossible : rien dans le journal d'activité de Jellyfin")
+            during = {n: len(preview_cards(u)) for n, u in list(USERS_IDS.items())[:2]}
+            if during != before:
+                problems.append(f"écriture impossible : listes plus servies ({before} → {during})")
         finally:
             docker("exec", "jf", "sh", "-c", f"rmdir '{d}/recommandations.json'; mv '{d}/rec.bak' '{d}/recommandations.json'")
         recompute()
-        st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})
-        if st["engine"].get("LastError") or any("calcul" in (a.get("Title") or "") for a in st.get("alerts") or []):
-            problems.append(f"calcul réparé : erreur ou alerte encore là ({st['engine'].get('LastError')}, {st.get('alerts')})")
+        try:
+            wait("alerte retirée", lambda: not any(a.get("Key") == "cache" for a in call("GET", "/RecoPlus/Status").get("alerts") or []), timeout=180)
+        except RuntimeError:
+            problems.append("écriture réparée : l'alerte reste affichée")
     call("POST", "/RecoPlus/Secret", {"Name": "WebhookUrl", "Value": ""})
     call("POST", "/RecoPlus/Secret", {"Name": "WebhookToken", "Value": ""})
     cur = call("GET", f"/Plugins/{pid}/Configuration")
@@ -1579,8 +1599,12 @@ def calibration_check():
     except ValueError:
         ds = None
         problems.append("export du jeu de calibrage : pas du JSON")
-    leaked = [n for n in list(PERSONAS) + ["admin"] if re.search(r'"' + re.escape(n) + r'"', text)]
+    # comptes : seulement des alias u01, u02… (un nom de compte peut être aussi un genre ou une étiquette : « action »)
+    accounts = list((ds or {}).get("users") or {}) if isinstance(ds, dict) else []
+    leaked = [a for a in accounts if not re.fullmatch(r"u\d{2,}", a)]
     leaked += [u.replace("-", "") for u in USERS_IDS.values() if u.replace("-", "") in text.replace("-", "")]
+    if isinstance(ds, dict) and len(accounts) < len(PERSONAS) // 2:
+        problems.append(f"export du jeu de calibrage : {len(accounts)} comptes seulement")
     out["export"] = f"{len(raw)} octets, clés {sorted(ds)[:8] if isinstance(ds, dict) else '?'}"
     if leaked:
         problems.append(f"export du jeu de calibrage : comptes non pseudonymisés {leaked[:5]}")
@@ -1614,12 +1638,12 @@ def activity_check(lib, users):
             out["vu puis retiré"] = f"« {top['Name']} » en {time.time() - t0:.0f} s"
         except RuntimeError:
             problems.append(f"{name} : « {top['Name']} » vu, encore proposé cinq minutes après (recalcul sur l'activité)")
-        # deux demandes : la seconde pendant le premier calcul n'est pas perdue
+        # deux demandes d'affilée : la seconde, faite pendant le premier calcul, n'est pas perdue (un calcul démarre après
+        # elle) ; sur une petite bibliothèque le premier peut finir avant : rien de plus à conclure alors
         call("POST", "/RecoPlus/Recompute")
-        running = wait("calcul en cours", lambda: (lambda t: t if t and t.get("State") == "Running" else None)(task("RecoPlusNightly")), timeout=120, every=1)
-        first = running.get("CurrentProgressPercentage")
+        overlap = (task("RecoPlusNightly") or {}).get("State") != "Idle"
         computed_after(lambda: call("POST", "/RecoPlus/Recompute"), "calcul demandé pendant un autre")
-        out["deux demandes"] = f"seconde demande faite à {first} % du premier calcul, servie"
+        out["deux demandes"] = "seconde demande pendant le premier calcul : servie" if overlap else "premier calcul déjà fini : seconde demande servie"
     finally:
         cur = call("GET", f"/Plugins/{pid}/Configuration")
         cur.update(DebounceSeconds=original.get("DebounceSeconds"), UserMinIntervalMinutes=original.get("UserMinIntervalMinutes"))
@@ -1651,8 +1675,8 @@ def similar_check(lib, users):
 
 
 def playback_reporting_check(lib, users):
-    """Lectures enregistrées par Playback Reporting (vraies sessions de lecture d'un compte) : Reco+ les lit (état) et un
-    titre lancé puis arrêté tôt compte comme commencé (il quitte les propositions du compte comme un titre entamé)."""
+    """Lectures enregistrées par Playback Reporting (vraies sessions de lecture d'un compte, API des sessions) : Reco+ les
+    relit au calcul complet suivant (état : nombre d'entrées)."""
     name = "famille" if "famille" in users else next(iter(PERSONAS))
     uid, tok = users[name], as_user(name)
     rows = preview_cards(uid)
@@ -1662,9 +1686,11 @@ def playback_reporting_check(lib, users):
         ticks = int(full.get("RunTimeTicks") or 72_000_000_000)
         ps = secrets.token_hex(8)
         call("POST", "/Sessions/Playing", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": 0, "CanSeek": True, "PlayMethod": "DirectPlay"}, token=tok)
-        time.sleep(12)
-        call("POST", "/Sessions/Playing/Progress", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": ticks // 10, "PlayMethod": "DirectPlay"}, token=tok)
-        time.sleep(3)
+        # Playback Reporting n'enregistre une lecture que si elle est encore en cours 20 s après son début : progression
+        # envoyée toutes les 5 s pendant 26 s, comme un vrai lecteur
+        for k in range(1, 7):
+            time.sleep(5)
+            call("POST", "/Sessions/Playing/Progress", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": ticks * k // 60, "PlayMethod": "DirectPlay"}, token=tok)
         call("POST", "/Sessions/Playing/Stopped", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": ticks // 10}, token=tok)
     time.sleep(5)
     recompute()

@@ -1154,5 +1154,7 @@
   "(coupée)": "(desactivada)",
   "Monter": "Subir",
   "Descendre": "Bajar",
-  "{0} : {1}": "{0}: {1}"
+  "{0} : {1}": "{0}: {1}",
+  "écriture impossible dans le dossier de données de Reco+": "no se puede escribir en la carpeta de datos de Reco+",
+  "{0} Les listes restent servies tant que Jellyfin tourne. Vérifiez l'espace disque et les droits du dossier {1}.": "{0} Las listas se siguen sirviendo mientras Jellyfin esté en marcha. Compruebe el espacio en disco y los permisos de la carpeta {1}."
 }
