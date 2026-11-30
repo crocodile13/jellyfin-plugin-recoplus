@@ -16,6 +16,8 @@ using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc.Filters;
 using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Api;
@@ -84,6 +86,35 @@ public sealed class SecretBody
 
     /// <summary>Adresse pour laquelle le secret est saisi (URL de Seerr ou du webhook du formulaire) ; vide = celle enregistrée.</summary>
     public string? For { get; set; }
+}
+
+/// <summary>
+/// Refuse (413) un corps de requête annoncé plus grand que la limite, avant toute lecture ; un corps sans taille annoncée est
+/// coupé à la lecture. (Une limite qui ne fait que lever une exception à la lecture finissait en erreur 500.)
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class MaxBodyAttribute(long max) : Attribute, IResourceFilter
+{
+    /// <summary>Taille maximale du corps, en octets.</summary>
+    public long Max { get; } = max;
+
+    /// <inheritdoc />
+    public void OnResourceExecuting(ResourceExecutingContext context)
+    {
+        if (context.HttpContext.Request.ContentLength > Max)
+        {
+            context.Result = new StatusCodeResult(StatusCodes.Status413PayloadTooLarge);
+        }
+        else if (context.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } f)
+        {
+            f.MaxRequestBodySize = Max;
+        }
+    }
+
+    /// <inheritdoc />
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
+    }
 }
 
 /// <summary>API du plugin. Tout ce qui touche à la configuration exige un administrateur.</summary>
@@ -261,7 +292,7 @@ public sealed class RecoController : ControllerBase
     /// ouvert. Rien n'est compté pour un autre compte : l'identité vient du jeton de session.
     /// </summary>
     [HttpPost("Impressions")]
-    [RequestSizeLimit(UserBodyLimit)]
+    [MaxBody(UserBodyLimit)]
     [Authorize]
     public ActionResult Impressions([FromBody] ImpressionsBody body)
     {
@@ -288,7 +319,7 @@ public sealed class RecoController : ControllerBase
 
     /// <summary>Demande un titre du mode étendu, au nom du compte connecté (ses droits et quotas Seerr).</summary>
     [HttpPost("Request")]
-    [RequestSizeLimit(UserBodyLimit)]
+    [MaxBody(UserBodyLimit)]
     [Authorize]
     public async Task<ActionResult> RequestTitle([FromBody] RequestBody body, CancellationToken ct)
     {
@@ -337,7 +368,7 @@ public sealed class RecoController : ControllerBase
     /// appareil), seulement pour ce compte (identité du jeton de session), valeurs vérifiées.
     /// </summary>
     [HttpPost("Client")]
-    [RequestSizeLimit(UserBodyLimit)]
+    [MaxBody(UserBodyLimit)]
     [Authorize]
     public ActionResult Client([FromBody] ClientBody body)
     {
@@ -423,7 +454,7 @@ public sealed class RecoController : ControllerBase
 
     /// <summary>Enregistre les réglages du compte connecté (seulement ceux que l'administrateur lui ouvre) ; recalcule ses listes.</summary>
     [HttpPost("Me")]
-    [RequestSizeLimit(UserBodyLimit)]
+    [MaxBody(UserBodyLimit)]
     [Authorize]
     public ActionResult SetMe([FromBody] MeBody body)
     {

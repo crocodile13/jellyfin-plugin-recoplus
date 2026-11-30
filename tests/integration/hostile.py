@@ -17,12 +17,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 UPSTREAM = os.environ.get("UPSTREAM", "http://seerr:5055").rstrip("/")
+# seuls les chemins de l'API Seerr sont relayés, vers l'hôte fixe ci-dessus (jamais une adresse tirée de la requête)
+API_PATH = re.compile(r"^/api/v1/[A-Za-z0-9/_.,:+%=&?-]{0,500}$")
 MODE = {"m": "off"}
 XSS = '<img src=x onerror="window.__rpxss=1"><script>window.__rpxss=1</script>'
 TEXT_KEYS = {"title", "name", "originalTitle", "originalName", "overview", "tagline", "character", "job", "department"}
@@ -74,7 +77,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, b'{"message":"boom"}')
         if m == "slow":
             time.sleep(40)
-        n = int(self.headers.get("Content-Length") or 0)
+        if not API_PATH.match(self.path) or "//" in self.path or ".." in self.path:
+            return self._send(404, b'{"message":"not found"}')
+        n = min(int(self.headers.get("Content-Length") or 0), 1 << 20)
         data = self.rfile.read(n) if n else None
         headers = {k: v for k, v in self.headers.items() if k.lower() in ("x-api-key", "x-api-user", "content-type", "accept")}
         req = urllib.request.Request(UPSTREAM + self.path, data=data, method=self.command, headers=headers)

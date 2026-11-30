@@ -13,7 +13,7 @@
                 /* couleurs du thème de Jellyfin, quel qu'il soit (sombre, clair, personnalisé) : lignes, fonds discrets et texte
                    secondaire tirés de la couleur du texte ; accent et fond des bulles pris aux variables du thème s'il en a */
                 #RecoPlusConfigPage { --rp-line: color-mix(in srgb, currentColor 14%, transparent); --rp-soft: color-mix(in srgb, currentColor 5%, transparent);
-                    --rp-mute: color-mix(in srgb, currentColor 62%, transparent); --rp-accent: var(--jf-palette-primary-main, #00a4dc);
+                    --rp-mute: color-mix(in srgb, currentColor 72%, transparent);   /* contraste WCAG AA (4,5:1) sur les thèmes sombres de Jellyfin */ --rp-accent: var(--jf-palette-primary-main, #00a4dc);
                     --rp-paper: var(--jf-palette-background-paper, #202124); --rp-paper-text: var(--jf-palette-text-primary, #e8eaed); }
                 #RecoPlusConfigPage .rp-head { display: flex; align-items: baseline; gap: .8em; flex-wrap: wrap; margin: 1em 0 .2em; }
                 #RecoPlusConfigPage .rp-head h2 { margin: 0; }
@@ -1304,7 +1304,7 @@
         // ---- sections personnalisées et ordre de priorité ----
         // État de la page (enregistré avec le reste) : les sections (CustomSections), l'ordre (SectionOrder), le numéro
         // suivant (NextCustomId, jamais réutilisé). Les valeurs inconnues d'une section sont gardées telles quelles.
-        var CS = [], ORDER = [], NEXT = 1, facets = null;
+        var CS = [], ORDER = [], ORDER_SAVED = [], NEXT = 1, facets = null;
         var PRESETS = ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue', 'Suite'];
         var CS_KIND = ['Both', 'Movies', 'Series', 'Split'], CS_CONTENT = ['Local', 'Seerr', 'Mix'], CS_SOURCE = ['Ranking', 'New', 'List'], CS_ORDER = ['Taste', 'Added', 'Released', 'Rating', 'Random'];
         function enumName(v, names) { return typeof v === 'number' ? (names[v] || names[0]) : (names.indexOf(v) >= 0 ? v : names[0]); }
@@ -1563,6 +1563,7 @@
             });
             var max = CS.reduce(function (m, c) { return Math.max(m, parseInt(c.Id.slice(5), 10) || 0); }, 0);
             NEXT = Math.max(parseInt(cfg.NextCustomId, 10) || 1, max + 1);
+            ORDER_SAVED = (cfg.SectionOrder || []).slice();   // telle qu’enregistrée : réécrite à l’identique si l’ordre n’a pas bougé
             ORDER = effectiveOrder(cfg.SectionOrder);
             // la valeur enregistrée d'un usage peut être une section personnalisée : retenue avant d'en créer l'option
             [['SuggestionsSection'], ['MovieRecsSection']].forEach(function (u) { var sel = $('#' + idOf(u[0])); if (sel && cfg[u[0]]) { sel.__want = cfg[u[0]]; } });
@@ -1572,10 +1573,10 @@
         }
         function customsRead(cfg) {
             cfg.CustomSections = CS.map(function (c) { return JSON.parse(JSON.stringify(c)); });
-            // l'ordre par défaut reste vide (il suit alors les sections ajoutées plus tard) : enregistrer sans rien toucher
-            // ne change aucune valeur
-            var def = effectiveOrder([]);
-            cfg.SectionOrder = ORDER.length === def.length && ORDER.every(function (x, i) { return x === def[i]; }) ? [] : ORDER.slice();
+            // enregistrer sans rien toucher ne change aucune valeur : l’ordre qui n’a pas bougé reste tel qu’il était enregistré
+            // (vide, ou partiel : il suit alors les sections ajoutées plus tard) ; revenu à l’ordre par défaut : vide
+            var same = function (a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); };
+            cfg.SectionOrder = same(ORDER, effectiveOrder(ORDER_SAVED)) ? ORDER_SAVED.slice() : same(ORDER, effectiveOrder([])) ? [] : ORDER.slice();
             cfg.NextCustomId = NEXT;
         }
 

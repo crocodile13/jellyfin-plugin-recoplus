@@ -413,6 +413,16 @@ await test('enregistrer sans rien toucher : l\'ordre de priorité par défaut re
     assert.deepEqual(saved.at(-1).SectionOrder, []);
 });
 
+await test('enregistrer sans rien toucher : un ordre de priorité partiel reste tel qu\'il était enregistré', async () => {
+    const { d, saved } = await open({ ...cfg, SectionOrder: ['Perso1'], CustomSections: [{ Id: 'Perso1', Title: 'Anime', Source: 'Ranking', Kind: 'Both', Content: 'Local', OrderBy: 'Taste' }], NextCustomId: 2 }, FACETS);
+    await wait(50);
+    // réparé pour l'affichage (rangées préréglées remises à leur place), enregistré tel quel
+    assert.ok([...d.querySelectorAll('#rpOrder li')].some((li) => li.getAttribute('data-id') === 'Perso1'));
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    assert.deepEqual(saved.at(-1).SectionOrder, ['Perso1']);
+});
+
 await test('sections personnalisées : une frappe caractère par caractère garde espaces, virgules et décimales ; titre par défaut non figé', async () => {
     const { w, d, saved } = await open({ ...cfg, CustomSections: [], NextCustomId: 1 }, FACETS);
     await wait(50);

@@ -37,7 +37,7 @@ class H(BaseHTTPRequestHandler):
         if u.path.startswith("/stolen"):
             STOLEN.append(self.headers.get("Authorization")); self.send_response(200); self.end_headers(); self.wfile.write(b"{}"); return
         if REDIRECT:
-            self.send_response(302); self.send_header("Location", "/stolen" + self.path); self.end_headers(); return
+            self.send_response(302); self.send_header("Location", "/stolen/redirected"); self.end_headers(); return
         if self.headers.get("Authorization") != f'MediaBrowser Token="{KEY}"':   # X-Emby-Token refusé (Jellyfin 12)
             self.send_response(401); self.end_headers(); return
         if u.path == "/System/Info": body = {"Version": "12.0.0"}
