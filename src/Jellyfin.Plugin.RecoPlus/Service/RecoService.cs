@@ -371,11 +371,16 @@ public sealed class RecoService : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
             File.WriteAllText(CachePath + ".tmp", JsonSerializer.Serialize(f));
             File.Move(CachePath + ".tmp", CachePath, true);
+            _notifier.Clear(CacheAlert);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Interlocked.Exchange(ref _dirty, 1);
             _log.LogWarning(ex, "Reco+: could not write the cache");
+            // prévenir : le même problème (disque plein, droits du dossier) touche sans doute les autres fichiers du plugin
+            // (préférences des comptes, secrets), et les listes seraient perdues au prochain redémarrage
+            _notifier.Raise(CacheAlert, Texts.Pack("écriture impossible dans le dossier de données de Reco+"),
+                Texts.Pack("{0} Les listes restent servies tant que Jellyfin tourne. Vérifiez l'espace disque et les droits du dossier {1}.", ex.GetType().Name + ": " + ex.Message, Path.GetDirectoryName(CachePath) ?? string.Empty));
         }
     }
 
@@ -490,6 +495,8 @@ public sealed class RecoService : IDisposable
 
     /// <summary>Clé de l'alerte « échec du calcul ».</summary>
     private const string ComputeAlert = "compute";
+
+    private const string CacheAlert = "cache";
 
     /// <summary>
     /// Déjà vu ou écarté : regardé (même un peu), masqué ou mal noté. Un titre seulement voulu (liste de suivi, demande

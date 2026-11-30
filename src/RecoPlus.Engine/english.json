@@ -1154,5 +1154,7 @@
   "(coupée)": "(off)",
   "Monter": "Move up",
   "Descendre": "Move down",
-  "{0} : {1}": "{0}: {1}"
+  "{0} : {1}": "{0}: {1}",
+  "écriture impossible dans le dossier de données de Reco+": "cannot write to the Reco+ data folder",
+  "{0} Les listes restent servies tant que Jellyfin tourne. Vérifiez l'espace disque et les droits du dossier {1}.": "{0} The lists are still served while Jellyfin runs. Check the disk space and the permissions of the folder {1}."
 }
