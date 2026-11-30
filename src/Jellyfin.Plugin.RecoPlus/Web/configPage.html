@@ -416,7 +416,7 @@
                     <p>Les rangées d'accueil du compte, dans leur ordre, telles qu'elles sont servies : titres hors bibliothèque à leur place, et sous chaque titre la raison de sa proposition. Après un Enregistrer, cliquez sur « Recalculer maintenant » (sinon chaque compte est recalculé à sa prochaine activité).</p>
                     <p class="rp-result mute rp-hidden" id="rpPreviewWait">Calcul en cours… l'aperçu s'affichera dès qu'il sera terminé.</p>
                     <div class="rp-row">
-                        <select is="emby-select" id="rpPreviewUser"></select>
+                        <select is="emby-select" id="rpPreviewUser" aria-label="Compte à afficher"></select>
                         <button is="emby-button" type="button" class="raised" id="rpPreviewBtn"><span>Afficher</span></button>
                     </div>
                     <p id="rpPreviewHidden" class="rp-alert" hidden></p>
@@ -1309,7 +1309,7 @@
         var CS_KIND = ['Both', 'Movies', 'Series', 'Split'], CS_CONTENT = ['Local', 'Seerr', 'Mix'], CS_SOURCE = ['Ranking', 'New', 'List'], CS_ORDER = ['Taste', 'Added', 'Released', 'Rating', 'Random'];
         function enumName(v, names) { return typeof v === 'number' ? (names[v] || names[0]) : (names.indexOf(v) >= 0 ? v : names[0]); }
         function csDefault(source) {
-            return { Id: 'Perso' + NEXT++, Enabled: true, Title: t('Ma sélection'), Source: source || 'Ranking', List: 'Tendances', NewDays: 30, Kind: 'Both', TitleMovies: '', TitleSeries: '',
+            return { Id: 'Perso' + NEXT++, Enabled: true, Title: '', Source: source || 'Ranking', List: 'Tendances', NewDays: 30, Kind: 'Both', TitleMovies: '', TitleSeries: '',
                 Content: 'Local', OrderBy: 'Taste', Size: 0, Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [], Countries: [], Languages: [], Libraries: [], YearMin: 0, YearMax: 0, MinRating: 0 };
         }
         // même réparation que le serveur (SectionOrder.Effective) : rien d'inconnu, rien d'oublié
@@ -1375,6 +1375,7 @@
                 var a = { is: 'emby-input', id: id, type: kind === 'list' || kind === 'text' ? 'text' : 'number' };
                 if (kind === 'int' || kind === 'num') { a.min = opts[0]; a.max = opts[1]; a.step = opts[2]; }
                 if (kind === 'list') { a.placeholder = t('séparés par des virgules'); if (opts && opts.length) { a.list = id + '_dl'; } }
+                if (key === 'Title') { a.placeholder = t('Ma sélection'); }   // vide : titre par défaut, dans la langue de chaque lecteur
                 var inp = el('input', a);
                 inp.value = kind === 'list' ? (c[key] || []).join(', ') : (c[key] === undefined || c[key] === null ? '' : String(c[key]));
                 inp.addEventListener('input', function () {
@@ -1382,7 +1383,9 @@
                     else if (kind === 'int') { var i = parseInt(inp.value, 10); c[key] = isNaN(i) ? 0 : i; }
                     else if (kind === 'num') { var n = parseFloat(String(inp.value).replace(',', '.')); c[key] = isNaN(n) ? 0 : n; }
                     else { c[key] = inp.value; }
-                    csChanged(key === 'Title');
+                    // valeur retenue sans reconstruire la carte : le champ garde ce qui est en train d'être tapé (espaces,
+                    // virgules, point décimal), la valeur nettoyée n'est réécrite qu'au prochain affichage
+                    csChanged(true);
                 });
                 inner.appendChild(inp);
                 if (kind === 'list' && opts && opts.length) {
@@ -1396,12 +1399,13 @@
             return wrap;
         }
 
-        // une modification : l'ordre et les menus des usages suivent (titre, section coupée) sans tout reconstruire
-        function csChanged(titleOnly) {
+        // une modification : l'ordre et les menus des usages suivent (titre, section coupée) ; la carte n'est reconstruite
+        // que pour un choix qui change ses champs (source, sortes, contenu, cases), jamais pendant la frappe
+        function csChanged(typing) {
             renderOrder();
             usageOptions();
             applyWhen();   // boîte « Mélange » : une section au contenu « mélange » la rend utile
-            if (!titleOnly) { renderCustoms(); }
+            if (!typing) { renderCustoms(); }
         }
 
         function renderCustoms() {
@@ -1873,7 +1877,9 @@
                 var secrets = [['SeerrApiKey', '#rpSeerrKey'], ['WebhookUrl', '#rpHookUrl'], ['WebhookToken', '#rpHookToken']]
                     .filter(function (p) { return $(p[1]).value; });
                 var chain = Promise.resolve();
-                secrets.forEach(function (p) { chain = chain.then(function () { return api('POST', 'Secret', { Name: p[0], Value: $(p[1]).value }); }); });
+                // la clé de Seerr et le jeton du webhook sont liés à l'adresse saisie avec eux (jamais envoyés à une autre)
+                var forUrl = { SeerrApiKey: '#rp_c_SeerrUrl', WebhookToken: '#rpHookUrl' };
+                secrets.forEach(function (p) { chain = chain.then(function () { return api('POST', 'Secret', { Name: p[0], Value: $(p[1]).value, For: forUrl[p[0]] ? $(forUrl[p[0]]).value : '' }); }); });
                 chain.then(function () { return ApiClient.getPluginConfiguration(pluginId); })
                     .then(function (cfg) { langBefore = cfg.Language || 'System'; read(cfg); lastCfg = cfg; return ApiClient.updatePluginConfiguration(pluginId, cfg); })
                     .then(function (r) {

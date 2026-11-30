@@ -92,7 +92,7 @@ public static class Texts
         var arr = new JsonArray { fr };
         foreach (var a in args)
         {
-            arr.Add(a is string s && IsPacked(s) ? JsonNode.Parse(s[1..]) : JsonValue.Create(Invariant(a)));
+            arr.Add(a is string s && IsPacked(s) && TryParsePacked(s) is { } node ? node : JsonValue.Create(Invariant(a)));
         }
 
         return Mark + arr.ToJsonString(Json);
@@ -119,6 +119,20 @@ public static class Texts
     /// <summary>Le texte est un message emballé.</summary>
     public static bool IsPacked(string? s) => s is { Length: > 1 } && s[0] == Mark && s[1] == '[';
 
+    // message emballé lu comme tableau JSON ; une donnée qui en a seulement l'air (titre venu des métadonnées) : null,
+    // gardée comme texte
+    private static JsonNode? TryParsePacked(string s)
+    {
+        try
+        {
+            return JsonNode.Parse(s[1..]) is JsonArray a && a.Count > 0 && a[0] is JsonValue v && v.TryGetValue<string>(out _) ? a : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Rendu d'un texte (emballé ou non) dans la langue voulue ; un texte simple est traduit s'il est connu.</summary>
     public static string Render(string? packed, string lang)
     {
@@ -136,8 +150,9 @@ public static class Texts
         {
             return JsonNode.Parse(packed[1..]) is JsonArray arr ? RenderArray(arr, lang) : packed;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
+            // une donnée qui en a seulement l'air (titre venu des métadonnées : tableau JSON sans texte en tête…)
             return packed[1..];
         }
     }

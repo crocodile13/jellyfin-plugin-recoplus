@@ -108,7 +108,8 @@ public sealed class Notifier
     {
         var kind = kindOverride ?? Plugin.Instance?.Configuration.Webhook ?? WebhookKind.None;
         var url = string.IsNullOrWhiteSpace(urlOverride) ? _secrets.Get(SecretStore.WebhookUrl) : urlOverride.Trim();
-        var token = string.IsNullOrWhiteSpace(tokenOverride) ? _secrets.Get(SecretStore.WebhookToken) : tokenOverride.Trim();
+        // le jeton enregistré ne part qu'à l'adresse pour laquelle il a été saisi
+        var token = string.IsNullOrWhiteSpace(tokenOverride) ? _secrets.GetFor(SecretStore.WebhookToken, url) : tokenOverride.Trim();
         if (kind == WebhookKind.None || url is null)
         {
             return Texts.Pack("aucun webhook configuré");
@@ -153,7 +154,7 @@ public sealed class Notifier
 
             var http = _http.CreateClient(HttpName);
             http.Timeout = TimeSpan.FromSeconds(15);
-            using var res = await http.SendAsync(req).ConfigureAwait(false);
+            using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
             // redirections non suivies (le jeton partirait avec) : l'adresse finale est à enregistrer
             if ((int)res.StatusCode is >= 300 and < 400)
             {

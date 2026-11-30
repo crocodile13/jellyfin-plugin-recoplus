@@ -112,9 +112,9 @@ public sealed class CustomSection
     /// <summary>Note du public minimale sur 10 (0 = aucune).</summary>
     public double MinRating { get; set; }
 
-    /// <summary>Identifiant acceptable : « Perso » suivi d'un nombre.</summary>
+    /// <summary>Identifiant acceptable : « Perso » suivi d'un nombre de 1 à 9 chiffres (toujours un <c>int</c>).</summary>
     public static bool IsId(string? id)
-        => id is { Length: > 5 and <= 16 } && id.StartsWith("Perso", StringComparison.Ordinal) && id[5..].All(char.IsAsciiDigit) && id[5] != '0';
+        => id is { Length: > 5 and <= 14 } && id.StartsWith("Perso", StringComparison.Ordinal) && id[5..].All(char.IsAsciiDigit) && id[5] != '0';
 
     private static List<string> Clean(IEnumerable<string>? values)
         => (values ?? Array.Empty<string>()).Select(v => (v ?? string.Empty).Trim()).Where(v => v.Length is > 0 and <= 200)

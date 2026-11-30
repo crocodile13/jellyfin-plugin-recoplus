@@ -361,6 +361,15 @@ public sealed class RecoService : IDisposable
 
     private void Persist()
     {
+        // une écriture à la fois (minuterie, calcul complet, oubli du cache, arrêt) : même fichier temporaire pour toutes
+        lock (_persistLock)
+        {
+            PersistLocked();
+        }
+    }
+
+    private void PersistLocked()
+    {
         try
         {
             var f = new RecsFile
@@ -498,6 +507,8 @@ public sealed class RecoService : IDisposable
 
     private const string CacheAlert = "cache";
 
+    private readonly object _persistLock = new();
+
     /// <summary>
     /// Déjà vu ou écarté : regardé (même un peu), masqué ou mal noté. Un titre seulement voulu (liste de suivi, demande
     /// ancienne, favori sans visionnage) reste proposable — c'est même le meilleur candidat.
@@ -549,8 +560,17 @@ public sealed class RecoService : IDisposable
                 _recs.TryRemove(gone, out _);
             }
 
-            _ledger.Retain(existing);
-            _impressions.Retain(existing);
+            // comptes supprimés : oubliés sur disque tout de suite, pas à la prochaine minuterie
+            if (_ledger.Retain(existing) > 0)
+            {
+                _ledger.Flush();
+            }
+
+            if (_impressions.Retain(existing) > 0)
+            {
+                _impressions.Flush();
+            }
+
             _prefs.Retain(existing);
         }
 
@@ -754,6 +774,15 @@ public sealed class RecoService : IDisposable
                     // rangées d'accueil supplémentaires, sans doublons entre elles ni avec « Pour toi »
                     var shownSet = new HashSet<string>(shaped, StringComparer.Ordinal);
                     var ordered = shaped.Concat(pool.Where(id => !shownSet.Contains(id)).OrderByDescending(id => sc[id]).ThenBy(id => id, StringComparer.Ordinal)).ToList();
+                    // les usages ne dépendent pas de ce que HSS montre au compte : leur classement, sans épinglés
+                    var feedOrdered = ordered;
+                    // « Pour toi » ni montrée ni calculée (coupée, masquée par HSS) : ses épinglés (nouveaux épisodes, volet
+                    // suivant, demande arrivée) passent en tête des rangées suivantes, où ils restent soumis à leurs filtres
+                    if (!RowShown(rowOpts, HomeRows.PourToi))
+                    {
+                        ordered = homePins.Where(id => !shownSet.Contains(id)).Concat(ordered).ToList();
+                    }
+
                     // rangées des listes TMDb : leurs titres de la bibliothèque, dans l'ordre de ce compte (tendance et goût)
                     var ro = rowOpts.Clone();
                     var candSet = cands.ToHashSet(StringComparer.Ordinal);
@@ -766,6 +795,7 @@ public sealed class RecoService : IDisposable
                     IReadOnlyList<string> ListOrder(string lk, TmdbList tl) => Trending.Order(CapPerKind(lk, tl.Ids.Where(id => (candSet.Contains(id) || LongAgo(id)) && tl.NewIn(id, region, now, cfg.ReleasesDays)), titles, cfg),
                         tl.Score, sc, cfg.ListSettings(lk).Taste, cfg.ListSettings(lk).Rotation, daySeed + "|" + lk);
                     ro.Lists = lists.Where(kv => RowShown(ro, kv.Key)).ToDictionary(kv => kv.Key, kv => ListOrder(kv.Key, kv.Value), StringComparer.Ordinal);
+                    ro.Revivable = cfg.ListsLongAgoWatched ? lists.Values.SelectMany(tl => tl.Ids).Where(LongAgo).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
                     // sections personnalisées : filtres sur les titres de la bibliothèque, liste du moment dans l'ordre de ce compte
                     ro.Custom = cfg.Customs().Select(c0 =>
                     {
@@ -792,8 +822,11 @@ public sealed class RecoService : IDisposable
                     {
                         var fo = FeedOptions(cfg, fs);
                         fo.Custom = ro.Custom;
+                        fo.Revivable = ro.Revivable;
+                        fo.Saga = ro.Saga;          // règle de saga du réglage, comme sur l'accueil
+                        fo.SagaMax = ro.SagaMax;
                         fo.Lists = lists.Where(kv => RowShown(fo, kv.Key)).ToDictionary(kv => kv.Key, kv => ListOrder(kv.Key, kv.Value), StringComparer.Ordinal);
-                        var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, fo);
+                        var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), feedOrdered, sc, fo);
                         feeds[fs] = HomeRows.RoundRobin(FeedForms(cfg, fs).Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
                     }
 
@@ -1193,8 +1226,8 @@ public sealed class RecoService : IDisposable
             // moment, ses nouveautés (sorties depuis son nombre de jours)
             var custom = cfg.Custom(kindRow);
             var listKey = custom is { Source: SectionSource.List } ? custom.List : kindRow;
-            bool listRow = (custom is null || custom.Source == SectionSource.List) && pools.TryGetValue(listKey, out var pool);
-            pool = listRow ? pools[listKey] : null;
+            var pool = custom is null || custom.Source == SectionSource.List ? pools.GetValueOrDefault(listKey) : null;
+            bool listRow = pool is not null;
             bool Fits(Title t) => Trending.Allows(kind, t.Kind) && (custom is null ? kindRow switch
             {
                 HomeRows.Nouveautes => (t.Released ?? 0) >= releasedCut && t.Released <= now,
@@ -1570,9 +1603,14 @@ public sealed class RecoService : IDisposable
         var wished = seerr.Wished(u.Id.ToString("N"));
         int size = Math.Clamp(cfg.RowSize, 5, 60);
         int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);   // courts métrages écartés, comme pour l'exploration
+        // listes lues hors bibliothèque par une section personnalisée active montrée au compte : leur réservoir est construit
+        // même quand la rangée préréglée de la liste est coupée, masquée ou en bibliothèque seule (sinon la section se
+        // remplissait de titres de l'exploration, hors de la liste)
+        var customLists = cfg.Customs().Where(c => c.Enabled && c.Source == SectionSource.List && c.Content != RowSource.Local && RowShown(rowOpts, c.Id))
+            .Select(c => c.List).ToHashSet(StringComparer.Ordinal);
         foreach (var (row, tl) in lists)
         {
-            if (cfg.SourceOf(row) == RowSource.Local || !RowShown(rowOpts, row) || tl.External.Count == 0)
+            if (((cfg.SourceOf(row) == RowSource.Local || !RowShown(rowOpts, row)) && !customLists.Contains(row)) || tl.External.Count == 0)
             {
                 continue;
             }
@@ -1940,7 +1978,10 @@ public sealed class RecoService : IDisposable
         foreach (var (usage, section) in new[] { ("Suggestions", cfg.SuggestionsFeed()), ("MovieRecs", cfg.MovieRecsFeed()) })
         {
             var feed = usage == "MovieRecs" && section == HomeRows.ParceQue ? r.MovieCategories.SelectMany(c => c.Items).ToList() : Integration.SuggestionsFilter.Feed(r, section);
-            var ids = feed is null ? new List<string>() : Integration.SuggestionsFilter.PinsFor(r, section).Concat(feed).Distinct(StringComparer.Ordinal).Take(n).ToList();
+            var lib = Library ?? _index.Current;
+            // onglet Suggestions des films : Jellyfin n'y sert que des films, l'aperçu aussi
+            bool Shown(string id) => usage != "MovieRecs" || lib is null || !lib.Titles.TryGetValue(id, out var ft) || ft.Kind == TitleKind.Movie;
+            var ids = feed is null ? new List<string>() : Integration.SuggestionsFilter.PinsFor(r, section).Concat(feed).Distinct(StringComparer.Ordinal).Where(Shown).Take(n).ToList();
             var title = section == Configuration.PluginConfiguration.JellyfinAnswers ? Texts.T("Jellyfin (comportement normal)", lang) : HomeScreenSectionsIntegration.DisplayTitle(cfg, section, null, lang);
             res.Add(new PreviewFeed(usage, section, title, ids.Select(name).ToList()));
         }

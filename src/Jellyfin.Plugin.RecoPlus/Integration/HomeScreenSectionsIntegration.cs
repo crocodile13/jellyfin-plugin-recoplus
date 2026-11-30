@@ -97,9 +97,19 @@ public sealed class HssSectionHandler
             }
 
             int size = cfg.RowSizeOf(row);
-            var src = row == HomeRows.PourToi && !r.Rows.ContainsKey(HomeRows.PourToi)
-                ? r.Pinned.Concat(r.Ranked)                                   // cache d'une version précédente
-                : r.Rows.GetValueOrDefault(row) ?? new List<string>();
+            IEnumerable<string> src = r.Rows.GetValueOrDefault(row) ?? new List<string>();
+            if (row == HomeRows.PourToi && !r.Rows.ContainsKey(HomeRows.PourToi))
+            {
+                // « Pour toi » pas calculée : cache d'une version précédente, ou rangée que le compte masquait dans HSS et vient
+                // de réafficher. Son classement sans les titres que ses autres rangées ont pris (aucun doublon), et un
+                // recalcul du compte pour la remettre en place
+                var taken = r.Rows.Where(kv => kv.Key != HomeRows.PourToi).SelectMany(kv => kv.Value).ToHashSet(StringComparer.Ordinal);
+                src = r.Pinned.Concat(r.Ranked).Where(id => !taken.Contains(id));
+                if (r.Rows.Count > 0)
+                {
+                    Service.RecoWorker.Instance?.ScheduleUser(user.Id);
+                }
+            }
             var ids = src.Distinct().Take(size * 3).Select(x => Guid.ParseExact(x, "N")).ToArray();
             if (ids.Length == 0)
             {

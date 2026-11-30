@@ -27,11 +27,17 @@ HIST = {U1: {"IsPlayed": [ud(MOVIES[0], Played=True, PlayCount=2, LastPlayedDate
         U2: {"IsPlayed": [], "IsResumable": [], "IsFavorite": []}}
 
 EMPTY_BOX = False
+REDIRECT = False       # le serveur renvoie ailleurs (proxy mal réglé, portail captif)
+STOLEN: list = []      # en-têtes Authorization arrivés à l'adresse de redirection
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         u = urlsplit(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path.startswith("/stolen"):
+            STOLEN.append(self.headers.get("Authorization")); self.send_response(200); self.end_headers(); self.wfile.write(b"{}"); return
+        if REDIRECT:
+            self.send_response(302); self.send_header("Location", "/stolen" + self.path); self.end_headers(); return
         if self.headers.get("Authorization") != f'MediaBrowser Token="{KEY}"':   # X-Emby-Token refusé (Jellyfin 12)
             self.send_response(401); self.end_headers(); return
         if u.path == "/System/Info": body = {"Version": "12.0.0"}
@@ -105,6 +111,16 @@ class T(unittest.TestCase):
             self.assertFalse(list((self.tmp / "out").glob("reco-export-*.json.gz")))
         finally:
             EMPTY_BOX = False
+
+    def test_redirect_never_followed(self):
+        # urllib recopierait la clé d'administration vers l'adresse de redirection : refusée, rien n'y arrive
+        global REDIRECT
+        REDIRECT = True
+        try:
+            self.assertEqual(self.run_main(), 1)
+            self.assertEqual(STOLEN, [])
+        finally:
+            REDIRECT = False
 
     def test_bad_key_and_perms(self):
         self.env.write_text(f"JF_URL=http://127.0.0.1:{self.srv.server_address[1]}\nJF_KEY=mauvaise\n")

@@ -19,6 +19,8 @@ public sealed class RecoLedger : IDisposable
     private readonly Func<string?> _path;
     private readonly ILogger<RecoLedger> _log;
     private readonly object _lock = new();
+
+    private readonly object _writeLock = new();
     private readonly Dictionary<string, Dictionary<string, Measurement.Entry>> _byUser = new(StringComparer.Ordinal);
     private readonly Timer _flush;
     private bool _dirty;
@@ -91,6 +93,16 @@ public sealed class RecoLedger : IDisposable
 
     /// <summary>Écrit sur disque si nécessaire (atomique).</summary>
     public void Flush()
+    {
+        // une écriture à la fois, contenu compris (minuterie, arrêt, oubli d'un compte) : même fichier temporaire, et
+        // jamais un contenu plus ancien écrit après un plus récent
+        lock (_writeLock)
+        {
+            FlushLocked();
+        }
+    }
+
+    private void FlushLocked()
     {
         var path = _path();
         if (path is null)
