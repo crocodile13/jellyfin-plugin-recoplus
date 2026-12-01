@@ -2,6 +2,7 @@
 import gzip, importlib.util, json, os, shutil, sqlite3, sys, tempfile, threading, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urlsplit, parse_qs
 
 HERE = Path(__file__).resolve().parent
@@ -125,8 +126,18 @@ class T(unittest.TestCase):
     def test_bad_key_and_perms(self):
         self.env.write_text(f"JF_URL=http://127.0.0.1:{self.srv.server_address[1]}\nJF_KEY=mauvaise\n")
         self.assertEqual(self.run_main(), 1)
-        os.chmod(self.env, 0o640)   # lisible par le groupe : déjà trop ouvert pour une clé, refusé
-        with self.assertRaises(SystemExit): self.run_main()
+        # fichier de clé lisible par d'autres : refusé. Droits simulés (aucun vrai fichier trop ouvert n'est créé) : le
+        # fichier garde 600, seul ce que l'outil en lit change
+        env, real_stat = self.env, Path.stat
+        def stat(path, *a, **k):
+            st = real_stat(path, *a, **k)
+            if Path(path) != env:
+                return st
+            return os.stat_result((st.st_mode | 0o044,) + tuple(st)[1:])
+        with mock.patch.object(Path, "stat", stat), self.assertRaises(SystemExit) as refused:
+            self.run_main()
+        self.assertIn("chmod 600", str(refused.exception))
+        self.assertEqual(oct(self.env.stat().st_mode & 0o777), "0o600")
 
 if __name__ == "__main__":
     unittest.main()
