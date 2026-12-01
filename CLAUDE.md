@@ -17,14 +17,21 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     `Rank` (diversité MMR / personnalisée / calibrée, règle de saga).
   - `Pins.cs` : titres en tête (nouveautés de ce que le compte suit : nouveaux épisodes, volet suivant d'une saga ;
     jamais un titre demandé ; filtres des listes appliqués).
-  - `Sections.cs` : sections personnalisées (`CustomSection` : source classement / nouveautés / liste du moment, sortes,
-    contenu, filtres — genres, exclus, personnes, studios, étiquettes, pays, langue, bibliothèques, années, note —, ordre,
-    taille ; `Sanitized`, `Accepts`), `SectionSpec` (prête pour la répartition), `SectionOrder.Effective` (ordre de
-    priorité réparé : inconnu ignoré, rangée préréglée absente remise après celle qui la précède, section personnalisée
-    absente avant la suite).
-  - `HomeRows.cs` : répartition des rangées sans doublon (`Allocate` : une étape par section dans l'ordre de priorité,
-    `DoPourToi`, `DoList`, `DoNew`, `DoBecause`, `DoSuite`, `DoCustom` ; rappel `fit`), placement des titres hors
-    bibliothèque (`PlaceRow`, `FitRow`, `FreePlaces`, `CapPlaces`, `ForcePlaces`), `RowSource`, `MixOptions`.
+  - `Sections.cs` : sections d'accueil (`HomeSection` : toutes les rangées, préréglées ou ajoutées, ont les mêmes réglages
+    possibles — source classement / nouveautés / liste du moment et ses réglages propres (épinglés, liste, période, titres
+    lus, sorties depuis, arrivées depuis, haut du classement…), sortes, filtres de contenu, seuils TMDb des titres hors
+    bibliothèque (votes films et séries visibles, note fiable, popularité, goût minimal), ordre (part des goûts,
+    renouvellement), ancrage sur un titre aimé (part de la ressemblance), contenu et mélange, titre, taille, minimum,
+    reprises ; `Sanitized`, `Accepts`, `PassesTmdb`, `Preset` / `Presets` = les sections par défaut, identifiants
+    historiques), `SectionSpec` (prête pour la répartition), `SectionOrder.Effective` (ordre de priorité d'avant 1.5.0,
+    lu une fois pour la migration).
+  - `HomeRows.cs` : répartition sans doublon (`Allocate` : les sections dans l'ordre de priorité, une seule mécanique :
+    `DoPins` (classement avec épinglés : la liste présentée telle quelle), `DoPlain` (source, filtres, ordre, règle de
+    saga ; une section du classement sans filtre continue celles à épinglés sans reprendre leurs titres), `DoAnchored`
+    (titres aimés pris dans l'ordre de priorité, curseur partagé, une saga au plus) ; minimum de titres, reprises par
+    section ; rappel `fit`), placement des titres hors bibliothèque (`PlaceRow`, `FitRow`, `FreePlaces`, `CapPlaces`,
+    `ForcePlaces`), `RowSource`, `MixOptions.Of`. `PresetIds` : sections par défaut ; `SectionOf` : section d'une rangée
+    (« ParceQue2Films » → « ParceQue2 », « Films » → « Suite »).
   - `Regions.cs` : pays d'un compte (dates des nouvelles sorties, préférence de départ de l'origine des titres) : notation
     « » automatique, « * » international, « FR » ou « FR,BE,CH » liste (`ParseSpec`, `NormalizeSpec`, au plus 12 pays
     connus) ; `RegionGuess` (`Spec`, `Country`). Indices pondérés : fuseau du navigateur 3, langue du navigateur avec
@@ -219,45 +226,42 @@ de la CI.
   actifs ; budget de 8 min par calcul complet, `ExplorationBudget` : au-delà, les comptes restants gardent leurs titres
   hors bibliothèque et restent dus — réglages poussés à leurs maximums : 33 min mesurées sur le banc), vecteurs, puis chaque compte en parallèle : candidats (ni vus ni déjà connus), tranches horaires si
   l'heure de la journée est active, rangées, titres hors bibliothèque et composition des rangées.
-- Rangées d'accueil : `HomeRows.Allocate` remplit, dans l'ordre de `HomeRows.BaseRows` : « Pour
-  toi », les listes TMDb du moment (Tendances, Populaires, Nouvelles sorties, À venir ; avec Seerr, `TmdbListsAsync`, ordre
-  `Trending.Order` ; nouvelles sorties : découverte TMDb filtrée par dates, votes et note, puis date de sortie dans le pays
-  de chaque compte, `TmdbList.NewIn` ; leurs minimums filtrent aussi la bibliothèque), Nouveautés, « Parce que … » 1-3, suite du classement (`HomeRows.Suite` : séparée par défaut, ses
-  moitiés gardent les identifiants historiques `Films` et `Series` ; réunie : `Suite`). Chaque rangée de
-  `HomeRows.KindRows` se règle en films / séries / les deux / séparée (titre propre à chaque moitié) (`KindFilter.Split` : identifiants suffixés `Films` et `Series`, servis par
-  `HssSectionHandler.GetRow` via `additionalData`) ; à l'enregistrement, `ReconcileSplits` met à jour l'accueil HSS de
-  chaque compte (`SplitLayout.Apply`). La tendance TMDb entre aussi dans la popularité (`Dataset.Trending`,
-  `TrendingShare`, OU probabiliste avec la popularité du foyer, parité avec le prototype) ; avec des titres hors bibliothèque, `PlaceExternals` choisit leur place selon le contenu de chaque rangée
-  (bibliothèque seule, Seerr seul, mélange) et les titres de la bibliothèque remplacés passent aux rangées suivantes.
-  Le serveur compose (`UserRecs.Layouts`), le script applique ; chaque rangée garde sa taille.
-- Interrupteur de chaque rangée (`Show<Rangée>`, `PluginConfiguration.RowOn`, première colonne de l'onglet Accueil) : une
-  rangée coupée n'est pas déclarée à HSS (`Sections`), sa méthode renvoie vide, `RowOptionsOf` la retire des rangées
-  montrées (donc ni calculée ni réservant de titre ; sans HSS, les rangées déclarées servent de liste) et sa liste TMDb
-  n'est pas lue (sauf Tendances quand `TrendingShare` > 0 : elle entre dans la popularité). Le moteur n'en sait rien.
-  HSS n'a pas de retrait : une rangée déjà déclarée reste dans sa liste jusqu'au redémarrage (vide, donc masquée) ; ses
-  réglages dans HSS sont gardés pour son retour. « Pour toi » aussi (`ShowPourToi`) : masquée ou coupée, elle ne réserve
-  plus ses titres (`Emit` sans `always`), la suite commence au premier titre du compte.
-- Sections personnalisées (« Ajouter une section », onglet Accueil) : `PluginConfiguration.CustomSections` (identifiants
-  « Perso<n> », `NextCustomId` jamais réutilisé, `RepairCustoms` au démarrage), `SectionOrder` (priorité ; vide = l'ordre
-  d'avant), `CustomsOffered`. Les rangées préréglées gardent leurs réglages où ils sont (aucune migration) ; `RowOn`,
-  `KindOf`, `SourceOf`, `SplitTitle`, `RowSizeOf`, `DisplayTitle` connaissent les deux. Déclarées à HSS comme les autres
-  (`Sections`, une liste du moment seulement avec Seerr) ; `SyncCustomRows` ajoute une nouvelle section au tableau de HSS
-  une fois (retirée par l'administrateur : pas remise) et retire une section supprimée du tableau et du choix des comptes.
-  Calcul : `ro.Custom` (filtres sur `titles`, bibliothèques de `LibrarySnapshot.Libraries` lues par `GetVirtualFolders`
-  + `AncestorIds` ; illisibles : ce filtre sans effet), titres hors bibliothèque par `Fit` (mêmes filtres, liste du moment
-  de la section, nouveautés par date de sortie). Page : `#rpCustoms` (cartes), `#rpOrder` (priorité), valeurs proposées
-  par `RecoPlus/Facets` ; une valeur inconnue d'une section est gardée telle quelle à l'enregistrement.
-- Usages de Jellyfin (onglet Général, « Ce que Reco+ remplace ») : chacun lit une section, ou Jellyfin
-  (`PluginConfiguration.JellyfinAnswers`). `SuggestionsSection` (/Items/Suggestions, bandeaux comme Media Bar Enhanced ;
-  défaut « PourToi » = `Ranked`), `MovieRecsSection` (/Movies/Recommendations ; défaut « ParceQue » = les catégories
-  `MovieCategories`, une autre section = une catégorie). Une section lue par un usage est calculée seule
-  (`FeedSections`, `FeedOptions` : `Allocate` avec seulement ses formes montrées, interrupteurs ignorés, 60 titres ;
-  `RoundRobin` sur ses moitiés ou ses « Parce que »), rangée dans `UserRecs.Feeds` / `SlotRecs.Feeds`, bibliothèque
-  seulement ; pas encore calculée (cache d'avant) : Jellyfin répond. `SuggestionsFilter.Feed` sert les deux usages ;
-  en tête (`SuggestionsFilter.PinsFor`) : tous les épinglés avec « Pour toi » et « Parce que », seulement les demandes
-  arrivées (`UserRecs.PinnedArrived`) avec une autre section (un nouvel épisode ne passe pas les filtres d'une section). Les
-  anciens interrupteurs (`OverrideSuggestions`, `OverrideMovieRecommendations`, `bool?`) sont migrés une fois
-  (`MigrateFeeds`) : coupé → Jellyfin, sinon le défaut d'avant ; jamais réécrits (`ShouldSerialize…`).
+- Sections d'accueil (1.5.0, demande de Marien : les rangées préréglées sont des sections ordinaires) :
+  `PluginConfiguration.HomeSections`, dans l'ordre de priorité (= ordre des cartes ; la première prend ses titres
+  d'abord). Les sections par défaut (`HomeSection.Presets`) gardent les identifiants d'avant (`PourToi`, `Tendances`,
+  `Populaires`, `Sorties`, `AVenir`, `Nouveautes`, `ParceQue1`-`3`, `Suite` dont les moitiés restent `Films` et
+  `Series`) : le tableau de HSS et le choix de chaque compte ne bougent pas. Une section ajoutée : « Perso<n> »,
+  `NextCustomId` jamais réutilisé. « Parce que tu as aimé … » n'est pas une source : c'est l'ancrage (`Anchored`), possible
+  pour toute source (règle simple pour une source autre que le classement : sa réserve filtrée par la ressemblance, ordre
+  ressemblance × part + goût × reste ; **à mesurer en phase 3**). Anciens réglages (rangées, `CustomSections`,
+  `SectionOrder`, listes, mélange, reprises, `RequestArrivedWhere`) : `PluginConfiguration.Legacy.cs`, nullables, lus une
+  fois par `MigrateSections` (`SectionsVersion` 0 → 1 ; une nouvelle installation passe par le même chemin), jamais réécrits.
+  Test : un vrai XML de 1.4.0 (`config-1.4.0.xml`, test d'intégration « upgrade ») et la répartition de 1.4.0 gardée comme
+  référence (`Legacy140.cs`) : mêmes rangées sur 300 accueils tirés au hasard. Seule différence voulue : une rangée
+  « Parce que » masquée par HSS au-dessus d'une montrée ne prend plus de titre aimé.
+- Calcul d'une section : `RowOptionsOf` (sections actives → `SpecOf`), puis par compte `Complete` (liste du moment lue
+  pour cette section, filtres, graine du jour) ; une section de liste n'existe que si sa liste a été lue (Seerr).
+  `TmdbListsAsync` lit une liste par section active ou lue par un usage (réglages de lecture identiques : une lecture) ; la
+  tendance de la popularité (`Dataset.Trending`) est celle de la première section de tendances, sinon la semaine aux
+  réglages par défaut. `ListPools` : une réserve hors bibliothèque par section ; `PlaceExternals` : tout vient de la
+  section (filtres, seuils TMDb, mélange, taille, ancrage). Sans section à épinglés montrée, les épinglés passent en tête
+  des autres. Raison d'un titre (`Reasons.For`) : selon la source de sa section, ou son titre aimé.
+- Une section coupée (`Enabled`) n'est pas déclarée à HSS (`Sections`), sa méthode renvoie vide, elle n'est ni calculée ni
+  lue sur TMDb (sauf pour un usage ou la popularité). HSS n'a pas de retrait : déclarée, elle reste jusqu'au redémarrage
+  (vide, donc masquée). `SyncSectionRows` : une section nouvelle (ajoutée, dupliquée, recréée) est ajoutée au tableau de
+  HSS une fois (`SectionsOffered` ; les sections d'avant 1.5.0 comptent comme proposées) ; supprimée, elle sort du tableau,
+  du choix des comptes et des sections proposées (recréée, elle est nouvelle) ; `OfferedRows.Apply(…, alive)` de même
+  pour chaque compte. `ReconcileSplits` : toutes les sections.
+- Usages (onglet Accueil, « Ce que Reco+ remplit », une carte chacun avec ses réglages) : `SuggestionsSection`
+  (une section, ou « ParceQue » = les sections ancrées à tour de rôle), `MovieRecsSection` (« ParceQue » = les
+  catégories `MovieCategories` d'avant, « Ancrees » = une catégorie par section ancrée, `UserRecs.AnchoredCategories`, ou
+  une section = une catégorie), « Plus comme ceci » (`OverrideSimilar`, `SimilarPersonalization`). Un usage garde les
+  filtres et l'ordre de sa section ; section supprimée : Jellyfin répond (`FeedOf`, `FeedMissing`, dit sur la carte).
+  La liste présentée (`Ranked`) seulement pour une section du classement à épinglés sans filtre ni autre ordre
+  (`ReadsRankedList`) ; sinon calcul à part (`FeedSections`, `FeedOptions` : seulement ses sections, 60 titres, sans
+  reprise). En tête (`PinsFor`) : tous les épinglés avec une section à épinglés ou les titres aimés, sinon les demandes
+  arrivées ; chaque usage choisit d'y mettre les demandes arrivées (`SuggestionsArrivedFirst`, `MovieRecsArrivedFirst`),
+  l'accueil aussi (`HomeArrivedFirst`) ; `UserRecs.Pinned` = tous les épinglés.
 - Listes du moment : « Les plus populaires de tous les temps » (`Populaires`) = découverte Seerr triée par `vote_count.desc`
   (la popularité du moment doublait Tendances). Renouvellement du jour par liste (`…Rotation`, `Trending.Daily` : clé en
   logarithme + Gumbel(compte, jour, rangée, titre) × renouvellement, même graine dans `Trending.Order` et `PlaceExternals`) ;
@@ -265,10 +269,10 @@ de la CI.
   revenir dans les listes (coupé par défaut). **Piège Seerr** : sur `/discover/movies` et `/discover/tv`, le paramètre
   `language` est le filtre de langue ORIGINALE (la langue d'affichage est celle du compte Seerr) : toujours `language=all`
   (`SeerrClient.ListAsync`, exploration) ; avec la langue du serveur, un serveur français n'avait que des séries françaises.
-- Demande arrivée (`Pins.Arrived`, `RequestArrivedDays` 3, `RequestArrivedWhere` : accueil, bandeau ou les deux) : en tête
+- Demande arrivée (`Pins.Arrived`, `RequestArrivedDays` 3 ; accueil et chaque usage : leur propre case) : en tête
   quelques jours puis classée comme les autres (`IntentFactor` = 1 une fois arrivée ; choix de Marien). Avant l'arrivée,
   une demande reste un signal de goût (0,6, demi-vie 21 j, coupée à 90 j) et n'est proposée nulle part pendant une demi-vie.
-- Reprises entre rangées (`RowOptions.RepeatShare` / `RepeatMax`, réglages `RowRepeatPercent` 0 % / `RowRepeatMax` 3) :
+- Reprises entre rangées (par section : `RepeatPercent`, 0 = jamais, défaut ; commun : `RowRepeatMax` 3) :
   chaque source de rangée garde tous ses titres dans son ordre propre (ne pas filtrer `used` d'avance) ; `Take` prend un
   titre déjà montré seulement parmi les premiers de la rangée, jamais de la rangée juste au-dessus (`above`), jamais de
   `forbid` (la suite ne reprend pas « Pour toi », dont elle est la continuation), dans la limite de rangées par titre ;
@@ -325,9 +329,14 @@ de la CI.
   nouvelle installation), sa valeur passe au nouveau réglage, puis elle est mise à null et n'est plus écrite
   (`ShouldSerialize…`) ; test qui relit un vrai XML de l'ancienne version (`SectionFeedTests`). Un nouveau réglage a pour
   défaut le comportement d'avant.
-- Onglet Accueil : une ligne de 4 cases par rangée (note, titre, sortes, contenu ; `blank` pour une case vide, `sep`
-  pour un intertitre), dans l'ordre de la répartition ; ailleurs, `{ROW}` (rangée principale) ou `{T:Champ}` reprennent
-  le titre saisi. Ce qui dépend de Seerr (`LIST_ROWS`, `NEEDS_SEERR`) ou du mode étendu est grisé avec la raison.
+- Onglet Accueil : « Ce que Reco+ remplit » (une petite carte par usage, ses réglages dessous), « Réglages communs à toutes
+  les sections » (taille, rangées au plus par titre, vus il y a longtemps, épinglés), puis une carte par section
+  (`#rpSections`, `renderSections`) dans l'ordre de priorité : ↑↓, interrupteur, titre, sorte (badge), Dupliquer,
+  Supprimer ; groupes Source (ses réglages propres seulement quand ils existent, `SF[10]`), Films ou séries, Affichage,
+  Ordre, Filtres, Titres hors bibliothèque ; chaque réglage a son niveau (`SF[8]`) et sa raison s'il est sans effet
+  (`sfWhy`). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
+  section » depuis un modèle et « Remettre les sections par défaut » : `RecoPlus/Sections/Presets` (une seule source de
+  vérité, `HomeSection.Presets`). Les listes déroulantes des usages proposent les sections par leur titre.
 - Un `enum:` absent de la configuration reçue prend sa première option (sa valeur par défaut) : la mettre en premier.
 - Le formulaire est en `novalidate` : un champ grisé (désactivé, donc non validé) qui redevient actif, ou une valeur écrite
   par le calibrage hors du pas, bloquait l'enregistrement sans message (ticket #44). Le serveur borne chaque valeur ;
@@ -445,9 +454,11 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   marge, seuil, liste) a un seul nom. Sans tomber dans l'abstraction gratuite : on factorise ce qui change ensemble, pas ce
   qui se ressemble par hasard. Avant d'écrire, chercher ce qui existe (`grep`) ; en relisant un fichier, retirer le code
   mort (classes CSS, fonctions, réglages sans lecteur).
-- Une seule source de vérité : listes de rangées (`HomeRows.BaseRows`, `ListRows`, `KindRows`, `SourceRows`), titres
-  (`HomeScreenSectionsIntegration.DisplayTitle`), réglages par rangée (`PluginConfiguration.SourceOf` / `KindOf` /
-  `ListSettings`). Avant d'écrire une liste, un `switch` par rangée ou un petit utilitaire, chercher s'il existe déjà
+- Une seule source de vérité : sections (`PluginConfiguration.Sections()` / `Section(row)`, sections par défaut
+  `HomeSection.Presets`, listes `HomeRows.ListRows`), titres (`HomeScreenSectionsIntegration.DisplayTitle` /
+  `DefaultTitle`), réglages d'une rangée = ceux de sa section (`SourceOf` / `KindOf` / `RowSizeOf` / `RowOn`) ; aucun
+  `switch` par identifiant de section préréglée dans le calcul : une section se reconnaît à ses réglages (seuls les titres
+  par défaut et les identifiants historiques de HSS — moitiés `Films` et `Series` de la suite, méthodes — en dépendent). Avant d'écrire une liste, un `switch` par rangée ou un petit utilitaire, chercher s'il existe déjà
   (`grep`) ; deux copies d'un même calcul = le factoriser.
 - API Jellyfin : seulement des appels déjà utilisés dans le plugin (copier l'usage existant) ou vérifiés dans les
   sources de la plus ancienne version prise en charge. La compilation partielle ne voit pas un membre Jellyfin

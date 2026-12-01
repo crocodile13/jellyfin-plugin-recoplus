@@ -41,6 +41,18 @@ TWEAKS = {"RowSize": 14, "RowNewDays": 45, "HssSectionTitle": "Rien que pour toi
 MIGRATED = {"UpcomingMinVotes",   # retiré en 1.3.0 (À venir : pas encore de votes)
             "OverrideSuggestions", "OverrideMovieRecommendations", "SuggestionsSection", "MovieRecsSection", "ListThresholdsVersion",
             "TrendingMinVotes", "TrendingMinRating", "PopularMinVotes", "PopularMinRating", "ReleasesMinVotes", "ReleasesMinRating"}
+# 1.5.0 : les rangées deviennent des sections (HomeSections) ; ces réglages passent dans leur section, puis ne sont plus écrits
+ROWS = ("PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue", "Suite")
+MIGRATED |= {"HssSectionTitle", "RowRepeatPercent", "RowMoviesTitle", "RowSeriesTitle", "RowSuiteTitle", "RowNewTitle", "RowNewDays", "RowBecauseTitle",
+             "RowTrendingTitle", "RowPopularTitle", "RowReleasesTitle", "RowUpcomingTitle", "CustomSections", "SectionOrder", "CustomsOffered", "TrendingWindow",
+             "TrendingCount", "TrendingTaste", "PopularCount", "PopularTaste", "ReleasesCount", "ReleasesTaste", "ReleasesDays", "UpcomingCount", "UpcomingTaste",
+             "TrendingRotation", "PopularRotation", "ReleasesRotation", "UpcomingRotation", "TrendingMinPopularity", "TrendingTasteFloor", "PopularMinPopularity",
+             "PopularTasteFloor", "ReleasesMinPopularity", "ReleasesTasteFloor", "UpcomingMinPopularity", "UpcomingTasteFloor", "RowNewReleasedDays",
+             "ExtendedMixMode", "ExtendedMixEvery", "ExtendedMinFree", "ExtendedMaxFree", "ExtendedDiscoverySlots", "RequestArrivedWhere",
+             "SourceFilms"} | {p + r for p in ("Kind", "Show", "Source") for r in ROWS} | {"Title" + r + h for r in ROWS for h in ("Films", "Series")}
+# où chaque réglage retouché par l'ancienne version doit se retrouver après la conversion en sections
+IN_SECTIONS = {"HssSectionTitle": ("PourToi", "Title"), "RowNewTitle": ("Nouveautes", "Title"), "RowNewDays": ("Nouveautes", "NewDays"),
+               "KindNouveautes": ("Nouveautes", "Kind"), "TitleNouveautesFilms": ("Nouveautes", "TitleMovies")}
 
 
 def swap(src: Path, label: str):
@@ -171,12 +183,24 @@ def main() -> int:
             problems.append(f"mise à jour : suggestions coupées avant, SuggestionsSection = {new_cfg.get('SuggestionsSection')} au lieu de {want}")
         if new_cfg.get("MovieRecsSection") != ("ParceQue" if old["config"].get("OverrideMovieRecommendations", True) else "Jellyfin"):
             problems.append(f"mise à jour : MovieRecsSection = {new_cfg.get('MovieRecsSection')}")
+    # rangées devenues sections : chaque réglage retouché avant est dans sa section, avec les identifiants d'avant
+    secs = {x.get("Id"): x for x in new_cfg.get("HomeSections") or []}
+    report["sections"] = list(secs)
+    if old["config"].get("HssSectionTitle") is not None:
+        for k, (sid, field) in IN_SECTIONS.items():
+            if k in old["config"] and (secs.get(sid) or {}).get(field) != old["config"][k]:
+                problems.append(f"mise à jour : {k} = {old['config'][k]!r} avant, section {sid}.{field} = {(secs.get(sid) or {}).get(field)!r}")
+        missing = [i for i in ("PourToi", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite") if i not in secs]
+        if missing:
+            problems.append(f"mise à jour : sections d'avant absentes {missing}")
     # un enregistrement (comme la page) n'écrit plus les anciens interrupteurs
     call("POST", f"/Plugins/{pid}/Configuration", new_cfg)
     xml = xml_text()
     (sim.OUT / "apres.xml").write_text(xml, encoding="utf-8")
     if "<OverrideSuggestions>" in xml or "<OverrideMovieRecommendations>" in xml:
         problems.append("mise à jour : anciens interrupteurs encore écrits dans la configuration après un enregistrement")
+    if old_rows := [k for k in ("<ShowPourToi>", "<KindNouveautes>", "<HssSectionTitle>", "<CustomSections", "<SectionOrder", "<ExtendedMixMode>") if k in xml]:
+        problems.append(f"mise à jour : anciens réglages des rangées encore écrits après un enregistrement {old_rows}")
     sim.recompute()
     new = snapshot(users)
     hss_old = {x["SectionId"]: x for x in old["hss"]}

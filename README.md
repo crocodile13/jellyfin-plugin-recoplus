@@ -32,7 +32,7 @@ Jellyfin's built-in recommendations rely largely on chance. **Reco+ replaces the
 | **Suggestions** | randomly picked titles | your titles, ranked by your tastes |
 | **"Because you watched X"** | the last 7 movies watched | the whole history, movies and series, with recent titles weighing more |
 | **"More like this"** | shared genres for movies, random series | real content similarity, with the next part of a saga first |
-| **Home screen** | recently added, continue watching | preset personal rows and your own sections, with no duplicates |
+| **Home screen** | recently added, continue watching | personal sections (preset ones and your own, all with the same settings), with no duplicates |
 | **Titles missing from the library** | — | suggested from your tastes, requested in one click (optional, with Seerr) |
 
 ## How it works
@@ -67,7 +67,7 @@ New versions are then installed by Jellyfin's **Update Plugins** scheduled task 
 
 1. Open **Reco+** from the dashboard menu (Plugins section). The default settings work as soon as it is installed.
 2. On the **Status** tab, click **Recompute now** to run the first computation.
-3. With Home Screen Sections: click **Add them for me** on the Status tab. Each row's title and content are set on the **Home** tab.
+3. With Home Screen Sections: click **Add them for me** on the Status tab. Each section (title, source, content, filters, order) is set on the **Home** tab.
 4. With Seerr: enter its address and API key on the **Seerr** tab, click **Test**, then turn on **Extended mode** to receive suggestions from outside the library.
 5. Check the result on the **Preview** tab: each user's rows as posters, with the reason for every suggestion.
 
@@ -76,7 +76,7 @@ Settings come in three levels — **essential** (default), **advanced** and **ex
 ## Features
 
 - **Everywhere Jellyfin recommends**: Suggestions, "Because you watched", "More like this" and the Media Bar.
-- **Home rows** with [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections): "For you", "Trending", "Most popular of all time", "New releases" (released lately in your country), "Upcoming", "New for you", up to three "Because you liked …", "Movies for you" and "Series for you". Each row can show movies, series, both, or be split in two, and can be switched off. **Add your own sections**: where their titles come from (the user's ranking, new arrivals, a current list), genres, libraries, years, rating, country, language, studios, people, order and size; you also choose which section fills the suggestions and banners such as Media Bar Enhanced.
+- **Home rows** with [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections): "For you", "Trending", "Most popular of all time", "New releases" (released lately in your country), "Upcoming", "New for you", up to three "Because you liked …", "Movies for you" and "Series for you". These are simply the default **sections**: every section has the same settings, and any of them can be edited, duplicated, deleted or added from a template — where its titles come from (the user's ranking, new arrivals, a current list), anchoring on a liked title, movies, series, both or two rows, genres, libraries, years, rating, country, language, studios, people, TMDb thresholds, order, size and repeats. You also choose which section fills the suggestions and banners such as Media Bar Enhanced.
 - **Every signal counts**: favourites (series, season or episode), ratings, Jellyfin Enhanced reviews and hidden titles, Seerr requests and watchlists, titles shown but never opened.
 - **Suggestions beyond the library** (extended mode, optional): titles from the TMDb catalogue chosen from your tastes and ranked by the same engine, with a **discovery boldness** slider from cautious to bold.
 - **Explained recommendations**: on the page of a title opened from a Reco+ row, a discreet line gives the reason ("Because you liked X", "Sequel to X", "New episodes"…).
@@ -93,7 +93,7 @@ Settings come in three levels — **essential** (default), **advanced** and **ex
     <td width="50%" valign="top"><a href="assets/screenshots/config-preview-en.png"><img src="assets/screenshots/config-preview-en.png" alt="Preview"></a><br><sub><b>Preview</b> — what each user sees, with the reason for every title.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="assets/screenshots/config-home-en.png"><img src="assets/screenshots/config-home-en.png" alt="Home"></a><br><sub><b>Home</b> — title, movies/series and content of every row.</sub></td>
+    <td width="50%" valign="top"><a href="assets/screenshots/config-home-en.png"><img src="assets/screenshots/config-home-en.png" alt="Home"></a><br><sub><b>Home</b> — what Reco+ fills, then one card per home section.</sub></td>
     <td width="50%" valign="top"><a href="assets/screenshots/config-extended-en.png"><img src="assets/screenshots/config-extended-en.png" alt="Extended mode"></a><br><sub><b>Extended mode</b> — titles outside the library and discovery boldness.</sub></td>
   </tr>
 </table>
