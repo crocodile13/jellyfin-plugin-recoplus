@@ -24,11 +24,11 @@
                     --rp-ok: var(--jf-palette-success-main, #5cc46a);
                     --rp-warn: var(--jf-palette-warning-main, #e6a23c);
                     --rp-err: var(--jf-palette-error-main, #ec6262);
-                    /* même teinte pour du texte : mêlée à la couleur du texte, plus claire sur un thème sombre, plus foncée sur un
+                    /* même teinte pour du texte : mêlée à la couleur de texte principale du thème (pas à currentColor, atténué par endroits), plus claire sur un thème sombre, plus foncée sur un
                        clair (les couleurs d'état de Jellyfin, faites pour des fonds, sont trop sombres pour un texte : contraste AA) */
-                    --rp-ok-text: color-mix(in srgb, var(--rp-ok) 60%, currentColor);
-                    --rp-warn-text: color-mix(in srgb, var(--rp-warn) 60%, currentColor);
-                    --rp-err-text: color-mix(in srgb, var(--rp-err) 60%, currentColor);
+                    --rp-ok-text: color-mix(in srgb, var(--rp-ok) 55%, var(--rp-paper-text));
+                    --rp-warn-text: color-mix(in srgb, var(--rp-warn) 55%, var(--rp-paper-text));
+                    --rp-err-text: color-mix(in srgb, var(--rp-err) 55%, var(--rp-paper-text));
                     --rp-rule: 1px solid var(--rp-line);
                     --rp-r: 8px; --rp-r-m: 6px; --rp-r-s: 4px;   /* arrondis : boîtes, cartes et bulles, petits éléments */
                     --rp-gap: 2em;                               /* entre deux colonnes de réglages */
