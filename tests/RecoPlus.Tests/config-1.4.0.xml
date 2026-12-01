@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PluginConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Enabled>true</Enabled>
+  <SuggestionsSection>PourToi</SuggestionsSection>
+  <MovieRecsSection>ParceQue</MovieRecsSection>
+  <OverrideSimilar>false</OverrideSimilar>
+  <SimilarPersonalization>0.4</SimilarPersonalization>
+  <HssSectionTitle>Rien que pour toi</HssSectionTitle>
+  <RowSize>14</RowSize>
+  <RowRepeatPercent>0</RowRepeatPercent>
+  <RowRepeatMax>3</RowRepeatMax>
+  <RowMoviesTitle />
+  <RowSeriesTitle />
+  <RowSuiteTitle />
+  <RowNewTitle>Arrivées récentes</RowNewTitle>
+  <RowNewDays>45</RowNewDays>
+  <RowBecauseTitle />
+  <RowTrendingTitle />
+  <RowPopularTitle />
+  <RowReleasesTitle />
+  <RowUpcomingTitle />
+  <KindPourToi>Both</KindPourToi>
+  <KindTendances>Both</KindTendances>
+  <KindPopulaires>Both</KindPopulaires>
+  <KindSorties>Both</KindSorties>
+  <KindAVenir>Both</KindAVenir>
+  <KindNouveautes>Split</KindNouveautes>
+  <KindParceQue>Both</KindParceQue>
+  <KindSuite>Split</KindSuite>
+  <TitlePourToiFilms />
+  <TitlePourToiSeries />
+  <TitleTendancesFilms />
+  <TitleTendancesSeries />
+  <TitlePopulairesFilms />
+  <TitlePopulairesSeries />
+  <TitleSortiesFilms />
+  <TitleSortiesSeries />
+  <TitleAVenirFilms />
+  <TitleAVenirSeries />
+  <TitleNouveautesFilms>Films arrivés</TitleNouveautesFilms>
+  <TitleNouveautesSeries />
+  <TitleParceQueFilms />
+  <TitleParceQueSeries />
+  <ShowTendances>true</ShowTendances>
+  <ShowPourToi>true</ShowPourToi>
+  <CustomSections />
+  <SectionOrder />
+  <CustomsOffered />
+  <NextCustomId>1</NextCustomId>
+  <ShowPopulaires>true</ShowPopulaires>
+  <ShowSorties>true</ShowSorties>
+  <ShowAVenir>true</ShowAVenir>
+  <ShowNouveautes>true</ShowNouveautes>
+  <ShowParceQue>true</ShowParceQue>
+  <ShowSuite>true</ShowSuite>
+  <TrendingWindow>Week</TrendingWindow>
+  <TrendingCount>40</TrendingCount>
+  <TrendingTaste>0.6</TrendingTaste>
+  <PopularCount>40</PopularCount>
+  <PopularTaste>0.6</PopularTaste>
+  <ReleasesCount>40</ReleasesCount>
+  <ReleasesTaste>0.3</ReleasesTaste>
+  <ReleasesDays>60</ReleasesDays>
+  <UpcomingCount>40</UpcomingCount>
+  <UpcomingTaste>0.8</UpcomingTaste>
+  <TrendingRotation>0.3</TrendingRotation>
+  <PopularRotation>0.6</PopularRotation>
+  <ReleasesRotation>0.3</ReleasesRotation>
+  <UpcomingRotation>0.3</UpcomingRotation>
+  <ListsLongAgoWatched>false</ListsLongAgoWatched>
+  <ListsLongAgoYears>3</ListsLongAgoYears>
+  <ListThresholdsVersion>1</ListThresholdsVersion>
+  <TrendingMinPopularity>0</TrendingMinPopularity>
+  <TrendingMinVotes>300</TrendingMinVotes>
+  <TrendingMinRating>6</TrendingMinRating>
+  <TrendingTasteFloor>0.3</TrendingTasteFloor>
+  <PopularMinPopularity>0</PopularMinPopularity>
+  <PopularMinVotes>1000</PopularMinVotes>
+  <PopularMinRating>6.5</PopularMinRating>
+  <PopularTasteFloor>0.3</PopularTasteFloor>
+  <ReleasesMinPopularity>10</ReleasesMinPopularity>
+  <ReleasesMinVotes>100</ReleasesMinVotes>
+  <ReleasesMinRating>6.5</ReleasesMinRating>
+  <ReleasesTasteFloor>0.1</ReleasesTasteFloor>
+  <UpcomingMinPopularity>10</UpcomingMinPopularity>
+  <UpcomingTasteFloor>0.5</UpcomingTasteFloor>
+  <TrackImpressions>true</TrackImpressions>
+  <TimeZone />
+  <Language>System</Language>
+  <CalibrationMethod>ChoiceModel</CalibrationMethod>
+  <CalibrationFolds>0</CalibrationFolds>
+  <CalibrationSlowFolds>0</CalibrationSlowFolds>
+  <CalibrationInnerFolds>0</CalibrationInnerFolds>
+  <CalibrationPrudence>Auto</CalibrationPrudence>
+  <CalibrationPasses>0</CalibrationPasses>
+  <CalibrationRefine>0</CalibrationRefine>
+  <CalibrationMinGain>0</CalibrationMinGain>
+  <ProposeMarked>false</ProposeMarked>
+  <ListSize>150</ListSize>
+  <DebounceSeconds>120</DebounceSeconds>
+  <UserMinIntervalMinutes>20</UserMinIntervalMinutes>
+  <Engine>
+    <HalfLifeDays>90</HalfLifeDays>
+    <RecencyFloor>0.25</RecencyFloor>
+    <FavoriteBoost>1</FavoriteBoost>
+    <MovieDone>0.7</MovieDone>
+    <Zap>0.05</Zap>
+    <AbandonDays>30</AbandonDays>
+    <AbandonWeight>0.5</AbandonWeight>
+    <SeriesFullEpisodes>10</SeriesFullEpisodes>
+    <SeriesByTime>true</SeriesByTime>
+    <SeriesFullHours>7.5</SeriesFullHours>
+    <SeriesMaxWeight>1</SeriesMaxWeight>
+    <SeriesAbandonEpisodes>2</SeriesAbandonEpisodes>
+    <SeriesAbandonFraction>0.1</SeriesAbandonFraction>
+    <SeriesMinEpisodes>6</SeriesMinEpisodes>
+    <Decay>Exponential</Decay>
+    <RequestWeight>0.6</RequestWeight>
+    <RequestHalfLifeDays>21</RequestHalfLifeDays>
+    <RequestMaxDays>90</RequestMaxDays>
+    <WatchlistWeight>0.4</WatchlistWeight>
+    <FavSeasonShare>0.6</FavSeasonShare>
+    <FavEpisodeShare>0.3</FavEpisodeShare>
+    <RewatchBoost>0</RewatchBoost>
+    <RatingWeight>1</RatingWeight>
+    <LikedUnseen>0.5</LikedUnseen>
+    <HiddenWeight>1</HiddenWeight>
+    <FeatGenre>1</FeatGenre>
+    <FeatTag>0.5</FeatTag>
+    <FeatStudio>0.35</FeatStudio>
+    <FeatActor>0.7</FeatActor>
+    <FeatDirector>1.3</FeatDirector>
+    <FeatWriter>0.6</FeatWriter>
+    <FeatCreator>1</FeatCreator>
+    <FeatDecade>0.5</FeatDecade>
+    <FeatKind>0.6</FeatKind>
+    <FeatCountry>0</FeatCountry>
+    <FeatLanguage>0</FeatLanguage>
+    <Actors>8</Actors>
+    <StudiosKept>3</StudiosKept>
+    <Weighting>TfIdf</Weighting>
+    <Bm25K1>1.2</Bm25K1>
+    <Bm25B>0.75</Bm25B>
+    <Shrink>10</Shrink>
+    <MinCommon>2</MinCommon>
+    <WCentroid>1</WCentroid>
+    <WMaxSim>2</WMaxSim>
+    <WCollab>0.3</WCollab>
+    <WNegative>0.6</WNegative>
+    <WPopularity>0.5</WPopularity>
+    <WQuality>0.1</WQuality>
+    <WFresh>2</WFresh>
+    <FreshDays>45</FreshDays>
+    <GateTop>60</GateTop>
+    <WTmdbAgreement>0.5</WTmdbAgreement>
+    <WRelease>0</WRelease>
+    <ReleaseDays>365</ReleaseDays>
+    <Rating>Community</Rating>
+    <RatingPriorVotes>150</RatingPriorVotes>
+    <WHousehold>0.3</WHousehold>
+    <HouseholdPrior>2</HouseholdPrior>
+    <WOrigin>0.1</WOrigin>
+    <OriginPrior>2</OriginPrior>
+    <TrendingShare>0.5</TrendingShare>
+    <WShortTerm>0</WShortTerm>
+    <WTimeOfDay>0</WTimeOfDay>
+    <ShortTermTitles>5</ShortTermTitles>
+    <WImpression>0.4</WImpression>
+    <ImpressionDays>7</ImpressionDays>
+    <ImpressionRecoveryDays>30</ImpressionRecoveryDays>
+    <WNeural>1</WNeural>
+    <Diversity>Personalized</Diversity>
+    <Mmr>0.3</Mmr>
+    <CalibrationStrength>0.5</CalibrationStrength>
+    <SagaMax>12</SagaMax>
+    <Saga>true</Saga>
+  </Engine>
+  <NewEpisodesPinned>2</NewEpisodesPinned>
+  <NewEpisodesMaxDays>45</NewEpisodesMaxDays>
+  <RequestArrivedDays>3</RequestArrivedDays>
+  <RequestArrivedWhere>Both</RequestArrivedWhere>
+  <UseJellyfinEnhanced>true</UseJellyfinEnhanced>
+  <UseSeerrVotes>true</UseSeerrVotes>
+  <UseSeerrWatchlist>true</UseSeerrWatchlist>
+  <UseTmdbLibrarySignal>true</UseTmdbLibrarySignal>
+  <TmdbLibraryAnchors>30</TmdbLibraryAnchors>
+  <Lists>
+    <Window>0</Window>
+    <RandomPercent>0</RandomPercent>
+    <MinMovies>0</MinMovies>
+    <MinSeries>0</MinSeries>
+    <ExcludedGenres />
+    <MinCommunityRating>0</MinCommunityRating>
+    <MinYear>0</MinYear>
+  </Lists>
+  <ExcludedUsers />
+  <PlaybackReportingDbPath />
+  <SeerrEnabled>false</SeerrEnabled>
+  <SeerrUrl />
+  <SeerrPublicUrl />
+  <SeerrLanguage />
+  <SeerrRate>8</SeerrRate>
+  <RatingCountry />
+  <Region />
+  <RegionFallback />
+  <UserPageEnabled>true</UserPageEnabled>
+  <UserCanSetRegion>true</UserCanSetRegion>
+  <UserCanSetExtended>true</UserCanSetExtended>
+  <ExtendedEnabled>false</ExtendedEnabled>
+  <ExtendedCount>40</ExtendedCount>
+  <ExtendedBoldness>50</ExtendedBoldness>
+  <ExtendedAnchors>30</ExtendedAnchors>
+  <ExtendedPages>2</ExtendedPages>
+  <ExtendedDetails>200</ExtendedDetails>
+  <ExtendedTopRated>true</ExtendedTopRated>
+  <ExtendedTopRatedMinVotes>1000</ExtendedTopRatedMinVotes>
+  <ExtendedTopRatedPages>2</ExtendedTopRatedPages>
+  <ExtendedByGenre>true</ExtendedByGenre>
+  <ExtendedGenres>5</ExtendedGenres>
+  <ExtendedByKeyword>true</ExtendedByKeyword>
+  <ExtendedKeywords>10</ExtendedKeywords>
+  <ExtendedSagas>true</ExtendedSagas>
+  <ExtendedByPeople>true</ExtendedByPeople>
+  <ExtendedPeopleMinTitles>2</ExtendedPeopleMinTitles>
+  <ExtendedPeople>10</ExtendedPeople>
+  <ExtendedByStudio>true</ExtendedByStudio>
+  <ExtendedStudioMinTitles>3</ExtendedStudioMinTitles>
+  <ExtendedStudios>5</ExtendedStudios>
+  <ExtendedByLanguage>true</ExtendedByLanguage>
+  <ExtendedLanguageMinShare>15</ExtendedLanguageMinShare>
+  <ExtendedCrossings>true</ExtendedCrossings>
+  <ExtendedCrossingsMax>6</ExtendedCrossingsMax>
+  <ExtendedGems>true</ExtendedGems>
+  <ExtendedGemMinRating>7.8</ExtendedGemMinRating>
+  <ExtendedMinVotesAll>50</ExtendedMinVotesAll>
+  <ExtendedMinRuntime>40</ExtendedMinRuntime>
+  <ExtendedGemMinVotes>50</ExtendedGemMinVotes>
+  <ExtendedGemMaxVotes>500</ExtendedGemMaxVotes>
+  <ExtendedGemGenres>3</ExtendedGemGenres>
+  <ExtendedMinRating>7.5</ExtendedMinRating>
+  <ExtendedMinVotes>500</ExtendedMinVotes>
+  <ExtendedDiscoverPages>2</ExtendedDiscoverPages>
+  <ExtendedDiscoverDepth>10</ExtendedDiscoverDepth>
+  <ExtendedNoise>0.3</ExtendedNoise>
+  <ExtendedActiveDays>30</ExtendedActiveDays>
+  <ExtendedDiscoverySlots>0</ExtendedDiscoverySlots>
+  <SourcePourToi>Mix</SourcePourToi>
+  <SourceNouveautes>Mix</SourceNouveautes>
+  <SourceParceQue>Mix</SourceParceQue>
+  <SourceFilms>Mix</SourceFilms>
+  <SourceTendances>Mix</SourceTendances>
+  <SourcePopulaires>Mix</SourcePopulaires>
+  <SourceSorties>Mix</SourceSorties>
+  <SourceAVenir>Seerr</SourceAVenir>
+  <RowNewReleasedDays>365</RowNewReleasedDays>
+  <ExtendedMixMode>Interleave</ExtendedMixMode>
+  <ExtendedMixEvery>3</ExtendedMixEvery>
+  <ExtendedMinFree>0</ExtendedMinFree>
+  <ExtendedMaxFree>0</ExtendedMaxFree>
+  <ExtendedTitle />
+  <ExtendedRequestButton>true</ExtendedRequestButton>
+  <Threads>0</Threads>
+  <Webhook>None</Webhook>
+</PluginConfiguration>

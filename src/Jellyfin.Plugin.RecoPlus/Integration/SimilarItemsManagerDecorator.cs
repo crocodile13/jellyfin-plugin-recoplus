@@ -165,14 +165,15 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
             return null;
         }
 
-        // section choisie (onglet Général) : « Parce que » = des catégories « Parce que tu as aimé X » ; une autre = une
-        // seule catégorie, ses films (bibliothèque) ; pas encore calculée : Jellyfin
+        // usage choisi (onglet Accueil) : « Parce que » = des catégories « Parce que tu as aimé X » tirées de tout
+        // l'historique ; sections ancrées = une catégorie par section ancrée ; une autre section = une seule catégorie, ses
+        // films (bibliothèque) ; pas encore calculée : Jellyfin
         var cfg = Plugin.Instance?.Configuration;
         var section = cfg?.MovieRecsFeed() ?? HomeRows.ParceQue;
-        var categories = r.MovieCategories;
-        if (section != HomeRows.ParceQue)
+        var categories = section == Configuration.PluginConfiguration.AnchoredFeed ? r.AnchoredCategories : r.MovieCategories;
+        if (section is not Configuration.PluginConfiguration.BecauseFeed and not Configuration.PluginConfiguration.AnchoredFeed)
         {
-            var feed = SuggestionsFilter.Feed(r, section);
+            var feed = cfg is null ? null : SuggestionsFilter.Feed(r, section, cfg.ReadsRankedList(section));
             if (feed is null || cfg is null)
             {
                 return null;
@@ -190,7 +191,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         }
 
         // filtre bibliothèque (parentId) + droits du compte, en une requête
-        var pins = SuggestionsFilter.PinsFor(r, section);
+        var pins = SuggestionsFilter.PinsFor(r, cfg?.PinsWholeList(section) ?? true, cfg?.MovieRecsArrivedFirst ?? true);
         var all = categories.SelectMany(c => c.Items).Concat(pins).Distinct().Select(x => Guid.ParseExact(x, "N")).ToArray();
         var q = new InternalItemsQuery(user)
         {

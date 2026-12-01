@@ -19,6 +19,7 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Globalization;
 using Microsoft.Extensions.Logging;
 using RecoPlus.Engine;
+using HomeSection = RecoPlus.Engine.HomeSection;
 
 namespace Jellyfin.Plugin.RecoPlus.Service;
 
@@ -618,9 +619,9 @@ public sealed class RecoService : IDisposable
         var (titles, colls, tmdbOf, reviews, hiddenTmdb) = await Assemble(lib, hist, users, seerr, cl, only is null, cfg, ct).ConfigureAwait(false);
 
         // listes TMDb du moment (tendances, populaires, à venir) : rangées dédiées, et tendances dans la popularité
-        var lists = cl is not null
+        var (lists, trendScore) = cl is not null
             ? await TmdbListsAsync(cl, lib, titles, colls, cfg, ct).ConfigureAwait(false)
-            : new Dictionary<string, TmdbList>(StringComparer.Ordinal);
+            : (new Dictionary<string, TmdbList>(StringComparer.Ordinal), new Dictionary<string, double>(StringComparer.Ordinal));
         if (cl is null)
         {
             // Seerr coupé ou non configuré : « désactivé » ; configuré mais injoignable : « Seerr indisponible »
@@ -632,7 +633,7 @@ public sealed class RecoService : IDisposable
         var ds = new Dataset
         {
             Titles = titles, Users = hist, Collections = colls, Now = now, Reviews = reviews, LocalHour = LocalHourFunc(cfg),
-            Trending = lists.TryGetValue(HomeRows.Tendances, out var trendList) ? trendList.Score : new Dictionary<string, double>(StringComparer.Ordinal),
+            Trending = trendScore,
             HomeOrigins = HomeOriginsOf(users, cfg),
         };
         var ctx = new Context(ds, now, hist, s);
@@ -725,6 +726,9 @@ public sealed class RecoService : IDisposable
         // droits d'accès et rangées Home Screen Sections de chaque compte : lus d'abord, un compte à la fois (bibliothèque
         // de Jellyfin, autre plugin) ; ensuite les comptes sont calculés en parallèle (réglage « Threads »)
         // tout ce qui interroge Jellyfin ou HSS se fait ici, avant la boucle parallèle (pays : configuration du serveur, compte)
+        // sections de l'accueil (bornées), lues une fois pour tout le calcul
+        var sections = cfg.Sections();
+        var secs = sections.ToDictionary(x => x.Id, StringComparer.Ordinal);
         var prep = targets.Select(u => (U: u, Accessible: _history.Accessible(u), Rows: RowOptionsOf(cfg, HomeScreenSectionsIntegration.EnabledFor(_services, u.Id)),
             Region: RegionOf(u, cfg))).ToList();
         foreach (var p in prep)
@@ -761,9 +765,10 @@ public sealed class RecoService : IDisposable
             // demande arrivée : en tête de « Pour toi », des suggestions (bandeaux), ou des deux ; r.Pinned sert aux
             // suggestions, homePins à la rangée « Pour toi »
             var arrivedPins = pinned.Where(id => h.TryGetValue(id, out var px) && titles.TryGetValue(id, out var pt) && Pins.Arrived(px, pt)).ToHashSet(StringComparer.Ordinal);
-            var homePins = cfg.RequestArrivedWhere == Configuration.ArrivedPlace.Banner ? pinned.Where(id => !arrivedPins.Contains(id)).ToList() : pinned;
-            r.Pinned = cfg.RequestArrivedWhere == Configuration.ArrivedPlace.Home ? pinned.Where(id => !arrivedPins.Contains(id)).ToList() : pinned;
-            r.PinnedArrived = r.Pinned.Where(arrivedPins.Contains).ToList();
+            var homePins = cfg.HomeArrivedFirst ? pinned : pinned.Where(id => !arrivedPins.Contains(id)).ToList();
+            // usages : tous les épinglés, chacun choisit d'y mettre ou non les demandes arrivées (SuggestionsFilter.PinsFor)
+            r.Pinned = pinned;
+            r.PinnedArrived = pinned.Where(arrivedPins.Contains).ToList();
 
             // rangées que HSS montre à ce compte : les autres ne « réservent » aucun titre
             var rowOpts = job.Rows;
@@ -792,14 +797,14 @@ public sealed class RecoService : IDisposable
                     var ordered = shaped.Concat(pool.Where(id => !shownSet.Contains(id)).OrderByDescending(id => sc[id]).ThenBy(id => id, StringComparer.Ordinal)).ToList();
                     // les usages ne dépendent pas de ce que HSS montre au compte : leur classement, sans épinglés
                     var feedOrdered = ordered;
-                    // « Pour toi » ni montrée ni calculée (coupée, masquée par HSS) : ses épinglés (nouveaux épisodes, volet
-                    // suivant, demande arrivée) passent en tête des rangées suivantes, où ils restent soumis à leurs filtres
-                    if (!RowShown(rowOpts, HomeRows.PourToi))
+                    // aucune section à épinglés (« Pour toi ») montrée ni calculée (coupée, masquée par HSS) : les épinglés
+                    // (nouveaux épisodes, volet suivant, demande arrivée) passent en tête des autres, soumis à leurs filtres
+                    if (!rowOpts.Sections.Any(sp => sp.Pins && !sp.Anchored && sp.Source == SectionSource.Ranking && RowShown(rowOpts, sp.Id)))
                     {
                         ordered = homePins.Where(id => !shownSet.Contains(id)).Concat(ordered).ToList();
                     }
 
-                    // rangées des listes TMDb : leurs titres de la bibliothèque, dans l'ordre de ce compte (tendance et goût)
+                    // sections de ce compte : titres de leur liste du moment dans son ordre (tendance et goût), filtres
                     var ro = rowOpts.Clone();
                     var candSet = cands.ToHashSet(StringComparer.Ordinal);
                     // un titre vu il y a très longtemps peut revenir dans les listes (réglage, coupé par défaut) : regardé
@@ -808,42 +813,46 @@ public sealed class RecoService : IDisposable
                     bool LongAgo(string id) => cfg.ListsLongAgoWatched && h.TryGetValue(id, out var ox) && !ox.Hidden && ox.Played && ox.Last > 0 && ox.Last < oldCut
                         && uc.Sig.GetValueOrDefault(key)?.GetValueOrDefault(id) >= 0 && accessible.Contains(id) && titles.TryGetValue(id, out var otl) && ListPolicy.Allows(otl, lo);
                     string daySeed = key + "|" + Exploration.Day(DateTime.UtcNow);
-                    IReadOnlyList<string> ListOrder(string lk, TmdbList tl) => Trending.Order(CapPerKind(lk, tl.Ids.Where(id => (candSet.Contains(id) || LongAgo(id)) && tl.NewIn(id, region, now, cfg.ReleasesDays)), titles, cfg),
-                        tl.Score, sc, cfg.ListSettings(lk).Taste, cfg.ListSettings(lk).Rotation, daySeed + "|" + lk);
-                    ro.Lists = lists.Where(kv => RowShown(ro, kv.Key)).ToDictionary(kv => kv.Key, kv => ListOrder(kv.Key, kv.Value), StringComparer.Ordinal);
+                    // même tirage du jour pour toutes les sections qui lisent une même liste (graine : la liste, pas la section)
+                    IReadOnlyList<string> ListOrder(HomeSection hs, TmdbList tl) => Trending.Order(CapPerKind(hs, tl.Ids.Where(id => (candSet.Contains(id) || LongAgo(id)) && tl.NewIn(id, region, now, hs.ReleasedDays)), titles),
+                        tl.Score, sc, hs.TasteShare, hs.Rotation, daySeed + "|" + hs.List);
                     ro.Revivable = cfg.ListsLongAgoWatched ? lists.Values.SelectMany(tl => tl.Ids).Where(LongAgo).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
-                    // sections personnalisées : filtres sur les titres de la bibliothèque, liste du moment dans l'ordre de ce compte
-                    ro.Custom = cfg.Customs().Select(c0 =>
+                    // une section de liste du moment n'existe que si sa liste a été lue (Seerr) ; ses filtres sur les titres de la
+                    // bibliothèque (bibliothèques inconnues, lecture impossible : ce filtre-là est sans effet plutôt que de tout écarter)
+                    List<SectionSpec> Complete(RowOptions o) => o.Sections.Where(sp => sp.Source != SectionSource.List || lists.ContainsKey(sp.Id)).Select(sp =>
                     {
-                        // bibliothèques inconnues (lecture impossible) : ce filtre-là est sans effet plutôt que de tout écarter
-                        var c = lib.Libraries.Count == 0 ? c0.WithoutLibraries() : c0;
-                        return new SectionSpec
-                        {
-                            Id = c.Id,
-                            Source = c.Source,
-                            List = c.Source == SectionSource.List && lists.TryGetValue(c.List, out var cl) ? ListOrder(c.List, cl) : Array.Empty<string>(),
-                            NewDays = c.NewDays,
-                            Accept = id => titles.TryGetValue(id, out var ct) && c.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()),
-                            OrderBy = c.OrderBy,
-                            Size = c.Size,
-                            Seed = daySeed,
-                        };
+                        var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
+                        Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
+                        return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed);
                     }).ToList();
+                    ro.Sections = Complete(rowOpts);
                     var home = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, ro);
-                    // usages (suggestions, recommandations de films) : la section qu'ils lisent, calculée seule, comme si elle
-                    // était la seule rangée (ni coupée par les autres, ni dépendante de ce que HSS montre au compte) ;
-                    // titres de la bibliothèque seulement. « Pour toi » : la liste classée elle-même (Ranked).
+                    // usages (suggestions, recommandations de films) : les sections qu'ils lisent, calculées seules, comme si
+                    // elles étaient les seules rangées (ni coupées par les autres, ni dépendantes de ce que HSS montre au compte) ;
+                    // titres de la bibliothèque seulement. La liste présentée (« Pour toi ») : Ranked elle-même.
                     var feeds = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                    var anchoredCategories = new List<AnchorCategory>();
                     foreach (var fs in FeedSections(cfg))
                     {
                         var fo = FeedOptions(cfg, fs);
-                        fo.Custom = ro.Custom;
                         fo.Revivable = ro.Revivable;
                         fo.Saga = ro.Saga;          // règle de saga du réglage, comme sur l'accueil
                         fo.SagaMax = ro.SagaMax;
-                        fo.Lists = lists.Where(kv => RowShown(fo, kv.Key)).ToDictionary(kv => kv.Key, kv => ListOrder(kv.Key, kv.Value), StringComparer.Ordinal);
+                        fo.Sections = Complete(fo);
                         var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), feedOrdered, sc, fo);
-                        feeds[fs] = HomeRows.RoundRobin(FeedForms(cfg, fs).Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
+                        var forms = FeedForms(cfg, fs).ToList();
+                        feeds[fs] = HomeRows.RoundRobin(forms.Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
+                        if (fs == Configuration.PluginConfiguration.AnchoredFeed)
+                        {
+                            // une catégorie par rangée ancrée : son titre aimé, ses films
+                            anchoredCategories = forms.Where(f => alone.AnchorIds.ContainsKey(f) && alone.Rows.GetValueOrDefault(f) is { Count: > 0 })
+                                .Select(f => new AnchorCategory
+                                {
+                                    AnchorId = alone.AnchorIds[f], AnchorName = alone.Anchors[f],
+                                    Items = alone.Rows[f].Where(id => titles.TryGetValue(id, out var mt) && mt.Kind == TitleKind.Movie).ToList(),
+                                })
+                                .Where(c => c.Items.Count > 0).ToList();
+                        }
                     }
 
                     var view = new SlotRecs
@@ -866,6 +875,7 @@ public sealed class RecoService : IDisposable
                         // vue par défaut (et seule vue sans heure de la journée)
                         (r.Ranked, r.Taste, r.Rows, r.RowAnchors, r.RowAnchorIds, r.Feeds) = (view.Ranked, view.Taste, view.Rows, view.RowAnchors, view.RowAnchorIds, view.Feeds);
                         r.MovieCategories = Categories(uc, vec, key, ranked, titles);
+                        r.AnchoredCategories = anchoredCategories;
                         views[^1].Default = true;
                     }
                 }
@@ -886,7 +896,7 @@ public sealed class RecoService : IDisposable
                 foreach (var hv in views)
                 {
                     uc.Slot = hv.Slot;
-                    var placed = PlaceExternals(uc, vec, key, homePins, general, pools, hv, cfg, s, expo, noise, noiseSeed, titles, now);
+                    var placed = PlaceExternals(uc, vec, key, homePins, general, pools, hv, cfg, secs, s, expo, noise, noiseSeed, titles, now);
                     if (hv.Default)
                     {
                         (r.Rows, r.RowAnchors, r.RowAnchorIds, r.Layouts) = (hv.View.Rows, hv.View.RowAnchors, hv.View.RowAnchorIds, hv.View.Layouts);
@@ -932,7 +942,7 @@ public sealed class RecoService : IDisposable
 
                 r.Extended = recs.Select(p => p.Rec!).ToList();
                 r.ExtendedAt = DateTime.UtcNow;
-                var pools = ListPools(u, region, h, hid, lists, rowOpts, titles, lib, seerr, cfg, lo, NextPart);
+                var pools = ListPools(u, region, h, hid, lists, rowOpts, secs, titles, lib, seerr, cfg, lo, NextPart);
                 var placedFrom = PlaceAll(recs.Select(p => (p.Id, p.Rec!)).ToList(), pools, noise, noiseSeed);
 
                 // bilan par source (aperçu) : trouvés, détaillés et autorisés, proposés, placés dans la rangée
@@ -971,7 +981,7 @@ public sealed class RecoService : IDisposable
             // et les titres hors bibliothèque gardés se replacent avec elles (rangées recomposées)
             if (ExtendedFor(key, cfg) && !(ex is not null && extIds.Count > 0))
             {
-                var pools = ListPools(u, region, h, hid, lists, rowOpts, titles, lib, seerr, cfg, lo, NextPart);
+                var pools = ListPools(u, region, h, hid, lists, rowOpts, secs, titles, lib, seerr, cfg, lo, NextPart);
                 if (pools.Count > 0)
                 {
                     var kept = r.Extended.Select(e => (Id: "tmdb:" + e.MediaType + ":" + e.TmdbId, Rec: e)).Where(p => titles.ContainsKey(p.Id)).ToList();
@@ -986,7 +996,7 @@ public sealed class RecoService : IDisposable
             }
 
             // pourquoi chaque titre est là (fiche du titre, quand on y arrive depuis une rangée Reco+)
-            r.Reasons = Reasons.For(uc, vec, key, r.Rows, r.RowAnchorIds, pinned, row => ListReason(row, cfg) is { } why ? Texts.Pack(why) : null);
+            r.Reasons = Reasons.For(uc, vec, key, r.Rows, r.RowAnchorIds, pinned, row => secs.TryGetValue(HomeRows.SectionOf(row), out var rs) && RowReason(rs) is { } why ? Texts.Pack(why) : null);
             _recs[key] = r;
             // mesure : ce qui a été proposé à ce compte (titres de la bibliothèque), pour le bilan de l'état du moteur
             _ledger.Record(key, r.Rows, id => titles.TryGetValue(id, out var lt) && !lt.External, now);
@@ -1051,64 +1061,59 @@ public sealed class RecoService : IDisposable
     }
 
     /// <summary>
-    /// Rangées d'accueil à remplir pour un compte : celles que Home Screen Sections lui affiche (null = toutes, si HSS
-    /// ne dit rien), sans les rangées coupées dans Reco+. Les usages (suggestions, recommandations de films) ont leur propre
-    /// calcul de la section qu'ils lisent (<see cref="FeedOptions"/>).
+    /// Section prête pour la répartition : ses réglages, et pour un compte ses titres de liste du moment (dans son ordre),
+    /// ses filtres et sa graine du jour.
     /// </summary>
-    internal static RowOptions RowOptionsOf(Configuration.PluginConfiguration cfg, HashSet<string>? shown, bool switches = true)
+    internal static SectionSpec SpecOf(HomeSection h, IReadOnlyList<string>? list = null, Func<string, bool>? accept = null, string seed = "") => new()
     {
-        // rangées coupées dans Reco+ : comme si HSS ne les montrait à personne (ni calculées, ni réservant de titre)
-        var order = cfg.Order();
-        if (switches && order.Any(r => !cfg.RowOn(r)))
-        {
-            shown = shown is null
-                ? HomeScreenSectionsIntegration.Sections(cfg, "en").Select(x => x.Row).ToHashSet(StringComparer.Ordinal)
-                : shown.Where(cfg.RowOn).ToHashSet(StringComparer.Ordinal);
-        }
-
-        // une rangée séparée compte comme affichée si l'une de ses deux moitiés l'est
-        bool On(string row) => shown is null || shown.Contains(row) || HomeRows.Expand(row, cfg.KindOf(row)).Any(shown.Contains);
-        int because = 0;
-        for (int i = 1; i <= 3; i++)
-        {
-            if (On(HomeRows.ParceQue + i))
-            {
-                because = i;
-            }
-        }
-
-        return new RowOptions
-        {
-            Size = Math.Clamp(cfg.RowSize, 5, 60),
-            Movies = On(HomeRows.Suite),
-            Series = On(HomeRows.Suite),
-            New = On(HomeRows.Nouveautes),
-            NewDays = Math.Clamp(cfg.RowNewDays, 1, 365),
-            Because = because,
-            RepeatShare = Math.Clamp(cfg.RowRepeatPercent, 0, 100) / 100.0,
-            RepeatMax = Math.Clamp(cfg.RowRepeatMax, 1, 10),
-            Kinds = order.ToDictionary(k => k, cfg.KindOf, StringComparer.Ordinal),
-            Shown = shown,
-            Order = order,
-        };
-    }
+        Id = h.Id,
+        Source = h.Source,
+        Kind = h.Kind,
+        Pins = h.Pins,
+        List = list ?? Array.Empty<string>(),
+        NewDays = h.NewDays,
+        NewTopShare = h.NewTopPercent / 100.0,
+        Accept = accept,
+        OrderBy = h.OrderBy,
+        Size = h.Size,
+        MinTitles = h.MinTitles,
+        RepeatShare = h.RepeatPercent / 100.0,
+        Anchored = h.Anchored,
+        SimilarityShare = h.SimilarityShare,
+        Seed = seed,
+    };
 
     /// <summary>
-    /// Sections à calculer seules pour les usages (suggestions, recommandations de films) : celles choisies, sauf
-    /// « Pour toi » (la liste classée elle-même) et les catégories « Parce que » des recommandations de films (calculées à
-    /// part, <see cref="Categories"/>).
+    /// Rangées d'accueil à remplir pour un compte : ses sections actives dans l'ordre de priorité, celles que Home Screen
+    /// Sections lui affiche (null = toutes, si HSS ne dit rien). Les usages (suggestions, recommandations de films) ont leur
+    /// propre calcul de la section qu'ils lisent (<see cref="FeedOptions"/>). Les titres de liste et les filtres d'un compte
+    /// sont ajoutés au calcul (<see cref="SpecOf"/>).
+    /// </summary>
+    internal static RowOptions RowOptionsOf(Configuration.PluginConfiguration cfg, HashSet<string>? shown, bool switches = true) => new()
+    {
+        Size = Math.Clamp(cfg.RowSize, 5, 60),
+        RepeatMax = Math.Clamp(cfg.RowRepeatMax, 1, 10),
+        Shown = shown,
+        // section coupée dans Reco+ : ni calculée ni réservant de titre
+        Sections = cfg.Sections().Where(h => !switches || h.Enabled).Select(h => SpecOf(h)).ToList(),
+    };
+
+    /// <summary>
+    /// Sections à calculer seules pour les usages (suggestions, recommandations de films) : celles choisies, sauf la liste
+    /// présentée elle-même (« Pour toi ») et les catégories « Parce que » des recommandations de films (calculées à part,
+    /// <see cref="Categories"/>).
     /// </summary>
     internal static IEnumerable<string> FeedSections(Configuration.PluginConfiguration cfg)
     {
         var res = new List<string>();
         var sugg = cfg.SuggestionsFeed();
-        if (sugg != Configuration.PluginConfiguration.JellyfinAnswers && sugg != HomeRows.PourToi)
+        if (sugg != Configuration.PluginConfiguration.JellyfinAnswers && !cfg.ReadsRankedList(sugg))
         {
             res.Add(sugg);
         }
 
         var recs = cfg.MovieRecsFeed();
-        if (recs != Configuration.PluginConfiguration.JellyfinAnswers && recs != HomeRows.PourToi && recs != HomeRows.ParceQue && !res.Contains(recs))
+        if (recs is not Configuration.PluginConfiguration.JellyfinAnswers and not Configuration.PluginConfiguration.BecauseFeed && !cfg.ReadsRankedList(recs) && !res.Contains(recs))
         {
             res.Add(recs);
         }
@@ -1116,25 +1121,29 @@ public sealed class RecoService : IDisposable
         return res;
     }
 
-    /// <summary>Formes d'une section de base (moitiés séparées, « Parce que » 1 à 3), dans l'ordre.</summary>
-    internal static IEnumerable<string> FeedForms(Configuration.PluginConfiguration cfg, string baseRow) => baseRow == HomeRows.ParceQue
-        ? Enumerable.Range(1, 3).SelectMany(i => HomeRows.Expand(HomeRows.ParceQue + i, cfg.KindOf(HomeRows.ParceQue)))
-        : HomeRows.Expand(baseRow, cfg.KindOf(baseRow));
+    /// <summary>Sections lues par un usage : les sections ancrées (« Parce que », une catégorie par section), sinon la sienne.</summary>
+    internal static List<HomeSection> FeedTargets(Configuration.PluginConfiguration cfg, string feed)
+        => cfg.Sections().Where(h => feed is Configuration.PluginConfiguration.BecauseFeed or Configuration.PluginConfiguration.AnchoredFeed ? h.Anchored : h.Id == feed).ToList();
+
+    /// <summary>Formes des sections d'un usage (moitiés séparées, sections ancrées), dans l'ordre.</summary>
+    internal static IEnumerable<string> FeedForms(Configuration.PluginConfiguration cfg, string feed)
+        => FeedTargets(cfg, feed).SelectMany(h => HomeRows.Expand(h.Id, h.Kind));
 
     /// <summary>
-    /// Rangées d'un usage : seulement la section qu'il lit, même coupée sur l'accueil (l'interrupteur vaut pour la rangée) et
-    /// quel que soit ce que HSS montre au compte ; plus large qu'une rangée (60 titres).
+    /// Rangées d'un usage : seulement les sections qu'il lit, même coupées sur l'accueil (l'interrupteur vaut pour la rangée)
+    /// et quel que soit ce que HSS montre au compte ; plus larges qu'une rangée (60 titres), sans reprise.
     /// </summary>
-    internal static RowOptions FeedOptions(Configuration.PluginConfiguration cfg, string baseRow)
+    internal static RowOptions FeedOptions(Configuration.PluginConfiguration cfg, string feed)
     {
-        var o = RowOptionsOf(cfg, FeedForms(cfg, baseRow).ToHashSet(StringComparer.Ordinal), switches: false);
+        var o = RowOptionsOf(cfg, FeedForms(cfg, feed).ToHashSet(StringComparer.Ordinal), switches: false);
+        var ids = FeedTargets(cfg, feed).Select(h => h.Id).ToHashSet(StringComparer.Ordinal);
+        o.Sections = o.Sections.Where(sp => ids.Contains(sp.Id)).ToList();
         o.Size = 60;
-        o.RepeatShare = 0;
         o.RepeatMax = 1;
         return o;
     }
 
-    /// <summary>Rangée de base affichée au compte (l'une de ses moitiés si elle est séparée).</summary>
+    /// <summary>Section affichée au compte (l'une de ses moitiés si elle est séparée).</summary>
     internal static bool RowShown(RowOptions o, string baseRow)
         => o.Shown is null || o.Shown.Contains(baseRow) || HomeRows.Expand(baseRow, o.KindSetting(baseRow)).Any(o.Shown.Contains);
 
@@ -1158,16 +1167,16 @@ public sealed class RecoService : IDisposable
     }
 
     /// <summary>
-    /// Titres hors bibliothèque sur l'accueil : chaque rangée reçoit ceux qui lui vont (Films : films, Séries : séries,
-    /// Nouveautés : sortis récemment, « Parce que … » : proches du titre aimé, « Pour toi » : tous), selon le contenu
-    /// choisi (Seerr seul ou mélange) ; un titre ne va que dans une rangée. La répartition des rangées est refaite : les
+    /// Titres hors bibliothèque sur l'accueil : chaque rangée reçoit ceux qui lui vont selon sa section (ses sortes et ses
+    /// filtres, sa liste du moment, ses nouveautés sorties récemment, sa ressemblance au titre aimé si elle est ancrée),
+    /// selon son contenu (Seerr seul ou mélange) et sa façon de mélanger ; un titre ne va que dans une rangée. La répartition des rangées est refaite : les
     /// titres de la bibliothèque sortis d'une rangée passent aux suivantes. Met à jour la vue (rangées et composition) et
     /// renvoie les titres placés, leur rangée et leur place.
     /// </summary>
     private static List<(ExternalRec Rec, string Row, int After)> PlaceExternals(Context ctx, IReadOnlyDictionary<string, SparseVector> vec,
         string key, List<string> pinned, List<(string Id, ExternalRec Rec)> general, Dictionary<string, ListPool> pools, HomeView hv,
-        Configuration.PluginConfiguration cfg, EngineSettings s, IReadOnlyDictionary<string, Exposure>? expo, double noise, string noiseSeed,
-        IReadOnlyDictionary<string, Title> titles, double now)
+        Configuration.PluginConfiguration cfg, IReadOnlyDictionary<string, HomeSection> secs, EngineSettings s, IReadOnlyDictionary<string, Exposure>? expo, double noise,
+        string noiseSeed, IReadOnlyDictionary<string, Title> titles, double now)
     {
         var rowOpts = hv.Opts;
         // titres hors bibliothèque : ceux de l'exploration (toutes les rangées), puis ceux des listes TMDb (leur rangée seule)
@@ -1210,16 +1219,7 @@ public sealed class RecoService : IDisposable
             return libKeys[lo] + ((pos - lo) * (libKeys[hi] - libKeys[lo]));
         }
 
-        var mix = new MixOptions
-        {
-            Free = cfg.ExtendedMixMode == Configuration.MixMode.Score,
-            Every = Math.Clamp(cfg.ExtendedMixEvery, 2, 20),
-            MinFree = Math.Clamp(cfg.ExtendedMinFree, 0, 20),
-            MaxFree = Math.Clamp(cfg.ExtendedMaxFree, 0, 60),
-            Discovery = Math.Clamp(cfg.ExtendedDiscoverySlots, 0, 10),
-        };
         int discoveryVotes = Math.Clamp(cfg.ExtendedGemMinVotes, 0, 1_000_000);
-        double releasedCut = now - (Math.Clamp(cfg.RowNewReleasedDays, 1, 3650) * Core.Day);
         var taken = new HashSet<int>();
         var placed = new List<(ExternalRec, string, int)>();
         var layouts = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -1227,35 +1227,31 @@ public sealed class RecoService : IDisposable
 
         int Fit(string row, string? anchor, IReadOnlyList<string> shown)
         {
-            var source = cfg.SourceOf(row);
-            if (source == RowSource.Local)
+            if (!secs.TryGetValue(HomeRows.SectionOf(row), out var hs) || hs.Content == RowSource.Local)
             {
                 return -1;
             }
 
-            // demandes et nouvelles saisons en tête de « Pour toi » : jamais déplacées
-            var kindRow = HomeRows.KindOfRow(row);
-            int skip = kindRow == HomeRows.PourToi ? shown.TakeWhile(pinnedSet.Contains).Count() : 0;
+            var source = hs.Content;
+            // demandes et nouvelles saisons en tête d'une section à épinglés (« Pour toi ») : jamais déplacées
+            int skip = hs.Pins && !hs.Anchored && hs.Source == SectionSource.Ranking ? shown.TakeWhile(pinnedSet.Contains).Count() : 0;
             var lib = shown.Skip(skip).ToList();
             var kind = rowOpts.KindOf(row);
-            // section personnalisée : ses filtres (un titre hors bibliothèque n'est dans aucune bibliothèque), sa liste du
-            // moment, ses nouveautés (sorties depuis son nombre de jours)
-            var custom = cfg.Custom(kindRow);
-            var listKey = custom is { Source: SectionSource.List } ? custom.List : kindRow;
-            var pool = custom is null || custom.Source == SectionSource.List ? pools.GetValueOrDefault(listKey) : null;
-            bool listRow = pool is not null;
-            bool Fits(Title t) => Trending.Allows(kind, t.Kind) && (custom is null ? kindRow switch
-            {
-                HomeRows.Nouveautes => (t.Released ?? 0) >= releasedCut && t.Released <= now,
-                _ => true,
-            } : custom.Accepts(t, null) && (custom.Source != SectionSource.New || ((t.Released ?? 0) >= now - (custom.NewDays * Core.Day) && t.Released <= now)));
-            // listes du moment : un titre hors bibliothèque doit aussi convenir au compte (goût minimal)
-            double floor = listRow ? TasteBar(pool!.TasteFloor) : double.NegativeInfinity;
-            var cand = Enumerable.Range(0, recs.Count).Where(i => !taken.Contains(i) && (listRow ? poolIdx[listKey].Contains(i) : i < general.Count)
+            // titres hors bibliothèque possibles : ceux de sa liste du moment (lue avec ses réglages), sinon ceux de
+            // l'exploration ; mêmes filtres que ses titres de la bibliothèque (un titre hors bibliothèque n'est dans aucune
+            // bibliothèque) ; nouveautés : sorties depuis son nombre de jours ; seuils TMDb (une liste les applique à la lecture)
+            var pool = hs.Source == SectionSource.List ? pools.GetValueOrDefault(hs.Id) : null;
+            bool fromList = pool is not null;
+            bool Fits(Title t) => Trending.Allows(kind, t.Kind) && (!hs.Filtered || hs.Accepts(t, null))
+                && (hs.Source != SectionSource.New || ((t.Released ?? 0) >= now - (hs.NewReleasedDays * Core.Day) && t.Released <= now))
+                && (fromList || hs.PassesTmdb(t.Kind == TitleKind.Series, t.Votes, t.Community, t.Released is double rd ? (now - rd) / Core.Day : null, Releases.ConfidentRating));
+            // goût minimal : un titre hors bibliothèque doit aussi convenir au compte
+            double floor = TasteBar(hs.TasteFloor);
+            var cand = Enumerable.Range(0, recs.Count).Where(i => !taken.Contains(i) && (fromList ? poolIdx[hs.Id].Contains(i) : i < general.Count)
                 && titles.TryGetValue(recs[i].Id, out var t) && Fits(t) && Key(recs[i].Id) >= floor).ToList();
 
-            // clé de classement : celle de la rangée (« Parce que … » : surtout la ressemblance avec le titre aimé ; listes
-            // TMDb : la place dans la liste mêlée au goût du compte, comme pour leurs titres de la bibliothèque)
+            // clé de classement : celle de la rangée (section ancrée : surtout la ressemblance avec le titre aimé ; liste du
+            // moment : la place dans la liste mêlée au goût du compte, comme pour ses titres de la bibliothèque)
             // score commun ramené à 0..1 parmi les titres de la rangée (bibliothèque et candidats) ; tous égaux : flat
             Func<string, double> Normalized(double flat)
             {
@@ -1271,18 +1267,19 @@ public sealed class RecoService : IDisposable
             }
 
             Func<string, double> rank = Key;
-            if (listRow)
-            {
-                var taste = Normalized(1.0);
-                // même tirage du jour que l'ordre des titres de la bibliothèque (Trending.Order) : une seule liste mêlée
-                rank = id => Trending.Daily(((1.0 - pool!.Taste) * pool.Score.GetValueOrDefault(id)) + (pool.Taste * taste(id)), pool.Rotation, noiseSeed + "|" + listKey + "|" + id);
-            }
-            else if (anchor is not null && vec.TryGetValue(anchor, out var av))
+            if (anchor is not null && vec.TryGetValue(anchor, out var av))
             {
                 double Sim(string id) => vec.TryGetValue(id, out var v) ? av.Dot(v) : 0;
                 cand = cand.Where(i => Sim(recs[i].Id) >= HomeRows.MinSimilarity).ToList();
                 var taste = Normalized(0.0);
-                rank = id => (0.7 * Sim(id)) + (0.3 * taste(id));
+                double ws = hs.SimilarityShare, wt = HomeRows.Complement(ws);
+                rank = id => (ws * Sim(id)) + (wt * taste(id));
+            }
+            else if (fromList)
+            {
+                var taste = Normalized(1.0);
+                // même tirage du jour que l'ordre des titres de la bibliothèque (Trending.Order) : une seule liste mêlée
+                rank = id => Trending.Daily(((1.0 - hs.TasteShare) * pool!.Score.GetValueOrDefault(id)) + (hs.TasteShare * taste(id)), hs.Rotation, noiseSeed + "|" + hs.List + "|" + id);
             }
 
             if (cand.Count == 0)
@@ -1296,8 +1293,8 @@ public sealed class RecoService : IDisposable
                 .Where(j => (titles[recs[cand[j]].Id].Votes ?? 0) >= discoveryVotes)
                 .OrderByDescending(j => Exploration.ConfidentRating(titles[recs[cand[j]].Id].Community, titles[recs[cand[j]].Id].Votes))
                 .ThenBy(j => j);
-            int rsize = cfg.RowSizeOf(row);
-            var (after, kept) = HomeRows.PlaceRow(lib.Select(rank).ToList(), cand.Select(i => rank(recs[i].Id)).ToList(), source, mix, discovery, rsize - skip);
+            int rsize = hs.Size > 0 ? Math.Clamp(hs.Size, 5, 60) : Math.Clamp(cfg.RowSize, 5, 60);
+            var (after, kept) = HomeRows.PlaceRow(lib.Select(rank).ToList(), cand.Select(i => rank(recs[i].Id)).ToList(), source, MixOptions.Of(hs), discovery, rsize - skip);
             // mélange : une rangée trop courte (liste du moment, nouveautés d'un mois calme) est complétée à la suite
             var mine = source == RowSource.Seerr
                 ? Enumerable.Range(0, Math.Min(cand.Count, rsize - skip)).ToList()
@@ -1568,13 +1565,20 @@ public sealed class RecoService : IDisposable
         return ds;
     }
 
-    /// <summary>Raison d'un titre venu d'une liste TMDb (texte français, clé de traduction) ; null pour une autre rangée.</summary>
-    private static string? ListReason(string row, Configuration.PluginConfiguration cfg) => row switch
+    /// <summary>
+    /// Raison propre aux titres d'une section selon sa source (texte français, clé de traduction) : liste du moment,
+    /// nouveautés ; null pour une autre source (la raison vient alors du titre aimé le plus proche).
+    /// </summary>
+    private static string? RowReason(HomeSection hs) => hs.Source switch
     {
-        HomeRows.Tendances => cfg.TrendingWindow == Configuration.TrendWindow.Day ? "En tendance aujourd'hui" : "En tendance cette semaine",
-        HomeRows.Populaires => "Parmi les plus populaires de tous les temps",
-        HomeRows.Sorties => "Sortie récente",
-        HomeRows.AVenir => "Bientôt à l'affiche",
+        SectionSource.List => hs.List switch
+        {
+            HomeRows.Tendances => hs.Window == TrendWindow.Day ? "En tendance aujourd'hui" : "En tendance cette semaine",
+            HomeRows.Populaires => "Parmi les plus populaires de tous les temps",
+            HomeRows.Sorties => "Sortie récente",
+            _ => "Bientôt à l'affiche",
+        },
+        SectionSource.New => "Arrivé récemment",
         _ => null,
     };
 
@@ -1582,28 +1586,29 @@ public sealed class RecoService : IDisposable
     /// Nouvelles sorties : les N premières de la liste par sorte (films, séries) parmi celles sorties dans le pays du compte
     /// (« titres lus par sorte ») ; les autres listes passent telles quelles.
     /// </summary>
-    private static IEnumerable<string> CapPerKind(string row, IEnumerable<string> ids, IReadOnlyDictionary<string, Title> titles, Configuration.PluginConfiguration cfg)
+    private static IEnumerable<string> CapPerKind(HomeSection hs, IEnumerable<string> ids, IReadOnlyDictionary<string, Title> titles)
     {
-        if (row != HomeRows.Sorties)
+        if (hs.List != HomeRows.Sorties)
         {
             return ids;
         }
 
-        int n = cfg.ListSettings(row).Count, movies = 0, series = 0;
+        int n = hs.ListCount, movies = 0, series = 0;
         return ids.Where(id => titles.TryGetValue(id, out var t) && (t.Kind == TitleKind.Movie ? movies++ < n : series++ < n)).ToList();
     }
 
-    /// <summary>Titres hors bibliothèque d'une rangée de liste TMDb pour un compte : titres (dans l'ordre de la liste), intensité, part du goût.</summary>
-    private sealed record ListPool(List<(string Id, ExternalRec Rec)> Items, Dictionary<string, double> Score, double Taste, double TasteFloor, double Rotation = 0);
+    /// <summary>Titres hors bibliothèque d'une section de liste TMDb pour un compte : titres (dans l'ordre de la liste), intensité, réglages.</summary>
+    private sealed record ListPool(List<(string Id, ExternalRec Rec)> Items, Dictionary<string, double> Score, HomeSection Section);
 
     /// <summary>
-    /// Titres hors bibliothèque des listes TMDb proposables à un compte, pour les rangées affichées qui en reçoivent : pas
-    /// vus, pas déjà demandés ni masqués, pas arrivés entre-temps, autorisés par son contrôle parental et les filtres des
-    /// listes. Mode étendu seulement (cartes et bouton Demander).
+    /// Titres hors bibliothèque des listes TMDb proposables à un compte, pour les sections actives affichées qui en reçoivent
+    /// (une réserve par section, sa liste lue avec ses réglages) : pas vus, pas déjà demandés ni masqués, pas arrivés
+    /// entre-temps, autorisés par son contrôle parental et les filtres des listes. Mode étendu seulement (cartes et bouton
+    /// Demander).
     /// </summary>
     private Dictionary<string, ListPool> ListPools(User u, RegionGuess region, Dictionary<string, Interaction> h, HashSet<string>? hidden, Dictionary<string, TmdbList> lists,
-        RowOptions rowOpts, Dictionary<string, Title> titles, LibrarySnapshot lib, SeerrSnapshot seerr, Configuration.PluginConfiguration cfg, ListOptions lo,
-        Func<string, bool> nextPart)
+        RowOptions rowOpts, IReadOnlyDictionary<string, HomeSection> secs, Dictionary<string, Title> titles, LibrarySnapshot lib, SeerrSnapshot seerr,
+        Configuration.PluginConfiguration cfg, ListOptions lo, Func<string, bool> nextPart)
     {
         var res = new Dictionary<string, ListPool>(StringComparer.Ordinal);
         if (!ExtendedFor(u.Id.ToString("N"), cfg))
@@ -1612,54 +1617,47 @@ public sealed class RecoService : IDisposable
         }
 
         double now = Unix(DateTime.UtcNow);
-        int days = cfg.ReleasesDays;
-
         var policy = PolicyOf(u);
         var country = cfg.ClassificationCountry();
         var wished = seerr.Wished(u.Id.ToString("N"));
-        int size = Math.Clamp(cfg.RowSize, 5, 60);
         int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);   // courts métrages écartés, comme pour l'exploration
-        // listes lues hors bibliothèque par une section personnalisée active montrée au compte : leur réservoir est construit
-        // même quand la rangée préréglée de la liste est coupée, masquée ou en bibliothèque seule (sinon la section se
-        // remplissait de titres de l'exploration, hors de la liste)
-        var customLists = cfg.Customs().Where(c => c.Enabled && c.Source == SectionSource.List && c.Content != RowSource.Local && RowShown(rowOpts, c.Id))
-            .Select(c => c.List).ToHashSet(StringComparer.Ordinal);
-        foreach (var (row, tl) in lists)
+        foreach (var (id, tl) in lists)
         {
-            if (((cfg.SourceOf(row) == RowSource.Local || !RowShown(rowOpts, row)) && !customLists.Contains(row)) || tl.External.Count == 0)
+            // section coupée (lue pour un usage), affichée nulle part, en bibliothèque seule, ou sans titre hors bibliothèque
+            if (rowOpts.Section(id) is null || !secs.TryGetValue(id, out var hs) || hs.Content == RowSource.Local || !RowShown(rowOpts, id) || tl.External.Count == 0)
             {
                 continue;
             }
 
-            string reason = ListReason(row, cfg) ?? string.Empty;
+            int size = hs.Size > 0 ? Math.Clamp(hs.Size, 5, 60) : Math.Clamp(cfg.RowSize, 5, 60);
+            string reason = RowReason(hs) ?? string.Empty;
             var items = new List<(string, ExternalRec)>();
             var noBecause = new Dictionary<string, string>();
-            foreach (var id in CapPerKind(row, tl.External.Where(x => tl.NewIn(x, region, now, days)), titles, cfg))
+            foreach (var x in CapPerKind(hs, tl.External.Where(e => tl.NewIn(e, region, now, hs.ReleasedDays)), titles))
             {
-                var k = id[5..];
+                var k = x[5..];
                 var d = Exploration.TryTmdbKey(k, out var type, out var tid) ? _seerr.CachedDetails(type, tid) : null;
-                if (d is null || !titles.TryGetValue(id, out var t) || Known(h, id, cfg.ProposeMarked) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
+                if (d is null || !titles.TryGetValue(x, out var t) || Known(h, x, cfg.ProposeMarked) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
                     || hidden?.Contains(k) == true || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ListPolicy.Allows(t, lo) || !ParentalAllowed(policy, d, country)
-                    || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime) || Exploration.IsReEdit(d.KeywordRefs.Select(x => x.Name)) || !nextPart(id))
+                    || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime) || Exploration.IsReEdit(d.KeywordRefs.Select(kw => kw.Name)) || !nextPart(x))
                 {
                     continue;
                 }
 
-                if (ToExternalRec(id, titles, noBecause, new Dictionary<string, string> { [id] = reason }) is { } rec)
+                if (ToExternalRec(x, titles, noBecause, new Dictionary<string, string> { [x] = reason }) is { } rec)
                 {
                     rec.Source = "list";
-                    items.Add((id, rec));
+                    items.Add((x, rec));
                 }
 
                 // réservoir du tirage du jour : plus large quand la liste se renouvelle
-                if (items.Count >= size * (2 + (int)Math.Ceiling(4 * cfg.ListSettings(row).Rotation)))
+                if (items.Count >= size * (2 + (int)Math.Ceiling(4 * hs.Rotation)))
                 {
                     break;
                 }
             }
 
-            var set = cfg.ListSettings(row);
-            res[row] = new ListPool(items, tl.Score, set.Taste, set.TasteFloor, set.Rotation);
+            res[id] = new ListPool(items, tl.Score, hs);
         }
 
         return res;
@@ -1693,7 +1691,7 @@ public sealed class RecoService : IDisposable
     private const int ReleasesLeadDays = 180;
 
     /// <summary>Filtres TMDb de la rangée des nouvelles sorties (dates, votes, note), lus par Seerr.</summary>
-    private static string ReleasesQuery(string type, Configuration.ListRowSettings set, int days, DateTime today)
+    private static string ReleasesQuery(string type, int days, DateTime today)
     {
         string D(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var from = today.AddDays(-(Math.Clamp(days, 1, 365) + (type == "movie" ? ReleasesLeadDays : 0)));
@@ -1705,53 +1703,92 @@ public sealed class RecoService : IDisposable
     }
 
     /// <summary>
-    /// Listes TMDb via Seerr (cache 6 h, partagé) : tendances (semaine ou jour), populaires, à venir ; films et séries lus
-    /// séparément, chacun dans l'ordre de TMDb. Les fiches des titres hors bibliothèque ne sont chargées que si leur rangée
-    /// en reçoit (mode étendu).
+    /// Listes TMDb via Seerr (cache 6 h, partagé), une par section de liste du moment active ou lue par un usage, avec ses
+    /// réglages (période, titres lus, seuils) ; films et séries lus séparément, chacun dans l'ordre de TMDb. Deux sections
+    /// aux mêmes réglages de lecture partagent la même lecture. Les fiches des titres hors bibliothèque ne sont chargées que
+    /// si la section en reçoit (mode étendu). Renvoie aussi les tendances qui entrent dans la popularité
+    /// (<c>Dataset.Trending</c>) : celles de la première section de tendances, sinon celles de la semaine aux réglages par défaut.
     /// </summary>
-    private async Task<Dictionary<string, TmdbList>> TmdbListsAsync(SeerrClient cl, LibrarySnapshot lib, Dictionary<string, Title> titles,
+    private async Task<(Dictionary<string, TmdbList> Lists, Dictionary<string, double> Trend)> TmdbListsAsync(SeerrClient cl, LibrarySnapshot lib, Dictionary<string, Title> titles,
         Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
         var res = new Dictionary<string, TmdbList>(StringComparer.Ordinal);
-        string window = cfg.TrendingWindow == Configuration.TrendWindow.Day ? "day" : "week";
+        var memo = new Dictionary<string, (TmdbList List, int Raw)>(StringComparer.Ordinal);
         int read = 0, inLib = 0;
         var counts = new Dictionary<string, int[]>(StringComparer.Ordinal);
-        // rangée coupée : sa liste n'est pas lue, sauf les tendances quand elles entrent dans la popularité (Dataset.Trending)
-        // (et toujours celle qu'un usage lit, même coupée sur l'accueil, et celles des sections personnalisées)
-        var feeds = FeedSections(cfg).ToHashSet(StringComparer.Ordinal);
-        var customLists = cfg.Customs().Where(c => c.Source == SectionSource.List && (c.Enabled || feeds.Contains(c.Id))).Select(c => c.List).ToHashSet(StringComparer.Ordinal);
-        foreach (var row in HomeRows.ListRows.Where(r => cfg.RowOn(r) || feeds.Contains(r) || customLists.Contains(r) || (r == HomeRows.Tendances && cfg.Engine.TrendingShare > 0)))
+        var sections = cfg.Sections();
+        // section coupée : sa liste n'est pas lue, sauf celle qu'un usage lit (même coupée sur l'accueil)
+        var feeds = FeedSections(cfg).SelectMany(f => FeedTargets(cfg, f)).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+        var wanted = sections.Where(x => x.Source == SectionSource.List && (x.Enabled || feeds.Contains(x.Id))).ToList();
+        // tendances dans la popularité (Dataset.Trending) : la première section de tendances, lue même coupée
+        var trendSource = cfg.Engine.TrendingShare > 0
+            ? sections.FirstOrDefault(x => x.Source == SectionSource.List && x.List == HomeRows.Tendances) ?? HomeSection.Preset(HomeRows.Tendances).Sanitized()
+            : null;
+        if (trendSource is not null && !wanted.Any(x => x.Id == trendSource.Id))
         {
-            var set = cfg.ListSettings(row);
-            int count = set.Count;
+            wanted.Add(trendSource);
+        }
+
+        TmdbList? trendList = null;
+        foreach (var hs in wanted)
+        {
+            // une section réelle (pas la lecture par défaut des tendances pour la popularité)
+            bool real = sections.Contains(hs);
+            var (tl, raw) = await ReadList(hs, real && cfg.ExtendedEnabled && hs.Content != RowSource.Local).ConfigureAwait(false);
+            if (real)
+            {
+                res[hs.Id] = tl;
+                counts[hs.Id] = new[] { raw, tl.Ids.Count, tl.Ids.Count(id => !id.StartsWith("tmdb:", StringComparison.Ordinal)), tl.External.Count };
+            }
+
+            if (ReferenceEquals(hs, trendSource))
+            {
+                trendList = tl;
+            }
+        }
+
+        async Task<(TmdbList, int)> ReadList(HomeSection hs, bool external)
+        {
+            // à venir : pas encore sortis, donc ni votes ni note (relevé : 0 vote pour tous) ; l'attente (popularité) et le goût font le tri
+            bool upcoming = hs.List == HomeRows.AVenir, releases = hs.List == HomeRows.Sorties;
+            var th = hs.Copy();
+            if (upcoming)
+            {
+                (th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating) = (0, 0, 0);
+            }
+
+            string key = string.Join('|', hs.List, hs.Window, hs.ListCount, hs.Rotation.ToString("R", CultureInfo.InvariantCulture), releases ? hs.ReleasedDays : 0,
+                th.MinPopularity.ToString("R", CultureInfo.InvariantCulture), th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating.ToString("R", CultureInfo.InvariantCulture),
+                th.LibraryThresholds, external);
+            if (memo.TryGetValue(key, out var done))
+            {
+                return done;
+            }
+
+            int count = hs.ListCount, raw = 0;
             var perKind = new List<IReadOnlyList<string>>();
             var dates = new Dictionary<string, string?>(StringComparer.Ordinal);   // nouvelles sorties : date principale par clé TMDb
-            int raw = 0;
             foreach (var type in new[] { "movie", "tv" })
             {
-                var (list, query) = row switch
+                var (list, query) = hs.List switch
                 {
-                    HomeRows.Tendances => ("trending", "mediaType=" + type + "&timeWindow=" + window),
+                    HomeRows.Tendances => ("trending", "mediaType=" + type + "&timeWindow=" + (hs.Window == TrendWindow.Day ? "day" : "week")),
                     // les plus populaires de tous les temps : les plus votés sur TMDb (la popularité du moment doublait les tendances)
                     HomeRows.Populaires => (type == "movie" ? "movies" : "tv", "sortBy=vote_count.desc"),
-                    HomeRows.Sorties => (type == "movie" ? "movies" : "tv", ReleasesQuery(type, set, cfg.ReleasesDays, DateTime.UtcNow.Date)),
+                    HomeRows.Sorties => (type == "movie" ? "movies" : "tv", ReleasesQuery(type, hs.ReleasedDays, DateTime.UtcNow.Date)),
                     _ => (type == "movie" ? "movies/upcoming" : "tv/upcoming", string.Empty),
                 };
                 // à venir : la liste de TMDb n'est pas triée par intérêt ; on en lit trois fois plus et on garde les plus
                 // attendues (popularité TMDb). Tendances et populaires sont déjà dans l'ordre de TMDb.
-                bool upcoming = row == HomeRows.AVenir, releases = row == HomeRows.Sorties;
                 // nouvelles sorties : une partie des films lus n'est pas encore sortie dans le pays du compte, on en lit plus
                 // renouvellement du jour : un réservoir plus large où tirer (jusqu'à 3 fois plus à 1)
-                int want = upcoming || releases ? Math.Min(3 * count, UpcomingMaxRead) : (int)Math.Round(count * (1 + (2 * set.Rotation)));
-                // hors bibliothèque, seulement les titres qui comptent (popularité, votes) ; les écartés ne prennent pas de
-                // place : on lit au plus deux fois plus de pages pour garder le nombre voulu. Nouvelles sorties : le tri vaut
-                // aussi pour la bibliothèque, c'est ce qui fait la rangée (ce que le public attend, pas tout ce qui sort).
-                // votes proportionnels à l'âge (un titre de quelques jours n'a pas encore de votes) ; nouvelles sorties : note
-                // fiable (peu de votes : ramenée vers la médiane plutôt que crue)
+                int want = upcoming || releases ? Math.Min(3 * count, UpcomingMaxRead) : (int)Math.Round(count * (1 + (2 * hs.Rotation)));
+                // seulement les titres qui comptent (popularité, votes selon l'âge et la sorte, note fiable) ; les écartés ne
+                // prennent pas de place : on lit au plus deux fois plus de pages pour garder le nombre voulu. Les titres de la
+                // bibliothèque passent, sauf si les seuils valent aussi pour eux (nouvelles sorties : c'est ce qui fait la rangée)
                 double nowUnix = Unix(DateTime.UtcNow);
-                bool Counts(SeerrResult r) => (!releases && lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
-                    || (r.Popularity >= set.MinPopularity && Releases.EnoughVotes(r.VoteCount, Releases.AgeDays(r.Date, nowUnix), set.MinVotes, r.MediaType == "tv")
-                        && (set.MinRating <= 0 || Releases.ConfidentRating(r.Vote, r.VoteCount) >= set.MinRating));
+                bool Counts(SeerrResult r) => (!th.LibraryThresholds && lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
+                    || (r.Popularity >= th.MinPopularity && th.PassesTmdb(r.MediaType == "tv", r.VoteCount, r.Vote, Releases.AgeDays(r.Date, nowUnix), Releases.ConfidentRating));
                 var found = new List<SeerrResult>();
                 for (int p = 1; p <= 2 * ((want + 19) / 20) && found.Count < want; p++)
                 {
@@ -1785,9 +1822,9 @@ public sealed class RecoService : IDisposable
             read += ids.Count;
             inLib += ids.Count(id => !id.StartsWith("tmdb:", StringComparison.Ordinal));
 
-            // titres hors bibliothèque : fiches (en cache) seulement si la rangée en reçoit
-            var external = new List<string>();
-            if (cfg.ExtendedEnabled && cfg.SourceOf(row) != RowSource.Local)
+            // titres hors bibliothèque : fiches (en cache) seulement si la section en reçoit
+            var externalIds = new List<string>();
+            if (external)
             {
                 var ext = ids.Where(id => id.StartsWith("tmdb:", StringComparison.Ordinal)).ToList();
                 var details = await Task.WhenAll(ext.Select(id =>
@@ -1805,19 +1842,20 @@ public sealed class RecoService : IDisposable
                             titles[ext[i]] = ExternalTitle(d, ext[i], colls);
                         }
 
-                        external.Add(ext[i]);
+                        externalIds.Add(ext[i]);
                     }
                 }
             }
 
-            counts[row] = new[] { raw, ids.Count, ids.Count(id => !id.StartsWith("tmdb:", StringComparison.Ordinal)), external.Count };
-            res[row] = new TmdbList(ids, score, external) { Released = row == HomeRows.Sorties ? await ReleaseDates(cl, ids, lib, dates, ct).ConfigureAwait(false) : null };
+            var tl = new TmdbList(ids, score, externalIds) { Released = releases ? await ReleaseDates(cl, ids, lib, dates, ct).ConfigureAwait(false) : null };
+            memo[key] = (tl, raw);
+            return (tl, raw);
         }
 
         _seerr.SaveCache();
         Status.TmdbLists = Texts.Pack("{0} titres lus (tendances, populaires, nouvelles sorties, à venir), {1} dans la bibliothèque", read, inLib);
         Status.TmdbListCounts = counts;
-        return res;
+        return (res, trendList?.Score ?? new Dictionary<string, double>(StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -1993,12 +2031,21 @@ public sealed class RecoService : IDisposable
         var name = PreviewNamer(lang);
         foreach (var (usage, section) in new[] { ("Suggestions", cfg.SuggestionsFeed()), ("MovieRecs", cfg.MovieRecsFeed()) })
         {
-            var feed = usage == "MovieRecs" && section == HomeRows.ParceQue ? r.MovieCategories.SelectMany(c => c.Items).ToList() : Integration.SuggestionsFilter.Feed(r, section);
+            var feed = usage == "MovieRecs" && section == Configuration.PluginConfiguration.BecauseFeed ? r.MovieCategories.SelectMany(c => c.Items).ToList()
+                : usage == "MovieRecs" && section == Configuration.PluginConfiguration.AnchoredFeed ? r.AnchoredCategories.SelectMany(c => c.Items).ToList()
+                : Integration.SuggestionsFilter.Feed(r, section, cfg.ReadsRankedList(section));
             var lib = Library ?? _index.Current;
             // onglet Suggestions des films : Jellyfin n'y sert que des films, l'aperçu aussi
             bool Shown(string id) => usage != "MovieRecs" || lib is null || !lib.Titles.TryGetValue(id, out var ft) || ft.Kind == TitleKind.Movie;
-            var ids = feed is null ? new List<string>() : Integration.SuggestionsFilter.PinsFor(r, section).Concat(feed).Distinct(StringComparer.Ordinal).Where(Shown).Take(n).ToList();
-            var title = section == Configuration.PluginConfiguration.JellyfinAnswers ? Texts.T("Jellyfin (comportement normal)", lang) : HomeScreenSectionsIntegration.DisplayTitle(cfg, section, null, lang);
+            var ids = feed is null ? new List<string>() : Integration.SuggestionsFilter.PinsFor(r, cfg.PinsWholeList(section), usage == "MovieRecs" ? cfg.MovieRecsArrivedFirst : cfg.SuggestionsArrivedFirst).Concat(feed).Distinct(StringComparer.Ordinal).Where(Shown).Take(n).ToList();
+            var title = section switch
+            {
+                Configuration.PluginConfiguration.JellyfinAnswers => Texts.T("Jellyfin (comportement normal)", lang),
+                Configuration.PluginConfiguration.BecauseFeed when usage == "MovieRecs" => Texts.T("« Parce que tu as aimé … » (catégories)", lang),
+                Configuration.PluginConfiguration.BecauseFeed => Texts.T("sections ancrées (« Parce que tu as aimé … »)", lang),
+                Configuration.PluginConfiguration.AnchoredFeed => Texts.T("sections ancrées (une catégorie par section)", lang),
+                _ => HomeScreenSectionsIntegration.DisplayTitle(cfg, section, null, lang),
+            };
             res.Add(new PreviewFeed(usage, section, title, ids.Select(name).ToList()));
         }
 

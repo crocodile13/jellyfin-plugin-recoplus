@@ -97,7 +97,7 @@ public sealed class UserRecs
 {
     public DateTime ComputedAt { get; set; }
 
-    /// <summary>Demandés, arrivés et pas encore vus (en tête).</summary>
+    /// <summary>En tête : demandes arrivées, nouveautés de ce que le compte suit (nouveaux épisodes, volet suivant).</summary>
     public List<string> Pinned { get; set; } = new();
 
     /// <summary>
@@ -112,6 +112,9 @@ public sealed class UserRecs
 
     /// <summary>Catégories pour /Movies/Recommendations.</summary>
     public List<AnchorCategory> MovieCategories { get; set; } = new();
+
+    /// <summary>Une catégorie par section ancrée (titre aimé, ses films), calculée seulement si cet usage la lit.</summary>
+    public List<AnchorCategory> AnchoredCategories { get; set; } = new();
 
     /// <summary>Mode étendu.</summary>
     public List<ExternalRec> Extended { get; set; } = new();

@@ -60,7 +60,7 @@ public class ReasonsTests
             ["Nouveautes"] = new() { "new" },
         };
         var anchors = new Dictionary<string, string>(StringComparer.Ordinal) { ["ParceQue1"] = "chihiro", ["ParceQue2"] = "wanted" };
-        var r = Reasons.For(ctx, vec, "u", rows, anchors, new[] { "ts3", "show" }, row => row == HomeRows.Tendances ? Texts.Pack("En tendance cette semaine") : null);
+        var r = Reasons.For(ctx, vec, "u", rows, anchors, new[] { "ts3", "show" }, row => row == HomeRows.Tendances ? Texts.Pack("En tendance cette semaine") : row == HomeRows.Nouveautes ? Texts.Pack("Arrivé récemment") : null);
         string R(string id) => Texts.Render(r[id], "fr");
 
         Assert.Equal("Suite de Toy Story 2", R("ts3"));                   // le dernier volet vu avant lui

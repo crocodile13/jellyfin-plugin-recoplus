@@ -6,25 +6,6 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Configuration;
 
-/// <summary>Mélange des titres hors bibliothèque dans les rangées mélangées.</summary>
-public enum MixMode
-{
-    /// <summary>Un titre hors bibliothèque toutes les N cartes.</summary>
-    Interleave,
-
-    /// <summary>Libre : chacun à la place que lui donne le classement commun du moteur.</summary>
-    Score
-}
-
-/// <summary>Réglages d'une rangée de liste TMDb : titres lus, part du goût, filtres des titres hors bibliothèque.</summary>
-/// <param name="Count">Titres lus par sorte.</param>
-/// <param name="Taste">Part du goût dans l'ordre (0 = ordre de TMDb).</param>
-/// <param name="MinPopularity">Popularité TMDb minimale d'un titre hors bibliothèque.</param>
-/// <param name="MinVotes">Votes TMDb minimum d'un titre hors bibliothèque.</param>
-/// <param name="TasteFloor">Goût minimal d'un titre hors bibliothèque : quantile du classement de la bibliothèque du compte.</param>
-/// <param name="Rotation">Renouvellement du jour (0 = ordre fixe ; <see cref="Trending.Daily"/>).</param>
-public sealed record ListRowSettings(int Count, double Taste, double MinPopularity, int MinVotes, double TasteFloor, double MinRating = 0, double Rotation = 0);
-
 /// <summary>Où une demande arrivée passe en tête.</summary>
 public enum ArrivedPlace
 {
@@ -36,16 +17,6 @@ public enum ArrivedPlace
 
     /// <summary>En tête des suggestions seulement (bandeaux).</summary>
     Banner,
-}
-
-/// <summary>Période des tendances TMDb.</summary>
-public enum TrendWindow
-{
-    /// <summary>Tendances de la semaine (plus stables).</summary>
-    Week,
-
-    /// <summary>Tendances du jour.</summary>
-    Day
 }
 
 /// <summary>Type de webhook de notification.</summary>
@@ -71,7 +42,7 @@ public enum WebhookKind
 /// Configuration. Les secrets (clé Seerr, jeton de webhook) ne sont PAS ici : ils sont dans un fichier séparé
 /// (droits 600) et ne sont jamais renvoyés par l'API.
 /// </summary>
-public sealed class PluginConfiguration : BasePluginConfiguration
+public sealed partial class PluginConfiguration : BasePluginConfiguration
 {
     // ---- interrupteurs généraux
 
@@ -139,26 +110,61 @@ public sealed class PluginConfiguration : BasePluginConfiguration
         return changed;
     }
 
-    /// <summary>Section d'un usage, nettoyée : vide ou inconnue → celle par défaut ; <see cref="JellyfinAnswers"/> gardé.</summary>
-    public static string FeedOf(string? value, string fallback)
+    /// <summary>
+    /// Valeur d'un usage : les sections ancrées (« Parce que tu as aimé … »). Suggestions : leurs titres à tour de rôle ;
+    /// recommandations de films : les catégories « Parce que tu as aimé X » tirées de tout l'historique (comme avant 1.5.0).
+    /// </summary>
+    public const string BecauseFeed = HomeRows.ParceQue;
+
+    /// <summary>Valeur des recommandations de films : une catégorie par section ancrée (son titre aimé, ses films).</summary>
+    public const string AnchoredFeed = "Ancrees";
+
+    /// <summary>
+    /// Usage nettoyé : Jellyfin, une valeur spéciale de l'usage (<paramref name="specials"/>), ou une section qui existe
+    /// (même coupée sur l'accueil). Vide : la valeur par défaut ; une section supprimée depuis : Jellyfin (dit sur la page,
+    /// <see cref="FeedMissing"/>).
+    /// </summary>
+    private string FeedOf(string? value, string fallback, params string[] specials)
     {
         var v = (value ?? string.Empty).Trim();
+        if (v.Length == 0)
+        {
+            return fallback;
+        }
+
         if (string.Equals(v, JellyfinAnswers, StringComparison.OrdinalIgnoreCase))
         {
             return JellyfinAnswers;
         }
 
-        return HomeRows.KindRows.Contains(v, StringComparer.Ordinal) ? v : fallback;
+        return specials.Contains(v, StringComparer.Ordinal) || Section(v) is not null ? v : JellyfinAnswers;
     }
 
     /// <summary>Section des suggestions, nettoyée (méthode : rien de plus dans la configuration enregistrée).</summary>
-    public string SuggestionsFeed() => CustomFeed(SuggestionsSection) ?? FeedOf(SuggestionsSection, HomeRows.PourToi);
+    public string SuggestionsFeed() => FeedOf(SuggestionsSection, HomeRows.PourToi, BecauseFeed);
 
     /// <summary>Section de /Movies/Recommendations, nettoyée.</summary>
-    public string MovieRecsFeed() => CustomFeed(MovieRecsSection) ?? FeedOf(MovieRecsSection, HomeRows.ParceQue);
+    public string MovieRecsFeed() => FeedOf(MovieRecsSection, BecauseFeed, BecauseFeed, AnchoredFeed);
 
-    // une section personnalisée existante (même coupée sur l'accueil), sinon null
-    private string? CustomFeed(string? value) => Custom((value ?? string.Empty).Trim())?.Id;
+    /// <summary>L'usage lit une section qui n'existe plus : Jellyfin répond à sa place (la page le dit).</summary>
+    public bool FeedMissing(string? value) => (value ?? string.Empty).Trim() is { Length: > 0 } v && !string.Equals(v, JellyfinAnswers, StringComparison.OrdinalIgnoreCase)
+        && v is not BecauseFeed and not AnchoredFeed && Section(v) is null;
+
+    /// <summary>Demande arrivée en tête des suggestions (bandeaux comme Media Bar Enhanced).</summary>
+    public bool SuggestionsArrivedFirst { get; set; } = true;
+
+    /// <summary>Demande arrivée en tête des recommandations de films.</summary>
+    public bool MovieRecsArrivedFirst { get; set; } = true;
+
+    /// <summary>
+    /// L'usage lit la liste présentée elle-même (déjà calculée : <c>UserRecs.Ranked</c>) : section du classement qui porte
+    /// les épinglés, sans ancrage, filtre ni autre ordre, films et séries (« Pour toi » par défaut).
+    /// </summary>
+    public bool ReadsRankedList(string feed) => Section(feed) is { Source: SectionSource.Ranking, Pins: true, Anchored: false, Filtered: false, OrderBy: SectionOrderBy.Taste } s
+        && s.Kind is KindFilter.Both or KindFilter.Split;
+
+    /// <summary>Tous les épinglés en tête de l'usage (section qui les porte, titres aimés) ; sinon les demandes arrivées seules.</summary>
+    public bool PinsWholeList(string feed) => feed is BecauseFeed or AnchoredFeed || Section(feed) is { Source: SectionSource.Ranking, Pins: true };
 
     /// <summary>Remplace « Plus comme ceci » pour les films et séries (aujourd'hui : séries au hasard).</summary>
     public bool OverrideSimilar { get; set; } = true;
@@ -166,385 +172,98 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>Part de personnalisation dans « Plus comme ceci » (0 = pure ressemblance).</summary>
     public double SimilarPersonalization { get; set; } = 0.25;
 
-    /// <summary>
-    /// Titre de la rangée principale. Les rangées affichées, leur ordre et leur activation par compte se règlent dans
-    /// Home Screen Sections : Reco+ déclare toujours toutes ses rangées et ne fait que les remplir.
-    /// </summary>
-    public string HssSectionTitle { get; set; } = string.Empty;
-
-    /// <summary>Titres par rangée d'accueil.</summary>
+    /// <summary>Titres par rangée d'accueil : taille d'une section qui n'a pas la sienne.</summary>
     public int RowSize { get; set; } = 20;
 
-    /// <summary>
-    /// Reprises entre rangées : un titre déjà montré revient dans une autre rangée s'il fait partie de ce pourcentage de
-    /// ses meilleurs titres (0 = aucun titre dans deux rangées).
-    /// </summary>
-    public int RowRepeatPercent { get; set; }
-
-    /// <summary>Reprises entre rangées : nombre maximal de rangées où un même titre apparaît (1 = aucune reprise).</summary>
+    /// <summary>Reprises entre sections : nombre maximal de rangées où un même titre apparaît (1 = aucune reprise).</summary>
     public int RowRepeatMax { get; set; } = 3;
 
-    /// <summary>
-    /// Titre de la rangée des films, moitié de la suite du classement (vide = titre par défaut, dans la langue du lecteur ;
-    /// de même pour les autres titres).
-    /// </summary>
-    public string RowMoviesTitle { get; set; } = string.Empty;
-
-    /// <summary>Titre de la rangée des séries, moitié de la suite du classement.</summary>
-    public string RowSeriesTitle { get; set; } = string.Empty;
-
-    /// <summary>Titre de la suite du classement réunie (films et séries).</summary>
-    public string RowSuiteTitle { get; set; } = string.Empty;
-
-    /// <summary>Titre de la rangée des nouveautés.</summary>
-    public string RowNewTitle { get; set; } = string.Empty;
-
-    /// <summary>« Nouveautés » : arrivés depuis ce nombre de jours.</summary>
-    public int RowNewDays { get; set; } = 30;
-
-    /// <summary>Titre des rangées « Parce que … » ({titre} ou {title} = le titre aimé).</summary>
-    public string RowBecauseTitle { get; set; } = string.Empty;
-
-    /// <summary>Titre de la rangée des tendances.</summary>
-    public string RowTrendingTitle { get; set; } = string.Empty;
-
-    /// <summary>Titre de la rangée des plus populaires de tous les temps (titres les plus votés sur TMDb).</summary>
-    public string RowPopularTitle { get; set; } = string.Empty;
-
-    /// <summary>Titre de la rangée des nouvelles sorties.</summary>
-    public string RowReleasesTitle { get; set; } = string.Empty;
-
-    /// <summary>Titre de la rangée des titres à venir.</summary>
-    public string RowUpcomingTitle { get; set; } = string.Empty;
-
-    // sortes de titres de chaque rangée : films et séries ensemble, films, séries, ou deux rangées séparées
-    // (« Films pour toi » et « Séries pour toi » sont déjà d'une seule sorte)
-
-    /// <summary>Sortes de titres de la rangée principale.</summary>
-    public KindFilter KindPourToi { get; set; } = KindFilter.Both;
-
-    /// <summary>Sortes de titres de la rangée des tendances.</summary>
-    public KindFilter KindTendances { get; set; } = KindFilter.Both;
-
-    /// <summary>Sortes de titres de la rangée des titres populaires.</summary>
-    public KindFilter KindPopulaires { get; set; } = KindFilter.Both;
-
-    /// <summary>Sortes de titres de la rangée des nouvelles sorties.</summary>
-    public KindFilter KindSorties { get; set; } = KindFilter.Both;
-
-    /// <summary>Sortes de titres de la rangée des titres à venir.</summary>
-    public KindFilter KindAVenir { get; set; } = KindFilter.Both;
-
-    /// <summary>Sortes de titres de la rangée des nouveautés.</summary>
-    public KindFilter KindNouveautes { get; set; } = KindFilter.Both;
-
-    /// <summary>Sortes de titres des rangées « Parce que … ».</summary>
-    public KindFilter KindParceQue { get; set; } = KindFilter.Both;
-
-    /// <summary>Sortes de titres de la suite du classement : séparée par défaut (rangées « Films » et « Séries »).</summary>
-    public KindFilter KindSuite { get; set; } = KindFilter.Split;
-
-    /// <summary>Titre de la moitié « films » de la rangée principale séparée (vide = titre de la rangée suivi de « : films »).</summary>
-    public string TitlePourToiFilms { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « séries » de la rangée principale séparée (vide = titre de la rangée suivi de « : séries »).</summary>
-    public string TitlePourToiSeries { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « films » de la rangée des tendances séparée (vide = titre de la rangée suivi de « : films »).</summary>
-    public string TitleTendancesFilms { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « séries » de la rangée des tendances séparée (vide = titre de la rangée suivi de « : séries »).</summary>
-    public string TitleTendancesSeries { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « films » de la rangée des titres populaires séparée (vide = titre de la rangée suivi de « : films »).</summary>
-    public string TitlePopulairesFilms { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « séries » de la rangée des titres populaires séparée (vide = titre de la rangée suivi de « : séries »).</summary>
-    public string TitlePopulairesSeries { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « films » de la rangée des nouvelles sorties séparée (vide = titre de la rangée suivi de « : films »).</summary>
-    public string TitleSortiesFilms { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « séries » de la rangée des nouvelles sorties séparée (vide = titre de la rangée suivi de « : séries »).</summary>
-    public string TitleSortiesSeries { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « films » de la rangée des titres à venir séparée (vide = titre de la rangée suivi de « : films »).</summary>
-    public string TitleAVenirFilms { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « séries » de la rangée des titres à venir séparée (vide = titre de la rangée suivi de « : séries »).</summary>
-    public string TitleAVenirSeries { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « films » de la rangée des nouveautés séparée (vide = titre de la rangée suivi de « : films »).</summary>
-    public string TitleNouveautesFilms { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « séries » de la rangée des nouveautés séparée (vide = titre de la rangée suivi de « : séries »).</summary>
-    public string TitleNouveautesSeries { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « films » de la rangée « Parce que … » ({titre} possible) séparée (vide = titre de la rangée suivi de « : films »).</summary>
-    public string TitleParceQueFilms { get; set; } = string.Empty;
-
-    /// <summary>Titre de la moitié « séries » de la rangée « Parce que … » ({titre} possible) séparée (vide = titre de la rangée suivi de « : séries »).</summary>
-    public string TitleParceQueSeries { get; set; } = string.Empty;
-
-    /// <summary>Titre saisi pour une moitié de rangée séparée (null : aucun pour cette rangée).</summary>
-    public string? SplitTitle(string kindRow, KindFilter half) => (kindRow, half == KindFilter.Movies) switch
-    {
-        (HomeRows.PourToi, true) => TitlePourToiFilms,
-        (HomeRows.PourToi, false) => TitlePourToiSeries,
-        (HomeRows.Tendances, true) => TitleTendancesFilms,
-        (HomeRows.Tendances, false) => TitleTendancesSeries,
-        (HomeRows.Populaires, true) => TitlePopulairesFilms,
-        (HomeRows.Populaires, false) => TitlePopulairesSeries,
-        (HomeRows.Sorties, true) => TitleSortiesFilms,
-        (HomeRows.Sorties, false) => TitleSortiesSeries,
-        (HomeRows.AVenir, true) => TitleAVenirFilms,
-        (HomeRows.AVenir, false) => TitleAVenirSeries,
-        (HomeRows.Nouveautes, true) => TitleNouveautesFilms,
-        (HomeRows.Nouveautes, false) => TitleNouveautesSeries,
-        (HomeRows.ParceQue, true) => TitleParceQueFilms,
-        (HomeRows.ParceQue, false) => TitleParceQueSeries,
-        _ => Custom(kindRow) is { } c ? (half == KindFilter.Movies ? c.TitleMovies : c.TitleSeries) : null,
-    };
-
-    /// <summary>Rangée des tendances active (coupée : ni déclarée à Home Screen Sections, ni calculée, ni lue sur TMDb).</summary>
-    public bool ShowTendances { get; set; } = true;
-
-    /// <summary>
-    /// Rangée « Pour toi » active (coupée : ni déclarée ni calculée comme rangée, ses titres vont aux rangées suivantes ;
-    /// les usages qui la lisent, suggestions et bandeaux, la gardent : elle reste leur classement).
-    /// </summary>
-    public bool ShowPourToi { get; set; } = true;
-
-    /// <summary>
-    /// Sections personnalisées (« Ajouter une section »), dans l'ordre de leur création. Une nouvelle installation, ou une
-    /// configuration d'avant 1.4.0, n'en a aucune : rien ne change.
-    /// </summary>
-    public List<CustomSection> CustomSections { get; set; } = new();
-
-    /// <summary>
-    /// Ordre de priorité des sections dans la répartition (identifiants de rangées de base, préréglées et personnalisées).
-    /// Vide : l'ordre d'avant 1.4.0. Réparé à la lecture (<see cref="global::RecoPlus.Engine.SectionOrder.Effective"/>) : rien d'inconnu, rien d'oublié.
-    /// </summary>
-    public List<string> SectionOrder { get; set; } = new();
-
-    /// <summary>
-    /// Sections personnalisées déjà ajoutées une fois au tableau de Home Screen Sections (tenu par Reco+) : retirées ensuite
-    /// par l'administrateur, elles n'y sont pas remises.
-    /// </summary>
-    public List<string> CustomsOffered { get; set; } = new();
-
-    /// <summary>Numéro de la prochaine section personnalisée (« Perso7 ») : un identifiant n'est jamais réutilisé.</summary>
-    public int NextCustomId { get; set; } = 1;
-
-    /// <summary>Section personnalisée (bornée) d'un identifiant de rangée de base, ou null.</summary>
-    public CustomSection? Custom(string? baseRow)
-        => baseRow is null || !CustomSection.IsId(baseRow) ? null : SanitizedCustoms().FirstOrDefault(c => c.Id == baseRow);
-
-    /// <summary>Sections personnalisées valides (bornées), sans doublon d'identifiant, dans l'ordre de leur création.</summary>
-    public List<CustomSection> Customs() => new(SanitizedCustoms());
-
-    // copies bornées, relues à chaque appel : jamais une copie périmée (une section modifiée sur place se voit aussitôt)
-    private List<CustomSection> SanitizedCustoms() => ValidCustoms(CustomSections).Select(x => x.Sanitized()).ToList();
-
-    // sections d'identifiant valide, la première de chaque identifiant, telles qu'enregistrées
-    private static List<CustomSection> ValidCustoms(List<CustomSection>? src)
-        => (src ?? new List<CustomSection>()).Where(c => c is not null && CustomSection.IsId(c.Id)).GroupBy(c => c.Id, StringComparer.Ordinal)
-            .Select(g => g.First()).ToList();
-
-    /// <summary>Titres montrés d'une rangée : la taille propre d'une section personnalisée, sinon celle des rangées.</summary>
-    public int RowSizeOf(string row) => Custom(HomeRows.KindOfRow(row)) is { Size: > 0 } c ? Math.Clamp(c.Size, 5, 60) : Math.Clamp(RowSize, 5, 60);
-
-    /// <summary>Toutes les rangées de base dans l'ordre de priorité (préréglées et personnalisées), réparé.</summary>
-    public List<string> Order() => global::RecoPlus.Engine.SectionOrder.Effective(SectionOrder, HomeRows.KindRows, Customs().Select(c => c.Id).ToList());
-
-    /// <summary>
-    /// Sections personnalisées : identifiants valides et uniques, numéro suivant au-delà du plus grand (un identifiant n'est
-    /// jamais réutilisé). Seuls les identifiants sont réparés : chaque section garde ses valeurs telles qu'enregistrées
-    /// (bornées seulement à la lecture), une valeur qu'une autre version connaît n'est jamais perdue. Vrai si quelque chose a
-    /// changé (enregistré par l'appelant).
-    /// </summary>
-    public bool RepairCustoms()
-    {
-        var before = (CustomSections?.Count ?? -1, NextCustomId);
-        CustomSections = ValidCustoms(CustomSections);
-        int max = CustomSections.Select(c => int.TryParse(c.Id[5..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0).DefaultIfEmpty(0).Max();
-        NextCustomId = Math.Max(Math.Max(1, NextCustomId), max + 1);
-        return before != (CustomSections.Count, NextCustomId);
-    }
-
-    /// <summary>Rangée des plus populaires de tous les temps active.</summary>
-    public bool ShowPopulaires { get; set; } = true;
-
-    /// <summary>Rangée des nouvelles sorties active.</summary>
-    public bool ShowSorties { get; set; } = true;
-
-    /// <summary>Rangée des titres à venir active.</summary>
-    public bool ShowAVenir { get; set; } = true;
-
-    /// <summary>Rangée des nouveautés active.</summary>
-    public bool ShowNouveautes { get; set; } = true;
-
-    /// <summary>Rangées « Parce que tu as aimé … » actives (les trois).</summary>
-    public bool ShowParceQue { get; set; } = true;
-
-    /// <summary>Suite du classement active (ses deux moitiés quand elle est séparée).</summary>
-    public bool ShowSuite { get; set; } = true;
-
-    /// <summary>Rangée active (« ParceQue2 », « TendancesFilms », « Films » → leur rangée de base).</summary>
-    public bool RowOn(string row) => HomeRows.KindOfRow(row) switch
-    {
-        HomeRows.PourToi => ShowPourToi,
-        HomeRows.Tendances => ShowTendances,
-        HomeRows.Populaires => ShowPopulaires,
-        HomeRows.Sorties => ShowSorties,
-        HomeRows.AVenir => ShowAVenir,
-        HomeRows.Nouveautes => ShowNouveautes,
-        HomeRows.ParceQue => ShowParceQue,
-        HomeRows.Suite => ShowSuite,
-        var b => Custom(b) is not { } c || c.Enabled,
-    };
-
-    /// <summary>Sortes de titres choisies pour une rangée de base (« ParceQue2 » → celles de « ParceQue »).</summary>
-    public KindFilter KindOf(string baseRow) => HomeRows.KindOfRow(baseRow) switch
-    {
-        HomeRows.PourToi => KindPourToi,
-        HomeRows.Tendances => KindTendances,
-        HomeRows.Populaires => KindPopulaires,
-        HomeRows.Sorties => KindSorties,
-        HomeRows.AVenir => KindAVenir,
-        HomeRows.Nouveautes => KindNouveautes,
-        HomeRows.ParceQue => KindParceQue,
-        HomeRows.Suite => KindSuite,
-        var b => Custom(b)?.Kind ?? KindFilter.Both,
-    };
-
-    // rangées tirées des listes TMDb (via Seerr)
-
-    /// <summary>Tendances : celles de la semaine ou du jour.</summary>
-    public TrendWindow TrendingWindow { get; set; } = TrendWindow.Week;
-
-    /// <summary>Tendances : titres lus par sorte (films, séries), dans l'ordre de TMDb.</summary>
-    public int TrendingCount { get; set; } = 40;
-
-    /// <summary>Tendances : part du goût du compte dans l'ordre de la rangée (0 = ordre de TMDb, 1 = goût seul).</summary>
-    public double TrendingTaste { get; set; } = 0.6;
-
-    /// <summary>Populaires : titres lus par sorte.</summary>
-    public int PopularCount { get; set; } = 40;
-
-    /// <summary>Populaires : part du goût du compte dans l'ordre de la rangée.</summary>
-    public double PopularTaste { get; set; } = 0.6;
-
-    /// <summary>Nouvelles sorties : titres lus par sorte.</summary>
-    public int ReleasesCount { get; set; } = 40;
-
-    /// <summary>Nouvelles sorties : part du goût du compte dans l'ordre de la rangée (bas : ce qui sort compte plus que les goûts).</summary>
-    public double ReleasesTaste { get; set; } = 0.3;
-
-    /// <summary>Nouvelles sorties : sortis depuis ce nombre de jours (films : dans le pays du compte ; séries : première diffusion).</summary>
-    public int ReleasesDays { get; set; } = 60;
-
-    /// <summary>À venir : titres lus par sorte.</summary>
-    public int UpcomingCount { get; set; } = 40;
-
-    /// <summary>À venir : part du goût du compte dans l'ordre de la rangée.</summary>
-    public double UpcomingTaste { get; set; } = 0.8;
-
-    /// <summary>Tendances : renouvellement du jour (0 = ordre fixe, 1 = le plus fort).</summary>
-    public double TrendingRotation { get; set; } = 0.3;
-
-    /// <summary>Les plus populaires de tous les temps : renouvellement du jour (la liste elle-même ne bouge presque pas).</summary>
-    public double PopularRotation { get; set; } = 0.6;
-
-    /// <summary>Nouvelles sorties : renouvellement du jour.</summary>
-    public double ReleasesRotation { get; set; } = 0.3;
-
-    /// <summary>À venir : renouvellement du jour.</summary>
-    public double UpcomingRotation { get; set; } = 0.3;
-
-    /// <summary>Rangées de listes : proposer aussi un titre vu il y a très longtemps (coupé par défaut).</summary>
+    /// <summary>Listes du moment : proposer aussi un titre vu il y a très longtemps (coupé par défaut).</summary>
     public bool ListsLongAgoWatched { get; set; }
 
-    /// <summary>Rangées de listes : « très longtemps » = au moins ce nombre d'années depuis la dernière lecture.</summary>
+    /// <summary>Listes du moment : « très longtemps » = au moins ce nombre d'années depuis la dernière lecture.</summary>
     public int ListsLongAgoYears { get; set; } = 3;
-
-    /// <summary>Taille de lecture et part du goût d'une rangée de liste.</summary>
-    public ListRowSettings ListSettings(string row) => row switch
-    {
-        HomeRows.Tendances => new(Math.Clamp(TrendingCount, 5, 100), Unit(TrendingTaste), Pos(TrendingMinPopularity), Math.Max(0, TrendingMinVotes), Unit(TrendingTasteFloor),
-            Rating(TrendingMinRating), Unit(TrendingRotation)),
-        HomeRows.Populaires => new(Math.Clamp(PopularCount, 5, 100), Unit(PopularTaste), Pos(PopularMinPopularity), Math.Max(0, PopularMinVotes), Unit(PopularTasteFloor),
-            Rating(PopularMinRating), Unit(PopularRotation)),
-        HomeRows.Sorties => new(Math.Clamp(ReleasesCount, 5, 100), Unit(ReleasesTaste), Pos(ReleasesMinPopularity), Math.Max(0, ReleasesMinVotes), Unit(ReleasesTasteFloor),
-            Rating(ReleasesMinRating), Unit(ReleasesRotation)),
-        // à venir : pas encore sortis, donc ni votes ni note (relevé : 0 vote pour tous) ; l'attente (popularité) et le goût font le tri
-        _ => new(Math.Clamp(UpcomingCount, 5, 100), Unit(UpcomingTaste), Pos(UpcomingMinPopularity), 0, Unit(UpcomingTasteFloor),
-            0, Unit(UpcomingRotation)),
-    };
-
-    // listes du moment, titres hors bibliothèque : seulement ceux qui comptent (popularité TMDb, votes) et qui
-    // conviennent assez au compte (goût minimal : place dans son propre classement de la bibliothèque)
 
     /// <summary>Seuils des listes passés aux valeurs du relevé TMDb (migration, une seule fois ; 0 = pas encore).</summary>
     public int ListThresholdsVersion { get; set; }
 
-    /// <summary>Tendances hors bibliothèque : popularité TMDb minimale (0 = aucune).</summary>
-    public double TrendingMinPopularity { get; set; }
+    /// <summary>
+    /// Sections de l'accueil, dans l'ordre de priorité (la première prend ses titres d'abord). Les rangées d'avant 1.5.0 en
+    /// sont les sections par défaut, avec leurs identifiants (<see cref="HomeSection.Presets"/>).
+    /// </summary>
+    public List<HomeSection> HomeSections { get; set; } = new();
 
-    // seuils de votes et de note : relevé TMDb de novembre 2026 (2 800 titres des listes, via Seerr) ; un minimum de
-    // votes vaut pour un film d'au moins un mois (moins pour un plus récent), une série n'en demande que le quart
-    // (Releases.SeriesVoteShare) ; la note est la note fiable (peu de votes : ramenée vers la moyenne)
-
-    /// <summary>Tendances hors bibliothèque : votes TMDb minimum (300 : les tendances de plus de deux mois en ont 563 en médiane).</summary>
-    public int TrendingMinVotes { get; set; } = 300;
-
-    /// <summary>Tendances hors bibliothèque : note TMDb minimale (0 = aucune).</summary>
-    public double TrendingMinRating { get; set; } = 6;
-
-    /// <summary>Tendances hors bibliothèque : goût minimal (0 = aucun ; 0,5 = au moins aussi bien classé que la moitié de la bibliothèque du compte).</summary>
-    public double TrendingTasteFloor { get; set; } = 0.3;
-
-    /// <summary>Populaires hors bibliothèque : popularité TMDb minimale.</summary>
-    public double PopularMinPopularity { get; set; }
-
-    /// <summary>Les plus populaires de tous les temps, hors bibliothèque : votes TMDb minimum.</summary>
-    public int PopularMinVotes { get; set; } = 1000;
-
-    /// <summary>Les plus populaires de tous les temps, hors bibliothèque : note TMDb minimale (très votés ne veut pas dire bons).</summary>
-    public double PopularMinRating { get; set; } = 6.5;
-
-    /// <summary>Populaires hors bibliothèque : goût minimal.</summary>
-    public double PopularTasteFloor { get; set; } = 0.3;
+    /// <summary>Version des sections (0 : rangées d'avant 1.5.0 pas encore converties, <see cref="MigrateSections"/>).</summary>
+    public int SectionsVersion { get; set; }
 
     /// <summary>
-    /// Nouvelles sorties : popularité TMDb minimale, bibliothèque comprise (le tri de la rangée : ce que le public attend
-    /// vraiment, pas tout ce qui sort).
+    /// Sections déjà ajoutées une fois au tableau de Home Screen Sections (tenu par Reco+) : retirées ensuite par
+    /// l'administrateur, elles n'y sont pas remises ; supprimées puis recréées, elles comptent comme nouvelles.
     /// </summary>
-    public double ReleasesMinPopularity { get; set; } = 10;
+    public List<string> SectionsOffered { get; set; } = new();
+
+    /// <summary>Numéro de la prochaine section ajoutée (« Perso7 ») : un identifiant n'est jamais réutilisé.</summary>
+    public int NextCustomId { get; set; } = 1;
+
+    private readonly object _sectionsLock = new();
+
+    /// <summary>Sections valides (bornées), sans doublon d'identifiant, dans l'ordre de priorité ; converties d'abord si besoin.</summary>
+    public List<HomeSection> Sections()
+    {
+        MigrateSections();
+        return ValidSections(HomeSections).Select(x => x.Sanitized()).ToList();
+    }
+
+    /// <summary>Section (bornée) d'une rangée (« ParceQue2Films » → « ParceQue2 », « Films » → « Suite »), ou null.</summary>
+    public HomeSection? Section(string? row)
+        => row is null ? null : Sections().FirstOrDefault(c => c.Id == HomeRows.SectionOf(row));
+
+    // sections d'identifiant valide, la première de chaque identifiant, telles qu'enregistrées
+    private static List<HomeSection> ValidSections(List<HomeSection>? src)
+        => (src ?? new List<HomeSection>()).Where(c => c is not null && HomeSection.IsId(c.Id)).GroupBy(c => c.Id, StringComparer.Ordinal)
+            .Select(g => g.First()).ToList();
 
     /// <summary>
-    /// Nouvelles sorties : votes TMDb minimum, bibliothèque comprise (100 : le quart le plus voté des films sortis depuis
-    /// un à deux mois ; 20 laissait passer presque tout).
+    /// Sections : identifiants valides et uniques, numéro suivant au-delà du plus grand (un identifiant n'est jamais
+    /// réutilisé). Seuls les identifiants sont réparés : chaque section garde ses valeurs telles qu'enregistrées (bornées
+    /// seulement à la lecture). Vrai si quelque chose a changé (enregistré par l'appelant).
     /// </summary>
-    public int ReleasesMinVotes { get; set; } = 100;
+    public bool RepairSections()
+    {
+        bool migrated = MigrateSections();
+        var before = (HomeSections?.Count ?? -1, NextCustomId);
+        HomeSections = ValidSections(HomeSections);
+        int max = HomeSections.Where(c => HomeSection.IsCustomId(c.Id))
+            .Select(c => int.TryParse(c.Id[5..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0).DefaultIfEmpty(0).Max();
+        NextCustomId = Math.Max(Math.Max(1, NextCustomId), max + 1);
+        SectionsOffered ??= new List<string>();
+        return migrated || before != (HomeSections.Count, NextCustomId);
+    }
 
-    /// <summary>Nouvelles sorties : note TMDb minimale, bibliothèque comprise (écarte les sorties de piètre qualité).</summary>
-    public double ReleasesMinRating { get; set; } = 6.5;
+    /// <summary>Titres montrés d'une rangée : la taille propre de sa section, sinon celle des rangées.</summary>
+    public int RowSizeOf(string row) => Section(row) is { Size: > 0 } c ? Math.Clamp(c.Size, 5, 60) : Math.Clamp(RowSize, 5, 60);
 
-    /// <summary>Nouvelles sorties hors bibliothèque : goût minimal (bas : la rangée suit l'actualité plus que les goûts).</summary>
-    public double ReleasesTasteFloor { get; set; } = 0.1;
+    /// <summary>Rangée active : sa section existe et n'est pas coupée.</summary>
+    public bool RowOn(string row) => Section(row) is { Enabled: true };
 
-    /// <summary>À venir hors bibliothèque : popularité TMDb minimale (pas encore de votes : c'est l'attente qui compte).</summary>
-    public double UpcomingMinPopularity { get; set; } = 10;
+    /// <summary>Sortes de titres choisies pour une section (inconnue : films et séries).</summary>
+    public KindFilter KindOf(string baseRow) => Section(baseRow)?.Kind ?? KindFilter.Both;
 
-    /// <summary>À venir hors bibliothèque : goût minimal (plus haut : sans note ni votes, le goût fait le tri).</summary>
-    public double UpcomingTasteFloor { get; set; } = 0.5;
+    /// <summary>Contenu d'une rangée : bibliothèque, hors bibliothèque ou mélange (section inconnue : bibliothèque).</summary>
+    public RowSource SourceOf(string row) => Section(row)?.Content ?? RowSource.Local;
 
-    private static double Pos(double v) => double.IsFinite(v) ? Math.Max(0, v) : 0;
+    /// <summary>
+    /// Section principale : la première active du classement qui porte les épinglés, sinon la première active du classement.
+    /// Sans Home Screen Sections, son contenu décide de la rangée à part des titres hors bibliothèque.
+    /// </summary>
+    public HomeSection? MainSection()
+    {
+        var on = Sections().Where(s => s.Enabled && s.Source == SectionSource.Ranking && !s.Anchored).ToList();
+        return on.FirstOrDefault(s => s.Pins) ?? on.FirstOrDefault();
+    }
 
-    private static double Rating(double v) => double.IsFinite(v) ? Math.Clamp(v, 0, 10) : 0;
-
-    private static double Unit(double v) => double.IsFinite(v) ? Math.Clamp(v, 0, 1) : 0;
+    /// <summary>Au moins une section active reçoit des titres hors bibliothèque.</summary>
+    public bool AnyExternalRow() => Sections().Any(c => c.Enabled && c.Content != RowSource.Local);
 
     /// <summary>
     /// Compter ce qui est montré sans être ouvert (seulement quand une rangée Reco+ est réellement à l'écran du compte
@@ -627,8 +346,8 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public int RequestArrivedDays { get; set; } = 3;
 
-    /// <summary>Où une demande arrivée passe en tête : « Pour toi », les suggestions lues par les bandeaux, ou les deux.</summary>
-    public ArrivedPlace RequestArrivedWhere { get; set; } = ArrivedPlace.Both;
+    /// <summary>Demande arrivée en tête de l'accueil, dans les sections du classement qui portent les épinglés (« Pour toi »).</summary>
+    public bool HomeArrivedFirst { get; set; } = true;
 
     /// <summary>Lire les masquages (« pas intéressé ») et les avis notés de Jellyfin Enhanced.</summary>
     public bool UseJellyfinEnhanced { get; set; } = true;
@@ -832,9 +551,6 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public int ExtendedActiveDays { get; set; } = 30;
 
-    /// <summary>Mélange libre : places « découverte » par rangée mélangée, pour les titres hors bibliothèque les mieux notés (0 = aucune).</summary>
-    public int ExtendedDiscoverySlots { get; set; }
-
     /// <summary>
     /// Ancien interrupteur « Sur l'accueil » (avant 1.0.21), lu une fois pour la migration : coupé, toutes les rangées
     /// passent en bibliothèque seule. Remplacé par le contenu de chaque rangée.
@@ -844,70 +560,8 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>N'écrit pas l'ancien interrupteur une fois migré.</summary>
     public bool ShouldSerializeExtendedHomeRow() => ExtendedHomeRow.HasValue;
 
-    /// <summary>
-    /// Contenu de la rangée « Pour toi » : bibliothèque, titres hors bibliothèque (Seerr) ou les deux mélangés. Sans
-    /// Home Screen Sections, décide de la rangée à part du mode étendu.
-    /// </summary>
-    public RowSource SourcePourToi { get; set; } = RowSource.Mix;
-
-    /// <summary>Contenu de la rangée « Nouveautés » (hors bibliothèque : sortis récemment).</summary>
-    public RowSource SourceNouveautes { get; set; } = RowSource.Mix;
-
-    /// <summary>Contenu des rangées « Parce que tu as aimé … » (hors bibliothèque : proches du titre aimé).</summary>
-    public RowSource SourceParceQue { get; set; } = RowSource.Mix;
-
-    /// <summary>Contenu de la suite du classement (rangées « Films » et « Séries », ou réunie ; nom historique).</summary>
-    public RowSource SourceFilms { get; set; } = RowSource.Mix;
-
-    /// <summary>Contenu de la rangée des tendances (hors bibliothèque : les tendances absentes de la bibliothèque).</summary>
-    public RowSource SourceTendances { get; set; } = RowSource.Mix;
-
-    /// <summary>Contenu de la rangée des titres populaires.</summary>
-    public RowSource SourcePopulaires { get; set; } = RowSource.Mix;
-
-    /// <summary>Contenu de la rangée des nouvelles sorties.</summary>
-    public RowSource SourceSorties { get; set; } = RowSource.Mix;
-
-    /// <summary>Contenu de la rangée des titres à venir (presque jamais dans la bibliothèque : Seerr par défaut).</summary>
-    public RowSource SourceAVenir { get; set; } = RowSource.Seerr;
-
-    /// <summary>Nouveautés hors bibliothèque : sortis depuis ce nombre de jours.</summary>
-    public int RowNewReleasedDays { get; set; } = 365;
-
-    /// <summary>Rangées mélangées : à intervalle fixe, ou libre (classement commun du moteur).</summary>
-    public MixMode ExtendedMixMode { get; set; } = MixMode.Interleave;
-
-    /// <summary>Mélange à intervalle fixe : un titre hors bibliothèque toutes les N cartes (2 = un sur deux).</summary>
-    public int ExtendedMixEvery { get; set; } = 3;
-
-    /// <summary>
-    /// Mélange libre : nombre minimal de titres hors bibliothèque montrés par rangée mélangée ; si le classement commun
-    /// en place moins, les mieux classés sont ajoutés quand même, répartis dans la rangée (0 = classement seul).
-    /// </summary>
-    public int ExtendedMinFree { get; set; }
-
-    /// <summary>Mélange libre : titres hors bibliothèque au plus par rangée mélangée (hors places découverte) ; 0 = aucune limite.</summary>
-    public int ExtendedMaxFree { get; set; }
-
     /// <summary>Titre de la rangée à part du mode étendu (sans Home Screen Sections).</summary>
     public string ExtendedTitle { get; set; } = string.Empty;
-
-    /// <summary>Contenu choisi pour une rangée (« ParceQue1 » à « ParceQue3 » partagent le leur).</summary>
-    public RowSource SourceOf(string row) => HomeRows.KindOfRow(row) switch
-    {
-        HomeRows.PourToi => SourcePourToi,
-        HomeRows.Nouveautes => SourceNouveautes,
-        HomeRows.Suite => SourceFilms,
-        HomeRows.ParceQue => SourceParceQue,
-        HomeRows.Tendances => SourceTendances,
-        HomeRows.Populaires => SourcePopulaires,
-        HomeRows.Sorties => SourceSorties,
-        HomeRows.AVenir => SourceAVenir,
-        var b => Custom(b)?.Content ?? RowSource.Local,
-    };
-
-    /// <summary>Au moins une rangée reçoit des titres hors bibliothèque.</summary>
-    public bool AnyExternalRow() => Array.Exists(HomeRows.SourceRows, r => SourceOf(r) != RowSource.Local) || Customs().Any(c => c.Enabled && c.Content != RowSource.Local);
 
     /// <summary>Bouton « Demander » (la demande est faite au nom de l'utilisateur, avec ses droits et quotas Seerr).</summary>
     public bool ExtendedRequestButton { get; set; } = true;

@@ -62,15 +62,15 @@ public class TrendingTests
         Assert.Equal(new[] { "Films", "Series" }, HomeRows.Expand("Suite", KindFilter.Split));        // identifiants historiques
         Assert.Equal(new[] { "Suite" }, HomeRows.Expand("Suite", KindFilter.Both));
         Assert.Equal(new[] { "Series" }, HomeRows.Expand("Suite", KindFilter.Series));
-        Assert.Equal(KindFilter.Split, new RowOptions().KindSetting("Suite"));                       // séparée par défaut
-        Assert.Equal(KindFilter.Both, new RowOptions().KindSetting("Tendances"));
+        Assert.Equal(KindFilter.Split, new LegacyRowOptions().KindSetting("Suite"));                       // séparée par défaut
+        Assert.Equal(KindFilter.Both, new LegacyRowOptions().KindSetting("Tendances"));
         Assert.Equal<(string, KindFilter?)>(("PourToi", null), HomeRows.SplitOf("PourToi"));
         Assert.Equal("ParceQue", HomeRows.KindOfRow("ParceQue3Films"));
         Assert.Equal("AVenir", HomeRows.KindOfRow("AVenirSeries"));
         Assert.Equal(new[] { "NouveautesFilms", "NouveautesSeries" }, HomeRows.Expand("Nouveautes", KindFilter.Split));
         Assert.Equal(new[] { "Nouveautes" }, HomeRows.Expand("Nouveautes", KindFilter.Movies));
 
-        var o = new RowOptions { Kinds = new() { ["ParceQue"] = KindFilter.Split, ["PourToi"] = KindFilter.Series } };
+        var o = new LegacyRowOptions { Kinds = new() { ["ParceQue"] = KindFilter.Split, ["PourToi"] = KindFilter.Series } };
         Assert.Equal(KindFilter.Movies, o.KindOf("ParceQue1Films"));
         Assert.Equal(KindFilter.Both, o.KindOf("ParceQue1"));        // rangée réunie d'un ancien réglage : tout
         Assert.Equal(KindFilter.Series, o.KindOf("PourToi"));
@@ -78,11 +78,14 @@ public class TrendingTests
     }
 
     [Fact]
-    public void BaseRowsFollowTheAllocationOrderAndListRowsNeedTheLists()
+    public void DefaultSectionsFollowTheAllocationOrderOfBeforeAndListSectionsNeedSeerr()
     {
-        Assert.Equal(new[] { "PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite" }, HomeRows.BaseRows(true));
-        Assert.Equal(new[] { "PourToi", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite" }, HomeRows.BaseRows(false));
-        Assert.Equal(HomeRows.BaseRows(true).Select(HomeRows.KindOfRow).Distinct().OrderBy(x => x, StringComparer.Ordinal), HomeRows.SourceRows.OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(new[] { "PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite" }, HomeRows.PresetIds);
+        var c = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration();
+        Assert.Equal(new[] { "PourToi", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Films", "Series" },
+            Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.Sections(c, "fr").Select(x => x.Row));
+        c.SeerrEnabled = true;
+        Assert.Equal(11, Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.Sections(c, "fr").Count);
     }
 
     [Fact]
@@ -158,7 +161,7 @@ public class TrendingTests
     {
         var (ctx, vec, ordered, sc) = Setup();
         var trending = new[] { "t59", "t58", "t57", "t56", "t55", "t54", "t53", "t52", "t02", "t03" };
-        var o = new RowOptions
+        var o = new LegacyRowOptions
         {
             Size = 5, Movies = true, Series = true,
             Lists = new() { ["Tendances"] = trending },
@@ -184,7 +187,7 @@ public class TrendingTests
         // bibliothèque : plus rien à lui montrer ; la rangée doit quand même recevoir ses titres hors bibliothèque
         var (ctx, vec, ordered, sc) = Setup();
         var asked = new List<(string Row, int Lib)>();
-        var o = new RowOptions { Size = 5, Lists = new() { ["AVenir"] = new[] { "tmdb:movie:1", "tmdb:movie:2" }, ["Tendances"] = Array.Empty<string>() } };
+        var o = new LegacyRowOptions { Size = 5, Lists = new() { ["AVenir"] = new[] { "tmdb:movie:1", "tmdb:movie:2" }, ["Tendances"] = Array.Empty<string>() } };
         var r = HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, o, (row, _, shown) =>
         {
             asked.Add((row, shown.Count));
@@ -199,7 +202,7 @@ public class TrendingTests
     public void HiddenSplitHalvesAreNotFilledAndListTitlesOutsideCandidatesAreDropped()
     {
         var (ctx, vec, ordered, sc) = Setup();
-        var o = new RowOptions
+        var o = new LegacyRowOptions
         {
             Size = 5,
             Lists = new() { ["Populaires"] = new[] { "t00", "t40", "t41", "t42", "tmdb:movie:9" } },
@@ -239,7 +242,7 @@ public class TrendingTests
     public void TheRestOfTheRankingIsSplitByDefaultMergedOrSingleKindOnRequest()
     {
         var (ctx, vec, ordered, sc) = Setup();
-        RowOptions O(KindFilter? k) => new() { Size = 5, Movies = true, Series = true, Kinds = k is { } kk ? new() { ["Suite"] = kk } : new() };
+        LegacyRowOptions O(KindFilter? k) => new() { Size = 5, Movies = true, Series = true, Kinds = k is { } kk ? new() { ["Suite"] = kk } : new() };
         Dictionary<string, List<string>> Rows(KindFilter? k) => HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, O(k)).Rows;
 
         var split = Rows(null);

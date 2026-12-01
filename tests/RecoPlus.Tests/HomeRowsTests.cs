@@ -53,14 +53,14 @@ public class HomeRowsTests
     {
         var (ctx, vec, cands, sc) = Setup();
         var ordered = cands.OrderByDescending(c => sc[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
-        var shown = new RowOptions { Size = 10, Movies = true, Series = true, Kinds = { [HomeRows.Suite] = KindFilter.Both } };
+        var shown = new LegacyRowOptions { Size = 10, Movies = true, Series = true, Kinds = { [HomeRows.Suite] = KindFilter.Both } };
         var withRow = HomeRows.Allocate(ctx, vec, "u", ordered.Take(30).ToList(), ordered, sc, shown);
         Assert.Equal(ordered.Take(16), withRow.Rows[HomeRows.PourToi]);
         Assert.DoesNotContain(withRow.Rows[HomeRows.Suite], withRow.Rows[HomeRows.PourToi].Contains);
 
         // « Pour toi » ni montrée par HSS ni active : la suite commence au premier titre du compte (avant 1.4.0, les 16
         // premiers restaient réservés et disparaissaient de l'accueil)
-        var hidden = new RowOptions { Size = 10, Movies = true, Series = true, Kinds = { [HomeRows.Suite] = KindFilter.Both }, Shown = new HashSet<string> { HomeRows.Suite } };
+        var hidden = new LegacyRowOptions { Size = 10, Movies = true, Series = true, Kinds = { [HomeRows.Suite] = KindFilter.Both }, Shown = new HashSet<string> { HomeRows.Suite } };
         var without = HomeRows.Allocate(ctx, vec, "u", ordered.Take(30).ToList(), ordered, sc, hidden);
         Assert.False(without.Rows.ContainsKey(HomeRows.PourToi));
         Assert.Equal(ordered.First(), without.Rows[HomeRows.Suite].First());
@@ -71,7 +71,7 @@ public class HomeRowsTests
     {
         var (ctx, vec, cands, sc) = Setup();
         var ordered = cands.OrderByDescending(c => sc[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
-        var o = new RowOptions { Size = 10, Movies = true, Series = true, New = true, NewDays = 30, Because = 3 };
+        var o = new LegacyRowOptions { Size = 10, Movies = true, Series = true, New = true, NewDays = 30, Because = 3 };
         var r = HomeRows.Allocate(ctx, vec, "u", ordered.Take(30).ToList(), ordered, sc, o);
 
         var all = r.Rows.Values.SelectMany(x => x).ToList();
@@ -82,7 +82,7 @@ public class HomeRowsTests
         Assert.All(r.Rows[HomeRows.Series], id => Assert.Equal(TitleKind.Series, ctx.Ds.Titles[id].Kind));
         Assert.All(r.Rows[HomeRows.Nouveautes], id => Assert.True(ctx.Ds.Titles[id].Added >= Now - (30 * Core.Day)));
         // nouveautés : seulement parmi le premier quart du classement par goût
-        var bar = sc.Values.OrderByDescending(v => v).ElementAt((int)(HomeRows.NewTopShare * sc.Count));
+        var bar = sc.Values.OrderByDescending(v => v).ElementAt((int)(HomeRows140.NewTopShare * sc.Count));
         Assert.All(r.Rows[HomeRows.Nouveautes], id => Assert.True(sc[id] >= bar));
 
         // trois titres aimés différents, jamais deux de la même saga (001 et 002 sont dans la même)
@@ -101,7 +101,7 @@ public class HomeRowsTests
     {
         var (ctx, vec, cands, sc) = Setup();
         var ordered = cands.OrderByDescending(c => sc[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
-        var o = new RowOptions { Size = 8, Movies = true, Series = true, New = true, NewDays = 30, Because = 3, RepeatShare = 0.25, RepeatMax = 2 };
+        var o = new LegacyRowOptions { Size = 8, Movies = true, Series = true, New = true, NewDays = 30, Because = 3, RepeatShare = 0.25, RepeatMax = 2 };
         var r = HomeRows.Allocate(ctx, vec, "u", ordered.Take(14).ToList(), ordered, sc, o);
 
         var order = r.Rows.Where(e => e.Value.Count > 0).ToList();
@@ -133,7 +133,7 @@ public class HomeRowsTests
         Assert.All(new[] { HomeRows.Films, HomeRows.Series }, row => Assert.All(r.Rows[row], x => Assert.DoesNotContain(x, r.Rows[HomeRows.PourToi])));
 
         // sans reprise : aucun titre dans deux rangées
-        var strict = HomeRows.Allocate(ctx, vec, "u", ordered.Take(14).ToList(), ordered, sc, new RowOptions { Size = 8, Movies = true, Series = true, New = true, NewDays = 30, Because = 3, RepeatShare = 0.25, RepeatMax = 1 });
+        var strict = HomeRows.Allocate(ctx, vec, "u", ordered.Take(14).ToList(), ordered, sc, new LegacyRowOptions { Size = 8, Movies = true, Series = true, New = true, NewDays = 30, Because = 3, RepeatShare = 0.25, RepeatMax = 1 });
         var all = strict.Rows.Values.SelectMany(x => x).ToList();
         Assert.Equal(all.Count, all.Distinct().Count());
     }
@@ -157,7 +157,7 @@ public class HomeRowsTests
         var full = new Dictionary<string, double>(sc) { ["001"] = 9, ["101"] = 9, ["201"] = 9 };
         var ordered = withAnchors.OrderByDescending(c => full[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
         var pourToi = ordered.Where(c => !c.EndsWith("01", StringComparison.Ordinal)).Take(5).ToList();
-        var r = HomeRows.Allocate(ctx, vec, "u", pourToi, ordered, full, new RowOptions { Size = 10, Because = 3 });
+        var r = HomeRows.Allocate(ctx, vec, "u", pourToi, ordered, full, new LegacyRowOptions { Size = 10, Because = 3 });
         Assert.NotEmpty(r.Anchors);
         foreach (var (row, name) in r.Anchors)
         {
@@ -228,7 +228,7 @@ public class HomeRowsTests
     {
         var (ctx, vec, cands, sc) = Setup();
         var ordered = cands.OrderByDescending(c => sc[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
-        var o = new RowOptions { Size = 5, Movies = true, Series = true };
+        var o = new LegacyRowOptions { Size = 5, Movies = true, Series = true };
         var plain = HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, o);
         // « Pour toi » ne garde que ses 2 premiers titres : les 3 suivants redeviennent libres pour les rangées suivantes
         var res = HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, o, (row, anchor, shown) => row == HomeRows.PourToi ? 2 : -1);
@@ -240,7 +240,7 @@ public class HomeRowsTests
         Assert.All(ordered.Skip(2).Take(3), id => Assert.DoesNotContain(id, plainElsewhere));
         // le titre aimé est transmis pour les rangées « Parce que … »
         string? seen = null;
-        HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, new RowOptions { Size = 5, Because = 1 },
+        HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, new LegacyRowOptions { Size = 5, Because = 1 },
             (row, anchor, shown) => { if (row == HomeRows.ParceQue + 1) { seen = anchor; } return -1; });
         Assert.NotNull(seen);
     }
@@ -287,10 +287,10 @@ public class HomeRowsTests
     {
         var (ctx, vec, cands, sc) = Setup();
         var ordered = cands.OrderByDescending(c => sc[c]).ToList();
-        var r = HomeRows.Allocate(ctx, vec, "u", ordered, ordered, sc, new RowOptions());
+        var r = HomeRows.Allocate(ctx, vec, "u", ordered, ordered, sc, new LegacyRowOptions());
         Assert.Equal(new[] { HomeRows.PourToi }, r.Rows.Keys.ToArray());
 
-        var none = HomeRows.Allocate(ctx, vec, "nobody", ordered, ordered, sc, new RowOptions { Because = 2 });
+        var none = HomeRows.Allocate(ctx, vec, "nobody", ordered, ordered, sc, new LegacyRowOptions { Because = 2 });
         Assert.Empty(none.Anchors);
         Assert.Empty(none.Rows[HomeRows.ParceQue + 1]);
         Assert.Empty(none.Rows[HomeRows.ParceQue + 2]);

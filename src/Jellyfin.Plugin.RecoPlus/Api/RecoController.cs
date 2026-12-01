@@ -239,8 +239,8 @@ public sealed class RecoController : ControllerBase
             // affichages comptés seulement si le compte reçoit des recommandations Reco+
             track = cfg.Enabled && cfg.TrackImpressions && (cfg.Engine?.WImpression ?? 0) > 0 && r is not null,
             enabled = on,
-            // sans Home Screen Sections : rangée à part si « Pour toi » reçoit des titres hors bibliothèque
-            homeRow = on && cfg.ShowPourToi && cfg.SourcePourToi != RowSource.Local && CompatibilityGuard.Allowed(Feature.ClientScript),
+            // sans Home Screen Sections : rangée à part si la section principale (« Pour toi ») reçoit des titres hors bibliothèque
+            homeRow = on && cfg.MainSection() is { Content: not RowSource.Local } && CompatibilityGuard.Allowed(Feature.ClientScript),
             hss,
             // avec HSS : composition de chaque rangée qui reçoit des titres hors bibliothèque (« » = carte de la bibliothèque)
             layouts = on && hss ? (r?.Layouts ?? new Dictionary<string, List<string>>()).Where(kv => cfg.SourceOf(kv.Key) != RowSource.Local)

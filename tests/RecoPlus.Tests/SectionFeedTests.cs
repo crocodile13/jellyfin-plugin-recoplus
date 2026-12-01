@@ -66,13 +66,18 @@ public class SectionFeedTests
     }
 
     [Fact]
-    public void AnUnknownOrEmptySectionFallsBackToItsDefaultAndJellyfinIsRecognisedWhateverTheCase()
+    public void AnEmptyUsageTakesItsDefaultADeletedSectionLetsJellyfinAnswerAndJellyfinIsRecognisedWhateverTheCase()
     {
-        Assert.Equal(HomeRows.PourToi, PluginConfiguration.FeedOf("", HomeRows.PourToi));
-        Assert.Equal(HomeRows.PourToi, PluginConfiguration.FeedOf("Disparue", HomeRows.PourToi));
-        Assert.Equal(HomeRows.PourToi, PluginConfiguration.FeedOf(null, HomeRows.PourToi));
-        Assert.Equal(PluginConfiguration.JellyfinAnswers, PluginConfiguration.FeedOf(" jellyfin ", HomeRows.PourToi));
-        Assert.Equal(HomeRows.Tendances, PluginConfiguration.FeedOf("Tendances", HomeRows.PourToi));
+        string Sugg(string? v) => new PluginConfiguration { SuggestionsSection = v! }.SuggestionsFeed();
+        Assert.Equal(HomeRows.PourToi, Sugg(""));
+        Assert.Equal(HomeRows.PourToi, Sugg(null));
+        Assert.Equal(PluginConfiguration.JellyfinAnswers, Sugg("Disparue"));
+        Assert.True(new PluginConfiguration { SuggestionsSection = "Disparue" }.FeedMissing("Disparue"));
+        Assert.Equal(PluginConfiguration.JellyfinAnswers, Sugg(" jellyfin "));
+        Assert.Equal(HomeRows.Tendances, Sugg("Tendances"));
+        Assert.Equal(HomeRows.ParceQue, Sugg("ParceQue"));
+        Assert.Equal(PluginConfiguration.AnchoredFeed, new PluginConfiguration { MovieRecsSection = "Ancrees" }.MovieRecsFeed());
+        Assert.Equal(PluginConfiguration.JellyfinAnswers, Sugg("Ancrees"));   // pas une valeur des suggestions
     }
 
     [Fact]
@@ -83,12 +88,12 @@ public class SectionFeedTests
         var o = RecoService.FeedOptions(c, HomeRows.Populaires);
         Assert.True(RecoService.RowShown(o, HomeRows.Populaires), "même coupée sur l'accueil");
         Assert.False(RecoService.RowShown(o, HomeRows.PourToi));
-        Assert.False(o.Movies || o.New || o.Because > 0);
+        Assert.Equal(new[] { HomeRows.Populaires }, o.Sections.Select(s => s.Id));
         Assert.Equal(60, o.Size);
         var suite = RecoService.FeedOptions(c, HomeRows.Suite);
-        Assert.True(suite.Movies && suite.Series);
+        Assert.True(RecoService.RowShown(suite, HomeRows.Films) && RecoService.RowShown(suite, HomeRows.Series));
         Assert.Equal(new[] { HomeRows.Films, HomeRows.Series }, RecoService.FeedForms(c, HomeRows.Suite));
-        Assert.Equal(3, RecoService.FeedOptions(c, HomeRows.ParceQue).Because);
+        Assert.Equal(new[] { "ParceQue1", "ParceQue2", "ParceQue3" }, RecoService.FeedOptions(c, HomeRows.ParceQue).Sections.Select(s => s.Id));
         // les mêmes sections pour les deux usages : un seul calcul ; « Parce que » des recommandations de films : ses catégories
         Assert.Single(RecoService.FeedSections(new PluginConfiguration { SuggestionsSection = "Nouveautes", MovieRecsSection = "Nouveautes" }));
         Assert.Empty(RecoService.FeedSections(new PluginConfiguration { SuggestionsSection = "Jellyfin", MovieRecsSection = "ParceQue" }));
@@ -98,13 +103,20 @@ public class SectionFeedTests
     public void ASectionFeedComesFromTheComputedSectionAndJellyfinOrAMissingFeedLetsJellyfinAnswer()
     {
         var r = new UserRecs { Ranked = new List<string> { "a", "b" }, Feeds = new Dictionary<string, List<string>> { [HomeRows.Tendances] = new() { "t" } } };
-        Assert.Equal(new[] { "a", "b" }, SuggestionsFilter.Feed(r, HomeRows.PourToi));
-        Assert.Equal(new[] { "t" }, SuggestionsFilter.Feed(r, HomeRows.Tendances));
-        Assert.Null(SuggestionsFilter.Feed(r, HomeRows.Nouveautes));                 // pas encore calculée : Jellyfin
-        Assert.Null(SuggestionsFilter.Feed(r, PluginConfiguration.JellyfinAnswers));
+        Assert.Equal(new[] { "a", "b" }, SuggestionsFilter.Feed(r, HomeRows.PourToi, true));
+        Assert.Equal(new[] { "t" }, SuggestionsFilter.Feed(r, HomeRows.Tendances, false));
+        Assert.Null(SuggestionsFilter.Feed(r, HomeRows.Nouveautes, false));                 // pas encore calculée : Jellyfin
+        Assert.Null(SuggestionsFilter.Feed(r, PluginConfiguration.JellyfinAnswers, false));
+        // « Pour toi » lue telle quelle seulement sans filtre ni autre ordre ; films seuls : calculée à part
+        var c = new PluginConfiguration();
+        Assert.True(c.ReadsRankedList(HomeRows.PourToi));
+        Assert.False(c.ReadsRankedList(HomeRows.Suite));
+        c.HomeSections.First(x => x.Id == HomeRows.PourToi).Kind = KindFilter.Movies;
+        Assert.False(c.ReadsRankedList(HomeRows.PourToi));
+        Assert.Contains(HomeRows.PourToi, RecoService.FeedSections(c));
         // tranche horaire : ses propres sections
         var slot = r.WithSlot(new SlotRecs { Feeds = new Dictionary<string, List<string>> { [HomeRows.Tendances] = new() { "s" } } });
-        Assert.Equal(new[] { "s" }, SuggestionsFilter.Feed(slot, HomeRows.Tendances));
+        Assert.Equal(new[] { "s" }, SuggestionsFilter.Feed(slot, HomeRows.Tendances, false));
     }
 
     [Fact]
@@ -113,8 +125,8 @@ public class SectionFeedTests
         var c = new PluginConfiguration { ShowPourToi = false };
         Assert.DoesNotContain(HomeScreenSectionsIntegration.Sections(c, "en"), x => x.Row == HomeRows.PourToi);
         var o = RecoService.RowOptionsOf(c, null);
-        Assert.False(RecoService.RowShown(o, HomeRows.PourToi));
-        Assert.True(o.Movies && o.Series);
+        Assert.DoesNotContain(o.Sections, s => s.Id == HomeRows.PourToi);
+        Assert.Contains(o.Sections, s => s.Id == HomeRows.Suite);
         // l'usage qui la lit la garde : c'est la liste classée elle-même
         Assert.Equal(HomeRows.PourToi, c.SuggestionsFeed());
     }
@@ -124,12 +136,18 @@ public class SectionFeedTests
     {
         // épinglés : un nouvel épisode, le volet suivant d'une saga, une demande arrivée
         var r = new UserRecs { Pinned = new List<string> { "episode", "suite", "demande" }, PinnedArrived = new List<string> { "demande" } };
-        Assert.Equal(new[] { "episode", "suite", "demande" }, SuggestionsFilter.PinsFor(r, HomeRows.PourToi));
-        Assert.Equal(new[] { "episode", "suite", "demande" }, SuggestionsFilter.PinsFor(r, HomeRows.ParceQue));
-        Assert.Equal(new[] { "demande" }, SuggestionsFilter.PinsFor(r, HomeRows.Nouveautes));
-        Assert.Equal(new[] { "demande" }, SuggestionsFilter.PinsFor(r, "Perso1"));
+        var c = new PluginConfiguration();
+        IReadOnlyList<string> Pins(string section, bool arrived = true) => SuggestionsFilter.PinsFor(r, c.PinsWholeList(section), arrived);
+        Assert.Equal(new[] { "episode", "suite", "demande" }, Pins(HomeRows.PourToi));
+        Assert.Equal(new[] { "episode", "suite", "demande" }, Pins(HomeRows.ParceQue));
+        Assert.Equal(new[] { "episode", "suite", "demande" }, Pins(PluginConfiguration.AnchoredFeed));
+        Assert.Equal(new[] { "demande" }, Pins(HomeRows.Nouveautes));
+        Assert.Equal(new[] { "demande" }, Pins("Perso1"));
+        // demande arrivée coupée pour cet usage : jamais en tête
+        Assert.Equal(new[] { "episode", "suite" }, Pins(HomeRows.PourToi, false));
+        Assert.Empty(Pins(HomeRows.Nouveautes, false));
         // cache d'avant 1.4.0 : aucune demande arrivée retenue à part, rien en tête d'une autre section
-        Assert.Empty(SuggestionsFilter.PinsFor(new UserRecs { Pinned = new List<string> { "episode" } }, "Perso1"));
+        Assert.Empty(SuggestionsFilter.PinsFor(new UserRecs { Pinned = new List<string> { "episode" } }, c.PinsWholeList("Perso1"), true));
     }
 
     [Fact]
