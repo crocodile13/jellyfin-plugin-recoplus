@@ -41,7 +41,7 @@ public sealed class ListOptions
         if (movies + series > w)
         {
             // ex. 15 + 15 sur 20 : partage au prorata, films d'abord pour l'arrondi
-            movies = (int)Math.Round(w * movies / (double)(movies + series), MidpointRounding.AwayFromZero);
+            movies = (int)Math.Round((double)w * movies / (movies + series), MidpointRounding.AwayFromZero);
             series = w - movies;
         }
 

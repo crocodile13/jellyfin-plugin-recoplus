@@ -235,6 +235,7 @@ public sealed class RecoWorker : BackgroundService
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
+            // arrêt de Jellyfin : fin normale de la boucle
         }
         finally
         {

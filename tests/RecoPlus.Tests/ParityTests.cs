@@ -12,7 +12,7 @@ namespace RecoPlus.Tests;
 public class ParityTests
 {
     private const double Tol = 1e-9;
-    private static readonly JsonDocument Golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden.json")));
+    private static readonly JsonDocument Golden = JsonDocument.Parse(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "golden.json")));
 
     internal static Dataset LoadDataset(JsonElement d)
     {
@@ -113,7 +113,7 @@ public class ParityTests
         var ds = new Dataset
         {
             Titles = titles, Users = users, Collections = colls, Thematic = thematic, Now = d.GetProperty("now").GetDouble(), Reviews = reviews, HomeOrigins = homes,
-            LocalHour = shift == 0 ? null : t => (int)((((t + (shift * 3600)) % 86400) + 86400) % 86400 / 3600),
+            LocalHour = shift == 0 ? null : t => (int)((((t + (shift * 3600.0)) % 86400) + 86400) % 86400 / 3600),
         };
         ds.LinkCollections();
         return ds;

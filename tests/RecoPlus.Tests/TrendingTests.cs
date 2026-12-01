@@ -64,7 +64,7 @@ public class TrendingTests
         Assert.Equal(new[] { "Series" }, HomeRows.Expand("Suite", KindFilter.Series));
         Assert.Equal(KindFilter.Split, new RowOptions().KindSetting("Suite"));                       // séparée par défaut
         Assert.Equal(KindFilter.Both, new RowOptions().KindSetting("Tendances"));
-        Assert.Equal(("PourToi", (KindFilter?)null), HomeRows.SplitOf("PourToi"));
+        Assert.Equal<(string, KindFilter?)>(("PourToi", null), HomeRows.SplitOf("PourToi"));
         Assert.Equal("ParceQue", HomeRows.KindOfRow("ParceQue3Films"));
         Assert.Equal("AVenir", HomeRows.KindOfRow("AVenirSeries"));
         Assert.Equal(new[] { "NouveautesFilms", "NouveautesSeries" }, HomeRows.Expand("Nouveautes", KindFilter.Split));
@@ -243,7 +243,7 @@ public class TrendingTests
         Dictionary<string, List<string>> Rows(KindFilter? k) => HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, O(k)).Rows;
 
         var split = Rows(null);
-        Assert.True(split.ContainsKey("Films") && split.ContainsKey("Series") && !split.ContainsKey("Suite"));
+        Assert.Equal(new[] { "Films", "Series" }, split.Keys.Where(k => k is "Films" or "Series" or "Suite").OrderBy(k => k, StringComparer.Ordinal));
         Assert.All(split["Films"], id => Assert.Equal(TitleKind.Movie, ctx.Ds.Titles[id].Kind));
         Assert.All(split["Series"], id => Assert.Equal(TitleKind.Series, ctx.Ds.Titles[id].Kind));
 

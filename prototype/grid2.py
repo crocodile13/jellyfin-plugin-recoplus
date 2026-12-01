@@ -1,7 +1,9 @@
 """Variantes issues de la littérature, évaluées sur la liste affichée, contre le réglage retenu."""
 import sys, itertools, pickle, random
 import numpy as np
-exec(open('grid_rank.py').read().split('if __name__')[0].replace("for u, target, t0, ctx, cands in cache:                      # signaux", "for _ in ():  #"))
+with open('grid_rank.py') as f:
+    _src = f.read()
+exec(_src.split('if __name__')[0].replace("for u, target, t0, ctx, cands in cache:                      # signaux", "for _ in ():  #"))
 W = dict(EN.ENGINE_W, centroid=1, maxsim=2, collab=0.3, fresh_days=45, gate="rank", gate_top=60, fresh=2, quality=0.1, pop=0.5)
 
 def prepare(P):
@@ -37,4 +39,5 @@ for scheme, hl, decay, (shrink, mc) in itertools.product(("tfidf", "bm25"), (90.
     lo, hi = ci(h10, ref, users)
     rows.append((scheme, hl, decay, shrink, mc, sum(h10) / len(h10), sum(h20) / len(h20), lo, hi))
     print(f"{scheme:5} T0={hl!s:5} {decay:5} shrink={shrink:4} min={mc}  hit@10 {rows[-1][5]:.3f} hit@20 {rows[-1][6]:.3f}  écart vs réf IC95 [{lo:+.3f};{hi:+.3f}]", flush=True)
-pickle.dump(rows, open('grid2.pkl', 'wb'))
+with open('grid2.pkl', 'wb') as f:
+    pickle.dump(rows, f)

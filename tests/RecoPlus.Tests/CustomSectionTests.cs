@@ -91,7 +91,6 @@ public class CustomSectionTests
     [Fact]
     public void TheOrderOfPriorityDecidesWhoTakesATitleFirst()
     {
-        var titles = HomeRowsTests.Setup().Ctx.Ds.Titles;
         var spec = new SectionSpec { Id = "Perso1" };
         var o = new RowOptions { Size = 10, Custom = { spec }, Order = new List<string> { "Perso1", HomeRows.PourToi } };
         var (r, ordered, _) = Run(o);

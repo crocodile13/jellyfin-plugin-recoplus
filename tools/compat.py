@@ -84,7 +84,7 @@ def set_window(f: str, t: str) -> int:
         if not re.fullmatch(r"\d+\.\d+", v):
             print(f"version invalide : {v} (attendu : 12.3)")
             return 2
-    of, ot = window()
+    window()   # compat.json lisible avant de réécrire quoi que ce soit
     for path, pattern, tpl in RULES:
         p = ROOT / path
         text = p.read_text(encoding="utf-8")

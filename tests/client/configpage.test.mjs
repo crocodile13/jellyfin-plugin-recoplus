@@ -372,7 +372,7 @@ await test('sections personnalisées : ajouter, régler, filtrer, enregistrer ; 
 await test('sections personnalisées : relues telles quelles (valeurs d\'une version plus récente gardées), dupliquer, supprimer, raisons', async () => {
     const stored = { ...cfg, SeerrEnabled: false, NextCustomId: 5, SectionOrder: ['Perso4', 'PourToi', 'Inconnue'], MovieRecsSection: 'Perso4',
         CustomSections: [{ Id: 'Perso4', Title: 'Tendances anime', Source: 2, List: 'Tendances', Kind: 0, Content: 2, OrderBy: 4, Genres: ['Animation'], Futur: 42 }] };
-    const { w, d, saved } = await open(stored, FACETS);
+    const { d, saved } = await open(stored, FACETS);
     await wait(50);
     assert.equal(d.getElementById('rp_cs_Perso4_Source').value, 'List', 'énumération enregistrée en nombre');
     assert.equal(d.getElementById('rp_cs_Perso4_OrderBy').value, 'Random');

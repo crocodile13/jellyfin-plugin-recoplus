@@ -15,7 +15,7 @@ public class JellyfinEnhancedReaderTests
 
     private static string Dir()
     {
-        var d = Path.Combine(Path.GetTempPath(), "recoplus-je-" + Guid.NewGuid().ToString("N"));
+        var d = Path.Join(Path.GetTempPath(), "recoplus-je-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(d);
         return d;
     }
@@ -26,9 +26,9 @@ public class JellyfinEnhancedReaderTests
         var d = Dir();
         try
         {
-            Directory.CreateDirectory(Path.Combine(d, Alice.ToString("N")));
+            Directory.CreateDirectory(Path.Join(d, Alice.ToString("N")));
             // écrit par Newtonsoft (PascalCase), identifiant TMDb en texte ou en nombre selon les versions
-            File.WriteAllText(Path.Combine(d, Alice.ToString("N"), "hidden-content.json"), @"{
+            File.WriteAllText(Path.Join(d, Alice.ToString("N"), "hidden-content.json"), @"{
               ""Items"": {
                 ""a"": { ""ItemId"": ""11111111-1111-1111-1111-111111111111"", ""Type"": ""Movie"", ""TmdbId"": ""603"", ""HideScope"": ""global"" },
                 ""b"": { ""ItemId"": """", ""Type"": ""Series"", ""TmdbId"": 1399 },
@@ -37,7 +37,7 @@ public class JellyfinEnhancedReaderTests
               },
               ""Settings"": { ""Enabled"": true }
             }");
-            File.WriteAllText(Path.Combine(d, "reviews.json"), @"{ ""Reviews"": {
+            File.WriteAllText(Path.Join(d, "reviews.json"), @"{ ""Reviews"": {
               ""x"": { ""UserId"": """ + Alice.ToString("N") + @""", ""TmdbId"": ""27205"", ""MediaType"": ""movie"", ""Rating"": 4.5 },
               ""y"": { ""UserId"": """ + Alice.ToString("N") + @""", ""TmdbId"": 1396, ""MediaType"": ""tv"", ""Rating"": 1 },
               ""z"": { ""UserId"": """ + Alice.ToString("N") + @""", ""TmdbId"": ""1"", ""MediaType"": ""movie"" },
@@ -68,14 +68,14 @@ public class JellyfinEnhancedReaderTests
         var d = Dir();
         try
         {
-            Directory.CreateDirectory(Path.Combine(d, Alice.ToString("N")));
-            File.WriteAllText(Path.Combine(d, Alice.ToString("N"), "hidden-content.json"), "{ \"Items\": [ oups");
+            Directory.CreateDirectory(Path.Join(d, Alice.ToString("N")));
+            File.WriteAllText(Path.Join(d, Alice.ToString("N"), "hidden-content.json"), "{ \"Items\": [ oups");
             var r = new JellyfinEnhancedReader(d, NullLogger<JellyfinEnhancedReader>.Instance);
             var all = r.ReadAll(new[] { Alice });
             Assert.Empty(all[Alice.ToString("N")].HiddenItems);
             Assert.Contains("illisible", Texts.Render(r.State, "fr"), StringComparison.Ordinal);
 
-            var none = new JellyfinEnhancedReader(Path.Combine(d, "absent"), NullLogger<JellyfinEnhancedReader>.Instance);
+            var none = new JellyfinEnhancedReader(Path.Join(d, "absent"), NullLogger<JellyfinEnhancedReader>.Instance);
             Assert.Empty(none.ReadAll(new[] { Alice }));
             Assert.Contains("absent", none.State, StringComparison.Ordinal);
         }

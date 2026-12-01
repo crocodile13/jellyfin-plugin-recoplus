@@ -6,7 +6,8 @@ from collections import defaultdict
 import numpy as np
 import engine as EN
 
-exec(open('tune.py').read().split('even = [')[0])          # charge ds, cache, FAST, evaluate, metrics
+with open('tune.py') as f:
+    exec(f.read().split('even = [')[0])          # charge ds, cache, FAST, evaluate, metrics
 
 def lists(W, P, mmr, saga, k=20):
     out = []

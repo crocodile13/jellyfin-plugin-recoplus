@@ -35,7 +35,7 @@ public sealed class SecretStore
 
     public SecretStore(ILogger<SecretStore> log) => _log = log;
 
-    private static string PathOnDisk => Path.Combine(Plugin.Instance!.DataFolderPath, "secrets.json");
+    private static string PathOnDisk => Path.Join(Plugin.Instance!.DataFolderPath, "secrets.json");
 
     /// <summary>Lit un secret (null si absent).</summary>
     public string? Get(string name)

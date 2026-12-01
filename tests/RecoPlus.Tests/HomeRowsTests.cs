@@ -257,7 +257,7 @@ public class HomeRowsTests
             return Recommender.Rank(c, vec, cands, sc, 20, s, "u", idx);
         }
 
-        var expected = new[] { (int?)null, 0, 1, 2, 3 }.Select(sl => One(ctx.Fork(), sl, null)).ToList();
+        var expected = new int?[] { null, 0, 1, 2, 3 }.Select(sl => One(ctx.Fork(), sl, null)).ToList();
         var idx = new SimilarityIndex(vec, 1_000_000);
         var got = new List<string>[40];
         System.Threading.Tasks.Parallel.For(0, got.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 8 },
@@ -299,8 +299,8 @@ public class HomeRowsTests
     [Fact]
     public void ImpressionsCountDistinctDaysAndOpeningResets()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "recoplus-imp-" + Guid.NewGuid().ToString("N"));
-        var file = Path.Combine(dir, "affichages.json");
+        var dir = Path.Join(Path.GetTempPath(), "recoplus-imp-" + Guid.NewGuid().ToString("N"));
+        var file = Path.Join(dir, "affichages.json");
         try
         {
             const string A = "0123456789abcdef0123456789abcdef";
@@ -339,9 +339,9 @@ public class HomeRowsTests
     [Fact]
     public void BrokenImpressionFileIsIgnored()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "recoplus-imp-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Join(Path.GetTempPath(), "recoplus-imp-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
-        var file = Path.Combine(dir, "affichages.json");
+        var file = Path.Join(dir, "affichages.json");
         try
         {
             File.WriteAllText(file, "{ pas du json");

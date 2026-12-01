@@ -196,5 +196,6 @@ if __name__ == "__main__":
         r = lst.index(target) if target in lst else -1
         evs.append({"user": u, "target": target, "t0": t0, "hit10": 0 <= r < 10, "hit20": 0 <= r < 20})
     print("événements synthétiques :", len(evs), "hit10", sum(e["hit10"] for e in evs))
-    json.dump({"dataset": dump_ds(ds), "cases": cases, "evaluation": evs}, open(sys.argv[1], "w"), ensure_ascii=False)
+    with open(sys.argv[1], "w") as f:
+        json.dump({"dataset": dump_ds(ds), "cases": cases, "evaluation": evs}, f, ensure_ascii=False)
     print("cas :", [c["name"] for c in cases])

@@ -28,6 +28,7 @@ public sealed partial class UserPrefsStore
     private readonly Dictionary<string, DateTime> _lastReport = new(StringComparer.Ordinal);   // en mémoire seulement
     private bool _loaded;
 
+    /// <summary>Magasin des préférences des comptes, lu au premier usage.</summary>
     /// <param name="path">Chemin du fichier (null tant que le plugin n'est pas prêt).</param>
     public UserPrefsStore(Func<string?> path, ILogger<UserPrefsStore> log)
     {

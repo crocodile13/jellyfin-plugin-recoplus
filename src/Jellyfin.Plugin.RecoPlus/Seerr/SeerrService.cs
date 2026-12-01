@@ -137,7 +137,7 @@ public sealed class SeerrService
         }
     }
 
-    private static string CacheDir => Path.Combine(Plugin.Instance!.DataFolderPath, "jellyseerr");
+    private static string CacheDir => Path.Join(Plugin.Instance!.DataFolderPath, "jellyseerr");
 
     /// <summary>Client prêt à l'emploi (exception claire si mal configuré).</summary>
     public SeerrClient Client()
@@ -251,7 +251,7 @@ public sealed class SeerrService
 
             try
             {
-                var f = Path.Combine(CacheDir, "fiches.json");
+                var f = Path.Join(CacheDir, "fiches.json");
                 if (File.Exists(f))
                 {
                     foreach (var d in JsonSerializer.Deserialize<List<SeerrDetails>>(File.ReadAllText(f)) ?? new())
@@ -271,7 +271,7 @@ public sealed class SeerrService
             // listes TMDb : gardées entre deux démarrages (sinon toute l'exploration est relue après un redémarrage)
             try
             {
-                var f = new FileInfo(Path.Combine(CacheDir, "listes.json"));
+                var f = new FileInfo(Path.Join(CacheDir, "listes.json"));
                 if (f.Exists && f.Length < 256L * 1024 * 1024
                     && JsonSerializer.Deserialize<ListCacheFile>(File.ReadAllText(f.FullName)) is { } lc)
                 {
@@ -355,7 +355,7 @@ public sealed class SeerrService
             try
             {
                 Directory.CreateDirectory(CacheDir);
-                var lf = Path.Combine(CacheDir, "listes.json");
+                var lf = Path.Join(CacheDir, "listes.json");
                 var file = new ListCacheFile
                 {
                     Related = _related.ToDictionary(kv => kv.Key, kv => new CachedList { At = kv.Value.At, Items = kv.Value.Items }, StringComparer.Ordinal),
@@ -379,7 +379,7 @@ public sealed class SeerrService
         try
         {
             Directory.CreateDirectory(CacheDir);
-            var f = Path.Combine(CacheDir, "fiches.json");
+            var f = Path.Join(CacheDir, "fiches.json");
             File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(_details.Values.ToList()));
             File.Move(f + ".tmp", f, true);
         }
