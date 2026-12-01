@@ -342,11 +342,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install from the catalogue, then update
+        env:
+          JF_VERSION: ${{ needs.gate.outputs.newest }}
         run: |
           mkdir -p jf/config jf/cache
-          docker run -d --name jf -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" jellyfin/jellyfin:${{ needs.gate.outputs.newest }}
+          docker run -d --name jf -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" "jellyfin/jellyfin:$JF_VERSION"
           # catalogue de main à ce commit (pas de cache de raw.githubusercontent.com)
-          export MANIFEST_URL="https://raw.githubusercontent.com/${{ github.repository }}/$(git rev-parse HEAD)/manifest.json"
+          export MANIFEST_URL="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)/manifest.json"
           cd tests/integration && python store.py
 
   # captures refaites après une publication : copiées dans assets/screenshots et committées sur main par le bot si elles

@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes the version declared in meta.json when no release exists for it yet:
+# Publishes the version declared in meta.json when no release exists for it yet (values reach the scripts through env,
+# never interpolated into them):
 # build + tests, zip, GitHub release, then the version is added to manifest.json (changelog, checksum, URL, date) so that
 # the repository URL below can be added to Jellyfin as a plugin repository.
 # Runs only after CI succeeded on a push to main (every check: jsdom, latest Jellyfin build, parity...),
@@ -30,8 +31,11 @@ jobs:
 
       - name: Same commit as the successful CI run
         id: fresh
+        env:
+          EVENT: ${{ github.event_name }}
+          CI_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_run" ] && [ "$(git rev-parse HEAD)" != "${{ github.event.workflow_run.head_sha }}" ]; then
+          if [ "$EVENT" = "workflow_run" ] && [ "$(git rev-parse HEAD)" != "$CI_SHA" ]; then
             echo "main has moved since this CI run: the newer commit's own run will publish."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
@@ -43,6 +47,10 @@ jobs:
         if: steps.fresh.outputs.ok == 'true'
         run: |
           VERSION=$(jq -r .version meta.json)
+          # format vérifié avant tout usage (nom de fichier, d'étiquette, de release)
+          if ! [[ "$VERSION" =~ ^1\.[0-9]{1,4}\.[0-9]{1,4}\.0$ ]]; then
+            echo "::error::meta.json: unexpected version format: $VERSION"; exit 1
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -61,9 +69,10 @@ jobs:
       - name: Build, test and zip
         if: steps.v.outputs.exists == 'false'
         id: zip
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
           ./build.sh
-          VERSION=${{ steps.v.outputs.version }}
           ZIP="RecoPlus_${VERSION}.zip"
           (cd "out/RecoPlus_${VERSION}" && zip -X -j "../../$ZIP" ./*)
           echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
@@ -72,23 +81,28 @@ jobs:
 
       - name: Create GitHub release
         if: steps.v.outputs.exists == 'false'
-        run: |
-          VERSION=${{ steps.v.outputs.version }}
-          JF="Jellyfin $(jq -r .from compat.json) to $(jq -r .to compat.json)"
-          { jq -r .changelog meta.json; echo; echo "Requires $JF. Full history: CHANGELOG.md."; } > notes.md
-          gh release create "v$VERSION" "${{ steps.zip.outputs.zip }}" "${{ steps.zip.outputs.zip }}.sha256" \
-            --title "Reco+ ${VERSION%.0} — $JF" --notes-file notes.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.v.outputs.version }}
+          ZIP: ${{ steps.zip.outputs.zip }}
+        run: |
+          JF="Jellyfin $(jq -r .from compat.json) to $(jq -r .to compat.json)"
+          { jq -r .changelog meta.json; echo; echo "Requires $JF. Full history: CHANGELOG.md."; } > notes.md
+          gh release create "v$VERSION" "$ZIP" "$ZIP.sha256" \
+            --title "Reco+ ${VERSION%.0} — $JF" --notes-file notes.md
 
       - name: Add the version to manifest.json
         if: steps.v.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          ZIP: ${{ steps.zip.outputs.zip }}
+          MD5: ${{ steps.zip.outputs.md5 }}
+          REPO: ${{ github.repository }}
         run: |
-          VERSION=${{ steps.v.outputs.version }}
-          URL="https://github.com/${{ github.repository }}/releases/download/v$VERSION/${{ steps.zip.outputs.zip }}"
+          URL="https://github.com/$REPO/releases/download/v$VERSION/$ZIP"
           TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           # the entry only appears once the zip exists: a catalogue never lists a version that cannot be installed yet
-          jq --arg v "$VERSION" --arg url "$URL" --arg md5 "${{ steps.zip.outputs.md5 }}" --arg t "$TIME" \
+          jq --arg v "$VERSION" --arg url "$URL" --arg md5 "$MD5" --arg t "$TIME" \
              --arg ch "$(jq -r .changelog meta.json)" --arg abi "$(jq -r .targetAbi meta.json)" \
             '.[0].versions |= ([{version: $v, changelog: $ch, targetAbi: $abi, sourceUrl: $url, checksum: $md5, timestamp: $t}] + map(select(.version != $v)))' \
             manifest.json > manifest.tmp && mv manifest.tmp manifest.json
