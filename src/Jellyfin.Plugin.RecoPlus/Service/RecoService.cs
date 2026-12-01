@@ -818,8 +818,9 @@ public sealed class RecoService : IDisposable
                         tl.Score, sc, hs.TasteShare, hs.Rotation, daySeed + "|" + hs.List);
                     ro.Revivable = cfg.ListsLongAgoWatched ? lists.Values.SelectMany(tl => tl.Ids).Where(LongAgo).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
                     // une section de liste du moment n'existe que si sa liste a été lue (Seerr) ; ses filtres sur les titres de la
-                    // bibliothèque (bibliothèques inconnues, lecture impossible : ce filtre-là est sans effet plutôt que de tout écarter)
-                    List<SectionSpec> Complete(RowOptions o) => o.Sections.Where(sp => sp.Source != SectionSource.List || lists.ContainsKey(sp.Id)).Select(sp =>
+                    // bibliothèque (bibliothèques inconnues, lecture impossible : ce filtre-là est sans effet plutôt que de tout écarter) ;
+                    // une section ajoutée pendant le calcul attend le suivant
+                    List<SectionSpec> Complete(RowOptions o) => o.Sections.Where(sp => secs.ContainsKey(sp.Id) && (sp.Source != SectionSource.List || lists.ContainsKey(sp.Id))).Select(sp =>
                     {
                         var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
                         Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
