@@ -604,12 +604,27 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             var alive = cfg.Sections().Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
             var items = (a.Table.GetValue(a.Conf) as Array ?? Array.CreateInstance(a.Row, 0)).Cast<object>().ToList();
             string Id(object o) => a.Id.GetValue(o) as string ?? string.Empty;
-            bool changed = items.RemoveAll(o => SectionBaseOf(Id(o)) is { } b && !alive.Contains(b)) > 0;
+            var order = a.Row.GetProperty("OrderIndex");
+            int Place(object o) => order?.GetValue(o) is int i ? i : 0;
+            var gone = items.Where(o => SectionBaseOf(Id(o)) is { } b && !alive.Contains(b)).ToList();
+            bool changed = gone.Count > 0;
+            if (changed)
+            {
+                items.RemoveAll(gone.Contains);
+                // place laissée vide refermée : un écart après la première place vide tout l'accueil de HSS
+                if (order is { CanWrite: true })
+                {
+                    var places = OfferedRows.CloseGaps(items.Select(Place).ToList(), gone.Select(Place));
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        order.SetValue(items[i], places[i]);
+                    }
+                }
+            }
 
             // nouvelles sections : leurs rangées, une fois
             var offered = (cfg.SectionsOffered ?? new List<string>()).ToHashSet(StringComparer.Ordinal);
             var have = items.Select(Id).ToHashSet(StringComparer.Ordinal);
-            var order = a.Row.GetProperty("OrderIndex");
             int next = items.Count == 0 || order is null ? 0 : items.Max(o => order.GetValue(o) is int i ? i : 0) + 1;
             var declared = Sections(cfg);
             foreach (var (id, _, _, row) in declared.Where(x => !have.Contains(x.Id) && !offered.Contains(HomeRows.SectionOf(x.Row))))

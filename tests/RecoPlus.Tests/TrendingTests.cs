@@ -285,6 +285,19 @@ public class TrendingTests
     }
 
     [Fact]
+    public void ADeletedSectionLeavesNoEmptyPlaceInTheHomeScreenSectionsTable()
+    {
+        // « Nouveautés » (place 1) supprimée : les suivantes reculent, plus aucun écart après la place 0 (HSS 3.0 ne servait
+        // alors plus aucune section)
+        Assert.Equal(new[] { 0, 1, 2, 3 }, OfferedRows.CloseGaps(new[] { 0, 2, 3, 4 }, new[] { 1 }));
+        // une place encore occupée (sections de même place, mélangées par HSS) : rien ne bouge
+        Assert.Equal(new[] { 0, 1, 1, 2 }, OfferedRows.CloseGaps(new[] { 0, 1, 1, 2 }, new[] { 1 }));
+        // plusieurs retraits ; les écarts voulus par l'administrateur ailleurs restent
+        Assert.Equal(new[] { 0, 1, 4 }, OfferedRows.CloseGaps(new[] { 0, 3, 7 }, new[] { 1, 2, 5 }));
+        Assert.Empty(OfferedRows.CloseGaps(Array.Empty<int>(), new[] { 0 }));
+    }
+
+    [Fact]
     public void RowsNeverOfferedToAnAccountWithItsOwnChoiceAreTickedOnceThenItsChoiceStays()
     {
         static OfferedRows.AdminRow R(string id, bool on = true, bool user = true) => new(id, on, user);
