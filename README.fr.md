@@ -32,7 +32,7 @@ Les recommandations intégrées à Jellyfin reposent en grande partie sur le has
 | **Suggestions** | des titres tirés au hasard | vos titres, classés selon vos goûts |
 | **« Parce que vous avez regardé X »** | les 7 derniers films vus | tout l'historique, films et séries, les titres récents comptant davantage |
 | **« Plus comme ceci »** | genres communs pour les films, séries au hasard | similarité réelle du contenu, et le volet suivant d'une saga en premier |
-| **Accueil** | ajouts récents, reprise de lecture | des rangées personnelles préréglées et vos propres sections, sans aucun doublon |
+| **Accueil** | ajouts récents, reprise de lecture | des sections personnelles (préréglées et les vôtres, toutes avec les mêmes réglages), sans aucun doublon |
 | **Titres absents de la bibliothèque** | — | suggérés selon vos goûts, demandés en un clic (facultatif, avec Seerr) |
 
 ## Fonctionnement en bref
@@ -67,7 +67,7 @@ Les nouvelles versions sont ensuite installées par la tâche planifiée **Mettr
 
 1. Ouvrez **Reco+** depuis le menu du tableau de bord (section Extensions). Les réglages par défaut sont opérationnels dès l'installation.
 2. Dans l'onglet **État**, cliquez sur **Recalculer maintenant** pour lancer le premier calcul.
-3. Avec Home Screen Sections : cliquez sur **Les ajouter pour moi** dans l'onglet État. Le titre et le contenu de chaque rangée se règlent dans l'onglet **Accueil**.
+3. Avec Home Screen Sections : cliquez sur **Les ajouter pour moi** dans l'onglet État. Chaque section (titre, source, contenu, filtres, ordre) se règle dans l'onglet **Accueil**.
 4. Avec Seerr : renseignez son adresse et sa clé d'API dans l'onglet **Seerr**, cliquez sur **Tester**, puis activez le **Mode étendu** pour recevoir des suggestions hors bibliothèque.
 5. Vérifiez le résultat dans l'onglet **Aperçu** : les rangées de chaque utilisateur, en affiches, avec la raison de chaque proposition.
 
@@ -76,7 +76,7 @@ Les réglages se présentent sur trois niveaux — **essentiels** (par défaut),
 ## Fonctionnalités
 
 - **Partout où Jellyfin recommande** : Suggestions, « Parce que vous avez regardé », « Plus comme ceci » et la Media Bar.
-- **Rangées d'accueil** avec [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) : « Pour toi », « Tendances », « Les plus populaires de tous les temps », « Nouvelles sorties » (sorties récentes dans votre pays), « À venir », « Nouveautés pour toi », jusqu'à trois « Parce que tu as aimé … », « Films pour toi » et « Séries pour toi ». Chaque rangée peut présenter des films, des séries, les deux, ou être scindée en deux, et se coupe. **Ajoutez vos propres sections** : d'où viennent leurs titres (classement de l'utilisateur, nouveautés, liste du moment), genres, bibliothèques, années, note, pays, langue, studios, personnes, ordre et taille ; vous choisissez aussi quelle section remplit les suggestions et les bandeaux comme Media Bar Enhanced.
+- **Rangées d'accueil** avec [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) : « Pour toi », « Tendances », « Les plus populaires de tous les temps », « Nouvelles sorties » (sorties récentes dans votre pays), « À venir », « Nouveautés pour toi », jusqu'à trois « Parce que tu as aimé … », « Films pour toi » et « Séries pour toi ». Ce sont simplement les **sections** par défaut : toutes ont les mêmes réglages, et chacune se modifie, se duplique, se supprime ou s'ajoute depuis un modèle — d'où viennent ses titres (classement de l'utilisateur, nouveautés, liste du moment), ancrage sur un titre aimé, films, séries, les deux ou deux rangées, genres, bibliothèques, années, note, pays, langue, studios, personnes, seuils TMDb, ordre, taille et reprises. Vous choisissez aussi quelle section remplit les suggestions et les bandeaux comme Media Bar Enhanced.
 - **Tous les signaux exprimés sont pris en compte** : favoris (série, saison ou épisode), notes, avis et titres masqués de Jellyfin Enhanced, demandes et listes de suivi Seerr, titres affichés mais jamais ouverts.
 - **Suggestions hors bibliothèque** (mode étendu, facultatif) : des titres du catalogue TMDb choisis d'après vos goûts et classés par le même moteur, avec un curseur d'**audace des découvertes**, de prudente à aventureuse.
 - **Recommandations expliquées** : sur la fiche d'un titre ouvert depuis une rangée Reco+, une ligne discrète en donne la raison (« Parce que tu as aimé X », « Suite de X », « Nouveaux épisodes »…).
@@ -93,7 +93,7 @@ Les réglages se présentent sur trois niveaux — **essentiels** (par défaut),
     <td width="50%" valign="top"><a href="assets/screenshots/config-preview-fr.png"><img src="assets/screenshots/config-preview-fr.png" alt="Aperçu"></a><br><sub><b>Aperçu</b> — ce que voit chaque utilisateur, avec la raison de chaque titre.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="assets/screenshots/config-home-fr.png"><img src="assets/screenshots/config-home-fr.png" alt="Accueil"></a><br><sub><b>Accueil</b> — titre, films/séries et contenu de chaque rangée.</sub></td>
+    <td width="50%" valign="top"><a href="assets/screenshots/config-home-fr.png"><img src="assets/screenshots/config-home-fr.png" alt="Accueil"></a><br><sub><b>Accueil</b> — ce que Reco+ remplit, puis une carte par section de l'accueil.</sub></td>
     <td width="50%" valign="top"><a href="assets/screenshots/config-extended-fr.png"><img src="assets/screenshots/config-extended-fr.png" alt="Mode étendu"></a><br><sub><b>Mode étendu</b> — titres hors bibliothèque et audace des découvertes.</sub></td>
   </tr>
 </table>

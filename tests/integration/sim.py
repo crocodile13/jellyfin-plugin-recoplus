@@ -733,6 +733,34 @@ def after_report(lib, users):
     return out
 
 
+def sec_get(cfg, sid):
+    """Section d'identifiant sid dans une configuration (HomeSections), ou None."""
+    return next((x for x in cfg.get("HomeSections") or [] if x.get("Id") == sid), None)
+
+
+def sec_set(cfg, sid, **kw):
+    """Change des réglages d'une section de la configuration (rien si elle n'existe pas) ; renvoie la configuration."""
+    if (x := sec_get(cfg, sid)) is not None:
+        x.update(kw)
+    return cfg
+
+
+def sec_add(cfg, sections, first=False):
+    """Ajoute des sections : avant la suite du classement (là où une section ajoutée allait avant 1.5.0), ou en tête."""
+    cur = list(cfg.get("HomeSections") or [])
+    at = 0 if first else next((i for i, x in enumerate(cur) if x.get("Id") == "Suite"), len(cur))
+    cfg["HomeSections"] = cur[:at] + list(sections) + cur[at:]
+    return cfg
+
+
+def restored_from(original, cur):
+    """Configuration d'avant remise, sauf ce qui ne recule jamais : numéro de section suivant, sections déjà proposées à HSS."""
+    r = dict(original)
+    r["NextCustomId"] = max(int(original.get("NextCustomId") or 1), int(cur.get("NextCustomId") or 1))
+    r["SectionsOffered"] = cur.get("SectionsOffered")
+    return r
+
+
 def row_switch_check(users):
     """
     Interrupteur d'une rangée (onglet Accueil) : coupée, elle n'est plus calculée (absente de l'aperçu de chaque compte,
@@ -740,10 +768,8 @@ def row_switch_check(users):
     toutes les variantes) ; avec Seerr, aussi une liste du moment.
     """
     pid = plugin_id("Reco+")
-    off = {"ShowSuite": False}
-    if "seerr" in EXPECT:
-        off["ShowPopulaires"] = False
-    gone = lambda ids: [i for i in ids if i in ("Films", "Series", "Suite") or ("ShowPopulaires" in off and i.startswith("Populaires"))]
+    off = ["Suite"] + (["Populaires"] if "seerr" in EXPECT else [])
+    gone = lambda ids: [i for i in ids if i in ("Films", "Series", "Suite") or ("Populaires" in off and i.startswith("Populaires"))]
 
     def ids_of(name):
         cards = call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("cards") or []
@@ -752,12 +778,14 @@ def row_switch_check(users):
     names = [n for n in ("cinephile", "anime", "potter") if n in users]
     before = {n: ids_of(n) for n in names}
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
-    cfg.update(off)
+    for k in off:
+        sec_set(cfg, k, Enabled=False)
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
     during = {n: ids_of(n) for n in names}
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
-    cfg.update({k: True for k in off})
+    for k in off:
+        sec_set(cfg, k, Enabled=True)
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
     after = {n: ids_of(n) for n in names}
@@ -771,15 +799,58 @@ def row_switch_check(users):
     return {"avant": before, "coupées " + ", ".join(off): during, "remises": after}
 
 
+def preset_delete_check(users):
+    """
+    Une section par défaut est une section comme les autres : supprimée (« Nouveautés »), elle n'est plus calculée, sort du
+    tableau de Home Screen Sections et du choix d'un compte qui a le sien ; remise (sections par défaut), elle revient avec
+    son identifiant, dans le tableau et cochée chez ce compte, une fois.
+    """
+    pid = plugin_id("Reco+")
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+    names = [n for n in ("cinephile", "anime") if n in users]
+    out = {}
+    hss = "hss" in EXPECT
+    mine = lambda: [x for x in call("GET", "/ModularHomeViews/UserSettings", token=as_user("potter")).get("EnabledSections") or [] if x.startswith("RecoPlusNouveautes")]
+    before = {"tableau": [x for x in hss_table() if x and x.startswith("RecoPlusNouveautes")], "potter": mine()} if hss else {}
+    cfg = json.loads(json.dumps(original))
+    cfg["HomeSections"] = [x for x in cfg.get("HomeSections") or [] if x.get("Id") != "Nouveautes"]
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    recompute()
+    try:
+        for n in names:
+            rows = preview_cards(users[n])
+            if [k for k in rows if k.startswith("Nouveautes")]:
+                problems.append(f"{n} : section « Nouveautés » supprimée encore calculée {sorted(rows)}")
+        if hss:
+            time.sleep(2)
+            out["supprimée"] = {"tableau": [x for x in hss_table() if x and x.startswith("RecoPlusNouveautes")], "potter": mine()}
+            if out["supprimée"]["tableau"] or out["supprimée"]["potter"]:
+                problems.append(f"section « Nouveautés » supprimée : encore dans HSS {out['supprimée']}")
+    finally:
+        cur = call("GET", f"/Plugins/{pid}/Configuration")
+        call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, cur))
+        recompute()
+    if hss:
+        time.sleep(2)
+        out["remise"] = {"tableau": [x for x in hss_table() if x and x.startswith("RecoPlusNouveautes")], "potter": mine()}
+        if before.get("tableau") and not out["remise"]["tableau"]:
+            problems.append(f"section « Nouveautés » remise : absente du tableau de HSS {out['remise']}")
+        if before.get("potter") and not out["remise"]["potter"]:
+            problems.append(f"section « Nouveautés » remise : pas cochée chez un compte qui a son propre choix {out['remise']}")
+    back = {n: [k for k in preview_cards(users[n]) if k.startswith("Nouveautes")] for n in names}
+    out["calculée à nouveau"] = back
+    return out
+
+
 def feed_check(users):
     """
     Usages : les suggestions (/Items/Suggestions, bandeaux) et les recommandations de films lisent la section choisie
-    (onglet Général). Section « Nouveautés » : seulement des titres de la bibliothèque arrivés depuis RowNewDays, une seule
+    (onglet Accueil). Section « Nouveautés » : seulement des titres de la bibliothèque arrivés depuis son nombre de jours, une seule
     catégorie pour les recommandations de films ; puis remis à leurs défauts (« Pour toi », catégories « Parce que »).
     """
     pid = plugin_id("Reco+")
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
-    days = int(cfg.get("RowNewDays") or 30)
+    days = int((sec_get(cfg, "Nouveautes") or {}).get("NewDays") or 30)
     cfg.update(SuggestionsSection="Nouveautes", MovieRecsSection="Nouveautes")
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
@@ -889,7 +960,7 @@ def custom_section_check(lib, users):
     if not films or "Animation" not in (facets.get("genres") or []):
         problems.append(f"RecoPlus/Facets : bibliothèque « Films » ou genre « Animation » absents ({out['bibliothèques (Facets)']}, {(facets.get('genres') or [])[:10]})")
     n = int(before.get("NextCustomId") or 1)
-    A, B, C, D, E = (f"Perso{n + k}" for k in range(5))
+    A, B, C, D, E, F = (f"Perso{n + k}" for k in range(6))
     seerr = "seerr" in EXPECT
     base = {"Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local", "OrderBy": "Taste"}
     sections = [
@@ -898,6 +969,8 @@ def custom_section_check(lib, users):
         {**base, "Id": C, "Title": "Sorties test", "Source": "New", "NewDays": 3650, "OrderBy": "Released"},
         {**base, "Id": D, "Title": "Coupée test", "Enabled": False},
         {**base, "Id": E, "Title": "Tendances test", "Source": "List", "List": "Tendances", "Content": "Mix"},
+        # ancrée sur un titre aimé, tirée d'une liste du moment (avec Seerr) : « Parce que tu as aimé » n'est plus une source à part
+        {**base, "Id": F, "Title": "", "Source": "List", "List": "Populaires", "Anchored": True, "SimilarityShare": 0.7, "MinTitles": 3},
     ]
     names_ = [x for x in ("anime", "famille", "cinephile", "potter") if x in users]
 
@@ -905,6 +978,13 @@ def custom_section_check(lib, users):
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
         cfg.update(kw)
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
+
+    def order(ids):
+        """Sections dans cet ordre de priorité (les autres gardent le leur, à la suite)."""
+        cur = call("GET", f"/Plugins/{pid}/Configuration")
+        secs = cur.get("HomeSections") or []
+        cur["HomeSections"] = [x for i in ids for x in secs if x.get("Id") == i] + [x for x in secs if x.get("Id") not in ids]
+        call("POST", f"/Plugins/{pid}/Configuration", cur)
 
     # avant : premier titre d'animation de « Pour toi » de « anime » (pas épinglé), pour l'ordre de priorité
     first_anim = None
@@ -914,7 +994,7 @@ def custom_section_check(lib, users):
         m0 = item_meta(x.get("ItemId") for x in pt)
         first_anim = next((x["Name"] for x in pt if "Animation" in (m0.get(norm_id(x.get("ItemId")), {}).get("Genres") or [])), None)
 
-    save(CustomSections=sections, NextCustomId=n + 5)
+    call("POST", f"/Plugins/{pid}/Configuration", sec_add(call("GET", f"/Plugins/{pid}/Configuration"), sections) | {"NextCustomId": n + 6})
     recompute()
     try:
         for name in names_:
@@ -959,6 +1039,14 @@ def custom_section_check(lib, users):
                 problems.append(f"{name} : section « liste du moment » sans Seerr calculée")
             if seerr:
                 res[E] = [("↗ " if x.get("External") else "") + x["Name"] for x in (rows.get(E) or {}).get("Cards", [])]
+                # F : ancrée, titre par défaut « Parce que tu as aimé X », jamais le titre aimé d'une rangée « Parce que »
+                f_row = rows.get(F) or {}
+                res[F] = {"titre": f_row.get("Title"), "titres": [x["Name"] for x in f_row.get("Cards", [])][:8]}
+                anchors = {r.get("Title") for k, r in rows.items() if k.startswith("ParceQue")}
+                if f_row and not str(f_row.get("Title") or "").startswith("Parce que tu as aimé "):
+                    problems.append(f"{name} : section ancrée sur une liste du moment, titre « {f_row.get('Title')} » sans son titre aimé")
+                if f_row and f_row.get("Title") in anchors:
+                    problems.append(f"{name} : section ancrée et rangée « Parce que » autour du même titre aimé ({f_row.get('Title')})")
             # aucune section ne reprend un titre d'une autre rangée (reprises coupées par défaut)
             seen, dup = {}, set()
             for rid, r in rows.items():
@@ -992,8 +1080,7 @@ def custom_section_check(lib, users):
                 problems.append(f"HSS : nouvelles sections pas cochées chez un compte qui a son propre choix {sorted(want - set(mine))}")
 
         # ordre de priorité : A en tête prend le meilleur titre d'animation que « Pour toi » avait
-        order = [A] + [x for x in ("PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue")] + [B, C, D, E, "Suite"]
-        save(SectionOrder=order)
+        order([A])
         recompute()
         if "anime" in users and first_anim:
             rows = preview_cards(users["anime"])
@@ -1005,7 +1092,7 @@ def custom_section_check(lib, users):
                                 f"{'absent de la section' if first_anim not in in_a else 'encore dans Pour toi'}")
         else:
             out["priorité"] = "rien à vérifier : aucun titre d'animation dans « Pour toi » de anime"
-        save(SectionOrder=[])
+        order(["PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", A, B, C, D, E, F, "Suite"])
 
         # usages : suggestions → B, recommandations de films → A
         save(SuggestionsSection=B, MovieRecsSection=A)
@@ -1033,10 +1120,7 @@ def custom_section_check(lib, users):
         out["redémarrage"] = restart_check(A, B, C)
     finally:
         cur = call("GET", f"/Plugins/{pid}/Configuration")
-        restored = dict(before)
-        restored["NextCustomId"] = cur.get("NextCustomId")      # un identifiant n'est jamais réutilisé
-        restored["CustomsOffered"] = cur.get("CustomsOffered")
-        call("POST", f"/Plugins/{pid}/Configuration", restored)
+        call("POST", f"/Plugins/{pid}/Configuration", restored_from(before, cur))   # un identifiant n'est jamais réutilisé
         if "hss" in EXPECT:
             gone = [x for x in hss_table() if "Perso" in (x or "")]
             if gone:
@@ -1058,7 +1142,7 @@ def restart_check(A, B, C):
         return "pas de Docker ici : redémarrage non vérifié"
     pid = plugin_id("Reco+")
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
-    cfg["ShowNouveautes"] = False
+    sec_set(cfg, "Nouveautes", Enabled=False)
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     before = call("GET", f"/Plugins/{pid}/Configuration")
     import subprocess
@@ -1077,7 +1161,7 @@ def restart_check(A, B, C):
         if "RecoPlusNouveautes" in reg:
             problems.append("redémarrage : rangée coupée encore déclarée à Home Screen Sections")
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
-        cfg["ShowNouveautes"] = True
+        sec_set(cfg, "Nouveautes", Enabled=True)
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
         time.sleep(3)
         back = "RecoPlusNouveautes" in hss_registered()
@@ -1086,7 +1170,7 @@ def restart_check(A, B, C):
         out["HSS"] = f"rangée coupée retirée au redémarrage : {'RecoPlusNouveautes' not in reg} ; remise, déclarée aussitôt : {back}"
     else:
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
-        cfg["ShowNouveautes"] = True
+        sec_set(cfg, "Nouveautes", Enabled=True)
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
     return out
@@ -1117,7 +1201,7 @@ def pour_toi_off_check(users):
         rows = preview_cards(users[name])
         top[name] = [x["Name"] for r in ("PourToi", "PourToiFilms", "PourToiSeries") for x in local_cards(rows.get(r)) if not x.get("Pinned")][:3]
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
-    cfg["ShowPourToi"] = False
+    sec_set(cfg, "PourToi", Enabled=False)
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
     out = {}
@@ -1132,7 +1216,7 @@ def pour_toi_off_check(users):
                 problems.append(f"{name} : « Pour toi » coupée, son premier titre « {top[name][0]} » n'est plus sur l'accueil ({sorted(rows)})")
     finally:
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
-        cfg["ShowPourToi"] = True
+        sec_set(cfg, "PourToi", Enabled=True)
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
         recompute()
     return out
@@ -1161,8 +1245,9 @@ def config_page_check(users):
         # titres aux métadonnées hostiles, forcés dans l'aperçu (étiquettes qu'eux seuls portent, en tête de la priorité)
         sections.append({"Id": f"Perso{n + 1}", "Title": "Pièges", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local",
                          "OrderBy": "Taste", "Tags": ["javascript:window.__rpxss=1", "../../etc/passwd"]})
-        cfg["SectionOrder"] = [f"Perso{n + 1}"] + ["PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue"] + [keep["Id"], "Suite"]   # ordre complet : la section en tête
-    cfg.update(CustomSections=sections, NextCustomId=n + 2)
+    sec_add(cfg, sections[1:], first=True)   # pièges : section en tête de la priorité
+    sec_add(cfg, sections[:1])
+    cfg["NextCustomId"] = n + 2
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     if os.environ.get("SIM_HOSTILE"):
         recompute()
@@ -1245,54 +1330,54 @@ def config_page_check(users):
 
             # 2. une section créée dans la page
             page.click('.rp-tab[data-tab="accueil"]')
-            page.select_option("#rpCustomFrom", "Ranking")
-            page.click("#rpCustomAdd")
-            new = page.evaluate("() => [...document.querySelectorAll('#rpCustoms .rp-custom')].pop().getAttribute('data-id')")
-            page.fill(f"#rp_cs_{new}_Title", "Créée dans la page")
-            page.select_option(f"#rp_cs_{new}_Kind", "Movies")
-            page.click(f'#rp_cs_{new}_Genres label:has(input[value="Animation"])')
-            page.fill(f"#rp_cs_{new}_Size", "7")
-            order_before = page.evaluate("() => [...document.querySelectorAll('#rpOrder li')].map(l => l.dataset.id)")
-            page.click(f'#rpOrder li[data-id="{new}"] button >> nth=0')
-            order_page = page.evaluate("() => [...document.querySelectorAll('#rpOrder li')].map(l => l.dataset.id)")
-            page.click('.rp-tab[data-tab="general"]')
+            cards = "() => [...document.querySelectorAll('#rpSections .rp-section')].map(c => c.dataset.id)"
+            page.select_option("#rpSectionFrom", "Suite")
+            page.click("#rpSectionAdd")
+            new = page.evaluate(cards)[-1]
+            page.fill(f"#rp_s_{new}_Title", "Créée dans la page")
+            page.select_option(f"#rp_s_{new}_Kind", "Movies")
+            page.click(f'#rp_s_{new}_Genres label:has(input[value="Animation"])')
+            page.fill(f"#rp_s_{new}_Size", "7")
+            order_before = page.evaluate(cards)
+            page.click(f'#rpSections .rp-section[data-id="{new}"] button[data-move="-1"]')
+            order_page = page.evaluate(cards)
             page.select_option("#rp_c_SuggestionsSection", new)
             submit(page)
             c = get()
-            made = next((x for x in c.get("CustomSections") or [] if x.get("Id") == new), None)
+            made = sec_get(c, new)
             out["section créée"] = made
             want = {"Title": "Créée dans la page", "Kind": "Movies", "Genres": ["Animation"], "Size": 7, "Enabled": True, "Source": "Ranking"}
             if not made or any(made.get(k) != v for k, v in want.items()):
                 problems.append(f"page : section créée mal enregistrée {made} (attendu {want})")
             i = order_before.index(new) if new in order_before else -1
-            saved_order = c.get("SectionOrder") or []
+            saved_order = [x.get("Id") for x in c.get("HomeSections") or []]
             if i <= 0 or new not in saved_order or order_page.index(new) != i - 1 or saved_order[: len(order_page)] != order_page:
                 problems.append(f"page : priorité montée d'un cran mal enregistrée (page {order_page}, enregistrée {saved_order})")
             if c.get("SuggestionsSection") != new:
                 problems.append(f"page : suggestions réglées sur la section créée, enregistré {c.get('SuggestionsSection')}")
-            k0 = next((x for x in c.get("CustomSections") or [] if x.get("Id") == keep["Id"]), None)
-            if config_diff(next(x for x in start["CustomSections"] if x["Id"] == keep["Id"]), k0 or {}):
-                problems.append(f"page : la section existante a changé en en créant une autre {config_diff(next(x for x in start['CustomSections'] if x['Id'] == keep['Id']), k0 or {})[:5]}")
-            other = [d for d in config_diff(start, c) if d.split(" ")[0].split(".")[0] not in ("CustomSections", "SectionOrder", "NextCustomId", "SuggestionsSection", "CustomsOffered")]
+            k0 = sec_get(c, keep["Id"])
+            if config_diff(sec_get(start, keep["Id"]), k0 or {}):
+                problems.append(f"page : la section existante a changé en en créant une autre {config_diff(sec_get(start, keep['Id']), k0 or {})[:5]}")
+            other = [d for d in config_diff({**start, "HomeSections": None}, {**c, "HomeSections": None}) if d.split(" ")[0].split(".")[0] not in ("NextCustomId", "SuggestionsSection", "SectionsOffered")]
             if other:
                 problems.append(f"page : créer une section a changé d'autres réglages {other[:6]}")
 
             # 3. dupliquer la section existante, supprimer celle créée
             page.click('.rp-tab[data-tab="accueil"]')
-            page.click(f'#rpCustoms .rp-custom[data-id="{keep["Id"]}"] .rp-custom-head > button >> nth=0')
-            page.click(f'#rpCustoms .rp-custom[data-id="{new}"] .rp-custom-head > button >> nth=1')
+            page.click(f'#rpSections .rp-section[data-id="{keep["Id"]}"] .rp-section-head button.raised >> nth=0')
+            page.click(f'#rpSections .rp-section[data-id="{new}"] .rp-section-head button.raised >> nth=1')
             submit(page)
             d = get()
-            ids = [x.get("Id") for x in d.get("CustomSections") or []]
-            start_ids = {x.get("Id") for x in start.get("CustomSections") or []}
-            copy = next((x for x in d.get("CustomSections") or [] if x.get("Id") not in start_ids and x.get("Id") != new), None)
+            ids = [x.get("Id") for x in d.get("HomeSections") or []]
+            start_ids = {x.get("Id") for x in start.get("HomeSections") or []}
+            copy = next((x for x in d.get("HomeSections") or [] if x.get("Id") not in start_ids and x.get("Id") != new), None)
             out["après duplication et suppression"] = ids
             if new in ids:
                 problems.append("page : section supprimée encore enregistrée")
-            if not copy or [x for x in config_diff({**keep, "Id": "", "Title": ""}, {**copy, "Id": "", "Title": ""}) if not x.startswith(("TitleMovies", "TitleSeries", "List", "NewDays", "ExcludeGenres", "Studios", "Tags", "Countries", "Languages", "Libraries", "YearMax"))]:
+            if not copy or config_diff({**sec_get(start, keep["Id"]), "Id": "", "Title": ""}, {**copy, "Id": "", "Title": ""}):
                 problems.append(f"page : copie d'une section différente de l'originale {copy}")
-            if d.get("SuggestionsSection") == new:
-                problems.append("page : les suggestions lisent encore une section supprimée")
+            if d.get("SuggestionsSection") != "Jellyfin":
+                problems.append(f"page : section lue par les suggestions supprimée, enregistré {d.get('SuggestionsSection')} au lieu de Jellyfin")
             out["suggestions après suppression"] = d.get("SuggestionsSection")
             page.screenshot(path=str(OUT / "config-sections.jpg"), full_page=True, type="jpeg", quality=60)
 
@@ -1308,24 +1393,20 @@ def config_page_check(users):
                 time.sleep(3)
                 labels = dict(page.evaluate("() => [...document.querySelectorAll('#RecoPlusConfigPage .rp-tab')].map(b => [b.dataset.tab, b.textContent.trim()])"))
                 want = {"etat": tr["État"], "general": tr["Général"], "accueil": tr["Accueil"], "listes": tr["Listes"], "apercu": tr["Aperçu"]}
-                add = page.evaluate("() => (document.querySelector('#rpCustomAdd') || {}).textContent || ''").strip()
+                add = page.evaluate("() => (document.querySelector('#rpSectionAdd') || {}).textContent || ''").strip()
                 wrong = {k: labels.get(k) for k, v in want.items() if labels.get(k) != v}
                 if add != tr["Ajouter une section"]:
-                    wrong["#rpCustomAdd"] = add
+                    wrong["#rpSectionAdd"] = add
                 rows = preview_cards(next(iter(users.values())) if not users.get("cinephile") else users["cinephile"], lang="fr")
                 pt = next((r["Title"] for k, r in rows.items() if k == "PourToi"), None)
-                if pt is not None and not (original.get("HssSectionTitle") or "") and pt != tr["Pour toi"]:
+                if pt is not None and not ((sec_get(original, "PourToi") or {}).get("Title") or "") and pt != tr["Pour toi"]:
                     wrong["rangée Pour toi"] = pt
                 out[f"langue {lang_name}"] = wrong or "page et rangées traduites"
                 if wrong:
                     problems.append(f"page en {lang_name} : textes non traduits {wrong}")
             b.close()
     finally:
-        cur = get()
-        restored = dict(original)
-        restored["NextCustomId"] = cur.get("NextCustomId")
-        restored["CustomsOffered"] = cur.get("CustomsOffered")
-        call("POST", f"/Plugins/{pid}/Configuration", restored)
+        call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, get()))
     errors = [e for e in errors if "favicon" not in e and "🎬 Media Bar" not in e]   # erreurs des autres plugins : pas celles de Reco+
     out["erreurs"] = errors[:10]
     if errors:
@@ -1437,7 +1518,7 @@ def split_merge_check(users):
     try:
         for kind, want in (("Split", ["RecoPlusNouveautesFilms", "RecoPlusNouveautesSeries"]), ("Both", ["RecoPlusNouveautes"])):
             cfg = call("GET", f"/Plugins/{pid}/Configuration")
-            cfg["KindNouveautes"] = kind
+            sec_set(cfg, "Nouveautes", Kind=kind)
             call("POST", f"/Plugins/{pid}/Configuration", cfg)
             time.sleep(2)
             ids = table_ids()
@@ -1453,7 +1534,7 @@ def split_merge_check(users):
                 problems.append(f"rangée « Nouveautés » en {kind} : {entries()} comptes avec un choix enregistré au lieu de {n0} (comptes figés)")
     finally:
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
-        cfg["KindNouveautes"] = "Both"
+        sec_set(cfg, "Nouveautes", Kind="Both")
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
     return out
 
@@ -1478,8 +1559,14 @@ def bounds_check(users):
                         d[k] = big if isinstance(v, int) else float(big)
                     elif isinstance(v, dict):
                         walk(v)
+                    elif isinstance(v, list):
+                        for x in v:
+                            if isinstance(x, dict):
+                                walk(x)
             walk(cfg)
-            cfg.update(TimeZone="Pas/UnFuseau", Region="ZZ,??", RegionFallback="Atlantide", RatingCountry="XX", SectionOrder=["Inconnue", "Suite", "Suite"])
+            cfg.update(TimeZone="Pas/UnFuseau", Region="ZZ,??", RegionFallback="Atlantide", RatingCountry="XX")
+            # sections inconnue et en double : ignorées, jamais une erreur
+            cfg["HomeSections"] = [{"Id": "Inconnue", "Source": "Futur"}] + (cfg.get("HomeSections") or []) + [dict((cfg.get("HomeSections") or [{}])[-1])]
             call("POST", f"/Plugins/{pid}/Configuration", cfg)
             recompute()
             st = call("GET", "/RecoPlus/Status")
@@ -1496,7 +1583,7 @@ def bounds_check(users):
         # beaucoup de sections, beaucoup de filtres : le calcul tient en temps borné, l'enregistrement aussi
         cfg = json.loads(json.dumps(original))
         n = int(cfg.get("NextCustomId") or 1)
-        cfg["CustomSections"] = [{"Id": f"Perso{n + k}", "Title": f"Masse {k}", "Enabled": True, "Source": ["Ranking", "New", "List"][k % 3], "Kind": "Split",
+        cfg["HomeSections"] = (cfg.get("HomeSections") or []) + [{"Id": f"Perso{n + k}", "Title": f"Masse {k}", "Enabled": True, "Source": ["Ranking", "New", "List"][k % 3], "Kind": "Split",
                                   "Content": "Mix", "OrderBy": ["Taste", "Random", "Rating"][k % 3], "Genres": [f"g{j}" for j in range(100)] + ["Animation"],
                                   "People": [f"p{j}" for j in range(100)]} for k in range(300)]
         cfg["NextCustomId"] = n + 300
@@ -1507,13 +1594,9 @@ def bounds_check(users):
         st = call("GET", "/RecoPlus/Status")
         out["300 sections"] = {"enregistrement": code, "secondes": round(dt), "erreur": st["engine"].get("LastError")}
         if code >= 500 or st["engine"].get("LastError") or dt > 600:
-            problems.append(f"300 sections personnalisées : {out['300 sections']}")
+            problems.append(f"300 sections ajoutées : {out['300 sections']}")
     finally:
-        cur = call("GET", f"/Plugins/{pid}/Configuration")
-        restored = dict(original)
-        restored["NextCustomId"] = max(int(original.get("NextCustomId") or 1), int(cur.get("NextCustomId") or 1))   # jamais réutilisé
-        restored["CustomsOffered"] = cur.get("CustomsOffered")
-        call("POST", f"/Plugins/{pid}/Configuration", restored)
+        call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, call("GET", f"/Plugins/{pid}/Configuration")))   # jamais réutilisé
         recompute()
     back = {n: len(preview_cards(users[n])) for n in ("cinephile", "anime") if n in users}
     out["remises"] = back
@@ -2311,8 +2394,9 @@ def browser_check():
         # titres aux métadonnées hostiles, forcés à l'écran (étiquettes qu'eux seuls portent, section en tête de la priorité)
         sections.append({"Id": trap, "Title": "Pièges", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local", "OrderBy": "Taste",
                          "Tags": ["javascript:window.__rpxss=1", "../../etc/passwd"]})
-    # ordre complet : un ordre partiel remet les rangées préréglées à leur place par défaut, donc avant la section
-    cfg.update(CustomSections=sections, NextCustomId=n + 2, SectionOrder=[trap, sid] + ["PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue"] + ["Suite"] if os.environ.get("SIM_HOSTILE") else [])
+    # pièges en tête de la priorité, avant la section ; sinon la section avant la suite du classement
+    sec_add(cfg, sections, first=bool(os.environ.get("SIM_HOSTILE")))
+    cfg["NextCustomId"] = n + 2
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
     for label, ext in (("mode étendu", True), ("sans mode étendu", False), ("mode étendu remis", True)):
@@ -2336,8 +2420,7 @@ def browser_check():
         out[label] = res
         log(f"navigateur, {label} : {res.get('sections')} sections, {res.get('reco')} rangées Reco+, {res.get('ext')} cartes hors bibliothèque, erreurs {len(errors)}")
     cur = call("GET", f"/Plugins/{pid}/Configuration")
-    original["NextCustomId"], original["CustomsOffered"] = cur.get("NextCustomId"), cur.get("CustomsOffered")
-    call("POST", f"/Plugins/{pid}/Configuration", original)
+    call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, cur))
     foreign_flaws: dict = {}
     for label, res in list(out.items()):
         row = next((x for x in res.get("rows") or [] if x.get("cls") == "RecoPlus" + sid), None)
@@ -2515,6 +2598,10 @@ def run():
         r["interrupteurs de rangée"] = row_switch_check(users)
     except Exception as e:
         problems.append(f"interrupteurs de rangée : {e}")
+    try:
+        r["section par défaut supprimée puis remise"] = preset_delete_check(users)
+    except Exception as e:
+        problems.append(f"section par défaut supprimée : {e}")
     try:
         r["usages"] = feed_check(users)
     except Exception as e:
