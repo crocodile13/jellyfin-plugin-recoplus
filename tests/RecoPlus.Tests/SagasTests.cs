@@ -165,7 +165,7 @@ public class SagasTests
         // h4, h3, h2 mieux classés que h1 : sans règle, la rangée commencerait par le 4ᵉ volet
         var sc = cands.ToDictionary(k => k, k => k switch { "h4" => 10.0, "h3" => 9.5, "h2" => 9.0, "h1" => 0.1, _ => 5.0 - (cands.IndexOf(k) * 0.01) });
         var ordered = cands.OrderByDescending(k => sc[k]).ThenBy(k => k, StringComparer.Ordinal).ToList();
-        var o = new RowOptions { Size = 5, Movies = true, New = true, NewDays = 30, Because = 3 };
+        var o = new LegacyRowOptions { Size = 5, Movies = true, New = true, NewDays = 30, Because = 3 };
         var r = HomeRows.Allocate(ctx, vec, "u", new List<string> { "f11" }, ordered, sc, o);
 
         foreach (var (row, ids) in r.Rows)
@@ -191,8 +191,8 @@ public class SagasTests
         var vec = Core.BuildVectors(t, s);
         var sc = new Dictionary<string, double> { ["h2"] = 3, ["h1"] = 2, ["z"] = 1 };
         var ordered = new List<string> { "h2", "h1", "z" };
-        var on = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, new RowOptions { Size = 5, Movies = true });
-        var off = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, new RowOptions { Size = 5, Movies = true, Saga = false });
+        var on = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, new LegacyRowOptions { Size = 5, Movies = true });
+        var off = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, new LegacyRowOptions { Size = 5, Movies = true, Saga = false });
         Assert.Equal(new[] { "h1", "z" }, on.Rows[HomeRows.Films]);
         Assert.Equal(new[] { "h2", "h1", "z" }, off.Rows[HomeRows.Films]);
     }

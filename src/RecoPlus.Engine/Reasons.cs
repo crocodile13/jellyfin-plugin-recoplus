@@ -30,12 +30,12 @@ public static class Reasons
     /// <param name="vec">Vecteurs de contenu.</param>
     /// <param name="user">Compte.</param>
     /// <param name="rows">Rangées (identifiant → titres), dans l'ordre de la répartition.</param>
-    /// <param name="anchorIds">Titre aimé de chaque rangée « Parce que … ».</param>
+    /// <param name="anchorIds">Titre aimé de chaque rangée ancrée (« Parce que … »).</param>
     /// <param name="pinned">Titres placés en tête.</param>
-    /// <param name="listReason">Raison d'une rangée de liste TMDb (« Tendances »…) ; null : aucune.</param>
+    /// <param name="rowReason">Raison propre à une rangée selon la source de sa section (liste du moment, nouveautés) ; null : aucune.</param>
     public static Dictionary<string, string> For(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user,
         IReadOnlyDictionary<string, List<string>> rows, IReadOnlyDictionary<string, string> anchorIds, IReadOnlyCollection<string> pinned,
-        Func<string, string?> listReason)
+        Func<string, string?> rowReason)
     {
         var T = ctx.Ds.Titles;
         var hist = ctx.Hist.TryGetValue(user, out var h) ? h : new Dictionary<string, Interaction>();
@@ -75,7 +75,6 @@ public static class Reasons
 
         foreach (var (row, ids) in rows)
         {
-            var kind = HomeRows.KindOfRow(row);
             foreach (var id in ids)
             {
                 if (res.ContainsKey(id) || !T.TryGetValue(id, out var t))
@@ -84,17 +83,13 @@ public static class Reasons
                 }
 
                 string? why = null;
-                if (kind == HomeRows.ParceQue && anchorIds.TryGetValue(row, out var a) && T.TryGetValue(a, out var at))
+                if (anchorIds.TryGetValue(row, out var a) && T.TryGetValue(a, out var at))
                 {
                     why = Texts.Pack(Exploration.BecauseTemplate(hist.GetValueOrDefault(a)), at.Name);
                 }
-                else if (Array.IndexOf(HomeRows.ListRows, kind) >= 0)
+                else
                 {
-                    why = listReason(kind);
-                }
-                else if (kind == HomeRows.Nouveautes)
-                {
-                    why = Texts.Pack("Arrivé récemment");
+                    why = rowReason(row);
                 }
 
                 if (why is null && vec.TryGetValue(id, out var v))

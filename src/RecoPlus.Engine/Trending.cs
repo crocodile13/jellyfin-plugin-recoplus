@@ -179,10 +179,11 @@ public static class OfferedRows
     /// <param name="table">Tableau de l'administrateur.</param>
     /// <param name="offered">Rangées de base déjà proposées à ce compte ; null = rien de retenu (première fois).</param>
     /// <param name="prefix">Préfixe des sections Reco+ (« RecoPlus »).</param>
+    /// <param name="alive">Sections qui existent : une section supprimée est oubliée (recréée, elle compte comme nouvelle) ; null = toutes.</param>
     public static (List<string> Add, HashSet<string> Offered) Apply(IReadOnlyCollection<string> enabled, IEnumerable<AdminRow> table,
-        IReadOnlySet<string>? offered, string prefix)
+        IReadOnlySet<string>? offered, string prefix, IReadOnlySet<string>? alive = null)
     {
-        var before = offered ?? new HashSet<string>();
+        var before = (offered ?? new HashSet<string>()).Where(b => alive is null || alive.Contains(b)).ToHashSet(StringComparer.Ordinal);
         var now = new HashSet<string>(before, StringComparer.Ordinal);
         var add = new List<string>();
         var on = new HashSet<string>(enabled, StringComparer.Ordinal);
@@ -193,7 +194,7 @@ public static class OfferedRows
                 continue;
             }
 
-            var b = HomeRows.SplitOf(r.Id[prefix.Length..]).Base;
+            var b = HomeRows.SectionOf(r.Id[prefix.Length..]);
             // inactive au tableau : pas proposée ; imposée (sans choix des comptes) : HSS décide lui-même
             if (r.Enabled && r.AllowUserOverride && !on.Contains(r.Id) && !before.Contains(b))
             {

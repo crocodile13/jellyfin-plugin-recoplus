@@ -45,7 +45,8 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     /// <summary>
     /// Anciens réglages : « Sur l'accueil » coupé (avant 1.0.21) = aucune rangée avec des titres hors bibliothèque ;
-    /// titres de rangées restés aux valeurs françaises par défaut (avant 1.0.25) = titres par défaut, qui suivent la langue.
+    /// titres de rangées restés aux valeurs françaises par défaut (avant 1.0.25) = titres par défaut, qui suivent la langue ;
+    /// rangées d'avant 1.5.0 = sections (<see cref="Configuration.PluginConfiguration.MigrateSections"/>).
     /// </summary>
     private void Migrate()
     {
@@ -64,19 +65,6 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
         // 1.4.0 : les anciens interrupteurs « Suggestions » et « Recommandations de films » deviennent le choix d'une section
         changed |= c.MigrateFeeds();
-        // sections personnalisées : identifiants valides et uniques, numéro suivant jamais réutilisé
-        changed |= c.RepairCustoms();
-
-        string Default(string v, string fr)
-        {
-            if (v.Trim() != fr)
-            {
-                return v;
-            }
-
-            changed = true;
-            return string.Empty;
-        }
 
         // seuils des listes du moment restés aux anciennes valeurs par défaut (avant 1.2.1, bien trop indulgentes : 20 votes
         // ne disent presque rien) : les nouvelles, tirées du relevé TMDb ; une valeur réglée à la main reste
@@ -106,6 +94,10 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             changed = true;
         }
 
+        // 1.5.0 : les rangées d'accueil deviennent des sections (une fois, après les migrations des anciens réglages
+        // qu'elles reprennent) ; identifiants valides et uniques, numéro suivant jamais réutilisé
+        changed |= c.RepairSections();
+
         // haut de liste resté égal à la taille des rangées (avant 1.0.40) : automatique, il la suit désormais
         if (c.Lists is { } lists && lists.Window == c.RowSize)
         {
@@ -113,12 +105,11 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             changed = true;
         }
 
-        c.HssSectionTitle = Default(c.HssSectionTitle, Integration.HomeScreenSectionsIntegration.DefaultPourToi);
-        c.RowNewTitle = Default(c.RowNewTitle, Integration.HomeScreenSectionsIntegration.DefaultNew);
-        c.RowMoviesTitle = Default(c.RowMoviesTitle, Integration.HomeScreenSectionsIntegration.DefaultMovies);
-        c.RowSeriesTitle = Default(c.RowSeriesTitle, Integration.HomeScreenSectionsIntegration.DefaultSeries);
-        c.RowBecauseTitle = Default(c.RowBecauseTitle, Integration.HomeScreenSectionsIntegration.DefaultBecause);
-        c.ExtendedTitle = Default(c.ExtendedTitle, Integration.HomeScreenSectionsIntegration.DefaultExtended);
+        if ((c.ExtendedTitle ?? string.Empty).Trim() == Integration.HomeScreenSectionsIntegration.DefaultExtended)
+        {
+            c.ExtendedTitle = string.Empty;
+            changed = true;
+        }
         if (!changed)
         {
             return;

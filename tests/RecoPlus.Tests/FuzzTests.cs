@@ -88,12 +88,12 @@ public class FuzzTests
     }
 
     [Fact]
-    public void CustomSectionsAreBoundedWhateverIsSaved()
+    public void SectionsAreBoundedWhateverIsSaved()
     {
         var r = new Random(4);
         for (int i = 0; i < Rounds / 3; i++)
         {
-            var c = new CustomSection
+            var c = new HomeSection
             {
                 Id = Random(r),
                 Title = Random(r) + new string('t', r.Next(0, 400)),
@@ -115,6 +115,9 @@ public class FuzzTests
             Assert.True(s.Genres.Count <= 100);
             Assert.All(s.Genres, g => Assert.InRange(g.Length, 1, 200));
             Assert.InRange(s.MinRating, 0, 10);
+            Assert.InRange(s.MinTitles, 0, 60);
+            Assert.InRange(s.TasteShare, 0, 1);
+            Assert.InRange(s.MixEvery, 2, 20);
             Assert.True(Enum.IsDefined(s.Source) && Enum.IsDefined(s.Kind) && Enum.IsDefined(s.Content) && Enum.IsDefined(s.OrderBy));
             Assert.Contains(s.List, HomeRows.ListRows);
             s.Accepts(new Title { Id = "x", Kind = TitleKind.Movie, Name = Random(r), Genres = new[] { Random(r) } }, r.Next(2) == 0 ? null : new[] { Random(r) });
@@ -125,7 +128,7 @@ public class FuzzTests
     public void ThePriorityOrderIsAlwaysRepairedIntoACompleteOrder()
     {
         var r = new Random(5);
-        var presets = HomeRows.KindRows;
+        var presets = SectionOrder.LegacyRows;
         for (int i = 0; i < Rounds; i++)
         {
             var customs = Enumerable.Range(1, r.Next(0, 5)).Select(k => "Perso" + k).ToList();

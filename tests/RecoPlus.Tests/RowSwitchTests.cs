@@ -9,7 +9,10 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Interrupteur de chaque rangée d'accueil (onglet Accueil) : une rangée coupée n'est ni déclarée ni calculée.</summary>
+/// <summary>
+/// Interrupteur de chaque section d'accueil (onglet Accueil) : une section coupée n'est ni déclarée ni calculée. Les
+/// configurations sont réglées avec les anciens interrupteurs, repris par la conversion en sections au premier accès.
+/// </summary>
 public class RowSwitchTests
 {
     private static PluginConfiguration Cfg(Action<PluginConfiguration>? set = null)
@@ -23,7 +26,7 @@ public class RowSwitchTests
     public void EveryRowIsOnByDefaultAndForYouCannotBeSwitchedOff()
     {
         var c = Cfg();
-        Assert.All(HomeRows.KindRows, r => Assert.True(c.RowOn(r), r));
+        Assert.All(HomeRows.PresetIds, r => Assert.True(c.RowOn(r), r));
         Assert.True(Cfg(x => { x.ShowSuite = false; x.ShowParceQue = false; }).RowOn(HomeRows.PourToi));
     }
 
@@ -60,17 +63,20 @@ public class RowSwitchTests
         foreach (var shown in new HashSet<string>?[] { null, new(StringComparer.Ordinal) { HomeRows.PourToi, HomeRows.Nouveautes, HomeRows.Films, HomeRows.Series, HomeRows.Sorties, HomeRows.Tendances, "ParceQue1" } })
         {
             var o = RecoService.RowOptionsOf(c, shown);
-            Assert.False(o.New);
-            Assert.False(o.Movies);
-            Assert.False(o.Series);
-            Assert.False(RecoService.RowShown(o, HomeRows.Sorties));
+            var ids = o.Sections.Select(s => s.Id).ToList();
+            Assert.DoesNotContain(HomeRows.Nouveautes, ids);
+            Assert.DoesNotContain(HomeRows.Suite, ids);
+            Assert.DoesNotContain(HomeRows.Sorties, ids);
+            Assert.Contains(HomeRows.Tendances, ids);
             Assert.True(RecoService.RowShown(o, HomeRows.Tendances));
-            Assert.Equal(shown is null ? 3 : 1, o.Because);   // sans HSS : les trois « Parce que », restées actives
+            // les trois sections « Parce que » restent actives ; HSS n'en montre qu'une
+            Assert.Equal(3, ids.Count(i => i.StartsWith(HomeRows.ParceQue, StringComparison.Ordinal)));
+            Assert.Equal(shown is null, RecoService.RowShown(o, "ParceQue2"));
         }
 
-        // rien de coupé : sans HSS, toutes les rangées (comme avant)
+        // rien de coupé : sans HSS, toutes les sections (comme avant), dans l'ordre par défaut
         var all = RecoService.RowOptionsOf(Cfg(), null);
         Assert.Null(all.Shown);
-        Assert.True(all.New && all.Movies && all.Because == 3);
+        Assert.Equal(HomeRows.PresetIds, all.Sections.Select(s => s.Id));
     }
 }

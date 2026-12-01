@@ -19,10 +19,10 @@ public class AuditFixTests
     [Fact]
     public void ASectionIdHasAtMostNineDigitsSoItAlwaysFitsAnInt()
     {
-        Assert.True(CustomSection.IsId("Perso123456789"));
-        Assert.False(CustomSection.IsId("Perso1234567890"));
-        Assert.False(CustomSection.IsId("Perso99999999999"));
-        Assert.False(CustomSection.IsId("Perso0"));
+        Assert.True(HomeSection.IsId("Perso123456789"));
+        Assert.False(HomeSection.IsId("Perso1234567890"));
+        Assert.False(HomeSection.IsId("Perso99999999999"));
+        Assert.False(HomeSection.IsId("Perso0"));
     }
 
     [Fact]
@@ -31,7 +31,8 @@ public class AuditFixTests
         var longTitle = new string('x', 300);
         var c = new PluginConfiguration
         {
-            CustomSections = new List<CustomSection>
+            SectionsVersion = 1,
+            HomeSections = new List<HomeSection>
             {
                 new() { Id = "Perso2", Title = longTitle, List = "UneListeFuture", Genres = new List<string> { "Drame", "drame" } },
                 new() { Id = "Perso2", Title = "doublon" },
@@ -39,15 +40,15 @@ public class AuditFixTests
             },
             NextCustomId = 1,
         };
-        c.RepairCustoms();
-        var kept = Assert.Single(c.CustomSections);
+        c.RepairSections();
+        var kept = Assert.Single(c.HomeSections);
         // enregistrée telle quelle : une valeur qu'une autre version connaît n'est jamais perdue
         Assert.Equal(longTitle, kept.Title);
         Assert.Equal("UneListeFuture", kept.List);
         Assert.Equal(new[] { "Drame", "drame" }, kept.Genres);
         Assert.Equal(3, c.NextCustomId);
         // bornée à la lecture seulement
-        var read = Assert.Single(c.Customs());
+        var read = Assert.Single(c.Sections());
         Assert.Equal(200, read.Title.Length);
         Assert.Equal(HomeRows.Tendances, read.List);
         Assert.Single(read.Genres);
@@ -56,12 +57,12 @@ public class AuditFixTests
     [Fact]
     public void ReadingTheSectionsFollowsAConfigurationChange()
     {
-        var c = new PluginConfiguration { CustomSections = new List<CustomSection> { new() { Id = "Perso1", Title = "A" } } };
-        Assert.Equal("A", c.Custom("Perso1")!.Title);
-        c.CustomSections = new List<CustomSection> { new() { Id = "Perso1", Title = "B" } };
-        Assert.Equal("B", c.Custom("Perso1")!.Title);
-        c.CustomSections.Add(new CustomSection { Id = "Perso2", Title = "C" });
-        Assert.Equal(2, c.Customs().Count);
+        var c = new PluginConfiguration { SectionsVersion = 1, HomeSections = new List<HomeSection> { new() { Id = "Perso1", Title = "A" } } };
+        Assert.Equal("A", c.Section("Perso1")!.Title);
+        c.HomeSections = new List<HomeSection> { new() { Id = "Perso1", Title = "B" } };
+        Assert.Equal("B", c.Section("Perso1")!.Title);
+        c.HomeSections.Add(new HomeSection { Id = "Perso2", Title = "C" });
+        Assert.Equal(2, c.Sections().Count);
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public class AuditFixTests
         var ordered = cands.OrderByDescending(x => sc[x]).ThenBy(x => x, StringComparer.Ordinal).ToList();
         // « 101 » est vu (historique du compte) : plus candidat ; la liste du moment le met en tête
         var list = new List<string> { "101" }.Concat(ordered.Take(6)).ToList();
-        RowOptions Opts() => new() { Size = 5, Shown = new HashSet<string> { HomeRows.Tendances }, Lists = { [HomeRows.Tendances] = list } };
+        LegacyRowOptions Opts() => new() { Size = 5, Shown = new HashSet<string> { HomeRows.Tendances }, Lists = { [HomeRows.Tendances] = list } };
         var without = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, Opts());
         Assert.DoesNotContain("101", without.Rows[HomeRows.Tendances]);
         var o = Opts();
