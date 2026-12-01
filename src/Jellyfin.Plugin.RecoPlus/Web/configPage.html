@@ -70,7 +70,7 @@
                 /* Jellyfin borne les formulaires des pages de configuration (`.content-primary form`, environ 54em) : les onglets
                    du formulaire prenaient la moitié de la largeur de l'onglet État, et leurs listes coupaient leur texte */
                 #RecoPlusConfigPage #rpForm { max-width: none; }
-                #RecoPlusConfigPage .rp-row, #RecoPlusConfigPage .rp-saved, #RecoPlusConfigPage .rp-addsection, #RecoPlusConfigPage .rp-custom-head { display: flex; flex-wrap: wrap; align-items: center; }
+                #RecoPlusConfigPage .rp-row, #RecoPlusConfigPage .rp-saved, #RecoPlusConfigPage .rp-addsection, #RecoPlusConfigPage .rp-section-head { display: flex; flex-wrap: wrap; align-items: center; }
                 #RecoPlusConfigPage .rp-row { gap: .6em; margin-top: .6em; }
                 #RecoPlusConfigPage .rp-saved { gap: 1em; margin-top: .6em; }
                 #RecoPlusConfigPage .rp-save { position: sticky; bottom: 0; padding: .8em 0; background: inherit; z-index: 2; }
@@ -81,19 +81,17 @@
                 #RecoPlusConfigPage .rp-level-select select { width: auto; font-size: inherit; padding: .25em 2em .25em .6em; }
 
                 /* grilles de réglages : colonnes régulières */
-                #RecoPlusConfigPage .rp-grid, #RecoPlusConfigPage .rp-checks, #RecoPlusConfigPage .rp-cs-checkgrid, #RecoPlusConfigPage .rp-kpis { display: grid; }
+                #RecoPlusConfigPage .rp-grid, #RecoPlusConfigPage .rp-checks, #RecoPlusConfigPage .rp-kpis { display: grid; }
                 #RecoPlusConfigPage .rp-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 var(--rp-gap); align-items: end; }
                 /* facteurs : colonnes qui s'écoulent librement (un facteur et ses réglages fins ne se coupent pas) ; une grille alignait les
                    lignes et laissait un grand vide à côté d'un facteur qui a des réglages fins */
                 #RecoPlusConfigPage .rp-factors { column-width: 420px; column-gap: var(--rp-gap); }
                 #RecoPlusConfigPage .rp-factorcell { break-inside: avoid; }
-                #RecoPlusConfigPage .rp-cs-checkgrid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 var(--rp-gap); align-items: start; margin-bottom: .6em; }
                 #RecoPlusConfigPage .rp-checks { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .1em 1em; max-height: 18em; overflow: auto; padding: .3em 0; }
                 #RecoPlusConfigPage .rp-kpis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6em; margin-bottom: 1em; }
                 /* réglages fins sous ce qu'ils règlent (source d'exploration, facteur), en retrait ; bloc d'une liste du moment */
                 #RecoPlusConfigPage .rp-src { margin: 0 0 .4em; }
                 #RecoPlusConfigPage .rp-src-adv { margin: -.2em 0 .8em 2.2em; padding-left: .8em; border-left: 2px solid var(--rp-line); }
-                #RecoPlusConfigPage .rp-listblock { margin: 1em 0; padding: .2em 0 .2em 1em; border-left: 3px solid var(--rp-line); }
 
                 /* un réglage : composant de Jellyfin + bulle d'aide en haut à droite */
                 #RecoPlusConfigPage .rp-field { position: relative; }
@@ -103,7 +101,7 @@
                 /* cases de Jellyfin dans une grille, une ligne de facteur, la barre d'outils du journal ou une en-tête : sans la marge
                    basse prévue pour un formulaire */
                 #RecoPlusConfigPage .rp-checks .checkboxContainer, #RecoPlusConfigPage .rp-factor .checkboxContainer, #RecoPlusConfigPage label.checkboxContainer:has(#rpLogAll),
-                #RecoPlusConfigPage .rp-custom-head .checkboxContainer, #RecoPlusConfigPage .rp-custom-head .inputContainer { margin: 0; }
+                #RecoPlusConfigPage .rp-section-head .checkboxContainer { margin: 0; }
                 /* noms trop longs (comptes, genres) : coupés par « … », entiers au survol (title) ; jamais par-dessus la colonne voisine */
                 #RecoPlusConfigPage .rp-checks > .checkboxContainer, #RecoPlusConfigPage .rp-factorcell { min-width: 0; }
                 #RecoPlusConfigPage .rp-checks .checkboxLabel, #RecoPlusConfigPage .rp-checks .checkboxContainer > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -137,30 +135,20 @@
                 #RecoPlusConfigPage .rp-factor .rp-tip { position: relative; }
                 #RecoPlusConfigPage .rp-factor > .rp-why { grid-column: 1 / -1; margin: 0; }
 
-                /* onglet Accueil : une rangée = un bloc, filet au-dessus de chaque rangée, intertitre net pour chaque groupe */
-                #RecoPlusConfigPage .rp-rows { display: grid; grid-template-columns: minmax(11em, 1.1fr) minmax(12em, 1.5fr) minmax(11em, 1.1fr) minmax(10em, 1fr); gap: 0 1.6em; align-items: end; }
-                #RecoPlusConfigPage .rp-rowsep { grid-column: 1 / -1; margin: 1.4em 0 .2em; padding: .35em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); font-size: .9em; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
-                #RecoPlusConfigPage .rp-rowline { grid-column: 1 / -1; border-top: var(--rp-rule); margin-top: .4em; }
-                #RecoPlusConfigPage .rp-rows .rp-field { padding-right: var(--rp-tipw); }
-                #RecoPlusConfigPage .rp-rows .rp-field > .rp-tip { top: .9em; }
-                #RecoPlusConfigPage .rp-rows .rp-rowstart { display: flex; align-items: center; gap: .5em; padding-right: 0; margin-top: .9em; }
-                #RecoPlusConfigPage .rp-rows .rp-rowstart .checkboxContainer { margin: 0; padding-right: 0; font-weight: 600; }
-                #RecoPlusConfigPage .rp-rows .rp-rowstart > .rp-tip, #RecoPlusConfigPage .rp-rows .rp-note > .rp-tip { position: relative; top: auto; right: auto; display: inline-block; margin-left: .5em; vertical-align: middle; }
-                #RecoPlusConfigPage .rp-splitnote { grid-column: 1 / -1; margin: -.6em 0 1em; font-size: .85em; color: var(--rp-accent); }
-                #RecoPlusConfigPage .rp-note { margin-bottom: 1.2em; padding-top: 1.4em; font-weight: 600; }
-                /* sections personnalisées : une carte par section ; ordre de priorité : une ligne par section */
-                #RecoPlusConfigPage .rp-custom { border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .8em 1em; margin: 0 0 1em; }
-                #RecoPlusConfigPage .rp-custom.rp-cs-off > :not(.rp-custom-head), #RecoPlusConfigPage .rp-order li.rp-cs-off span { opacity: .5; }
-                #RecoPlusConfigPage .rp-custom-head { gap: 1em; margin-bottom: .6em; }
-                #RecoPlusConfigPage .rp-custom-head .rp-field { flex: 1 1 22em; }
-                #RecoPlusConfigPage .rp-cs-checks { display: flex; flex-wrap: wrap; gap: 0 1.2em; max-height: 12em; overflow: auto; }
+                /* onglet Accueil : usages (une petite carte chacun), sections (une carte chacune, dans l'ordre de priorité) */
+                #RecoPlusConfigPage .rp-usages { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1em; }
+                #RecoPlusConfigPage .rp-usage, #RecoPlusConfigPage .rp-section { border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .8em 1em; }
+                #RecoPlusConfigPage .rp-usage .rp-h4 { margin-top: 0; }
+                #RecoPlusConfigPage .rp-section { margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-section.rp-cs-off > :not(.rp-section-head) { opacity: .5; }
+                #RecoPlusConfigPage .rp-section-head { gap: .8em; margin-bottom: .4em; }
+                #RecoPlusConfigPage .rp-section-name { font-weight: 600; }
+                #RecoPlusConfigPage .rp-badge { font-size: .8em; padding: .1em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); margin-right: auto; }
+                #RecoPlusConfigPage .rp-move { background: none; border: var(--rp-rule); color: inherit; border-radius: var(--rp-r-s); cursor: pointer; padding: .1em .55em; font: inherit; }
+                #RecoPlusConfigPage .rp-move:disabled { opacity: .3; cursor: default; }
+                #RecoPlusConfigPage .rp-splitnote { margin: -.4em 0 .8em; font-size: .85em; color: var(--rp-accent); }
                 #RecoPlusConfigPage .rp-addsection { gap: 1em; }
-                #RecoPlusConfigPage .rp-addsection select { max-width: 24em; }
-                #RecoPlusConfigPage .rp-order { margin: 0; padding-left: 1.6em; }
-                #RecoPlusConfigPage .rp-order li { display: flex; align-items: center; gap: .6em; padding: .15em 0; border-bottom: var(--rp-rule); }
-                #RecoPlusConfigPage .rp-order li span { flex: 1; }
-                #RecoPlusConfigPage .rp-order button { background: none; border: var(--rp-rule); color: inherit; border-radius: var(--rp-r-s); cursor: pointer; padding: .1em .55em; font: inherit; }
-                #RecoPlusConfigPage .rp-order button:disabled { opacity: .3; cursor: default; }
+                #RecoPlusConfigPage .rp-addsection select { max-width: 30em; }
 
                 /* onglet État : santé, indicateurs, tableaux */
                 #RecoPlusConfigPage .rp-health { padding: .9em 1.2em; border-left: 4px solid var(--rp-ok); }
@@ -196,14 +184,9 @@
                 #RecoPlusConfigPage .rp-log input, #RecoPlusConfigPage #rpLogFilter { font: inherit; }
 
                 /* petits écrans */
-                @media (max-width: 900px) {
-                    #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr 1fr; }
-                }
                 @media (max-width: 600px) {
-                    #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr; }
                     #RecoPlusConfigPage .rp-factor { grid-template-columns: 1fr 1fr 1.6em; }
                     #RecoPlusConfigPage .rp-factor .rp-mult { grid-column: 1 / 3; }
-                    #RecoPlusConfigPage .rp-rows .rp-note { padding-top: .6em; border-top: var(--rp-rule); }
                 }
             </style>
 
@@ -257,7 +240,7 @@
             <form id="rpForm" novalidate>
                 <!-- GÉNÉRAL -->
                 <div class="rp-pane" data-pane="general">
-                    <div class="rp-box"><h3>Ce que Reco+ remplace dans Jellyfin</h3><p>Pour chaque usage, la section de l'accueil qui le remplit, ou Jellyfin (comme sans le plugin). Pour chaque compte qui n'est pas ignoré. Les rangées d'accueil se règlent dans l'onglet Accueil.</p><div class="rp-grid" data-fields="replace"></div><p id="rpReplaceState" class="rp-sub"></p></div>
+                    <div class="rp-box"><h3>Plugin</h3><p>Ce que Reco+ remplit dans Jellyfin (suggestions, recommandations de films, « Plus comme ceci ») se règle dans l'onglet Accueil, avec les sections.</p><div class="rp-grid" data-fields="plugin"></div></div>
                     <div class="rp-box" data-level="2"><h3>Ce qui est lu en plus de l'historique</h3><p>En plus de l'historique de lecture et des favoris (films, séries, saisons et épisodes) : ce que les comptes ont dit explicitement, et des données TMDb lues via Seerr.</p><div class="rp-grid" data-fields="sources"></div></div>
                     <div class="rp-box"><h3>Comptes ignorés</h3><p>Ces comptes n'ont pas de recommandations Reco+ (Jellyfin leur répond normalement) et leur historique ne compte pas pour le foyer : compte invité, de test, d'un enfant…</p><div data-fields="users"></div></div>
                     <div class="rp-box"><h3>Langue</h3><div class="rp-grid" data-fields="lang"></div></div>
@@ -267,37 +250,32 @@
 
                 <!-- ACCUEIL -->
                 <div class="rp-pane" data-pane="accueil">
-                    <div class="rp-box"><h3>Rangées d'accueil</h3>
-                        <p>Pour chaque rangée : active ou non, son titre, films et/ou séries, et son contenu. Leur ordre et les comptes qui les voient se règlent dans Home Screen Sections. Un titre n'apparaît jamais dans deux rangées.</p>
-                        <p>Une rangée décochée n'existe plus sur l'accueil : ni calculée, ni lue sur TMDb, et absente de Home Screen Sections au prochain redémarrage de Jellyfin (d'ici là, vide donc masquée). Ses titres vont aux rangées suivantes, ses réglages sont gardés. Les suggestions et les recommandations de films lisent la section choisie dans l'onglet Général, même coupée ici (et les tendances entrent dans la popularité).</p>
-                        <div class="rp-rows" data-fields="rows"></div>
+                    <div class="rp-box" id="rpUsages"><h3>Ce que Reco+ remplit dans Jellyfin</h3>
+                        <p>Chaque usage lit une section de l'accueil, et en garde les filtres et l'ordre ; ses propres réglages sont sous lui. Jellyfin : comme sans le plugin. Pour chaque compte qui n'est pas ignoré.</p>
+                        <div class="rp-usages">
+                            <div class="rp-usage"><h4 class="rp-h4">Suggestions</h4><p class="rp-sub">Bandeaux comme Media Bar Enhanced (option « Personalized Recommendations »), certaines applications. Titres de la bibliothèque seulement : un bandeau ne sait pas montrer un titre absent.</p><div class="rp-grid" data-fields="u_sugg"></div><p class="rp-usage-why ko rp-hidden"></p></div>
+                            <div class="rp-usage"><h4 class="rp-h4">Recommandations de films</h4><p class="rp-sub">L'onglet « Suggestions » de la bibliothèque de films (interface web et applications), et Media Bar Enhanced avec la même option. Films de la bibliothèque seulement.</p><div class="rp-grid" data-fields="u_recs"></div><p class="rp-usage-why ko rp-hidden"></p></div>
+                            <div class="rp-usage"><h4 class="rp-h4">« Plus comme ceci »</h4><p class="rp-sub">Sur la fiche d'un film ou d'une série. Ne lit aucune section : ce qui ressemble au titre ouvert.</p><div class="rp-grid" data-fields="u_similar"></div></div>
+                        </div>
+                        <p id="rpReplaceState" class="rp-sub"></p>
                     </div>
-                    <div class="rp-box" id="rpCustomBox"><h3>Sections personnalisées</h3>
-                        <p>Une section entièrement à votre goût : d'où viennent ses titres, films ou séries, ses filtres, son ordre, sa taille. Elle rejoint les rangées de Home Screen Sections comme les autres (cochée une fois dans son tableau et chez les comptes qui ont leur propre choix) ; les rangées ci-dessus en sont des versions préréglées. Un titre n'apparaît jamais dans deux sections.</p>
-                        <div id="rpCustoms"></div>
+                    <div class="rp-box rp-common" data-level="2"><h3>Réglages communs à toutes les sections</h3>
+                        <p>Ce qui vaut pour toutes les sections à la fois. Le reste se règle dans chaque section, plus bas.</p>
+                        <div class="rp-grid" data-fields="common"></div>
+                        <h4 class="rp-h4">En tête des sections du classement qui portent les épinglés</h4>
+                        <p class="rp-sub">Passent devant tout le reste, pendant un temps : un titre que le compte a demandé et qui vient d'arriver, puis les nouveautés de ce qu'il suit (nouveaux épisodes ou nouvelle saison d'une série qu'il a rattrapée, volet suivant d'une saga). Ensuite, ils sont classés comme n'importe quel titre. Chaque section choisit de les porter (sa source), chaque usage d'y mettre ou non les demandes arrivées.</p>
+                        <div class="rp-grid" data-fields="pins"></div>
+                    </div>
+                    <div class="rp-box" id="rpSectionsBox"><h3>Sections de l'accueil</h3>
+                        <p>Une carte par section, dans l'ordre de priorité : quand un titre conviendrait à plusieurs sections, la plus haute le prend, les suivantes choisissent parmi ce qui reste (sauf reprise permise par une section). Chaque section devient une rangée de Home Screen Sections (deux si elle est séparée en films et séries), où se règlent leur ordre d'affichage et les comptes qui les voient.</p>
+                        <p>Une section coupée n'existe plus sur l'accueil : ni calculée, ni lue sur TMDb, et absente de Home Screen Sections au prochain redémarrage de Jellyfin (d'ici là, vide donc masquée) ; ses réglages sont gardés. Une section supprimée sort aussi du tableau de Home Screen Sections et du choix des comptes.</p>
+                        <div id="rpSections"></div>
                         <div class="rp-row rp-addsection">
-                            <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpCustomFrom">Point de départ</label><select is="emby-select" id="rpCustomFrom"><option value="Ranking">à partir du classement du compte</option><option value="New">à partir des nouveautés de la bibliothèque</option><option value="List">à partir d'une liste du moment</option></select></div>
-                            <button is="emby-button" type="button" class="raised" id="rpCustomAdd"><span>Ajouter une section</span></button>
+                            <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpSectionFrom">Modèle</label><select is="emby-select" id="rpSectionFrom"></select></div>
+                            <button is="emby-button" type="button" class="raised" id="rpSectionAdd"><span>Ajouter une section</span></button>
+                            <button is="emby-button" type="button" class="raised" id="rpSectionsReset"><span>Remettre les sections par défaut</span></button>
                         </div>
                     </div>
-                    <div class="rp-box" id="rpOrderBox" data-level="2"><h3>Ordre de priorité</h3>
-                        <p>Quand un titre conviendrait à plusieurs sections, la première de cette liste le prend ; les suivantes choisissent parmi ce qui reste. L'ordre d'affichage sur l'accueil, lui, se règle dans Home Screen Sections.</p>
-                        <ol class="rp-order" id="rpOrder"></ol>
-                    </div>
-                    <div class="rp-box" data-level="2"><h3>Listes du moment (TMDb)</h3>
-                        <p>Rangées Tendances, Les plus populaires de tous les temps, Nouvelles sorties et À venir : les listes de TMDb lues via Seerr à chaque calcul complet (en cache 6 heures), pour les films et pour les séries. Chaque compte n'y voit que ce qu'il n'a pas vu, rangé selon ses goûts autant que réglé ici, et tiré à nouveau chaque jour selon le renouvellement. Sans Seerr, ces rangées n'existent pas dans Home Screen Sections.</p><div class="rp-grid" data-fields="lcommon"></div>
-                        <p data-level="3">Filtres : un minimum de votes vaut pour un film sorti depuis au moins un mois (proportionnellement moins avant : les votes s'accumulent avec le temps) ; une série n'en demande que le quart (TMDb compte environ quatre fois moins de votes pour les séries). La note est la note fiable : avec peu de votes, elle est ramenée vers la moyenne plutôt que crue. Les titres de la bibliothèque ne sont pas filtrés, sauf dans les nouvelles sorties, dont les filtres font la rangée.</p>
-                        <div class="rp-listblock"><h4 class="rp-h4" data-tpl="Rangée {T:RowTrendingTitle}">Tendances</h4><h5 class="rp-h5">Ce qui est lu</h5><div class="rp-grid" data-fields="ltr"></div><h5 class="rp-h5">Ordre</h5><div class="rp-grid" data-fields="lto"></div><h5 class="rp-h5" data-level="3">Filtres des titres hors bibliothèque</h5><div class="rp-grid" data-level="3" data-fields="lta"></div></div>
-                        <div class="rp-listblock"><h4 class="rp-h4" data-tpl="Rangée {T:RowPopularTitle}">Les plus populaires de tous les temps</h4><h5 class="rp-h5">Ce qui est lu</h5><div class="rp-grid" data-fields="lpr"></div><h5 class="rp-h5">Ordre</h5><div class="rp-grid" data-fields="lpo"></div><h5 class="rp-h5" data-level="3">Filtres des titres hors bibliothèque</h5><div class="rp-grid" data-level="3" data-fields="lpa"></div></div>
-                        <div class="rp-listblock"><h4 class="rp-h4" data-tpl="Rangée {T:RowReleasesTitle}">Nouvelles sorties</h4><h5 class="rp-h5">Ce qui est lu</h5><div class="rp-grid" data-fields="lsr"></div><h5 class="rp-h5">Ordre</h5><div class="rp-grid" data-fields="lso"></div><h5 class="rp-h5" data-level="2">Filtres (bibliothèque comprise)</h5><div class="rp-grid" data-fields="lsf"></div><div class="rp-grid" data-level="3" data-fields="lsa"></div></div>
-                        <div class="rp-listblock"><h4 class="rp-h4" data-tpl="Rangée {T:RowUpcomingTitle}">À venir</h4><h5 class="rp-h5">Ce qui est lu</h5><div class="rp-grid" data-fields="lur"></div><h5 class="rp-h5">Ordre</h5><div class="rp-grid" data-fields="luo"></div><h5 class="rp-h5" data-level="3">Filtres des titres hors bibliothèque</h5><div class="rp-grid" data-level="3" data-fields="lua"></div></div>
-                    </div>
-                    <div class="rp-box" id="rpMixBox" data-level="2">
-                        <h3>Mélange</h3>
-                        <p>Pour les rangées dont le contenu est « mélange » : comment les titres hors bibliothèque s'y glissent.</p>
-                        <div class="rp-grid" data-fields="extmix"></div>
-                    </div>
-                    <div class="rp-box" data-level="2"><h3>Taille et reprises des rangées</h3><div class="rp-grid" data-fields="rowsadv"></div></div>
                 </div>
 
                 <!-- LISTES -->
@@ -306,7 +284,6 @@
                     <div class="rp-box" data-level="2"><h3>Composition du haut de liste</h3><p data-tpl="Les premiers titres de la liste (« Haut de liste » : par défaut, autant que la rangée {ROW} en montre)."></p><div class="rp-grid" data-fields="mix"></div><div class="rp-grid" data-level="3" data-fields="mixadv"></div></div>
                     <div class="rp-box"><h3>Filtres</h3><p>Un titre filtré n'est jamais proposé. Un titre sans note ou sans année passe.</p><div class="rp-grid" data-fields="filters"></div><h4 class="rp-h4">Genres jamais proposés</h4><div data-fields="genres"></div></div>
                     <div class="rp-box" data-level="2"><h3>Diversité et sagas</h3><p>Personnalisée (par défaut, la mieux évaluée) : la liste est aussi variée que ce que le compte regarde. Calibrée : la part de chaque genre suit celle de son historique. Fixe : la même pénalité de redondance pour tous.</p><div class="rp-grid" data-fields="diversmode"></div><div class="rp-factors" data-fields="divers"></div><div class="rp-grid" data-fields="sagas"></div><div class="rp-grid" data-level="3" data-fields="diversadv"></div></div>
-                    <div class="rp-box" data-level="2"><h3>En tête de liste</h3><p>Passent devant tout le reste, pendant un temps : un titre que le compte a demandé et qui vient d'arriver, puis les nouveautés de ce qu'il suit (nouveaux épisodes ou nouvelle saison d'une série qu'il a rattrapée, volet suivant d'une saga). Ensuite, ils sont classés comme n'importe quel titre.</p><div class="rp-grid" data-fields="pinned"></div></div>
                 </div>
 
                 <!-- MOTEUR -->
@@ -539,145 +516,17 @@
         // cible : c = configuration, e = moteur (Engine), l = listes (Lists)
         var F = [
             // ---- Général
-            ['Enabled', 'Plugin actif', 'bool', 'Coupé : Jellyfin se comporte exactement comme sans le plugin, partout.', 0, 0, 0, 'replace', 'c'],
-            ['MovieRecsSection', 'Recommandations de films', 'enum:ParceQue=« Parce que tu as aimé … » (catégories),PourToi=rangée principale (Pour toi),Tendances=Tendances,Populaires=Les plus populaires de tous les temps,Sorties=Nouvelles sorties,AVenir=À venir,Nouveautes=Nouveautés,Suite=suite du classement,Jellyfin=Jellyfin (comportement normal)', 'Où : l\'onglet « Suggestions » de la bibliothèque de films (interface web et applications), et ce qui lit les mêmes recommandations, comme Media Bar Enhanced quand son option « Personalized Recommendations » est active. « Parce que tu as aimé … » : des catégories autour des titres aimés, tirées de tout l\'historique (Jellyfin : les 7 derniers films vus) ; une autre section : une seule catégorie, ses films. Une section : ses titres de la bibliothèque (jamais un titre hors bibliothèque), calculée pour cet usage seul, même si la rangée est coupée ou masquée sur l\'accueil ; la demande qui vient d\'arriver en tête selon « Demande arrivée : où » (onglet Listes). Jellyfin : comme sans le plugin.', 0, 0, 0, 'replace', 'c', '« Parce que tu as aimé … » (catégories)'],
-            ['SuggestionsSection', 'Suggestions', 'enum:PourToi=rangée principale (Pour toi),Tendances=Tendances,Populaires=Les plus populaires de tous les temps,Sorties=Nouvelles sorties,AVenir=À venir,Nouveautes=Nouveautés,ParceQue=« Parce que tu as aimé … »,Suite=suite du classement,Jellyfin=Jellyfin (comportement normal)', 'Où : les suggestions de Jellyfin, lues par certaines applications et par les bandeaux comme Media Bar Enhanced (avec « Personalized Recommendations »). Jellyfin y met des titres au hasard. Une section : ses titres de la bibliothèque (jamais un titre hors bibliothèque), calculée pour cet usage seul, même si la rangée est coupée ou masquée sur l\'accueil ; la demande qui vient d\'arriver en tête selon « Demande arrivée : où » (onglet Listes). Jellyfin : comme sans le plugin.', 0, 0, 0, 'replace', 'c', 'rangée principale (Pour toi)'],
-            ['OverrideSimilar', '« Plus comme ceci »', 'bool', 'Où : « Plus comme ceci » sur la fiche d\'un film ou d\'une série (interface web et applications), et Media Bar Enhanced avec « Personalized Recommendations ». Jellyfin : recouvrement de genres et de personnes pour les films, séries au hasard. Reco+ : ressemblance de contenu, un peu des goûts du compte, et le volet suivant d\'une saga en premier.', 0, 0, 0, 'replace', 'c'],
-            // Rangées d'accueil : une ligne par rangée (titre, sortes, contenu), dans l'ordre où elles se servent
-            ['ShowPourToi', 'Rangée principale', 'bool', 'Le classement du compte : demandes arrivées et nouvelles saisons en tête, puis ses titres.', 0, 0, 0, 'rows', 'c', 'activée'],
-            ['HssSectionTitle', 'Titre', 'text', 'Titre de la rangée principale. Vide = le titre par défaut, dans la langue de chacun. Partout ailleurs sur cette page, {ROW} désigne cette rangée.', 0, 0, 0, 'rows', 'c', 'Pour toi'],
-            ['KindPourToi', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
-            ['SourcePourToi', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : tous les titres du mode étendu peuvent y aller (les mieux classés d\'abord). Sans Home Screen Sections : décide de la rangée à part du mode étendu. Les demandes arrivées et nouvelles saisons en tête ne bougent pas.', 0, 0, 0, 'rows', 'c', 'mélange'],
-            ['_SubPourToiFilms', '↳ Rangée films', 'note', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['TitlePourToiFilms', 'Titre', 'text', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1PourToiFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2PourToiFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_SubPourToiSeries', '↳ Rangée séries', 'note', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['TitlePourToiSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1PourToiSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2PourToiSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowLists', 'Listes du moment (TMDb, via Seerr)', 'sep', '', 0, 0, 0, 'rows', 'c'],
-            ['ShowTendances', 'Tendances', 'bool', 'Ce qui fait parler en ce moment sur TMDb (tendances de la semaine ou du jour), rangé selon les goûts du compte (réglage plus bas). Nécessite Seerr.', 0, 0, 0, 'rows', 'c', 'activée'],
-            ['RowTrendingTitle', 'Titre', 'text', 'Titre de la rangée des tendances.', 0, 0, 0, 'rows', 'c', 'Tendances'],
-            ['KindTendances', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
-            ['SourceTendances', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Bibliothèque seule : les tendances déjà présentes. Hors bibliothèque : celles qui manquent (non demandées). Mélange : les deux.', 0, 0, 0, 'rows', 'c', 'mélange'],
-            ['_SubTendancesFilms', '↳ Rangée films', 'note', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['TitleTendancesFilms', 'Titre', 'text', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1TendancesFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2TendancesFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_SubTendancesSeries', '↳ Rangée séries', 'note', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['TitleTendancesSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1TendancesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2TendancesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['ShowPopulaires', 'Les plus populaires de tous les temps', 'bool', 'Les titres les plus votés sur TMDb, toutes époques confondues : des valeurs sûres que le compte n\'a pas encore vues, tirées à nouveau chaque jour. Les tendances, elles, suivent le moment. Nécessite Seerr.', 0, 0, 0, 'rows', 'c', 'activée'],
-            ['RowPopularTitle', 'Titre', 'text', 'Titre de la rangée des plus populaires de tous les temps.', 0, 0, 0, 'rows', 'c', 'Les plus populaires de tous les temps'],
-            ['KindPopulaires', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
-            ['SourcePopulaires', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Bibliothèque seule : ceux qui sont déjà présents. Hors bibliothèque : ceux qui manquent (non demandés). Mélange : les deux.', 0, 0, 0, 'rows', 'c', 'mélange'],
-            ['_SubPopulairesFilms', '↳ Rangée films', 'note', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['TitlePopulairesFilms', 'Titre', 'text', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1PopulairesFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2PopulairesFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_SubPopulairesSeries', '↳ Rangée séries', 'note', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['TitlePopulairesSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1PopulairesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2PopulairesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['ShowSorties', 'Nouvelles sorties', 'bool', 'Les films sortis depuis peu dans le pays de chaque compte (en salle, en vidéo ou à la télévision) et les séries qui viennent de commencer, parmi ce que le public attend vraiment (popularité, votes et note TMDb minimum). Peu de goûts par défaut : l\'actualité d\'abord. Nécessite Seerr.', 0, 0, 0, 'rows', 'c', 'activée'],
-            ['RowReleasesTitle', 'Titre', 'text', 'Titre de la rangée des nouvelles sorties.', 0, 0, 0, 'rows', 'c', 'Nouvelles sorties'],
-            ['KindSorties', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
-            ['SourceSorties', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Bibliothèque seule : les nouvelles sorties déjà présentes. Hors bibliothèque : celles qui manquent (non demandées). Mélange : les deux.', 0, 0, 0, 'rows', 'c', 'mélange'],
-            ['_SubSortiesFilms', '↳ Rangée films', 'note', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['TitleSortiesFilms', 'Titre', 'text', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1SortiesFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2SortiesFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_SubSortiesSeries', '↳ Rangée séries', 'note', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['TitleSortiesSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1SortiesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2SortiesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['ShowAVenir', 'À venir', 'bool', 'Les prochaines sorties (films en salle bientôt, séries qui commencent), comme « À venir » dans Seerr : à demander d\'avance. Nécessite Seerr.', 0, 0, 0, 'rows', 'c', 'activée'],
-            ['RowUpcomingTitle', 'Titre', 'text', 'Titre de la rangée des titres à venir.', 0, 0, 0, 'rows', 'c', 'À venir'],
-            ['KindAVenir', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
-            ['SourceAVenir', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Un titre pas encore sorti n\'est presque jamais dans la bibliothèque : hors bibliothèque seuls par défaut.', 0, 0, 0, 'rows', 'c', 'hors bibliothèque'],
-            ['_SubAVenirFilms', '↳ Rangée films', 'note', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['TitleAVenirFilms', 'Titre', 'text', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1AVenirFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2AVenirFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_SubAVenirSeries', '↳ Rangée séries', 'note', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['TitleAVenirSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1AVenirSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2AVenirSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_RowMine', 'Selon les goûts du compte', 'sep', '', 0, 0, 0, 'rows', 'c'],
-            ['ShowNouveautes', 'Nouveautés', 'bool', 'Les titres arrivés récemment (voir « Nouveautés : arrivées depuis », boîte « Taille et reprises des rangées »), dans l\'ordre des goûts du compte, sans ceux des rangées au-dessus. Moins de 4 titres : vide.', 0, 0, 0, 'rows', 'c', 'activée'],
-            ['RowNewTitle', 'Titre', 'text', 'Titre de la rangée des nouveautés.', 0, 0, 0, 'rows', 'c', 'Nouveautés pour toi'],
-            ['KindNouveautes', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
-            ['SourceNouveautes', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : les titres sortis récemment (voir « Nouveautés hors bibliothèque : sorties depuis », boîte « Taille et reprises des rangées »).', 0, 0, 0, 'rows', 'c', 'mélange'],
-            ['_SubNouveautesFilms', '↳ Rangée films', 'note', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['TitleNouveautesFilms', 'Titre', 'text', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1NouveautesFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2NouveautesFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_SubNouveautesSeries', '↳ Rangée séries', 'note', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['TitleNouveautesSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ».', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1NouveautesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2NouveautesSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['ShowParceQue', '« Parce que tu as aimé … » (1 à 3)', 'bool', 'Jusqu\'à trois rangées dans Home Screen Sections, chacune autour d\'un titre que le compte a aimé (les plus aimés et récents d\'abord, jamais deux d\'une même saga), avec les titres qui lui ressemblent le plus, sans ceux des rangées au-dessus. Moins de 6 titres proches : vide.', 0, 0, 0, 'rows', 'c', 'activée'],
-            ['RowBecauseTitle', 'Titre', 'text', '{titre} (ou {title}) est remplacé par le titre aimé, propre à chaque compte, dans l\'interface web. Les autres clients (TV, applications) affichent le titre sans lui (« Parce que tu as aimé… »).', 0, 0, 0, 'rows', 'c', 'Parce que tu as aimé {titre}'],
-            ['KindParceQue', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées (« … : films » et « … : séries ») : voir en tête de cette boîte.', 0, 0, 0, 'rows', 'c', 'films et séries'],
-            ['SourceParceQue', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : les titres proches du titre aimé de chaque rangée, surtout par la ressemblance, comme ceux de la bibliothèque.', 0, 0, 0, 'rows', 'c', 'mélange'],
-            ['_SubParceQueFilms', '↳ Rangée films', 'note', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ». {titre} (ou {title}) est remplacé par le titre aimé.', 0, 0, 0, 'rows', 'c'],
-            ['TitleParceQueFilms', 'Titre', 'text', 'Titre de la rangée des films quand la rangée est séparée. Vide = le titre de la rangée suivi de « : films ». {titre} (ou {title}) est remplacé par le titre aimé.', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1ParceQueFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2ParceQueFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_SubParceQueSeries', '↳ Rangée séries', 'note', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ». {titre} (ou {title}) est remplacé par le titre aimé.', 0, 0, 0, 'rows', 'c'],
-            ['TitleParceQueSeries', 'Titre', 'text', 'Titre de la rangée des séries quand la rangée est séparée. Vide = le titre de la rangée suivi de « : séries ». {titre} (ou {title}) est remplacé par le titre aimé.', 0, 0, 0, 'rows', 'c'],
-            ['_Blank1ParceQueSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2ParceQueSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['ShowSuite', 'Suite du classement', 'bool', 'Les titres suivants du classement du compte, sans ceux des rangées au-dessus. Par défaut séparée en deux rangées, films et séries ; réunie, une seule rangée de films et de séries.', 0, 0, 0, 'rows', 'c', 'activée'],
-            ['RowSuiteTitle', 'Titre', 'text', 'Titre de la rangée réunie (films et séries). Séparée ou d\'une seule sorte, ce sont les titres des rangées films et séries ci-dessous.', 0, 0, 0, 'rows', 'c', 'Encore pour toi'],
-            ['KindSuite', 'Films ou séries', 'enum:Split=en 2 rangées,Both=films et séries,Movies=films seulement,Series=séries seulement', 'En 2 rangées (par défaut) : deux rangées, films et séries, chacune avec son titre. Films ou séries seulement : une rangée. Films et séries : une rangée réunie.', 0, 0, 0, 'rows', 'c', 'en 2 rangées'],
-            ['SourceFilms', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : les films et séries du mode étendu, selon la sorte de chaque rangée.', 0, 0, 0, 'rows', 'c', 'mélange'],
-            ['_SubSuiteFilms', '↳ Rangée films', 'note', 'Rangée des films de la suite du classement (séparée, ou films seulement).', 0, 0, 0, 'rows', 'c'],
-            ['RowMoviesTitle', 'Titre', 'text', 'Titre de la rangée des films.', 0, 0, 0, 'rows', 'c', 'Films pour toi'],
-            ['_Blank1SuiteFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2SuiteFilms', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_SubSuiteSeries', '↳ Rangée séries', 'note', 'Rangée des séries de la suite du classement (séparée, ou séries seulement).', 0, 0, 0, 'rows', 'c'],
-            ['RowSeriesTitle', 'Titre', 'text', 'Titre de la rangée des séries.', 0, 0, 0, 'rows', 'c', 'Séries pour toi'],
-            ['_Blank1SuiteSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            ['_Blank2SuiteSeries', '', 'blank', '', 0, 0, 0, 'rows', 'c'],
-            // Listes du moment : lecture et ordre
-            ['ListsLongAgoWatched', 'Proposer aussi un titre vu il y a très longtemps', 'bool', 'Un titre vu jusqu\'au bout il y a très longtemps peut revenir dans les rangées de listes (jamais un titre abandonné ou masqué ; Home Screen Sections a aussi sa rangée « À revoir »).', 0, 0, 0, 'lcommon', 'c', 'coupé'],
-            ['ListsLongAgoYears', 'Vu il y a au moins (années)', 'int', 'Années depuis la dernière lecture avant qu\'un titre vu puisse revenir dans les rangées de listes.', 1, 1, 50, 'lcommon', 'c', '3'],
-            ['TrendingWindow', 'Période', 'enum:Week=tendances de la semaine,Day=tendances du jour', 'Semaine : plus stable, ce qui dure. Jour : ce qui buzze aujourd\'hui, change vite.', 0, 0, 0, 'ltr', 'c', 'semaine'],
-            ['TrendingCount', 'Titres lus par sorte', 'int', 'Les N premiers de la liste TMDb, pour les films et pour les séries (20 par page lue). Plus = plus de choix pour chaque compte, une tendance plus faible en bas de liste.', 5, 5, 100, 'ltr', 'c', '40'],
-            ['TrendingTaste', 'Part des goûts dans l\'ordre', 'share', '0 = l\'ordre de TMDb (la plus forte tendance d\'abord, la même pour tous). 1 = les goûts du compte seuls, parmi les tendances. Entre les deux, un mélange des deux classements.', 0.05, 0, 1, 'lto', 'c', '0,6'],
-            ['TrendingRotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lto', 'c', '0,3'],
-            ['PopularCount', 'Titres lus par sorte', 'int', 'Les N titres les plus votés de TMDb, pour les films et pour les séries (plus avec le renouvellement : le tirage du jour s\'y fait).', 5, 5, 100, 'lpr', 'c', '40'],
-            ['PopularTaste', 'Part des goûts dans l\'ordre', 'share', '0 = l\'ordre de TMDb ; 1 = les goûts du compte seuls, parmi ces titres.', 0.05, 0, 1, 'lpo', 'c', '0,6'],
-            ['PopularRotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lpo', 'c', '0,6'],
-            ['ReleasesCount', 'Titres lus par sorte', 'int', 'Les N sorties récentes les plus populaires, pour les films et pour les séries (après les minimums ci-dessous).', 5, 5, 100, 'lsr', 'c', '40'],
-            ['ReleasesTaste', 'Part des goûts dans l\'ordre', 'share', '0 = l\'ordre de TMDb (popularité, la même pour tous) ; 1 = les goûts du compte seuls. Bas par défaut : la rangée suit l\'actualité plus que les goûts.', 0.05, 0, 1, 'lso', 'c', '0,3'],
-            ['ReleasesDays', 'Sorties depuis (jours)', 'int', 'Films : sortis dans le pays du compte (salle, vidéo à la demande ou télévision) depuis ce nombre de jours ; sans date pour ce pays, la date de sortie TMDb. Séries : première diffusion depuis ce nombre de jours.', 1, 1, 365, 'lsr', 'c', '60'],
-            ['ReleasesMinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi) ; en dessous, une sortie n\'est pas montrée, même dans la bibliothèque : la rangée garde ce que le public attend. 0 = aucun minimum.', 1, 0, 1000, 'lsf', 'c', '10'],
-            ['ReleasesMinVotes', 'Votes TMDb minimum', 'int', 'Une sortie avec moins de votes n\'est pas montrée, même dans la bibliothèque : 100 votes, c\'est le quart le plus voté des films sortis depuis un à deux mois. 0 = aucun minimum. Règles des votes (âge du titre, séries) : en tête de la boîte.', 5, 0, 100000, 'lsf', 'c', '100'],
-            ['ReleasesMinRating', 'Note TMDb minimale', 'num', 'Une sortie moins bien notée n\'est pas montrée, même dans la bibliothèque (note fiable, voir en tête de la boîte). 0 = aucun minimum.', 0.1, 0, 10, 'lsf', 'c', '6,5'],
-            ['ReleasesRotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lso', 'c', '0,3'],
-            ['UpcomingCount', 'Titres lus par sorte', 'int', 'Les N prochaines sorties, pour les films et pour les séries.', 5, 5, 100, 'lur', 'c', '40'],
-            ['UpcomingTaste', 'Part des goûts dans l\'ordre', 'share', '0 = l\'ordre de TMDb (popularité attendue) ; 1 = les goûts du compte seuls.', 0.05, 0, 1, 'luo', 'c', '0,8'],
-            ['UpcomingRotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'luo', 'c', '0,3'],
-            ['TrendingMinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi) ; en dessous, un titre hors bibliothèque n\'est pas proposé. Les titres de la bibliothèque passent toujours. 0 = aucun minimum.', 1, 0, 1000, 'lta', 'c', '0'],
-            ['TrendingMinVotes', 'Votes TMDb minimum', 'int', 'Un titre hors bibliothèque avec moins de votes n\'est pas proposé : il est presque inconnu. 0 = aucun minimum. Règles des votes (âge du titre, séries) : en tête de la boîte.', 10, 0, 100000, 'lta', 'c', '300'],
-            ['TrendingMinRating', 'Note TMDb minimale', 'num', 'Un titre hors bibliothèque moins bien noté n\'est pas proposé (note fiable, voir en tête de la boîte). 0 = aucun minimum.', 0.1, 0, 10, 'lta', 'c', '6'],
-            ['TrendingTasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lta', 'c', '0,3'],
-            ['PopularMinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi) ; en dessous, un titre hors bibliothèque n\'est pas proposé. Les titres de la bibliothèque passent toujours. 0 = aucun minimum.', 1, 0, 1000, 'lpa', 'c', '0'],
-            ['PopularMinVotes', 'Votes TMDb minimum', 'int', 'Un titre hors bibliothèque avec moins de votes n\'est pas proposé : il est presque inconnu. 0 = aucun minimum. Règles des votes (âge du titre, séries) : en tête de la boîte.', 10, 0, 100000, 'lpa', 'c', '1000'],
-            ['PopularMinRating', 'Note TMDb minimale', 'num', 'Un titre hors bibliothèque moins bien noté n\'est pas proposé (note fiable, voir en tête de la boîte). 0 = aucun minimum.', 0.1, 0, 10, 'lpa', 'c', '6,5'],
-            ['PopularTasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lpa', 'c', '0,3'],
-            ['ReleasesTasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Bas par défaut : l\'actualité d\'abord.', 0.05, 0, 1, 'lsa', 'c', '0,1'],
-            ['UpcomingMinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi) ; en dessous, un titre hors bibliothèque n\'est pas proposé. Les titres de la bibliothèque passent toujours. 0 = aucun minimum. Pas encore sortis : ni votes ni note (relevé TMDb : aucun vote), donc pas de minimum de votes ni de note ; la popularité (l\'attente) et le goût font le tri.', 1, 0, 1000, 'lua', 'c', '10'],
-            ['UpcomingTasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lua', 'c', '0,5'],
+            ['SuggestionsArrivedFirst', 'Demande arrivée en tête', 'bool', 'Un titre que le compte a demandé et qui vient d\'arriver passe en tête (pendant « Demande arrivée : en tête pendant », réglages communs des sections). Avec une section qui porte les épinglés, aussi les nouveautés de ce qu\'il suit.', 0, 0, 0, 'u_sugg', 'c', 'activé'],
+            ['Enabled', 'Plugin actif', 'bool', 'Coupé : Jellyfin se comporte exactement comme sans le plugin, partout.', 0, 0, 0, 'plugin', 'c'],
+            ['MovieRecsSection', 'Section lue', 'enum:ParceQue=« Parce que tu as aimé … » (catégories),Ancrees=sections ancrées (une catégorie par section),Jellyfin=Jellyfin (comportement normal)', '« Parce que tu as aimé … » (catégories) : des catégories autour des titres aimés, tirées de tout l\'historique (Jellyfin : les 7 derniers films vus). Sections ancrées : une catégorie par section ancrée, autour de son titre aimé. Une autre section : une seule catégorie, ses films, calculée pour cet usage seul (filtres et ordre de la section). Jellyfin : comme sans le plugin.', 0, 0, 0, 'u_recs', 'c', '« Parce que tu as aimé … » (catégories)'],
+            ['MovieRecsArrivedFirst', 'Demande arrivée en tête', 'bool', 'Un film que le compte a demandé et qui vient d\'arriver passe en tête (pendant « Demande arrivée : en tête pendant », réglages communs des sections). Avec les catégories ou une section qui porte les épinglés, aussi les nouveautés de ce qu\'il suit.', 0, 0, 0, 'u_recs', 'c', 'activé'],
+            ['SuggestionsSection', 'Section lue', 'enum:ParceQue=sections ancrées (« Parce que tu as aimé … » à tour de rôle),Jellyfin=Jellyfin (comportement normal)', 'Les titres de la bibliothèque de cette section, calculée pour cet usage seul (60 titres), même coupée ou masquée sur l\'accueil : elle en garde les filtres et l\'ordre. Sections ancrées : leurs titres à tour de rôle. Jellyfin : des titres au hasard, comme sans le plugin.', 0, 0, 0, 'u_sugg', 'c', 'Pour toi'],
+            ['OverrideSimilar', 'Remplacé par Reco+', 'bool', 'Jellyfin : recouvrement de genres et de personnes pour les films, séries au hasard. Reco+ : ressemblance de contenu, un peu des goûts du compte, et le volet suivant d\'une saga en premier. Aussi lu par Media Bar Enhanced avec « Personalized Recommendations ».', 0, 0, 0, 'u_similar', 'c', 'activé'],
+            ['ListsLongAgoWatched', 'Proposer aussi un titre vu il y a très longtemps', 'bool', 'Un titre vu jusqu\'au bout il y a très longtemps peut revenir dans les rangées de listes (jamais un titre abandonné ou masqué ; Home Screen Sections a aussi sa rangée « À revoir »).', 0, 0, 0, 'common', 'c', 'coupé'],
+            ['ListsLongAgoYears', 'Vu il y a au moins (années)', 'int', 'Années depuis la dernière lecture avant qu\'un titre vu puisse revenir dans les rangées de listes.', 1, 1, 50, 'common', 'c', '3'],
             ['ExtendedTitle', 'Titre de la rangée à part (sans Home Screen Sections)', 'text', 'Seulement sans Home Screen Sections : les titres hors bibliothèque ont alors leur propre rangée, sous la première de l\'accueil (si la rangée principale en reçoit, onglet Accueil). Avec HSS, ils vont dans les rangées Reco+ et ce titre ne sert pas.', 0, 0, 0, 'xalone', 'c', 'À découvrir pour toi'],
-            ['RowSize', 'Titres par rangée', 'int', 'Pour chaque rangée Reco+, {ROW} comprise (et pour chaque moitié d\'une rangée séparée).', 1, 5, 60, 'rowsadv', 'c', '20'],
-            ['RowRepeatPercent', 'Reprise entre rangées : parmi les meilleurs (%)', 'pct', 'Un titre déjà montré dans une rangée revient dans une autre s\'il fait partie de ce pourcentage de ses meilleurs titres, selon ce qu\'elle cherche (ressemblance au titre aimé, place dans la liste du moment, goût du compte) ; jamais dans la rangée juste au-dessus. 0 = aucun titre dans deux rangées (par défaut).', 5, 0, 100, 'rowsadv', 'c', '0'],
-            ['RowRepeatMax', 'Reprise entre rangées : rangées au plus par titre', 'int', 'Nombre maximal de rangées où un même film ou une même série apparaît. 1 = aucun titre dans deux rangées.', 1, 1, 10, 'rowsadv', 'c', '3'],
-            ['RowNewDays', 'Nouveautés : arrivées depuis (jours)', 'int', 'Seuls les titres ajoutés depuis ce nombre de jours vont dans la rangée des nouveautés.', 1, 1, 365, 'rowsadv', 'c', '30'],
+            ['RowSize', 'Titres par rangée', 'int', 'Taille d\'une section qui n\'a pas la sienne (et de chaque moitié d\'une section séparée).', 1, 5, 60, 'common', 'c', '20'],
+            ['RowRepeatMax', 'Rangées au plus par titre', 'int', 'Nombre maximal de rangées où un même film ou une même série apparaît, quand une section reprend des titres déjà montrés (réglage de chaque section). 1 = aucun titre dans deux rangées.', 1, 1, 10, 'common', 'c', '3'],
             ['ExcludedUsers', '', 'users', '', 0, 0, 0, 'users', 'c'],
             ['UserPageEnabled', 'Page « Reco+ » des utilisateurs', 'bool', 'Avec Plugin Pages installé : une page « Reco+ » dans le menu de chaque utilisateur, pour les réglages ci-dessous. Coupée : chacun suit les réglages du serveur.', 0, 0, 0, 'userpage', 'c', 'activée'],
             ['UserCanSetRegion', 'Chacun peut choisir son pays', 'bool', 'Dans sa page, un utilisateur peut fixer son pays au lieu de le laisser détecter.', 0, 0, 0, 'userpage', 'c', 'activé'],
@@ -691,7 +540,7 @@
             ['UseTmdbLibrarySignal', 'Recommandations TMDb pour la bibliothèque', 'bool', 'Lit, via Seerr, les recommandations TMDb des titres les plus aimés de chaque compte (en cache, partagées avec le mode étendu) et en tire l\'« Accord TMDb » des titres de la bibliothèque (onglet Moteur) : ce que TMDb associe à ce que le compte aime, appris sur tous ses utilisateurs. Un titre recommandé partout pèse moins.', 0, 0, 0, 'sources', 'c', 'activé'],
             ['TmdbLibraryAnchors', 'Titres aimés lus pour la bibliothèque', 'int', 'Les N titres les plus aimés de chaque compte dont on lit les recommandations TMDb pour classer la bibliothèque.', 1, 1, 200, 'sources', 'c', '30'],
             ['Language', 'Langue de l\'interface', 'enum:System=celle de Jellyfin,French=français,English=English,German=Deutsch,Spanish=Español', 'Langue de cette page, des rangées et des cartes de l\'accueil, et des notifications. Celle de Jellyfin : la langue de l\'interface de chacun (sinon celle du serveur). Les rangées vues par les applications TV changent au prochain redémarrage de Jellyfin.', 0, 0, 0, 'lang', 'c', 'celle de Jellyfin'],
-            ['SimilarPersonalization', 'Personnalisation de « Plus comme ceci »', 'share', '0 = pure ressemblance avec le titre affiché. 1 = surtout les goûts du compte. 0,25 : la fiche reste le sujet, les goûts départagent.', 0.05, 0, 1, 'genadv', 'c', '0,25'],
+            ['SimilarPersonalization', 'Personnalisation de « Plus comme ceci »', 'share', '0 = pure ressemblance avec le titre affiché. 1 = surtout les goûts du compte. 0,25 : la fiche reste le sujet, les goûts départagent.', 0.05, 0, 1, 'u_similar', 'c', '0,25'],
             ['DebounceSeconds', 'Recalcul d\'un compte après son activité (s)', 'int', 'Délai sans nouvelle action (lecture terminée, vu, favori, note) avant de recalculer le compte : chaque action repousse le recalcul, pour regrouper les actions rapprochées (zapping, épisodes enchaînés, plusieurs favoris d\'affilée).', 10, 10, 3600, 'genadv', 'c', '120'],
             ['UserMinIntervalMinutes', 'Écart minimal entre deux recalculs d\'un compte (min)', 'int', 'Un compte n\'est jamais recalculé plus souvent que ça, même très actif. 0 = pas de limite. Le bouton « Recalculer maintenant » l\'ignore.', 5, 0, 1440, 'genadv', 'c', '15'],
             ['ListSize', 'Taille de la liste par compte', 'int', 'Titres gardés par compte. Les pages qui en demandent davantage reçoivent la liste entière. Plus grand = un peu plus de mémoire et de disque.', 10, 20, 1000, 'genadv', 'c', '200'],
@@ -708,10 +557,10 @@
             ['ExcludedGenres', '', 'genres', '', 0, 0, 0, 'genres', 'l'],
             ['Saga', 'Règle de saga', 'bool', 'Une seule entrée par saga, et c\'est le premier volet pas encore vu (pas le 4ᵉ quand on n\'a pas vu le 1ᵉʳ).', 0, 0, 0, 'sagas', 'e', 'activée'],
             ['ProposeMarked', 'Proposer aussi ce que le compte a déjà marqué', 'bool', 'Titres notés (avis, pouce), en favori, en liste de suivi ou demandés, mais pas lus sur ce serveur. Coupé par défaut : une note ou un favori, c\'est un titre déjà vu ; une liste de suivi, c\'est déjà une liste. Ces marques comptent toujours pour les goûts.', 0, 0, 0, 'filters', 'c', 'coupé'],
-            ['NewEpisodesPinned', 'Nouveautés de ce que le compte suit', 'int', 'Nombre maximal de titres placés en tête : nouveaux épisodes d\'une série vue sur ce serveur et rattrapée, ou aimée et diffusés récemment ; volet suivant d\'une saga dont les volets précédents sont vus. 0 = jamais.', 1, 0, 20, 'pinned', 'c', '3'],
-            ['NewEpisodesMaxDays', 'Pendant (jours après l\'arrivée)', 'int', 'Au-delà, la nouveauté n\'est plus mise en avant (« À suivre » de Jellyfin prend le relais pour les séries).', 1, 1, 365, 'pinned', 'c', '45'],
-            ['RequestArrivedDays', 'Demande arrivée : en tête pendant (jours)', 'int', 'Un titre que le compte a demandé (Seerr) et qui vient d\'arriver dans la bibliothèque passe en tête de la rangée {ROW} (et des suggestions que lisent les bandeaux comme Media Bar Enhanced) pendant ce nombre de jours, puis il est classé comme n\'importe quel titre. 0 = jamais en tête.', 1, 0, 30, 'pinned', 'c', '3'],
-            ['RequestArrivedWhere', 'Demande arrivée : où', 'enum:Both=accueil et bandeau,Home=accueil seulement,Banner=bandeau seulement', 'Où la demande qui vient d\'arriver passe en tête : la rangée principale de l\'accueil, les suggestions que lisent les bandeaux (Media Bar Enhanced, option « Personalized Recommendations »), ou les deux.', 0, 0, 0, 'pinned', 'c', 'accueil et bandeau'],
+            ['HomeArrivedFirst', 'Demande arrivée en tête de l\'accueil', 'bool', 'Dans les sections du classement qui portent les épinglés (« Pour toi »). Coupé : seulement les nouveautés de ce que le compte suit ; chaque usage a son propre réglage.', 0, 0, 0, 'pins', 'c', 'activé'],
+            ['NewEpisodesPinned', 'Nouveautés de ce que le compte suit', 'int', 'Nombre maximal de titres placés en tête : nouveaux épisodes d\'une série vue sur ce serveur et rattrapée, ou aimée et diffusés récemment ; volet suivant d\'une saga dont les volets précédents sont vus. 0 = jamais.', 1, 0, 20, 'pins', 'c', '3'],
+            ['NewEpisodesMaxDays', 'Pendant (jours après l\'arrivée)', 'int', 'Au-delà, la nouveauté n\'est plus mise en avant (« À suivre » de Jellyfin prend le relais pour les séries).', 1, 1, 365, 'pins', 'c', '45'],
+            ['RequestArrivedDays', 'Demande arrivée : en tête pendant (jours)', 'int', 'Un titre que le compte a demandé (Seerr) et qui vient d\'arriver dans la bibliothèque passe en tête pendant ce nombre de jours (sections qui portent les épinglés, et chaque usage selon son propre réglage), puis il est classé comme n\'importe quel titre. 0 = jamais en tête.', 1, 0, 30, 'pins', 'c', '3'],
             ['Window', 'Haut de liste (titres)', 'int', 'Nombre de premiers titres auxquels s\'appliquent le hasard et les minimums. 0 = automatique : les « Titres par rangée » (onglet Accueil, boîte « Taille et reprises des rangées »), pour qu\'ils portent exactement sur ce que montre {ROW}.', 1, 0, 100, 'mixadv', 'l', '0 (automatique)'],
             ['SagaMax', 'Au-delà : regroupement thématique', 'int', 'Une collection plus grande que ce nombre n\'est pas une saga mais un regroupement (« Films Marvel », « Ghibli ») : 2 entrées au plus, sans règle de premier volet.', 1, 2, 100, 'diversadv', 'e', '12'],
 
@@ -804,13 +653,6 @@
             ['ExtendedEnabled', 'Activer le mode étendu', 'bool', 'Recommande aussi des titres absents de la bibliothèque. Contrôle parental du compte respecté, avec les règles de Jellyfin (classification du pays choisi, titres non classés et étiquettes bloquées selon le compte).', 0, 0, 0, 'ext', 'c'],
             ['ExtendedBoldness', 'Audace des découvertes', 'slider', 'Prudente : des titres connus et très bien notés (beaucoup de votes TMDb), peu de hasard. Aventureuse : des titres plus confidentiels et plus de hasard du jour, toujours classés selon les goûts du compte. Règle d\'un geste les votes et la note TMDb minimum de l\'exploration, les genres explorés pour les pépites et le hasard du jour (réglages experts : les modifier fait passer l\'audace en « réglée à la main »).', 5, 0, 100, 'ext', 'c', '50'],
             ['ExtendedCount', 'Titres proposés', 'int', 'Nombre maximal de titres hors bibliothèque trouvés par l\'exploration, par compte, toutes rangées confondues : chacun ne va que dans une rangée. Les listes du moment (Tendances, Populaires, À venir) ont leurs propres titres, en plus.', 1, 1, 100, 'ext', 'c', '40'],
-            ['RowNewReleasedDays', 'Nouveautés hors bibliothèque : sorties depuis (jours)', 'int', 'Seuls les titres hors bibliothèque sortis depuis ce nombre de jours vont dans la rangée des nouveautés (dans la bibliothèque, c\'est la date d\'ajout qui compte).', 1, 1, 3650, 'rowsadv', 'c', '365'],
-            // Mélange (rangées réglées sur « mélange »)
-            ['ExtendedMixMode', 'Façon de mélanger', 'enum:Interleave=à intervalle fixe,Score=libre (classement du moteur)', 'À intervalle fixe : un titre hors bibliothèque toutes les N cartes, quoi qu\'il arrive. Libre : bibliothèque et hors bibliothèque sont notés ensemble par le moteur, sur ce qu\'ils ont en commun (goût, note, sortie récente ; pas les « vus ensemble », la nouveauté ni la popularité sur le serveur, que seuls les titres de la bibliothèque peuvent avoir), et chacun prend sa place ; un titre hors bibliothèque moins bien classé que toute la rangée n\'apparaît pas, sauf pour atteindre le minimum ci-dessous.', 0, 0, 0, 'extmix', 'c', 'à intervalle fixe'],
-            ['ExtendedMixEvery', '1 titre hors bibliothèque toutes les … cartes', 'int', '3 = deux titres de la bibliothèque puis un à découvrir. 2 = un sur deux.', 1, 2, 20, 'extmix', 'c', '3'],
-            ['ExtendedMinFree', 'Titres hors bibliothèque au minimum, par rangée', 'int', 'Si le classement en place moins dans la rangée, les mieux classés sont ajoutés quand même, répartis régulièrement. 0 = le classement seul : aucun s\'ils sont tous moins bien notés que la rangée.', 1, 0, 20, 'extmix', 'c', '0'],
-            ['ExtendedMaxFree', 'Titres hors bibliothèque au maximum, par rangée', 'int', 'Au plus ce nombre de titres hors bibliothèque prennent place d\'eux-mêmes dans la rangée (les mieux classés), en plus des places découverte. 0 = aucune limite : le classement seul décide. Une rangée plus courte que sa taille (liste du moment, nouveautés d\'un mois calme) est toujours complétée à la suite par des titres hors bibliothèque.', 1, 0, 60, 'extmix', 'c', '0 (aucune limite)'],
-            ['ExtendedDiscoverySlots', 'Places découverte, par rangée', 'int', 'Places données aux titres hors bibliothèque les mieux notés (note TMDb fiable : ramenée vers la moyenne tant qu\'il y a peu de votes, et au moins autant de votes que pour les pépites) qui n\'en ont pas trouvé d\'eux-mêmes, même un peu en dehors des habitudes du compte. 0 = aucune.', 1, 0, 10, 'extmix', 'c', '0'],
             ['ExtendedRequestButton', 'Bouton « Demander » de Reco+', 'bool', 'Utilisé seulement sans Jellyfin Enhanced. La demande est faite au nom de l\'utilisateur, avec ses droits et quotas Seerr.', 0, 0, 0, 'xalone', 'c', 'activé'],
             ['ExtendedAnchors', 'Titres aimés servant de point de départ', 'int', 'Les N titres les plus aimés du compte dont on lit les recommandations et titres similaires TMDb. Plus = plus de candidats, plus variés (au-delà, des titres juste « bien aimés », qui pèsent moins à la présélection) ; aussi la base des genres, thèmes, auteurs, studios et langues explorés.', 1, 1, 500, 'xstart', 'c', '30'],
             ['ExtendedPages', 'Pages lues par titre aimé', 'int', 'Pages de recommandations et de titres similaires TMDb (20 titres environ chacune) lues pour chaque titre de départ (mises en cache 3 jours). 1 = les plus proches seulement ; TMDb trie du plus proche au moins proche, les dernières pages s\'éloignent du titre de départ.', 1, 1, 10, 'xstart', 'c', '2'],
@@ -876,24 +718,14 @@
         function fid(f) { return 'rp_' + f[8] + '_' + f[0]; }
         function src(cfg, f) { return f[8] === 'e' ? (cfg.Engine = cfg.Engine || {}) : f[8] === 'l' ? (cfg.Lists = cfg.Lists || {}) : cfg; }
 
-        // « {ROW} » = titre actuel de la rangée d'accueil, mis à jour pendant la frappe
+        // « {ROW} » = titre actuel de la section principale (la première active du classement qui porte les épinglés)
         function rowName() {
-            var i = $('#rp_c_HssSectionTitle');
-            var v = i && i.value.trim() ? i.value.trim() : t('Pour toi');
-            return quote(v);
+            var m = typeof mainSection === 'function' ? mainSection() : null;
+            return quote(m ? secTitle(m) : t('Pour toi'));
         }
-        // « {T:Champ} » = titre actuel d'une rangée (champ de titre de l'onglet Général, ou sa valeur par défaut)
-        function rowTitle(field) {
-            var i = $('#rp_c_' + field);
-            var f = F.filter(function (x) { return x[0] === field; })[0];
-            var x = i && i.value.trim() ? i.value.trim() : (f ? t(f[9]) : field);
-            return quote(String(x).replace(/\s*\{(titre|title)\}/i, '…'));
-        }
-        function fillTpl(t) {
-            return t.replace(/\{ROW\}/g, rowName()).replace(/\{T:(\w+)\}/g, function (m, k) { return rowTitle(k); });
-        }
+        function fillTpl(t) { return t.replace(/\{ROW\}/g, rowName()); }
         function tpl(e, text, attr) {
-            if (!/\{ROW\}|\{T:\w+\}/.test(String(text))) { if (attr) { e.setAttribute(attr, text); } else { e.textContent = text; } return e; }
+            if (!/\{ROW\}/.test(String(text))) { if (attr) { e.setAttribute(attr, text); } else { e.textContent = text; } return e; }
             e.setAttribute(attr ? 'data-tpl-' + attr : 'data-tpl', text);
             return e;
         }
@@ -966,19 +798,6 @@
                     return;
                 }
                 if (type === 'factor') { return; }
-                if (type === 'blank') { host.appendChild(el('div', { 'aria-hidden': 'true', id: id })); return; }
-                if (type === 'sep') { host.appendChild(el('div', { 'class': 'rp-rowsep', id: id }, t(f[1]))); return; }
-                // onglet Accueil : en-têtes de colonnes en haut, un filet au-dessus de chaque rangée (pas de ses sous-lignes)
-                var rowStart = f[7] === 'rows' && (type === 'bool' || (type === 'note' && f[0].indexOf('_Sub') !== 0));
-                if (rowStart && host.lastChild && !host.lastChild.classList.contains('rp-rowsep')) {
-                    host.appendChild(el('div', { 'class': 'rp-rowline', 'aria-hidden': 'true' }));
-                }
-                if (type === 'note') {
-                    var n = el('div', { 'class': 'rp-field rp-note' + (rowStart ? ' rp-rowstart' : ''), id: id }, t(f[1]));
-                    n.appendChild(tip(f));
-                    host.appendChild(n);
-                    return;
-                }
                 if (type === 'slider') {
                     inner = el('div', { 'class': 'inputContainer' });
                     inner.classList.add('rp-slider');
@@ -1023,58 +842,12 @@
                 }
                 wrap.appendChild(inner);
                 if (f[3]) { wrap.appendChild(tip(f)); }
-                if (rowStart) { wrap.classList.add('rp-rowstart'); }
                 host.appendChild(wrap);
             });
-            page.querySelectorAll('[data-fields="rows"] input').forEach(function (i) { i.addEventListener('input', applyTpl); });
             $('#rp_c_ExtendedBoldness').addEventListener('input', function () { boldApply(); boldLabel(); });
             BOLD.forEach(function (b) { $('#rp_c_' + b[0]).addEventListener('input', boldLabel); });
-            // rangée séparée : ce que HSS montrera, sous la ligne de la rangée
-            F.filter(function (f) { return /^Kind/.test(f[0]); }).forEach(function (f) {
-                var src = $('#' + idOf(f[0] === 'KindSuite' ? 'SourceFilms' : 'Source' + f[0].slice(4))).closest('.rp-field');
-                var n = el('div', { 'class': 'rp-splitnote rp-hidden', id: fid(f) + '_split' });
-                src.after(n);
-            });
             applyTpl();
-            splitNotes();
         }
-        // titre affiché d'une rangée (saisi, sinon par défaut), sans le « {titre} » des rangées « Parce que »
-        var SUB_RE = /^(?:_Sub|Title|_Blank1|_Blank2)(PourToi|Tendances|Populaires|Sorties|AVenir|Nouveautes|ParceQue|Suite)(Films|Series)$/;
-        var SUBS = { RowMoviesTitle: ['Suite', 'Films'], RowSeriesTitle: ['Suite', 'Series'] };
-        F.forEach(function (f) { var m = SUB_RE.exec(f[0]); if (m) { SUBS[f[0]] = [m[1], m[2]]; } });
-        var KIND_TITLE = { KindPourToi: 'HssSectionTitle', KindTendances: 'RowTrendingTitle', KindPopulaires: 'RowPopularTitle', KindSorties: 'RowReleasesTitle', KindAVenir: 'RowUpcomingTitle', KindNouveautes: 'RowNewTitle', KindParceQue: 'RowBecauseTitle', KindSuite: 'RowSuiteTitle' };
-        function splitNotes() {
-            Object.keys(KIND_TITLE).forEach(function (k) {
-                var n = $('#' + idOf(k) + '_split');
-                if (!n) { return; }
-                var split = val(k) === 'Split';
-                var base = k.slice(4);
-                var kind = val(k);
-                // suite du classement : une moitié se montre aussi quand la rangée n'a que cette sorte
-                var shows = function (half) { return split || (base === 'Suite' && kind === (half === 'Films' ? 'Movies' : 'Series')); };
-                F.filter(function (f) { return SUBS[f[0]] && SUBS[f[0]][0] === base; }).forEach(function (f) {
-                    var e = $('#' + fid(f));
-                    if (e) { (e.closest('.rp-field') || e).classList.toggle('rp-hidden', !shows(SUBS[f[0]][1])); }
-                });
-                if (base !== 'Suite') {
-                    var lab = page.querySelector('label[for="' + idOf(KIND_TITLE[k]) + '"]');
-                    if (lab) { lab.textContent = t(split ? 'Titre de base' : 'Titre'); }   // libellé toujours visible (charte)
-                }
-                // ce que l'enregistrement changera dans Home Screen Sections : seulement quand la forme change
-                var saved = lastCfg && lastCfg[k] !== undefined && lastCfg[k] !== null ? String(lastCfg[k]) : (base === 'Suite' ? 'Split' : 'Both');
-                n.classList.toggle('rp-hidden', (saved === 'Split') === split);
-                n.textContent = split
-                    ? '⇉ ' + t('À l\'enregistrement : deux rangées dans Home Screen Sections (« … : films » et « … : séries ») à la place de celle-ci, chez les comptes qui l\'affichaient.')
-                    : '⇇ ' + t('À l\'enregistrement : une seule rangée dans Home Screen Sections à la place des deux, chez les comptes qui les affichaient.');
-                if (split && base !== 'Suite') {
-                    var raw = $('#' + idOf(KIND_TITLE[k])), def = fOf(KIND_TITLE[k]);
-                    var tpl = raw && raw.value.trim() ? raw.value.trim() : t(def[9]);   // {titre} gardé : filigrane fidèle
-                    $('#' + idOf('Title' + base + 'Films')).placeholder = tf('{0} : films', tpl);
-                    $('#' + idOf('Title' + base + 'Series')).placeholder = tf('{0} : séries', tpl);
-                }
-            });
-        }
-
         // Réglages sans effet dans la configuration actuelle : grisés, avec la raison (leur valeur est gardée et enregistrée).
         // Une raison commune à toute une boîte est dite une fois, en tête de la boîte.
         var EL = {};
@@ -1090,18 +863,8 @@
         function num(name) { var n = parseFloat(String(val(name) || '0').replace(',', '.')); return isNaN(n) ? 0 : n; }
         function factorOff(name) { return sw(name) ? '' : tf('facteur « {0} » coupé (onglet Moteur)', t(fOf(name)[1])); }
         function srcOff(name) { return sw(name) ? '' : tf('source « {0} » coupée', t(fOf(name)[1])); }
-        // nouvelles sorties : popularité, votes et note filtrent aussi la bibliothèque (c'est la rangée) ; seul le goût minimal
-        // ne vaut que hors bibliothèque
-        var LIST_FILTER = /^(?:(Trending|Popular|Upcoming)(MinPopularity|MinVotes|MinRating|TasteFloor)|(Releases)(TasteFloor))$/;
-        var SOURCES = ['SourcePourToi', 'SourceTendances', 'SourcePopulaires', 'SourceSorties', 'SourceAVenir', 'SourceNouveautes', 'SourceParceQue', 'SourceFilms'];
         var EXT_GROUPS = ['ext', 'extmix', 'extsrc', 'xstart', 'xfilt', 'xalone'].concat(F.map(function (f) { return f[7]; }).filter(function (g) { return /^xs_/.test(g); }));
-        // rangées tirées des listes TMDb : sans Seerr, elles n'existent pas dans Home Screen Sections
-        var LIST_ROWS = ['_RowLists', 'ShowTendances', 'RowTrendingTitle', 'KindTendances', 'SourceTendances', 'ShowPopulaires', 'RowPopularTitle', 'KindPopulaires', 'SourcePopulaires',
-            'ShowSorties', 'RowReleasesTitle', 'KindSorties', 'SourceSorties', 'ShowAVenir', 'RowUpcomingTitle', 'KindAVenir', 'SourceAVenir', 'TrendingWindow', 'TrendingCount', 'TrendingTaste',
-            'PopularCount', 'PopularTaste', 'TrendingRotation', 'PopularRotation', 'ReleasesRotation', 'UpcomingRotation', 'ListsLongAgoWatched', 'ListsLongAgoYears', 'ReleasesCount', 'ReleasesTaste', 'ReleasesDays', 'ReleasesMinPopularity', 'ReleasesMinVotes', 'ReleasesMinRating', 'UpcomingCount', 'UpcomingTaste']
-            .concat(F.map(function (f) { return f[0]; }).filter(function (n) { return /^(_Sub|Title)(Tendances|Populaires|Sorties|AVenir)(Films|Series)$/.test(n) || LIST_FILTER.test(n); }));
-        var LIST_SRC = { Trending: 'SourceTendances', Popular: 'SourcePopulaires', Releases: 'SourceSorties', Upcoming: 'SourceAVenir' };
-        var NEEDS_SEERR = ['TrendingShare', 'UseSeerrVotes', 'UseSeerrWatchlist', 'UseTmdbLibrarySignal', 'TmdbLibraryAnchors', 'RequestWeight', 'WatchlistWeight', 'RequestHalfLifeDays', 'RequestMaxDays', 'WTmdbAgreement', 'RequestArrivedDays', 'RequestArrivedWhere'];
+        var NEEDS_SEERR = ['TrendingShare', 'UseSeerrVotes', 'UseSeerrWatchlist', 'UseTmdbLibrarySignal', 'TmdbLibraryAnchors', 'RequestWeight', 'WatchlistWeight', 'RequestHalfLifeDays', 'RequestMaxDays', 'WTmdbAgreement', 'RequestArrivedDays', 'HomeArrivedFirst', 'SuggestionsArrivedFirst', 'MovieRecsArrivedFirst'];
         // le pays d'un compte ne sert qu'aux dates des nouvelles sorties, une liste TMDb (Seerr)
         // le pays sert aux nouvelles sorties (Seerr) et à l'origine des titres (facteur du moteur, même sans Seerr)
         var NO_RELEASES = function () { return G.seerr || (sw('WOrigin') && num('OriginPrior') > 0) ? '' : t('ni Seerr (nouvelles sorties) ni facteur « Origine du titre » : le pays ne sert à rien'); };
@@ -1127,18 +890,12 @@
                 if (note) { note.textContent = bad ? tf('Code de pays inconnu : {0} (deux lettres ISO, par exemple FR, BE, GB, CA).', codes.join(', ')) : ''; note.classList.toggle('rp-hidden', !bad); }
             });
         }
-        // une section personnalisée active au contenu « mélange » compte aussi
-        var NO_MIX = function () { return SOURCES.some(function (k) { return val(k) === 'Mix'; }) || CS.some(function (c) { return c.Enabled !== false && c.Content === 'Mix'; }) ? '' : t('aucune rangée au contenu « mélange »'); };
         var WHY = {
-            ExtendedMixMode: function () { return NO_MIX(); },
-            ExtendedMixEvery: function () { return NO_MIX() || (val('ExtendedMixMode') === 'Score' ? t('mélange libre choisi') : ''); },
-            ExtendedMinFree: function () { return NO_MIX() || (val('ExtendedMixMode') !== 'Score' ? t('mélange à intervalle fixe choisi') : ''); },
-            ExtendedMaxFree: function () { return NO_MIX() || (val('ExtendedMixMode') !== 'Score' ? t('mélange à intervalle fixe choisi') : ''); },
-            ExtendedDiscoverySlots: function () { return NO_MIX() || (val('ExtendedMixMode') !== 'Score' ? t('mélange à intervalle fixe choisi') : ''); },
-            RowNewReleasedDays: function () { return !G.seerr || !G.ext ? t('pas de titres hors bibliothèque (Seerr et mode étendu)') : val('SourceNouveautes') === 'Local' ? t('nouveautés en bibliothèque seule') : ''; },
-            ExtendedTitle: function () { return val('SourcePourToi') === 'Local' ? t('pas de titres hors bibliothèque dans la rangée principale (onglet Accueil)') : ''; },
+            ExtendedTitle: function () { var m = mainSection(); return !m || m.Content === 'Local' ? t('pas de titres hors bibliothèque dans la section principale (onglet Accueil)') : ''; },
+            HomeArrivedFirst: function () { return num('RequestArrivedDays') > 0 ? '' : t('aucune demande arrivée placée en tête'); },
+            SuggestionsArrivedFirst: function () { return val('SuggestionsSection') === 'Jellyfin' ? t('Jellyfin répond') : num('RequestArrivedDays') > 0 ? '' : t('aucune demande arrivée placée en tête'); },
+            MovieRecsArrivedFirst: function () { return val('MovieRecsSection') === 'Jellyfin' ? t('Jellyfin répond') : num('RequestArrivedDays') > 0 ? '' : t('aucune demande arrivée placée en tête'); },
             TrendingShare: function () { return factorOff('WPopularity'); },
-            RowSuiteTitle: function () { return val('KindSuite') !== 'Both' ? t('suite du classement séparée ou d\'une seule sorte : titres ci-dessous') : ''; },
             ExtendedTopRatedMinVotes: function () { return srcOff('ExtendedTopRated'); },
             ExtendedTopRatedPages: function () { return srcOff('ExtendedTopRated'); },
             ExtendedGenres: function () { return srcOff('ExtendedByGenre'); },
@@ -1169,11 +926,10 @@
             OriginPrior: function () { return factorOff('WOrigin'); },
             SimilarPersonalization: function () { return sw('OverrideSimilar') ? '' : t('« Plus comme ceci » laissé à Jellyfin (onglet Général)'); },
             ListsLongAgoYears: function () { return sw('ListsLongAgoWatched') ? '' : t('seulement si un titre vu peut revenir'); },
-            RequestArrivedWhere: function () { return num('RequestArrivedDays') > 0 ? '' : t('aucune demande arrivée placée en tête'); },
             WatchlistWeight: function () { return sw('UseSeerrWatchlist') ? '' : t('listes de suivi Seerr non lues (onglet Général)'); },
             HiddenWeight: function () { return sw('UseJellyfinEnhanced') ? '' : t('Jellyfin Enhanced non lu (onglet Général)'); },
             RatingPriorVotes: function () { return sw('SeerrEnabled') && sw('UseSeerrVotes') ? '' : t('nombre de votes TMDb non lu (Seerr)'); },
-            RowRepeatMax: function () { return num('RowRepeatPercent') > 0 ? '' : t('aucune reprise entre rangées (0 %)'); },
+            RowRepeatMax: function () { return SECS.some(function (c) { return c.Enabled !== false && c.RepeatPercent > 0; }) ? '' : t('aucune section ne reprend de titres déjà montrés'); },
             NewEpisodesMaxDays: function () { return num('NewEpisodesPinned') > 0 ? '' : t('aucune nouveauté placée en tête'); },
             SagaMax: function () { return sw('Saga') ? '' : t('règle de saga coupée'); },
             ExtendedRequestButton: function () { return ''; },
@@ -1186,41 +942,13 @@
             UserCanSetExtended: function () { return !sw('UserPageEnabled') ? t('page des utilisateurs coupée') : !G.seerr || !G.ext ? t('pas de titres hors bibliothèque (Seerr et mode étendu)') : ''; },
             CalibrationInnerFolds: function () { return v('rpCalMethod') === 'Coordinate' ? t('pas de régularisation à choisir avec la recherche par curseurs') : ''; }
         };
-        ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue'].forEach(function (b) {
-            WHY[KIND_TITLE['Kind' + b]] = function () {
-                return val('Kind' + b) === 'Split' && (val('Title' + b + 'Films') || '').trim() && (val('Title' + b + 'Series') || '').trim()
-                    ? t('les deux rangées ont leur propre titre') : '';
-            };
-        });
-        // rangée coupée (onglet Accueil, première colonne) : ses réglages restent visibles, grisés, valeurs gardées
-        var ROW_OFF = {};
-        ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue'].forEach(function (b) {
-            ['Kind' + b, 'Source' + b, KIND_TITLE['Kind' + b], 'Title' + b + 'Films', 'Title' + b + 'Series'].forEach(function (n) { ROW_OFF[n] = 'Show' + b; });
-        });
-        ['KindSuite', 'SourceFilms', 'RowSuiteTitle', 'RowMoviesTitle', 'RowSeriesTitle'].forEach(function (n) { ROW_OFF[n] = 'ShowSuite'; });
-        ['RowNewDays', 'RowNewReleasedDays'].forEach(function (n) { ROW_OFF[n] = 'ShowNouveautes'; });
-        var LIST_GROUPS = { ltr: 'ShowTendances', lto: 'ShowTendances', lta: 'ShowTendances', lpr: 'ShowPopulaires', lpo: 'ShowPopulaires', lpa: 'ShowPopulaires',
-            lsr: 'ShowSorties', lso: 'ShowSorties', lsf: 'ShowSorties', lsa: 'ShowSorties', lur: 'ShowAVenir', luo: 'ShowAVenir', lua: 'ShowAVenir' };
-        var LIST_SHOW = { Trending: 'ShowTendances', Popular: 'ShowPopulaires', Releases: 'ShowSorties', Upcoming: 'ShowAVenir' };
-        function rowOff(f) {
-            var lf = LIST_FILTER.exec(f[0]);
-            var show = ROW_OFF[f[0]] || LIST_GROUPS[f[7]] || (lf ? LIST_SHOW[lf[1] || lf[3]] : null);
-            return show && !sw(show) ? t('rangée coupée (onglet Accueil)') : '';
-        }
         var G = {};
         function reason(f) {
             var name = f[0];
             if (name === 'Enabled') { return ''; }
             if (!G.enabled) { return t('plugin coupé (onglet Général)'); }
             var ext = EXT_GROUPS.indexOf(f[7]) >= 0;
-            if (G.seerr && rowOff(f)) { return rowOff(f); }
-            var lf = LIST_FILTER.exec(name);
-            if (lf && G.seerr && !G.ext) { return t('mode étendu coupé (onglet Mode étendu) : bibliothèque seule'); }
-            if (lf && G.seerr && val(LIST_SRC[lf[1] || lf[3]]) === 'Local') { return t('rangée en bibliothèque seule'); }
-            if (LIST_ROWS.indexOf(name) >= 0 && !G.seerr) { return t('Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil'); }
-            if (rowOff(f)) { return rowOff(f); }
             if ((ext || NEEDS_SEERR.indexOf(name) >= 0) && !G.seerr) { return t('Seerr non utilisé (onglet Seerr)'); }
-            if (SOURCES.indexOf(name) >= 0 && (!G.seerr || !G.ext)) { return !G.seerr ? t('Seerr non utilisé (onglet Seerr) : bibliothèque seule') : t('mode étendu coupé (onglet Mode étendu) : bibliothèque seule'); }
             if (ext && name !== 'ExtendedEnabled' && !G.ext) { return t('mode étendu coupé (onglet Mode étendu)'); }
             var fx = /^fx_(.+)$/.exec(f[7]);
             if (fx && factorOff(fx[1])) { return factorOff(fx[1]); }
@@ -1296,13 +1024,11 @@
                 if (all && !n) { n = el('p', { 'class': 'rp-boxwhy' }); var h3 = b.querySelector(':scope > h3'); if (h3) { h3.after(n); } else { b.prepend(n); } }
                 if (n) { n.textContent = all ? tf('Sans effet : {0}.', whys[0]) : ''; n.classList.toggle('rp-hidden', !all); }
             });
-            customsWhen();
+            sectionsWhen();
         }
         page.addEventListener('change', applyWhen);
         page.addEventListener('input', applyWhen);
         page.addEventListener('input', checkCountries);
-        page.addEventListener('change', splitNotes);
-        page.addEventListener('input', splitNotes);
 
         // listes à cocher (comptes, genres) : construites quand les données arrivent, cochées d'après la configuration
         // listes de noms (comptes, genres) : ordre alphabétique de la langue de la page, sans tenir compte de la casse
@@ -1338,7 +1064,7 @@
         function fill(cfg) {
             lastCfg = cfg;
             F.forEach(function (f) {
-                if (f[2] === 'users' || f[2] === 'genres' || f[2] === 'note' || f[2] === 'blank' || f[2] === 'sep') { return; }
+                if (f[2] === 'users' || f[2] === 'genres') { return; }
                 var e = $('#' + fid(f)), v = src(cfg, f)[f[0]];
                 if (f[2] === 'factor') {
                     var w = Number(v), on = isFinite(w) && w > 0;
@@ -1369,16 +1095,15 @@
             $('#rpCalMethod').value = cfg.CalibrationMethod || 'ChoiceModel';
             renderChecks();
             applyTpl();
+            sectionsFill(cfg);
             applyWhen();
-            splitNotes();
+            applyTpl();
             boldLabel();
-            customsFill(cfg);
         }
 
         function read(cfg) {
             F.forEach(function (f) {
                 var dst = src(cfg, f);
-                if (f[2] === 'note' || f[2] === 'blank' || f[2] === 'sep') { return; }
                 if (f[2] === 'users' || f[2] === 'genres') {
                     dst[f[0]] = Array.prototype.map.call(page.querySelectorAll('#' + fid(f) + ' input:checked'), function (c) { return c.value; });
                     return;
@@ -1402,285 +1127,391 @@
                 else if (f[2] === 'num') { var n = parseFloat(String(e.value).replace(',', '.')); dst[f[0]] = isNaN(n) ? 0 : n; }
                 else { dst[f[0]] = String(e.value).trim(); }
             });
-            customsRead(cfg);
+            sectionsRead(cfg);
         }
 
-        // ---- sections personnalisées et ordre de priorité ----
-        // État de la page (enregistré avec le reste) : les sections (CustomSections), l'ordre (SectionOrder), le numéro
-        // suivant (NextCustomId, jamais réutilisé). Les valeurs inconnues d'une section sont gardées telles quelles.
-        var CS = [], ORDER = [], ORDER_SAVED = [], NEXT = 1, facets = null;
-        var PRESETS = ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue', 'Suite'];
-        var CS_KIND = ['Both', 'Movies', 'Series', 'Split'], CS_CONTENT = ['Local', 'Seerr', 'Mix'], CS_SOURCE = ['Ranking', 'New', 'List'], CS_ORDER = ['Taste', 'Added', 'Released', 'Rating', 'Random'];
+        // ---- sections de l'accueil ----
+        // État de la page (enregistré avec le reste) : les sections dans l'ordre de priorité (HomeSections), le numéro suivant
+        // (NextCustomId, jamais réutilisé). Toutes les sections ont les mêmes réglages possibles ; les valeurs inconnues d'une
+        // section sont gardées telles quelles. Modèles et sections par défaut : envoyés par le serveur (RecoPlus/Sections/Presets).
+        var SECS = [], SAVED_KIND = {}, NEXT = 1, facets = null, PRESETS = [];
+        var SEC_ENUMS = { Source: ['Ranking', 'New', 'List'], Kind: ['Both', 'Movies', 'Series', 'Split'], Content: ['Local', 'Seerr', 'Mix'],
+            OrderBy: ['Taste', 'Added', 'Released', 'Rating', 'Random'], Window: ['Week', 'Day'], MixMode: ['Interleave', 'Score'] };
+        var SEC_LISTS = ['Genres', 'ExcludeGenres', 'People', 'Studios', 'Tags', 'Countries', 'Languages', 'Libraries'];
+        var LIST_NAMES = { Tendances: 'Tendances', Populaires: 'Les plus populaires de tous les temps', Sorties: 'Nouvelles sorties', AVenir: 'À venir' };
+        var NOT_LIST = 'seulement pour une liste du moment';
+        // réglages d'une section : [clé, libellé, type, aide, pas, min, max, groupe, niveau, défaut affiché, condition]
+        // condition : la source (« List », « List:Tendances »…) ou la forme (« Split ») qui fait exister le réglage ; ailleurs il
+        // n'a aucun sens et n'est pas montré (il réapparaît sous le choix qui le fait exister)
+        var SF = [
+            ['Source', 'Source des titres', 'enum:Ranking=classement du compte,List=liste du moment (TMDb),New=nouveautés de la bibliothèque', 'Classement du compte : tous ses titres possibles, du plus au moins à son goût. Liste du moment : une liste TMDb lue via Seerr (en cache 6 heures), rangée selon ses goûts. Nouveautés : les titres arrivés dans la bibliothèque depuis peu.', 0, 0, 0, 'src', '1', 'classement du compte'],
+            ['Pins', 'En tête : demandes arrivées et nouveautés suivies', 'bool', 'La section commence par les épinglés (réglages communs) puis montre la liste présentée telle quelle (haut de liste, onglet Listes), comme « Pour toi ». Coupé : le classement continue, sans reprendre les titres des sections qui portent les épinglés.', 0, 0, 0, 'src', '2', 'coupé', 'Ranking'],
+            ['List', 'Liste', 'enum:Tendances=Tendances,Populaires=Les plus populaires de tous les temps,Sorties=Nouvelles sorties,AVenir=À venir', 'Tendances : ce qui fait parler en ce moment. Les plus populaires de tous les temps : les titres les plus votés. Nouvelles sorties : sortis depuis peu dans le pays du compte. À venir : les prochaines sorties, à demander d\'avance.', 0, 0, 0, 'src', '1', 'Tendances', 'List'],
+            ['Window', 'Période', 'enum:Week=tendances de la semaine,Day=tendances du jour', 'Semaine : plus stable, ce qui dure. Jour : ce qui buzze aujourd\'hui, change vite.', 0, 0, 0, 'src', '2', 'semaine', 'List:Tendances'],
+            ['ReleasedDays', 'Sorties depuis (jours)', 'int', 'Films : sortis dans le pays du compte (salle, vidéo à la demande ou télévision) depuis ce nombre de jours ; sans date pour ce pays, la date de sortie TMDb. Séries : première diffusion depuis ce nombre de jours.', 1, 1, 365, 'src', '2', '60', 'List:Sorties'],
+            ['ListCount', 'Titres lus par sorte', 'int', 'Les N premiers de la liste TMDb, pour les films et pour les séries (plus avec le renouvellement : le tirage du jour s\'y fait).', 5, 5, 100, 'src', '2', '40', 'List'],
+            ['LibraryThresholds', 'Seuils TMDb aussi pour la bibliothèque', 'bool', 'Les votes, la note et la popularité TMDb minimum (titres hors bibliothèque, plus bas) écartent aussi les titres de la bibliothèque : la rangée garde ce que le public attend vraiment (nouvelles sorties par défaut).', 0, 0, 0, 'src', '3', 'coupé (nouvelles sorties : activé)', 'List'],
+            ['NewDays', 'Arrivées depuis (jours)', 'int', 'Seuls les titres ajoutés à la bibliothèque depuis ce nombre de jours.', 1, 1, 3650, 'src', '1', '30', 'New'],
+            ['NewTopPercent', 'Seulement le haut de son classement', 'pct', 'Seules les arrivées qui figurent dans cette part du haut du classement du compte : sans cela, tout ce qui arrive remplit la rangée, même sans rapport avec ses goûts. 100 % = toutes.', 5, 1, 100, 'src', '2', '100 % (Nouveautés : 25 %)', 'New'],
+            ['NewReleasedDays', 'Hors bibliothèque : sorties depuis (jours)', 'int', 'Titres hors bibliothèque de cette section : seulement ceux sortis depuis ce nombre de jours (dans la bibliothèque, c\'est la date d\'ajout qui compte).', 1, 1, 3650, 'src', '3', '365', 'New'],
+            ['Kind', 'Films ou séries', 'enum:Both=films et séries,Movies=films seulement,Series=séries seulement,Split=en 2 rangées', 'Films et séries ensemble, une seule sorte, ou deux rangées séparées dans Home Screen Sections, chacune avec son titre.', 0, 0, 0, 'kind', '1', 'films et séries'],
+            ['TitleMovies', 'Titre de la rangée des films', 'text', 'Vide = le titre de la section suivi de « : films ».', 0, 0, 0, 'kind', '1', '', 'Split'],
+            ['TitleSeries', 'Titre de la rangée des séries', 'text', 'Vide = le titre de la section suivi de « : séries ».', 0, 0, 0, 'kind', '1', '', 'Split'],
+            ['Title', 'Titre', 'text', 'Titre sur l\'accueil. Vide = le titre par défaut, dans la langue de chacun. Section ancrée : {titre} (ou {title}) est remplacé par le titre aimé, dans l\'interface web ; les autres clients affichent le titre sans lui.', 0, 0, 0, 'show', '1', ''],
+            ['Size', 'Titres', 'int', 'Titres de la rangée. 0 = la taille commune (réglages communs).', 1, 0, 60, 'show', '2', '0'],
+            ['RepeatPercent', 'Reprend des titres déjà montrés : parmi ses meilleurs', 'pct', 'Un titre déjà montré plus haut revient dans cette section s\'il fait partie de ce pourcentage de ses meilleurs titres, selon ce qu\'elle cherche ; jamais dans la rangée juste au-dessus, ni au-delà des « rangées au plus par titre » (réglages communs). 0 = jamais.', 5, 0, 100, 'show', '2', '0'],
+            ['MinTitles', 'Titres au minimum', 'int', 'En dessous, la rangée reste vide, donc masquée, sans rien prendre aux suivantes ; section ancrée : elle passe au titre aimé suivant. 0 = aucun minimum.', 1, 0, 60, 'show', '3', '0 (Nouveautés : 4 ; ancrée : 6)'],
+            ['OrderBy', 'Ordre', 'enum:Taste=selon la source et les goûts,Added=arrivés récemment,Released=sortis récemment,Rating=mieux notés,Random=hasard du jour', 'Selon la source et les goûts : le goût du compte (liste du moment : l\'ordre de la liste mêlé au goût, selon la part des goûts). Arrivés ou sortis récemment ; mieux notés (note du public) ; hasard du jour (le même toute la journée, propre à chaque compte).', 0, 0, 0, 'order', '2', 'selon la source et les goûts'],
+            ['TasteShare', 'Part des goûts', 'share', '0 = l\'ordre de TMDb (le même pour tous) ; 1 = les goûts du compte seuls, parmi les titres de la liste.', 0.05, 0, 1, 'order', '2', '60 %'],
+            ['Rotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe.', 0.05, 0, 1, 'order', '2', '0 %'],
+            ['Anchored', 'Ancrée sur un titre aimé du compte', 'bool', 'La section se construit autour d\'un titre que le compte a aimé (« Parce que tu as aimé … ») : les titres de sa source qui lui ressemblent le plus. Les sections ancrées prennent les titres aimés dans l\'ordre des cartes (la première le plus marquant, la suivante le suivant), jamais le même ni deux d\'une même saga.', 0, 0, 0, 'order', '2', 'coupé'],
+            ['SimilarityShare', 'Part de la ressemblance', 'share', 'Section ancrée : ressemblance au titre aimé face au goût du compte. 1 = la ressemblance seule.', 0.05, 0, 1, 'order', '2', '70 %'],
+            ['Genres', 'Genres (au moins un)', 'checks', '', 0, 0, 0, 'filter', '2', 'tous'],
+            ['ExcludeGenres', 'Genres exclus', 'checks', '', 0, 0, 0, 'filter', '2', 'aucun'],
+            ['Libraries', 'Bibliothèques', 'checks', 'Seulement les titres de ces bibliothèques Jellyfin ; un titre hors bibliothèque n\'en fait partie d\'aucune.', 0, 0, 0, 'filter', '2', 'toutes'],
+            ['YearMin', 'Année minimale', 'int', '0 = aucune.', 1, 0, 2200, 'filter', '2', '0'],
+            ['YearMax', 'Année maximale', 'int', '0 = aucune.', 1, 0, 2200, 'filter', '2', '0'],
+            ['MinRating', 'Note du public minimale (sur 10)', 'num', 'Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 = aucune.', 0.1, 0, 10, 'filter', '2', '0'],
+            ['Countries', 'Pays de production', 'list', 'Séparés par des virgules.', 0, 0, 0, 'filter', '3', ''],
+            ['Languages', 'Langue originale', 'list', 'Codes de langue (fr, ja, en…).', 0, 0, 0, 'filter', '3', ''],
+            ['Studios', 'Studios ou chaînes', 'list', 'Séparés par des virgules.', 0, 0, 0, 'filter', '3', ''],
+            ['People', 'Personnes', 'list', 'Réalisation, distribution, scénario… : le nom tel qu\'il est dans Jellyfin.', 0, 0, 0, 'filter', '3', ''],
+            ['Tags', 'Étiquettes ou mots-clés', 'list', 'Séparés par des virgules.', 0, 0, 0, 'filter', '3', ''],
+            ['Content', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : titres du mode étendu (ou de la liste du moment) qui passent les mêmes filtres. Interface web seulement : les applications TV gardent la bibliothèque.', 0, 0, 0, 'ext', '1', 'mélange'],
+            ['MixMode', 'Façon de mélanger', 'enum:Interleave=à intervalle fixe,Score=libre (classement du moteur)', 'À intervalle fixe : un titre hors bibliothèque toutes les N cartes. Libre : bibliothèque et hors bibliothèque notés ensemble par le moteur ; chacun prend la place de sa note.', 0, 0, 0, 'ext', '2', 'à intervalle fixe'],
+            ['MixEvery', '1 titre hors bibliothèque toutes les … cartes', 'int', '3 = deux titres de la bibliothèque puis un à découvrir. 2 = un sur deux.', 1, 2, 20, 'ext', '2', '3'],
+            ['MinFree', 'Titres hors bibliothèque au minimum', 'int', 'Si le classement en place moins, les mieux classés sont ajoutés quand même, répartis dans la rangée. 0 = le classement seul.', 1, 0, 20, 'ext', '3', '0'],
+            ['MaxFree', 'Titres hors bibliothèque au maximum', 'int', 'Au plus ce nombre prennent place d\'eux-mêmes (hors places découverte). 0 = aucune limite.', 1, 0, 60, 'ext', '3', '0'],
+            ['DiscoverySlots', 'Places découverte', 'int', 'Places données aux titres hors bibliothèque les mieux notés (note TMDb fiable, au moins autant de votes que pour les pépites) qui n\'en ont pas trouvé d\'eux-mêmes.', 1, 0, 10, 'ext', '3', '0'],
+            ['MinVotesMovies', 'Votes TMDb minimum : films', 'int', 'Un film avec moins de votes n\'est pas proposé. Pour un film de moins d\'un mois, proportionnellement moins (les votes s\'accumulent avec le temps). 0 = aucun minimum.', 10, 0, 1000000, 'ext', '3', '0 (Tendances : 300)'],
+            ['MinVotesSeries', 'Votes TMDb minimum : séries', 'int', 'Même règle pour une série. TMDb compte environ quatre fois moins de votes pour les séries que pour les films. 0 = aucun minimum.', 5, 0, 1000000, 'ext', '3', '0 (Tendances : 75)'],
+            ['MinTmdbRating', 'Note TMDb minimale', 'num', 'Note fiable : avec peu de votes, ramenée vers la moyenne plutôt que crue. 0 = aucun minimum.', 0.1, 0, 10, 'ext', '3', '0'],
+            ['MinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi). 0 = aucun minimum.', 1, 0, 100000, 'ext', '3', '0', 'List'],
+            ['TasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres.', 0.05, 0, 1, 'ext', '3', '0']
+        ];
+        var SEC_GROUPS = [['src', 'Source'], ['kind', 'Films ou séries'], ['show', 'Affichage'], ['order', 'Ordre'], ['filter', 'Filtres (vides : aucun)'], ['ext', 'Titres hors bibliothèque']];
+        // une modification qui change les réglages montrés (source, forme, ancrage, contenu) reconstruit la carte
+        var SEC_REBUILD = ['Source', 'List', 'Kind', 'Anchored', 'Content', 'MixMode', 'Enabled', 'Pins', 'LibraryThresholds'];
         function enumName(v, names) { return typeof v === 'number' ? (names[v] || names[0]) : (names.indexOf(v) >= 0 ? v : names[0]); }
-        function csDefault(source) {
-            return { Id: 'Perso' + NEXT++, Enabled: true, Title: '', Source: source || 'Ranking', List: 'Tendances', NewDays: 30, Kind: 'Both', TitleMovies: '', TitleSeries: '',
-                Content: 'Local', OrderBy: 'Taste', Size: 0, Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [], Countries: [], Languages: [], Libraries: [], YearMin: 0, YearMax: 0, MinRating: 0 };
+        function secNormalize(c) {
+            Object.keys(SEC_ENUMS).forEach(function (k) { c[k] = enumName(c[k], SEC_ENUMS[k]); });
+            SEC_LISTS.forEach(function (k) { c[k] = Array.isArray(c[k]) ? c[k] : []; });
+            if (c.Enabled === undefined || c.Enabled === null) { c.Enabled = true; }
+            return c;
         }
-        // même réparation que le serveur (SectionOrder.Effective) : rien d'inconnu, rien d'oublié
-        function effectiveOrder(saved) {
-            var known = PRESETS.concat(CS.map(function (c) { return c.Id; }));
-            var res = [];
-            (saved || []).forEach(function (x) { if (known.indexOf(x) >= 0 && res.indexOf(x) < 0) { res.push(x); } });
-            PRESETS.forEach(function (p, i) {
-                if (res.indexOf(p) >= 0) { return; }
-                var at = 0;
-                for (var j = i - 1; j >= 0; j--) { var k = res.indexOf(PRESETS[j]); if (k >= 0) { at = k + 1; break; } }
-                res.splice(at, 0, p);
-            });
-            CS.forEach(function (c) { if (res.indexOf(c.Id) < 0) { var s0 = res.indexOf('Suite'); res.splice(s0 >= 0 ? s0 : res.length, 0, c.Id); } });
-            return res;
+        function copy(x) { return JSON.parse(JSON.stringify(x)); }
+        // titre par défaut (même règle que le serveur, HomeScreenSectionsIntegration.DefaultTitle)
+        function secDefaultTitle(c) {
+            if (c.Id === 'PourToi') { return t('Pour toi'); }
+            if (c.Id === 'Suite') { return t('Encore pour toi'); }
+            if (c.Anchored) { return t('Parce que tu as aimé {titre}'); }
+            if (c.Source === 'List') { return t(LIST_NAMES[c.List] || 'Tendances'); }
+            return c.Source === 'New' ? t('Nouveautés pour toi') : t('Ma sélection');
         }
-        function csTitle(c) { return (c.Title || '').trim() || t('Ma sélection'); }
-        function sectionName(id) {
-            var c = CS.filter(function (x) { return x.Id === id; })[0];
-            if (c) { return csTitle(c); }
-            var f = KIND_TITLE['Kind' + id];
-            return f ? fillTpl('{T:' + f + '}') : id;
+        function secTitle(c) { return String((c.Title || '').trim() || secDefaultTitle(c)).replace(/\s*\{(titre|title)\}/i, '…'); }
+        function secBadge(c) {
+            var b = c.Source === 'List' ? tf('liste : {0}', t(LIST_NAMES[c.List] || 'Tendances')) : c.Source === 'New' ? t('nouveautés') : t('classement');
+            return b + (c.Anchored ? ' · ' + t('ancrée') : '') + (c.Pins && c.Source === 'Ranking' && !c.Anchored ? ' · ' + t('épinglés en tête') : '');
         }
-        function presetOn(id) { var f = fOf('Show' + id); return !f || sw('Show' + id); }
+        // section principale (la première active du classement qui porte les épinglés, sinon la première du classement) : {ROW}
+        function mainSection() {
+            var on = SECS.filter(function (c) { return c.Enabled !== false && c.Source === 'Ranking' && !c.Anchored; });
+            return on.filter(function (c) { return c.Pins; })[0] || on[0] || null;
+        }
+        function sfShows(c, f) {
+            var cond = f[10];
+            if (!cond) { return true; }
+            if (cond === 'Split') { return c.Kind === 'Split'; }
+            var p = cond.split(':');
+            return c.Source === p[0] && (!p[1] || c.List === p[1]);
+        }
+        // réglage sans effet dans cette section : grisé, avec la raison (valeur gardée et enregistrée)
+        function sfWhy(c, k) {
+            var ext = !G.seerr ? t('Seerr non utilisé (onglet Seerr) : bibliothèque seule') : !G.ext ? t('mode étendu coupé (onglet Mode étendu) : bibliothèque seule') : '';
+            var list = c.Source === 'List';
+            switch (k) {
+                case 'Pins': return c.Anchored ? t('section ancrée : autour d\'un titre aimé') : '';
+                case 'TasteShare': return c.Anchored ? t('section ancrée : part de la ressemblance') : !list ? t(NOT_LIST) : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
+                case 'Rotation': return !list ? t(NOT_LIST) : c.Anchored ? t('section ancrée : part de la ressemblance') : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
+                case 'OrderBy': return c.Anchored ? t('section ancrée : la ressemblance et les goûts font l\'ordre') : '';
+                case 'SimilarityShare': return c.Anchored ? '' : t('section non ancrée');
+                case 'Title': return c.Kind === 'Split' && (c.TitleMovies || '').trim() && (c.TitleSeries || '').trim() ? t('les deux rangées ont leur propre titre') : '';
+                case 'RepeatPercent': return num('RowRepeatMax') <= 1 ? t('une rangée au plus par titre (réglages communs)') : '';
+                case 'Content': return ext;
+                case 'MixMode': return ext || (c.Content !== 'Mix' ? t('contenu autre que « mélange »') : '');
+                case 'MixEvery': return ext || (c.Content !== 'Mix' ? t('contenu autre que « mélange »') : c.MixMode === 'Score' ? t('mélange libre choisi') : '');
+                case 'MinFree': case 'MaxFree': case 'DiscoverySlots':
+                    return ext || (c.Content !== 'Mix' ? t('contenu autre que « mélange »') : c.MixMode !== 'Score' ? t('mélange à intervalle fixe choisi') : '');
+                case 'MinVotesMovies': case 'MinVotesSeries': case 'MinTmdbRating': case 'MinPopularity':
+                    if (list && c.List === 'AVenir' && k !== 'MinPopularity') { return t('à venir : pas encore de votes ni de note'); }
+                    if (list && c.LibraryThresholds) { return ''; }
+                    return ext || (c.Content === 'Local' ? t('bibliothèque seule') : '');
+                case 'TasteFloor': case 'NewReleasedDays': return ext || (c.Content === 'Local' ? t('bibliothèque seule') : '');
+                case 'LibraryThresholds': return '';
+                default: return '';
+            }
+        }
         function listValues(v) { return String(v || '').split(/[,;\n]/).map(function (x) { return x.trim(); }).filter(function (x) { return x; }); }
-        function csTip(text, def) { return tip(['', '', 'text', text, 0, 0, 0, '', 'c', def || '']); }
-
-        function csField(c, key, label, kind, help, opts) {
-            var wrap = el('div', { 'class': 'rp-field rp-cfield' }), inner, id = 'rp_cs_' + c.Id + '_' + key;
-            if (kind === 'select') {
+        function secOptions(f) {
+            if (f[0] === 'Genres' || f[0] === 'ExcludeGenres') { return (facets && facets.genres || genres).map(function (x) { return { value: x, label: x }; }); }
+            if (f[0] === 'Libraries') { return (facets && facets.libraries || []).map(function (l) { return { value: l.id, label: l.name }; }); }
+            var key = { Countries: 'countries', Languages: 'languages', Studios: 'studios', Tags: 'tags' }[f[0]];
+            return key && facets ? facets[key] || [] : [];
+        }
+        function secField(c, f) {
+            var key = f[0], type = f[2], id = 'rp_s_' + c.Id + '_' + key;
+            var attrs = { 'class': 'rp-field', 'data-key': key }, inner;
+            if (f[8] !== '1') { attrs['data-level'] = f[8]; }   // niveau d'affichage du réglage dans la carte
+            var wrap = el('div', attrs);
+            var changed = function (rebuild) { secChanged(c, rebuild); };
+            if (type === 'bool') {
+                inner = el('div', { 'class': 'checkboxContainer' });
+                var lab = el('label');
+                var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: id });
+                cb.checked = !!c[key];
+                cb.addEventListener('change', function () { c[key] = cb.checked; changed(SEC_REBUILD.indexOf(key) >= 0); });
+                lab.appendChild(cb);
+                lab.appendChild(el('span', {}, t(f[1])));
+                inner.appendChild(lab);
+            } else if (type.indexOf('enum:') === 0) {
                 inner = el('div', { 'class': 'selectContainer' });
-                inner.appendChild(el('label', { 'class': 'selectLabel', 'for': id }, label));
+                inner.appendChild(el('label', { 'class': 'selectLabel', 'for': id }, t(f[1])));
                 var sel = el('select', { is: 'emby-select', id: id });
-                opts.forEach(function (o) { sel.appendChild(el('option', { value: o[0] }, o[1])); });
+                type.substring(5).split(',').forEach(function (o) { var kv = o.split('='); sel.appendChild(el('option', { value: kv[0] }, t(kv[1]))); });
                 sel.value = String(c[key]);
-                sel.addEventListener('change', function () { c[key] = sel.value; csChanged(); });
+                sel.addEventListener('change', function () { c[key] = sel.value; changed(SEC_REBUILD.indexOf(key) >= 0); });
                 inner.appendChild(sel);
-            } else if (kind === 'checks') {
+            } else if (type === 'share' || type === 'pct') {
                 inner = el('div', { 'class': 'inputContainer' });
-                inner.appendChild(el('div', { 'class': 'inputLabel' }, label));
-                var box = el('div', { 'class': 'rp-cs-checks', id: id });
+                inner.classList.add('rp-slider');
+                var head = el('div', { 'class': 'rp-slider-head' });
+                head.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, t(f[1])));
+                var out = el('output', { 'class': 'rp-slider-value', id: id + '_val', 'for': id }, sliderText(f, c[key]));
+                head.appendChild(out);
+                inner.appendChild(head);
+                var range = el('input', { type: 'range', id: id, step: f[4], min: f[5], max: f[6] });
+                range.value = String(c[key]);
+                // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit à son pas)
+                range.addEventListener('input', function () { c[key] = type === 'pct' ? Math.round(parseFloat(range.value)) : parseFloat(range.value); out.textContent = sliderText(f, range.value); changed(false); });
+                inner.appendChild(range);
+            } else if (type === 'checks') {
+                inner = el('div', { 'class': 'inputContainer' });
+                inner.appendChild(el('div', { 'class': 'inputLabel', id: id + '_lbl' }, t(f[1])));
+                var box = el('div', { 'class': 'rp-checks', id: id, role: 'group', 'aria-labelledby': id + '_lbl' });
                 var cur = (c[key] || []).map(function (x) { return String(x).toLowerCase(); });
-                var items = opts.slice();
+                var items = secOptions(f).slice();
                 // une valeur choisie absente de la bibliothèque reste visible (et décochable)
-                (c[key] || []).forEach(function (v) { if (!items.some(function (o) { return String(o[0]).toLowerCase() === String(v).toLowerCase(); })) { items.push([v, v]); } });
+                (c[key] || []).forEach(function (v) { if (!items.some(function (o) { return String(o.value).toLowerCase() === String(v).toLowerCase(); })) { items.push({ value: v, label: v }); } });
                 if (!items.length) { box.appendChild(el('span', { 'class': 'mute' }, t('Disponibles après le premier calcul.'))); }
-                items.forEach(function (o) {
-                    var lab = el('label', { 'class': 'checkboxContainer' });
-                    var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', value: o[0] });
-                    cb.checked = cur.indexOf(String(o[0]).toLowerCase()) >= 0;
-                    cb.addEventListener('change', function () {
-                        c[key] = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (x) { return x.value; });
-                        csChanged();
-                    });
-                    lab.appendChild(cb);
-                    lab.appendChild(el('span', {}, o[1]));
-                    box.appendChild(lab);
+                sortByLabel(items).forEach(function (o) {
+                    var l = el('label', { 'class': 'checkboxContainer', title: o.label });
+                    var x = el('input', { type: 'checkbox', is: 'emby-checkbox', value: o.value });
+                    x.checked = cur.indexOf(String(o.value).toLowerCase()) >= 0;
+                    x.addEventListener('change', function () { c[key] = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (y) { return y.value; }); changed(false); });
+                    l.appendChild(x);
+                    l.appendChild(el('span', {}, o.label));
+                    box.appendChild(l);
                 });
                 inner.appendChild(box);
             } else {
                 inner = el('div', { 'class': 'inputContainer' });
-                inner.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, label));
-                var a = { is: 'emby-input', id: id, type: kind === 'list' || kind === 'text' ? 'text' : 'number' };
-                if (kind === 'int' || kind === 'num') { a.min = opts[0]; a.max = opts[1]; a.step = opts[2]; }
-                if (kind === 'list') { a.placeholder = t('séparés par des virgules'); if (opts && opts.length) { a.list = id + '_dl'; } }
-                if (key === 'Title') { a.placeholder = t('Ma sélection'); }   // vide : titre par défaut, dans la langue de chaque lecteur
+                inner.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, t(f[1])));
+                var a = { is: 'emby-input', id: id, type: type === 'list' || type === 'text' ? 'text' : 'number' };
+                if (type === 'int' || type === 'num') { a.min = f[5]; a.max = f[6]; a.step = f[4]; }
+                var opts = type === 'list' ? secOptions(f) : [];
+                if (type === 'list' && opts.length) { a.list = id + '_dl'; }
+                if (key === 'Title') { a.placeholder = secDefaultTitle(c); }
+                if (key === 'TitleMovies' || key === 'TitleSeries') { a.placeholder = c.Id === 'Suite' ? t(key === 'TitleMovies' ? 'Films pour toi' : 'Séries pour toi') : tf(key === 'TitleMovies' ? '{0} : films' : '{0} : séries', (c.Title || '').trim() || secDefaultTitle(c)); }
                 var inp = el('input', a);
-                inp.value = kind === 'list' ? (c[key] || []).join(', ') : (c[key] === undefined || c[key] === null ? '' : String(c[key]));
+                inp.value = type === 'list' ? (c[key] || []).join(', ') : (c[key] === undefined || c[key] === null ? '' : String(c[key]));
                 inp.addEventListener('input', function () {
-                    if (kind === 'list') { c[key] = listValues(inp.value); }
-                    else if (kind === 'int') { var i = parseInt(inp.value, 10); c[key] = isNaN(i) ? 0 : i; }
-                    else if (kind === 'num') { var n = parseFloat(String(inp.value).replace(',', '.')); c[key] = isNaN(n) ? 0 : n; }
+                    if (type === 'list') { c[key] = listValues(inp.value); }
+                    else if (type === 'int') { var i = parseInt(inp.value, 10); c[key] = isNaN(i) ? 0 : i; }
+                    else if (type === 'num') { var n = parseFloat(String(inp.value).replace(',', '.')); c[key] = isNaN(n) ? 0 : n; }
                     else { c[key] = inp.value; }
-                    // valeur retenue sans reconstruire la carte : le champ garde ce qui est en train d'être tapé (espaces,
-                    // virgules, point décimal), la valeur nettoyée n'est réécrite qu'au prochain affichage
-                    csChanged(true);
+                    // valeur retenue sans reconstruire la carte : le champ garde ce qui est en train d'être tapé
+                    changed(false);
                 });
                 inner.appendChild(inp);
-                if (kind === 'list' && opts && opts.length) {
+                if (opts.length) {
                     var dl = el('datalist', { id: id + '_dl' });
-                    opts.forEach(function (o) { dl.appendChild(el('option', { value: o })); });
+                    opts.forEach(function (o) { dl.appendChild(el('option', { value: o, label: key === 'Languages' ? langName(o) : o })); });
                     inner.appendChild(dl);
                 }
             }
             wrap.appendChild(inner);
-            if (help) { wrap.appendChild(csTip(help)); }
+            if (f[3]) { wrap.appendChild(tip(f)); }
             return wrap;
         }
+        function langName(code) { try { return new Intl.DisplayNames([LANG], { type: 'language' }).of(code) || code; } catch (e) { return code; } }
+        function sfOf(k) { return SF.filter(function (f) { return f[0] === k; })[0]; }
 
-        // une modification : l'ordre et les menus des usages suivent (titre, section coupée) ; la carte n'est reconstruite
-        // que pour un choix qui change ses champs (source, sortes, contenu, cases), jamais pendant la frappe
-        function csChanged(typing) {
-            renderOrder();
+        // une modification : les menus des usages et les raisons suivent ; la carte n'est reconstruite que pour un choix qui
+        // change ses réglages montrés, jamais pendant la frappe
+        function secChanged(c, rebuild) {
             usageOptions();
-            applyWhen();   // boîte « Mélange » : une section au contenu « mélange » la rend utile
-            if (!typing) { renderCustoms(); }
+            if (rebuild) { renderSections(); } else { sectionsWhen(); }
+            applyTpl();
         }
-
-        function renderCustoms() {
-            var host = $('#rpCustoms');
+        function secMove(i, d) {
+            var j = i + d, x = SECS[i];
+            SECS[i] = SECS[j]; SECS[j] = x;
+            renderSections();
+            // le focus suit la carte déplacée (même flèche si elle reste possible, sinon l'autre)
+            var card = $('#rpSections .rp-section[data-id="' + x.Id + '"]');
+            var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector('button[data-move]:not(:disabled)'));
+            if (again) { again.focus(); }
+        }
+        function renderSections() {
+            var host = $('#rpSections');
             if (!host) { return; }
             var focus = document.activeElement && document.activeElement.id;
             host.innerHTML = '';
-            if (!CS.length) { host.appendChild(el('p', { 'class': 'mute' }, t('Aucune section personnalisée.'))); }
-            var langName = function (code) { try { return new Intl.DisplayNames([LANG], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
-            CS.forEach(function (c) {
-                var card = el('div', { 'class': 'rp-custom' + (c.Enabled ? '' : ' rp-cs-off'), 'data-id': c.Id });
-                var head = el('div', { 'class': 'rp-custom-head' });
+            if (!SECS.length) { host.appendChild(el('p', { 'class': 'mute' }, t('Aucune section : l\'accueil n\'a aucune rangée Reco+. Ajoutez-en une, ou remettez les sections par défaut.'))); }
+            SECS.forEach(function (c, i) {
+                var card = el('div', { 'class': 'rp-section' + (c.Enabled !== false ? '' : ' rp-cs-off'), 'data-id': c.Id });
+                var head = el('div', { 'class': 'rp-section-head' });
+                [[-1, '↑', 'Monter'], [1, '↓', 'Descendre']].forEach(function (m) {
+                    var b = el('button', { type: 'button', 'class': 'rp-move', 'data-move': String(m[0]), 'aria-label': tf('{0} : {1}', t(m[2]), secTitle(c)) }, m[1]);
+                    b.disabled = i + m[0] < 0 || i + m[0] >= SECS.length;
+                    b.addEventListener('click', function () { secMove(i, m[0]); });
+                    head.appendChild(b);
+                });
                 var on = el('label', { 'class': 'checkboxContainer' });
-                var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: 'rp_cs_' + c.Id + '_Enabled' });
+                var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: 'rp_s_' + c.Id + '_Enabled', 'aria-label': tf('Active : {0}', secTitle(c)) });
                 cb.checked = c.Enabled !== false;
-                cb.addEventListener('change', function () { c.Enabled = cb.checked; csChanged(); });
+                cb.addEventListener('change', function () { c.Enabled = cb.checked; secChanged(c, true); });
                 on.appendChild(cb);
-                on.appendChild(el('span', {}, t('Active')));
+                on.appendChild(el('span', { 'class': 'rp-section-name' }, secTitle(c)));
                 head.appendChild(on);
-                head.appendChild(csField(c, 'Title', t('Titre'), 'text', t('Titre de la section sur l\'accueil (séparée : suivi de « : films » ou « : séries », sauf titre propre ci-dessous).')));
+                head.appendChild(el('span', { 'class': 'rp-badge' }, secBadge(c)));
                 var dup = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); dup.appendChild(el('span', {}, t('Dupliquer')));
                 dup.addEventListener('click', function () {
-                    var copy = JSON.parse(JSON.stringify(c));
-                    copy.Id = 'Perso' + NEXT++;
-                    copy.Title = tf('{0} (copie)', csTitle(c));
-                    CS.push(copy);
-                    ORDER.splice(ORDER.indexOf(c.Id) + 1, 0, copy.Id);
-                    csChanged();
+                    var cp = copy(c);
+                    cp.Id = 'Perso' + NEXT++;
+                    cp.Title = tf('{0} (copie)', (c.Title || '').trim() || secDefaultTitle(c));
+                    SECS.splice(i + 1, 0, cp);
+                    secChanged(cp, true);
                 });
                 var del = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); del.appendChild(el('span', {}, t('Supprimer')));
                 del.addEventListener('click', function () {
-                    if (!window.confirm(tf('Supprimer la section « {0} » ? Elle sort aussi de Home Screen Sections.', csTitle(c)))) { return; }
-                    CS = CS.filter(function (x) { return x.Id !== c.Id; });
-                    ORDER = ORDER.filter(function (x) { return x !== c.Id; });
-                    csChanged();
+                    if (!window.confirm(tf('Supprimer la section « {0} » ? Elle sort aussi de Home Screen Sections.', secTitle(c)))) { return; }
+                    SECS = SECS.filter(function (x) { return x.Id !== c.Id; });
+                    secChanged(c, true);
                 });
                 head.appendChild(dup);
                 head.appendChild(del);
                 card.appendChild(head);
-
-                var g = el('div', { 'class': 'rp-grid' });
-                g.appendChild(csField(c, 'Source', t('D\'où viennent ses titres'), 'select', t('Classement du compte : tous ses titres possibles, du plus au moins à son goût. Nouveautés : arrivés dans la bibliothèque depuis le nombre de jours choisi. Liste du moment : une liste TMDb (avec Seerr), dans l\'ordre réglé pour cette liste.'),
-                    [['Ranking', t('classement du compte')], ['New', t('nouveautés de la bibliothèque')], ['List', t('liste du moment')]]));
-                if (c.Source === 'List') {
-                    g.appendChild(csField(c, 'List', t('Liste'), 'select', '', [['Tendances', t('Tendances')], ['Populaires', t('Les plus populaires de tous les temps')], ['Sorties', t('Nouvelles sorties')], ['AVenir', t('À venir')]]));
-                }
-                if (c.Source === 'New') {
-                    g.appendChild(csField(c, 'NewDays', t('Arrivés depuis (jours)'), 'int', '', [1, 3650, 1]));
-                }
-                g.appendChild(csField(c, 'Kind', t('Films ou séries'), 'select', t('En 2 rangées : deux rangées dans Home Screen Sections, films et séries.'), [['Both', t('films et séries')], ['Movies', t('films seulement')], ['Series', t('séries seulement')], ['Split', t('en 2 rangées')]]));
-                if (c.Kind === 'Split') {
-                    g.appendChild(csField(c, 'TitleMovies', t('Titre de la rangée des films'), 'text', t('Vide : le titre suivi de « : films ».')));
-                    g.appendChild(csField(c, 'TitleSeries', t('Titre de la rangée des séries'), 'text', t('Vide : le titre suivi de « : séries ».')));
-                }
-                var content = csField(c, 'Content', t('Contenu'), 'select', t('Hors bibliothèque : titres du mode étendu qui passent les mêmes filtres (une bibliothèque choisie les écarte tous). Interface web seulement : les applications TV gardent la bibliothèque.'),
-                    [['Local', t('bibliothèque seule')], ['Mix', t('mélange')], ['Seerr', t('hors bibliothèque')]]);
-                content.classList.add('rp-cs-content');
-                g.appendChild(content);
-                g.appendChild(csField(c, 'OrderBy', t('Ordre'), 'select', t('Goût du compte (liste du moment : l\'ordre réglé pour la liste) ; arrivés ou sortis récemment ; mieux notés (note du public) ; hasard du jour (le même toute la journée, propre à chaque compte).'),
-                    [['Taste', t('goût du compte')], ['Added', t('arrivés récemment')], ['Released', t('sortis récemment')], ['Rating', t('mieux notés')], ['Random', t('hasard du jour')]]));
-                g.appendChild(csField(c, 'Size', t('Titres'), 'int', t('0 = la taille des rangées.'), [0, 60, 1]));
-                card.appendChild(g);
-
-                card.appendChild(el('h5', { 'class': 'rp-h5' }, t('Filtres (vides : aucun)')));
-                // listes à cocher dans leur propre grille, alignées en haut ; les autres filtres dessous
-                var cg = el('div', { 'class': 'rp-cs-checkgrid' });
-                var fg = el('div', { 'class': 'rp-grid' });
-                var gl = (facets && facets.genres || genres).map(function (x) { return [x, x]; });
-                cg.appendChild(csField(c, 'Genres', t('Genres (au moins un)'), 'checks', '', gl));
-                cg.appendChild(csField(c, 'ExcludeGenres', t('Genres exclus'), 'checks', '', gl));
-                cg.appendChild(csField(c, 'Libraries', t('Bibliothèques'), 'checks', t('Seulement les titres de ces bibliothèques Jellyfin ; un titre hors bibliothèque n\'en fait partie d\'aucune.'), (facets && facets.libraries || []).map(function (l) { return [l.id, l.name]; })));
-                fg.appendChild(csField(c, 'YearMin', t('Année minimale'), 'int', t('0 = aucune.'), [0, 2200, 1]));
-                fg.appendChild(csField(c, 'YearMax', t('Année maximale'), 'int', t('0 = aucune.'), [0, 2200, 1]));
-                fg.appendChild(csField(c, 'MinRating', t('Note du public minimale (sur 10)'), 'num', t('0 = aucune.'), [0, 10, 0.1]));
-                fg.appendChild(csField(c, 'Countries', t('Pays de production'), 'list', '', facets ? facets.countries : []));
-                fg.appendChild(csField(c, 'Languages', t('Langue originale'), 'list', t('Codes de langue (fr, ja, en…).'), facets ? facets.languages : []));
-                fg.appendChild(csField(c, 'Studios', t('Studios ou chaînes'), 'list', '', facets ? facets.studios : []));
-                fg.appendChild(csField(c, 'People', t('Personnes'), 'list', t('Réalisation, distribution, scénario… : le nom tel qu\'il est dans Jellyfin.')));
-                fg.appendChild(csField(c, 'Tags', t('Étiquettes ou mots-clés'), 'list', '', facets ? facets.tags : []));
-                card.appendChild(cg);
-                card.appendChild(fg);
-                // langues : leur nom dans la langue de la page à côté du code
-                card.querySelectorAll('datalist[id$="_Languages_dl"] option').forEach(function (o) { o.setAttribute('label', langName(o.value)); });
-                var note = el('p', { 'class': 'rp-why rp-cs-why' });
-                card.appendChild(note);
+                card.appendChild(el('p', { 'class': 'rp-why rp-section-why' }));
+                SEC_GROUPS.forEach(function (g) {
+                    var fs = SF.filter(function (f) { return f[7] === g[0] && sfShows(c, f); });
+                    if (!fs.length) { return; }
+                    var lvl = fs.reduce(function (m, f) { return Math.min(m, +f[8]); }, 3);
+                    var h = el('h5', { 'class': 'rp-h5' }, t(g[1]));
+                    var grid = el('div', { 'class': g[0] === 'filter' ? 'rp-grid rp-cs-filters' : 'rp-grid' });
+                    if (lvl > 1) { h.setAttribute('data-level', String(lvl)); grid.setAttribute('data-level', String(lvl)); }
+                    fs.forEach(function (f) { grid.appendChild(secField(c, f)); });
+                    card.appendChild(h);
+                    card.appendChild(grid);
+                    if (g[0] === 'kind') {
+                        // forme changée : ce que l'enregistrement changera dans Home Screen Sections
+                        var was = SAVED_KIND[c.Id];
+                        if (was && (was === 'Split') !== (c.Kind === 'Split')) {
+                            card.appendChild(el('p', { 'class': 'rp-splitnote' }, c.Kind === 'Split'
+                                ? '⇉ ' + t('À l\'enregistrement : deux rangées dans Home Screen Sections (« … : films » et « … : séries ») à la place de celle-ci, chez les comptes qui l\'affichaient.')
+                                : '⇇ ' + t('À l\'enregistrement : une seule rangée dans Home Screen Sections à la place des deux, chez les comptes qui les affichaient.')));
+                        }
+                    }
+                });
                 host.appendChild(card);
             });
             if (focus && $('#' + focus)) { $('#' + focus).focus(); }
-            customsWhen();
+            sectionsWhen();
+            renderAddOptions();
         }
 
-        // ce qui est sans effet dans une section : dit sur la carte (contenu sans Seerr ni mode étendu, liste sans Seerr)
-        function customsWhen() {
-            page.querySelectorAll('#rpCustoms .rp-custom').forEach(function (card) {
-                var c = CS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];
+        // ce qui est sans effet dans chaque section : grisé avec la raison ; raison commune à la carte dite en tête
+        function sectionsWhen() {
+            page.querySelectorAll('#rpSections .rp-section').forEach(function (card) {
+                var c = SECS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];
                 if (!c) { return; }
-                var sel = card.querySelector('select[id$="_Content"]');
-                var why = !G.seerr ? t('Seerr non utilisé (onglet Seerr) : bibliothèque seule') : !G.ext ? t('mode étendu coupé (onglet Mode étendu) : bibliothèque seule') : '';
-                if (sel) { sel.disabled = !!why; sel.closest('.rp-field').classList.toggle('rp-off', !!why); }
+                card.querySelectorAll('.rp-field[data-key]').forEach(function (h) {
+                    var why = sfWhy(c, h.getAttribute('data-key'));
+                    h.classList.toggle('rp-off', !!why);
+                    if (why) { h.setAttribute('aria-disabled', 'true'); } else { h.removeAttribute('aria-disabled'); }
+                    var w = h.querySelector(':scope > .rp-why');
+                    if (why && !w) { w = el('div', { 'class': 'rp-why' }); h.appendChild(w); }
+                    if (w) { w.textContent = why ? tf('Sans effet : {0}.', why) : ''; w.classList.toggle('rp-hidden', !why); }
+                    h.querySelectorAll('input, select').forEach(function (x) { x.disabled = !!why; });
+                });
+                var name = card.querySelector('.rp-section-name');
+                if (name) { name.textContent = secTitle(c); }
                 var msgs = [];
                 if (!G.enabled) { msgs.push(t('plugin coupé (onglet Général)')); }
                 if (c.Source === 'List' && !G.seerr) { msgs.push(t('Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil')); }
-                else if (why && c.Content !== 'Local') { msgs.push(tf('Contenu : {0}', why)); }
-                var n = card.querySelector('.rp-cs-why');
+                var n = card.querySelector('.rp-section-why');
                 n.textContent = msgs.length ? tf('Sans effet : {0}.', msgs.join(' ; ')) : '';
+                n.classList.toggle('rp-hidden', !msgs.length);
             });
         }
 
-        function renderOrder() {
-            var host = $('#rpOrder');
-            if (!host) { return; }
-            host.innerHTML = '';
-            ORDER.forEach(function (id, i) {
-                var c = CS.filter(function (x) { return x.Id === id; })[0];
-                var on = c ? c.Enabled !== false : presetOn(id);
-                var li = el('li', { 'class': on ? '' : 'rp-cs-off', 'data-id': id });
-                li.appendChild(el('span', {}, sectionName(id) + (on ? '' : ' ' + t('(coupée)'))));
-                [[-1, '↑', 'Monter'], [1, '↓', 'Descendre']].forEach(function (m) {
-                    var b = el('button', { type: 'button', 'aria-label': tf('{0} : {1}', t(m[2]), sectionName(id)) }, m[1]);
-                    b.disabled = i + m[0] < 0 || i + m[0] >= ORDER.length;
-                    b.addEventListener('click', function () {
-                        var j = i + m[0];
-                        ORDER[i] = ORDER[j]; ORDER[j] = id;
-                        renderOrder();
-                        var again = host.querySelector('li[data-id="' + id + '"] button:not(:disabled)');
-                        if (again) { again.focus(); }
-                    });
-                    li.appendChild(b);
-                });
-                host.appendChild(li);
-            });
+        // modèles : un par sorte de section par défaut
+        var TEMPLATES = [['PourToi', 'classement du compte, épinglés en tête (comme « Pour toi »)'], ['Suite', 'suite du classement'], ['Tendances', 'Tendances'],
+            ['Populaires', 'Les plus populaires de tous les temps'], ['Sorties', 'Nouvelles sorties'], ['AVenir', 'À venir'], ['Nouveautes', 'nouveautés de la bibliothèque'],
+            ['ParceQue1', '« Parce que tu as aimé … » (ancrée sur un titre aimé)']];
+        function renderAddOptions() {
+            var sel = $('#rpSectionFrom');
+            if (!sel || sel.options.length) { return; }
+            TEMPLATES.forEach(function (x) { sel.appendChild(el('option', { value: x[0] }, t(x[1]))); });
+        }
+        function preset(id) { var p = PRESETS.filter(function (x) { return x.Id === id; })[0]; return p ? secNormalize(copy(p)) : null; }
+        function secAdd() {
+            var p = preset($('#rpSectionFrom').value);
+            if (!p) { return; }
+            p.Id = 'Perso' + NEXT++;
+            p.Enabled = true;
+            SECS.push(p);
+            secChanged(p, true);
+        }
+        function secReset() {
+            if (!PRESETS.length || !window.confirm(t('Remettre les sections par défaut ? Les sections ajoutées et les réglages des sections sont remplacés par ceux d\'origine.'))) { return; }
+            SECS = PRESETS.map(function (p) { return secNormalize(copy(p)); });
+            secChanged(null, true);
         }
 
-        // menus des usages (onglet Général) : les sections personnalisées après les rangées préréglées ; une section
-        // supprimée : le défaut de l'usage
+        // menus des usages : les sections (par leur titre) avant les valeurs propres à l'usage ; une section supprimée depuis :
+        // Jellyfin répond à sa place, et la carte de l'usage le dit
         function usageOptions() {
             [['SuggestionsSection', 'PourToi'], ['MovieRecsSection', 'ParceQue']].forEach(function (u) {
                 var sel = $('#' + idOf(u[0]));
                 if (!sel) { return; }
-                var cur = sel.__want || sel.value;
-                Array.prototype.slice.call(sel.options).forEach(function (o) { if (/^Perso\d+$/.test(o.value)) { o.remove(); } });
+                var cur = sel.__want !== undefined && sel.__want !== null ? sel.__want : sel.value;
+                Array.prototype.slice.call(sel.options).forEach(function (o) { if (o.getAttribute('data-section')) { o.remove(); } });
+                var first = sel.options[0];
+                SECS.forEach(function (c) { var o = el('option', { value: c.Id, 'data-section': '1' }, secTitle(c)); sel.insertBefore(o, u[0] === 'SuggestionsSection' ? first : null); });
                 var jf = sel.querySelector('option[value="Jellyfin"]');
-                CS.forEach(function (c) { sel.insertBefore(el('option', { value: c.Id }, csTitle(c)), jf); });
-                sel.value = cur;
-                if (sel.value !== cur) { sel.value = u[1]; }
+                if (jf) { sel.appendChild(jf); }
+                var known = Array.prototype.some.call(sel.options, function (o) { return o.value === cur; });
+                sel.value = known ? cur : 'Jellyfin';
+                var why = sel.closest('.rp-usage') && sel.closest('.rp-usage').querySelector('.rp-usage-why');
+                if (why) { why.textContent = known ? '' : t('La section choisie n\'existe plus : Jellyfin répond à sa place.'); why.classList.toggle('rp-hidden', known); }
                 sel.__want = null;
             });
         }
 
-        function customsFill(cfg) {
-            CS = JSON.parse(JSON.stringify(cfg.CustomSections || [])).filter(function (c) { return c && /^Perso[1-9]\d*$/.test(c.Id || ''); });
-            CS.forEach(function (c) {
-                c.Source = enumName(c.Source, CS_SOURCE); c.Kind = enumName(c.Kind, CS_KIND); c.Content = enumName(c.Content, CS_CONTENT); c.OrderBy = enumName(c.OrderBy, CS_ORDER);
-                ['Genres', 'ExcludeGenres', 'People', 'Studios', 'Tags', 'Countries', 'Languages', 'Libraries'].forEach(function (k) { c[k] = Array.isArray(c[k]) ? c[k] : []; });
-            });
-            var max = CS.reduce(function (m, c) { return Math.max(m, parseInt(c.Id.slice(5), 10) || 0); }, 0);
+        function sectionsFill(cfg) {
+            SECS = (cfg.HomeSections || []).filter(function (c) { return c && typeof c.Id === 'string'; }).map(function (c) { return secNormalize(copy(c)); });
+            SAVED_KIND = {};
+            SECS.forEach(function (c) { SAVED_KIND[c.Id] = c.Kind; });
+            var max = SECS.reduce(function (m, c) { return /^Perso\d+$/.test(c.Id) ? Math.max(m, parseInt(c.Id.slice(5), 10) || 0) : m; }, 0);
             NEXT = Math.max(parseInt(cfg.NextCustomId, 10) || 1, max + 1);
-            ORDER_SAVED = (cfg.SectionOrder || []).slice();   // telle qu’enregistrée : réécrite à l’identique si l’ordre n’a pas bougé
-            ORDER = effectiveOrder(cfg.SectionOrder);
-            // la valeur enregistrée d'un usage peut être une section personnalisée : retenue avant d'en créer l'option
-            [['SuggestionsSection'], ['MovieRecsSection']].forEach(function (u) { var sel = $('#' + idOf(u[0])); if (sel && cfg[u[0]]) { sel.__want = cfg[u[0]]; } });
-            renderCustoms();
-            renderOrder();
+            // la valeur enregistrée d'un usage peut être une section : retenue avant d'en créer l'option
+            ['SuggestionsSection', 'MovieRecsSection'].forEach(function (u) { var sel = $('#' + idOf(u)); if (sel) { sel.__want = cfg[u] || (u === 'SuggestionsSection' ? 'PourToi' : 'ParceQue'); } });
+            renderSections();
             usageOptions();
         }
-        function customsRead(cfg) {
-            cfg.CustomSections = CS.map(function (c) { return JSON.parse(JSON.stringify(c)); });
-            // enregistrer sans rien toucher ne change aucune valeur : l’ordre qui n’a pas bougé reste tel qu’il était enregistré
-            // (vide, ou partiel : il suit alors les sections ajoutées plus tard) ; revenu à l’ordre par défaut : vide
-            var same = function (a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); };
-            cfg.SectionOrder = same(ORDER, effectiveOrder(ORDER_SAVED)) ? ORDER_SAVED.slice() : same(ORDER, effectiveOrder([])) ? [] : ORDER.slice();
+        function sectionsRead(cfg) {
+            cfg.HomeSections = SECS.map(copy);
             cfg.NextCustomId = NEXT;
         }
 
@@ -1813,7 +1644,8 @@
             Dashboard.showLoadingMsg();
             ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { fill(cfg); Dashboard.hideLoadingMsg(); });
             api('GET', 'Genres').then(function (g) { genres = Array.isArray(g) ? g : []; renderChecks(); }, function () { genres = []; });
-            api('GET', 'Facets').then(function (f) { facets = f && typeof f === 'object' ? f : null; renderCustoms(); }, function () { facets = null; });
+            api('GET', 'Facets').then(function (f) { facets = f && typeof f === 'object' ? f : null; renderSections(); }, function () { facets = null; });
+            api('GET', 'Sections/Presets').then(function (l) { PRESETS = Array.isArray(l) ? l : []; }, function () { PRESETS = []; });
             refresh();
         }
         function say(id, ok, text) { var e = $('#' + id); e.className = 'rp-result ' + (ok === null ? 'mute' : (ok ? 'ok' : 'ko')); e.textContent = text; }
@@ -1962,18 +1794,9 @@
 
         // événements des champs construits par build()
         function wire() {
-            // sections personnalisées : une nouvelle, à partir du point de départ choisi, placée avant la suite du classement
-            $('#rpCustomAdd').addEventListener('click', function () {
-                var c = csDefault($('#rpCustomFrom').value);
-                CS.push(c);
-                ORDER = effectiveOrder(ORDER);
-                csChanged();
-                var ti = $('#rp_cs_' + c.Id + '_Title');
-                if (ti) { ti.focus(); ti.select(); }
-            });
-            // l'ordre de priorité montre les titres et l'état des rangées préréglées tels qu'ils sont saisis
-            page.addEventListener('change', function (e) { if (e.target && /^rp_c_Show/.test(e.target.id || '')) { renderOrder(); } });
-            page.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('[data-fields="rows"]')) { renderOrder(); } });
+            // sections : une nouvelle à partir d'un modèle (à la fin, donc la moins prioritaire), ou celles par défaut
+            $('#rpSectionAdd').addEventListener('click', secAdd);
+            $('#rpSectionsReset').addEventListener('click', secReset);
             // Un seul « Enregistrer » : réglages + secrets saisis
             var langBefore = 'System';
             $('#rpForm').addEventListener('submit', function (ev) {
@@ -1992,7 +1815,8 @@
                         Dashboard.processPluginConfigurationUpdateResult(r);
                         if ((lastCfg.Language || 'System') !== langBefore) { window.location.reload(); return; }   // nouvelle langue : page reconstruite
                         $('#rpSaved').classList.remove('rp-hidden');   // la suite logique : recalculer et voir l'effet
-                        splitNotes();
+                        SECS.forEach(function (c) { SAVED_KIND[c.Id] = c.Kind; });
+                        renderSections();
                         refresh();
                     })
                     .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert(t('Enregistrement impossible.')); });

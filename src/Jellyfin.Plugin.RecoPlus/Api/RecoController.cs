@@ -579,6 +579,14 @@ public sealed class RecoController : ControllerBase
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Facets() => Ok(_reco.Facets());
 
+    /// <summary>
+    /// Sections par défaut (rangées d'avant 1.5.0, identifiants historiques), dans l'ordre : modèles de « Ajouter une
+    /// section » et contenu de « Remettre les sections par défaut ». Une seule source de vérité : <see cref="HomeSection.Presets"/>.
+    /// </summary>
+    [HttpGet("Sections/Presets")]
+    [Authorize(Policy = Policies.RequiresElevation)]
+    public ActionResult SectionPresets() => Ok(HomeSection.Presets());
+
     /// <summary>Aperçu des 20 premiers titres d'un compte.</summary>
     [HttpGet("Preview")]
     [Authorize(Policy = Policies.RequiresElevation)]

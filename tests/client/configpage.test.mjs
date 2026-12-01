@@ -42,7 +42,8 @@ async function open(cfg, extra) {
         ajax: (o) => {
             const u = o.url.split('?')[0];
             calls.push(o.url);
-            return Promise.resolve(extra && extra[u] !== undefined ? (typeof extra[u] === 'function' ? extra[u](o) : extra[u]) : u === '/RecoPlus/Status' ? status : u === '/RecoPlus/Genres' ? ['Animation', 'Documentaire', 'Science-Fiction'] : {});
+            return Promise.resolve(extra && extra[u] !== undefined ? (typeof extra[u] === 'function' ? extra[u](o) : extra[u]) : u === '/RecoPlus/Status' ? status : u === '/RecoPlus/Genres' ? ['Animation', 'Documentaire', 'Science-Fiction']
+                : u === '/RecoPlus/Sections/Presets' ? JSON.parse(JSON.stringify(PRESETS)) : {});
         },
         getPluginConfiguration: () => Promise.resolve(JSON.parse(JSON.stringify(store))),
         updatePluginConfiguration: (id, c) => { saved.push(JSON.parse(JSON.stringify(c))); return Promise.resolve({}); },
@@ -62,8 +63,25 @@ function fieldsOf(html) {
         .map((m) => ({ key: m[1], label: m[2], type: m[3], tip: m[4], group: m[5], target: m[6] }));
 }
 
+// sections par défaut, comme le serveur les envoie (HomeSection.Presets, RecoPlus/Sections/Presets) : une section du
+// classement avec ses valeurs par défaut, puis ce que chaque section préréglée change
+const BASE = {
+    Id: '', Enabled: true, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
+    NewTopPercent: 100, NewReleasedDays: 365, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
+    Countries: [], Languages: [], Libraries: [], YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,
+    TasteFloor: 0, OrderBy: 'Taste', TasteShare: 0.6, Rotation: 0, Anchored: false, SimilarityShare: 0.7, Content: 'Mix', MixMode: 'Interleave', MixEvery: 3,
+    MinFree: 0, MaxFree: 0, DiscoverySlots: 0, Title: '', Size: 0, MinTitles: 0, RepeatPercent: 0,
+};
+const list = (id, taste, rot, pop, votes, rating, floor, more) => ({ Id: id, Source: 'List', List: id, TasteShare: taste, Rotation: rot, MinPopularity: pop, MinVotesMovies: votes,
+    MinVotesSeries: Math.round(votes / 4), MinTmdbRating: rating, TasteFloor: floor, ...more });
+const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 0, 300, 6, 0.3), list('Populaires', 0.6, 0.6, 0, 1000, 6.5, 0.3),
+    list('Sorties', 0.3, 0.3, 10, 100, 6.5, 0.1, { LibraryThresholds: true }), list('AVenir', 0.8, 0.3, 10, 0, 0, 0.5, { Content: 'Seerr' }),
+    { Id: 'Nouveautes', Source: 'New', NewTopPercent: 25, MinTitles: 4 }, ...[1, 2, 3].map((i) => ({ Id: 'ParceQue' + i, Anchored: true, MinTitles: 6 })), { Id: 'Suite', Kind: 'Split' }]
+    .map((x) => ({ ...JSON.parse(JSON.stringify(BASE)), ...x }));
+
 const cfg = {
-    Enabled: true, SeerrEnabled: true, ExtendedEnabled: true, SourcePourToi: 'Mix', SimilarPersonalization: 0.25, ExcludedUsers: ['bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'],
+    Enabled: true, SeerrEnabled: true, ExtendedEnabled: true, SimilarPersonalization: 0.25, ExcludedUsers: ['bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'],
+    HomeSections: PRESETS, SectionsVersion: 1, NextCustomId: 1, RowSize: 20, RowRepeatMax: 3, SuggestionsSection: 'PourToi', MovieRecsSection: 'ParceQue',
     Engine: { HalfLifeDays: 90, Mmr: 0.3, Saga: true, Decay: 'Exponential' },
     Lists: { Window: 20, RandomPercent: 0, MinMovies: 0, MinSeries: 0, ExcludedGenres: ['documentaire', 'Western'], MinCommunityRating: 0, MinYear: 0 },
 };
@@ -121,7 +139,8 @@ await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque r
     assert.equal(levelOf(d.getElementById('rp_l_Window')), 3);
     assert.equal(d.getElementById('rp_c_ExtendedGemMinVotes').closest('.rp-src'), d.getElementById('rp_c_ExtendedGems').closest('.rp-src'), 'pépites : réglages sous leur source');
     assert.equal(levelOf(d.getElementById('rp_c_ExtendedGemMinVotes')), 3);
-    assert.equal(box('rp_c_TrendingMinVotes'), box('rp_c_TrendingCount'), 'filtres d\'une liste du moment sous elle');
+    const card = (id) => d.getElementById(id).closest('.rp-section');
+    assert.equal(card('rp_s_Tendances_MinVotesMovies'), card('rp_s_Tendances_ListCount'), 'réglages d\'une liste du moment dans la carte de sa section');
     // chaque boîte a un titre
     for (const b of d.querySelectorAll('#rpForm .rp-box')) { assert.ok(b.querySelector('h3'), 'boîte sans titre : ' + b.innerHTML.slice(0, 80)); }
 });
@@ -185,25 +204,6 @@ await test('facteurs : interrupteur + force, enregistrés comme poids (coupé = 
     assert.equal(e.FeatActor, 0.7);
 });
 
-await test('le nom de la rangée suit le titre saisi, partout', async () => {
-    const c = JSON.parse(JSON.stringify(cfg));
-    c.HssSectionTitle = 'Contenu que vous devriez aimer';
-    const { d } = await open(c);
-    await wait(50);
-    assert.match(d.querySelector('[data-pane="listes"] .rp-sub').textContent, /« Contenu que vous devriez aimer »/);
-    const input = d.getElementById('rp_c_HssSectionTitle');
-    input.value = 'Pour vous';
-    input.dispatchEvent(new d.defaultView.Event('input'));
-    assert.match(d.querySelector('[data-pane="listes"] .rp-sub').textContent, /« Pour vous »/);
-    const k = d.getElementById('rp_c_KindPourToi'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.equal(d.getElementById('rp_c_TitlePourToiFilms').placeholder, 'Pour vous : films', 'filigrane = titre par défaut de la moitié');
-    assert.equal(d.getElementById('rp_c_TitlePourToiSeries').placeholder, 'Pour vous : séries');
-    const ui = d.querySelector('.content-primary');
-    assert.ok(!ui.textContent.includes('{ROW}'), 'modèle non remplacé');
-    assert.ok(!ui.textContent.includes('« Pour toi »'), 'nom codé en dur');
-    assert.ok([...ui.querySelectorAll('.rp-tip')].every((t) => !t.getAttribute('aria-label').includes('{ROW}')));
-});
-
 await test('valeur hors curseur (calibrage) : affichée en entier et jamais modifiée sans action', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c.Engine, { WCollab: 1.0, WRelease: 0, FeatLanguage: 0.75, FavEpisodeShare: 0.3 });
@@ -228,22 +228,21 @@ await test('valeur hors curseur (calibrage) : affichée en entier et jamais modi
 
 await test('1.0.5 : rangées, diversité, affichages — aller-retour', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
-    Object.assign(c, { RowSize: 20, RowBecauseTitle: 'Parce que tu as aimé {titre}', TrackImpressions: true });
+    Object.assign(c, { RowSize: 20, TrackImpressions: true });
     Object.assign(c.Engine, { Diversity: 'Personalized', WImpression: 0.4, WShortTerm: 0, CalibrationStrength: 0.5 });
     const { d, saved } = await open(c);
     await wait(50);
     assert.equal(d.getElementById('rp_e_Diversity').value, 'Personalized');
     assert.equal(d.getElementById('rp_e_WShortTerm_on').checked, false, 'goût du moment coupé par défaut');
     assert.equal(levelOf(d.getElementById('rp_c_RowSize')), 2, 'taille des rangées : réglage avancé');
-    assert.equal(levelOf(d.getElementById('rp_c_RowBecauseTitle')), 1, 'titres : réglage de base');
+    assert.equal(levelOf(d.getElementById('rp_s_ParceQue1_Title')), 1, 'titres : réglage de base');
     d.getElementById('rp_e_Diversity').value = 'Calibrated';
-    d.getElementById('rp_c_RowSeriesTitle').value = 'Séries à voir';
+    const st = d.getElementById('rp_s_Suite_TitleSeries'); st.value = 'Séries à voir'; st.dispatchEvent(new d.defaultView.Event('input'));
     d.getElementById('rpForm').dispatchEvent(new d.defaultView.Event('submit', { cancelable: true }));
     await wait(50);
     const s = saved[0];
     assert.equal(s.Engine.Diversity, 'Calibrated');
-    assert.equal(s.RowSeriesTitle, 'Séries à voir');
-    assert.ok(!('RowSeries' in s) && !('RowBecause' in s) && !('HssSection' in s), 'plus d\'interrupteurs de rangées : c\'est le rôle de HSS');
+    assert.equal(s.HomeSections.find((x) => x.Id === 'Suite').TitleSeries, 'Séries à voir');
     assert.equal(s.Engine.WImpression, 0.4);
     assert.equal(s.Engine.WShortTerm, 0);
     assert.equal(s.TrackImpressions, true);
@@ -277,334 +276,266 @@ await test('calibrage : méthode enregistrée au changement, avertissement si l\
     assert.ok([...sel.options].some((o) => o.value === 'Neural'), 'réseau de neurones proposé');
 });
 
-await test('onglet Accueil : une rangée coupée garde ses réglages, grisés avec la raison (filtres de sa liste compris), et l\'interrupteur est enregistré', async () => {
-    const { w, d, saved } = await open({ ...cfg, SeerrEnabled: true, ExtendedEnabled: true });
-    await wait(50);
-    const on = d.getElementById('rp_c_ShowTendances');
-    assert.equal(on.checked, true, 'absente de la configuration reçue : active (son défaut)');
-    assert.equal(d.getElementById('rp_c_ShowPourToi').checked, true, '« Pour toi » : son interrupteur aussi');
-    on.checked = false; on.dispatchEvent(new w.Event('change', { bubbles: true }));
-    const why = (id) => d.getElementById(id).closest('.rp-field').getAttribute('data-why');
-    for (const id of ['rp_c_RowTrendingTitle', 'rp_c_KindTendances', 'rp_c_SourceTendances', 'rp_c_TrendingWindow', 'rp_c_TrendingMinVotes']) {
-        assert.equal(d.getElementById(id).disabled, true, id);
-        assert.equal(why(id), 'rangée coupée (onglet Accueil)', id);
-    }
-    assert.equal(d.getElementById('rp_c_KindPopulaires').disabled, false, 'les autres rangées restent');
-    assert.equal(on.disabled, false, 'l\'interrupteur reste utilisable');
-    const sn = d.getElementById('rp_c_ShowNouveautes'); sn.checked = false; sn.dispatchEvent(new w.Event('change', { bubbles: true }));
-    assert.equal(why('rp_c_RowNewDays'), 'rangée coupée (onglet Accueil)', 'réglages de la rangée ailleurs sur la page');
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    assert.equal(saved.at(-1).ShowTendances, false);
-    assert.equal(saved.at(-1).ShowNouveautes, false);
-    assert.equal(saved.at(-1).ShowSuite, true);
-});
-
-await test('usages : suggestions et recommandations de films choisissent leur section ou Jellyfin ; défauts = comportement d\'avant', async () => {
-    const { w, d, saved } = await open({ ...cfg });
-    await wait(50);
-    const sugg = d.getElementById('rp_c_SuggestionsSection'), recs = d.getElementById('rp_c_MovieRecsSection');
-    assert.equal(sugg.closest('.rp-pane').getAttribute('data-pane'), 'general');
-    assert.equal(sugg.value, 'PourToi', 'absente de la configuration reçue : « Pour toi », comme avant');
-    assert.equal(recs.value, 'ParceQue', 'absente : les catégories « Parce que », comme avant');
-    const values = (e) => [...e.options].map((o) => o.value);
-    for (const e of [sugg, recs]) {
-        assert.deepEqual(values(e).slice().sort(), ['AVenir', 'Jellyfin', 'Nouveautes', 'ParceQue', 'Populaires', 'PourToi', 'Sorties', 'Suite', 'Tendances']);
-    }
-    assert.ok(!d.getElementById('rp_c_OverrideSuggestions') && !d.getElementById('rp_c_OverrideMovieRecommendations'), 'anciens interrupteurs retirés');
-    sugg.value = 'Populaires'; sugg.dispatchEvent(new w.Event('change', { bubbles: true }));
-    recs.value = 'Jellyfin'; recs.dispatchEvent(new w.Event('change', { bubbles: true }));
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    assert.equal(saved.at(-1).SuggestionsSection, 'Populaires');
-    assert.equal(saved.at(-1).MovieRecsSection, 'Jellyfin');
-    // valeur enregistrée relue telle quelle
-    const again = await open({ ...cfg, SuggestionsSection: 'Suite', MovieRecsSection: 'Jellyfin' });
-    await wait(50);
-    assert.equal(again.d.getElementById('rp_c_SuggestionsSection').value, 'Suite');
-    assert.equal(again.d.getElementById('rp_c_MovieRecsSection').value, 'Jellyfin');
-});
-
 const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }, { id: 'lib2', name: 'Anime' }], genres: ['Animation', 'Drame'], countries: ['Japan', 'France'], languages: ['ja', 'fr'], studios: ['Studio Ghibli'], tags: ['witch'] } };
 
-await test('sections personnalisées : ajouter, régler, filtrer, enregistrer ; ordre de priorité ; usages', async () => {
-    const { w, d, saved } = await open({ ...cfg, SeerrEnabled: true, ExtendedEnabled: true }, FACETS);
-    await wait(50);
-    assert.equal(d.getElementById('rpCustomBox').closest('.rp-pane').getAttribute('data-pane'), 'accueil');
-    assert.match(d.getElementById('rpCustoms').textContent, /Aucune section personnalisée/);
-    // l'ordre par défaut : celui d'avant, « Pour toi » en tête, la suite à la fin
-    const order = () => [...d.querySelectorAll('#rpOrder li')].map((li) => li.getAttribute('data-id'));
-    assert.deepEqual(order(), ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue', 'Suite']);
-    d.getElementById('rpCustomFrom').value = 'New';
-    d.getElementById('rpCustomAdd').click();
-    const card = d.querySelector('.rp-custom[data-id="Perso1"]');
-    assert.ok(card, 'nouvelle carte');
-    assert.equal(d.activeElement.id, 'rp_cs_Perso1_Title', 'titre prêt à être saisi');
-    assert.deepEqual(order().slice(-2), ['Perso1', 'Suite'], 'avant la suite du classement');
-    assert.equal(d.getElementById('rp_cs_Perso1_Source').value, 'New');
-    assert.ok(d.getElementById('rp_cs_Perso1_NewDays'), 'nouveautés : leur nombre de jours');
-    const title = d.getElementById('rp_cs_Perso1_Title'); title.value = 'Anime récents'; title.dispatchEvent(new w.Event('input', { bubbles: true }));
-    assert.equal(d.querySelector('#rpOrder li[data-id="Perso1"] span').textContent, 'Anime récents', 'l\'ordre suit le titre saisi');
-    // filtres : genres et bibliothèques de la bibliothèque, listes saisies
-    const anim = [...d.querySelectorAll('#rp_cs_Perso1_Genres input')].find((x) => x.value === 'Animation'); anim.checked = true; anim.dispatchEvent(new w.Event('change', { bubbles: true }));
-    const lib2 = [...d.querySelectorAll('#rp_cs_Perso1_Libraries input')].find((x) => x.value === 'lib2'); lib2.checked = true; lib2.dispatchEvent(new w.Event('change', { bubbles: true }));
-    const countries = d.getElementById('rp_cs_Perso1_Countries'); countries.value = 'Japan ; France,'; countries.dispatchEvent(new w.Event('input', { bubbles: true }));
-    assert.ok(d.querySelector('#rp_cs_Perso1_Countries_dl option[value="Japan"]'), 'pays proposés depuis la bibliothèque');
-    const kind = d.getElementById('rp_cs_Perso1_Kind'); kind.value = 'Split'; kind.dispatchEvent(new w.Event('change', { bubbles: true }));
-    assert.ok(d.getElementById('rp_cs_Perso1_TitleMovies'), 'séparée : titres des deux rangées');
-    // la section est proposée aux usages
-    const sugg = d.getElementById('rp_c_SuggestionsSection');
-    assert.ok([...sugg.options].some((o) => o.value === 'Perso1' && o.textContent === 'Anime récents'));
-    sugg.value = 'Perso1'; sugg.dispatchEvent(new w.Event('change', { bubbles: true }));
-    // priorité : monter la section en tête
-    for (let i = 0; i < 8; i++) { const up = d.querySelector('#rpOrder li[data-id="Perso1"] button'); if (!up.disabled) { up.click(); } }
-    assert.equal(order()[0], 'Perso1');
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    const c = saved.at(-1);
-    assert.equal(c.NextCustomId, 2);
-    assert.deepEqual(c.SectionOrder.slice(0, 2), ['Perso1', 'PourToi']);
-    const cs = c.CustomSections[0];
-    assert.deepEqual([cs.Id, cs.Title, cs.Source, cs.Kind, cs.NewDays], ['Perso1', 'Anime récents', 'New', 'Split', 30]);
-    assert.deepEqual([cs.Genres, cs.Libraries, cs.Countries], [['Animation'], ['lib2'], ['Japan', 'France']]);
-    assert.equal(c.SuggestionsSection, 'Perso1');
+// ---- sections de l'accueil (1.5.0) : toutes les rangées sont des sections ordinaires, une carte chacune
+const sec = (d, id, key) => d.getElementById('rp_s_' + id + '_' + key);
+const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
+const submit = async (d) => { d.getElementById('rpForm').requestSubmit(); await wait(50); };
+const setv = (d, e, v, ev = 'change') => { e.value = v; e.dispatchEvent(new d.defaultView.Event(ev, { bubbles: true })); };
+
+await test('sections par défaut : celles du serveur (identifiants historiques, dans l\'ordre), mêmes réglages que la page connaît', async () => {
+    const homeRows = readFileSync(join(root, 'src/RecoPlus.Engine/HomeRows.cs'), 'utf8');
+    assert.match(homeRows, /PresetIds = \{ PourToi, Tendances, Populaires, Sorties, AVenir, Nouveautes, ParceQue \+ 1, ParceQue \+ 2, ParceQue \+ 3, Suite \}/);
+    assert.deepEqual(PRESETS.map((x) => x.Id), ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue1', 'ParceQue2', 'ParceQue3', 'Suite']);
+    const props = csProps('src/RecoPlus.Engine/Sections.cs');
+    for (const p of PRESETS) { for (const k of Object.keys(p)) { assert.ok(props.has(k), 'réglage inconnu du serveur : ' + k); } }
+    // chaque réglage d'une carte existe côté serveur
+    const sf = [...PAGE_SCRIPT.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/^\s*\['(\w+)',/gm)].map((m) => m[1]);
+    assert.ok(sf.length > 35);
+    assert.deepEqual(sf.filter((k) => !props.has(k)), []);
 });
 
-await test('sections personnalisées : relues telles quelles (valeurs d\'une version plus récente gardées), dupliquer, supprimer, raisons', async () => {
-    const stored = { ...cfg, SeerrEnabled: false, NextCustomId: 5, SectionOrder: ['Perso4', 'PourToi', 'Inconnue'], MovieRecsSection: 'Perso4',
-        CustomSections: [{ Id: 'Perso4', Title: 'Tendances anime', Source: 2, List: 'Tendances', Kind: 0, Content: 2, OrderBy: 4, Genres: ['Animation'], Futur: 42 }] };
+await test('onglet Accueil : ce que Reco+ remplit, réglages communs, puis une carte par section dans l\'ordre de priorité', async () => {
+    const { d } = await open(cfg);
+    await wait(50);
+    const pane = d.querySelector('[data-pane="accueil"]');
+    const boxes = [...pane.querySelectorAll(':scope > .rp-box')].map((b) => b.querySelector('h3').textContent);
+    assert.deepEqual(boxes, ['Ce que Reco+ remplit dans Jellyfin', 'Réglages communs à toutes les sections', 'Sections de l\'accueil']);
+    assert.deepEqual(cardIds(d), PRESETS.map((x) => x.Id));
+    // chaque usage a sa carte et ses réglages sous lui ; « Plus comme ceci » ne lit aucune section
+    const usage = (id) => d.getElementById(id).closest('.rp-usage');
+    assert.equal(usage('rp_c_SuggestionsArrivedFirst'), usage('rp_c_SuggestionsSection'));
+    assert.equal(usage('rp_c_MovieRecsArrivedFirst'), usage('rp_c_MovieRecsSection'));
+    assert.equal(usage('rp_c_SimilarPersonalization'), usage('rp_c_OverrideSimilar'));
+    assert.ok(!d.querySelector('[data-pane="general"] #rp_c_SuggestionsSection'), 'plus dans l\'onglet Général');
+    // plus de boîtes à part pour les listes du moment, le mélange ou l'ordre de priorité : tout est dans les cartes
+    for (const gone of ['rpOrder', 'rpMixBox', 'rpCustoms', 'rp_c_TrendingCount', 'rp_c_ShowPourToi', 'rp_c_ExtendedMixMode', 'rp_c_RowRepeatPercent', 'rp_c_RequestArrivedWhere']) {
+        assert.ok(!d.getElementById(gone), 'retiré : ' + gone);
+    }
+    assert.ok(!d.querySelector('[data-pane="listes"]').textContent.includes('En tête de liste'), 'épinglés : avec les réglages communs des sections');
+    assert.ok(d.getElementById('rp_c_NewEpisodesPinned').closest('.rp-common'));
+    // la même forme pour chaque section : les mêmes groupes, quelle que soit sa source
+    for (const card of d.querySelectorAll('#rpSections .rp-section')) {
+        assert.deepEqual([...card.querySelectorAll('h5')].map((h) => h.textContent), ['Source', 'Films ou séries', 'Affichage', 'Ordre', 'Filtres (vides : aucun)', 'Titres hors bibliothèque'], card.getAttribute('data-id'));
+    }
+    assert.ok(!pane.textContent.includes('n\'apparaît jamais dans deux'), 'reprises possibles : plus de promesse fausse');
+});
+
+await test('cartes : ↑↓ changent la priorité, une section coupée est grisée et enregistrée, rien d\'autre ne change', async () => {
+    const { w, d, saved } = await open(cfg);
+    await wait(50);
+    d.querySelector('#rpSections .rp-section[data-id="PourToi"] button[data-move="1"]').click();
+    assert.deepEqual(cardIds(d).slice(0, 2), ['Tendances', 'PourToi']);
+    const on = sec(d, 'Tendances', 'Enabled');
+    on.checked = false; on.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.ok(d.querySelector('#rpSections .rp-section[data-id="Tendances"]').classList.contains('rp-cs-off'));
+    assert.ok(!sec(d, 'Tendances', 'Enabled').disabled, 'l\'interrupteur reste utilisable');
+    await submit(d);
+    const s = saved.at(-1).HomeSections;
+    assert.deepEqual(s.map((x) => x.Id).slice(0, 2), ['Tendances', 'PourToi']);
+    assert.equal(s[0].Enabled, false);
+    assert.deepEqual({ ...s[0], Enabled: true }, PRESETS[1], 'réglages gardés tels quels');
+});
+
+await test('enregistrer sans rien toucher ne change aucune section (valeurs inconnues gardées)', async () => {
+    const stored = { ...cfg, HomeSections: [...PRESETS.map((x) => ({ ...x })), { Id: 'Perso4', Source: 2, List: 'Populaires', Kind: 'Split', Content: 2, OrderBy: 4, TasteShare: 0.63, Futur: 42, Genres: ['Animation'] }], NextCustomId: 5 };
     const { d, saved } = await open(stored, FACETS);
     await wait(50);
-    assert.equal(d.getElementById('rp_cs_Perso4_Source').value, 'List', 'énumération enregistrée en nombre');
-    assert.equal(d.getElementById('rp_cs_Perso4_OrderBy').value, 'Random');
-    assert.equal(d.getElementById('rp_c_MovieRecsSection').value, 'Perso4', 'usage sur une section personnalisée');
-    assert.deepEqual([...d.querySelectorAll('#rpOrder li')].map((li) => li.getAttribute('data-id')).slice(0, 2), ['Perso4', 'PourToi'], 'ordre enregistré, réparé');
-    // sans Seerr : la liste du moment n'existe pas, le contenu reste à la bibliothèque — dit sur la carte
-    const why = d.querySelector('.rp-custom[data-id="Perso4"] .rp-cs-why').textContent;
-    assert.match(why, /Seerr non utilisé/);
-    assert.equal(d.getElementById('rp_cs_Perso4_Content').disabled, true);
-    // dupliquer : nouveau numéro, juste après
-    d.querySelector('.rp-custom[data-id="Perso4"] .rp-custom-head button').click();
-    assert.ok(d.querySelector('.rp-custom[data-id="Perso5"]'));
-    assert.equal(d.getElementById('rp_cs_Perso5_Title').value, 'Tendances anime (copie)');
-    // supprimer l'original : il sort de l'ordre et de l'usage qui le lisait
-    const del = [...d.querySelectorAll('.rp-custom[data-id="Perso4"] .rp-custom-head button')][1];
-    del.click();
-    assert.ok(!d.querySelector('.rp-custom[data-id="Perso4"]'));
-    assert.equal(d.getElementById('rp_c_MovieRecsSection').value, 'ParceQue', 'usage revenu à son défaut');
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    const c = saved.at(-1);
-    assert.deepEqual(c.CustomSections.map((x) => x.Id), ['Perso5']);
-    assert.equal(c.CustomSections[0].Futur, 42, 'valeur inconnue de la page gardée');
-    assert.equal(c.NextCustomId, 6, 'jamais réutilisé');
-    assert.ok(!c.SectionOrder.includes('Perso4') && !c.SectionOrder.includes('Inconnue'));
-    assert.equal(c.MovieRecsSection, 'ParceQue');
+    await submit(d);
+    const s = saved.at(-1);
+    assert.deepEqual(s.HomeSections.slice(0, 10), PRESETS);
+    const p = s.HomeSections[10];
+    assert.equal(p.Futur, 42, 'valeur d\'une version plus récente gardée');
+    assert.equal(p.TasteShare, 0.63, 'curseur pas touché : valeur reçue, pas arrondie au pas');
+    assert.equal(p.Source, 'List');
+    assert.equal(s.NextCustomId, 5);
 });
 
-await test('enregistrer sans rien toucher : l\'ordre de priorité par défaut reste vide (il suit les sections ajoutées plus tard)', async () => {
-    const { d, saved } = await open({ ...cfg, SectionOrder: [], CustomSections: [{ Id: 'Perso1', Title: 'Anime', Source: 'Ranking', Kind: 'Both', Content: 'Local', OrderBy: 'Taste' }], NextCustomId: 2 }, FACETS);
+await test('ajouter depuis un modèle, dupliquer, supprimer, remettre par défaut ; un identifiant n\'est jamais réutilisé', async () => {
+    const { w, d, saved } = await open({ ...cfg, NextCustomId: 3 }, FACETS);
     await wait(50);
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    assert.deepEqual(saved.at(-1).SectionOrder, []);
-    // déplacée puis remise à sa place : de nouveau l'ordre par défaut, donc vide
-    const li = () => [...d.querySelectorAll('#rpOrder li')].map((x) => x.getAttribute('data-id'));
-    const at = li().indexOf('Perso1');
-    d.querySelector('#rpOrder li[data-id="Perso1"] button').click();
-    assert.equal(li().indexOf('Perso1'), at - 1);
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    assert.equal(saved.at(-1).SectionOrder.indexOf('Perso1'), at - 1, 'un ordre changé est enregistré');
-    [...d.querySelectorAll('#rpOrder li[data-id="Perso1"] button')][1].click();
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    assert.deepEqual(saved.at(-1).SectionOrder, []);
+    assert.ok([...d.getElementById('rpSectionFrom').options].length >= 8, 'un modèle par sorte de section par défaut');
+    setv(d, d.getElementById('rpSectionFrom'), 'Sorties');
+    d.getElementById('rpSectionAdd').click();
+    assert.equal(cardIds(d).at(-1), 'Perso3', 'à la fin : la moins prioritaire');
+    assert.equal(sec(d, 'Perso3', 'List').value, 'Sorties');
+    assert.equal(sec(d, 'Perso3', 'Title').placeholder, 'Nouvelles sorties', 'titre par défaut selon la source, non figé');
+    d.querySelector('#rpSections .rp-section[data-id="ParceQue1"] .rp-section-head button.raised').click();   // dupliquer
+    assert.deepEqual(cardIds(d).slice(6, 9), ['ParceQue1', 'Perso4', 'ParceQue2']);
+    assert.ok(sec(d, 'Perso4', 'Anchored').checked, 'la copie est ancrée elle aussi');
+    [...d.querySelectorAll('#rpSections .rp-section[data-id="Perso3"] .rp-section-head button.raised')].at(-1).click();   // supprimer
+    assert.ok(!cardIds(d).includes('Perso3'));
+    await submit(d);
+    let s = saved.at(-1);
+    assert.equal(s.NextCustomId, 5);
+    assert.equal(s.HomeSections.find((x) => x.Id === 'Perso4').Title, 'Parce que tu as aimé {titre} (copie)');
+    // supprimer un préréglé, puis remettre les sections par défaut : les identifiants d'origine reviennent
+    [...d.querySelectorAll('#rpSections .rp-section[data-id="Tendances"] .rp-section-head button.raised')].at(-1).click();
+    assert.ok(!cardIds(d).includes('Tendances'));
+    d.getElementById('rpSectionsReset').click();
+    assert.deepEqual(cardIds(d), PRESETS.map((x) => x.Id));
+    await submit(d);
+    s = saved.at(-1);
+    assert.deepEqual(s.HomeSections, PRESETS);
+    assert.equal(s.NextCustomId, 5, 'jamais réutilisé, même après remise par défaut');
+    void w;
 });
 
-await test('enregistrer sans rien toucher : un ordre de priorité partiel reste tel qu\'il était enregistré', async () => {
-    const { d, saved } = await open({ ...cfg, SectionOrder: ['Perso1'], CustomSections: [{ Id: 'Perso1', Title: 'Anime', Source: 'Ranking', Kind: 'Both', Content: 'Local', OrderBy: 'Taste' }], NextCustomId: 2 }, FACETS);
+await test('mêmes réglages possibles pour toute section ; ceux de la source sous elle, montrés seulement quand ils existent', async () => {
+    const { d } = await open(cfg, FACETS);
     await wait(50);
-    // réparé pour l'affichage (rangées préréglées remises à leur place), enregistré tel quel
-    assert.ok([...d.querySelectorAll('#rpOrder li')].some((li) => li.getAttribute('data-id') === 'Perso1'));
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    assert.deepEqual(saved.at(-1).SectionOrder, ['Perso1']);
+    const has = (id, k) => !!sec(d, id, k);
+    assert.ok(has('PourToi', 'Pins') && !has('PourToi', 'List') && !has('PourToi', 'Window'));
+    assert.ok(has('Tendances', 'Window') && has('Tendances', 'ListCount') && !has('Tendances', 'ReleasedDays') && !has('Tendances', 'Pins'));
+    assert.ok(has('Sorties', 'ReleasedDays') && !has('Sorties', 'Window'));
+    assert.ok(has('Nouveautes', 'NewDays') && has('Nouveautes', 'NewTopPercent'));
+    // une source changée : ses réglages propres apparaissent sous elle, les autres sont gardés
+    setv(d, sec(d, 'Suite', 'Source'), 'List');
+    assert.ok(has('Suite', 'Window') && !has('Suite', 'Pins'));
+    setv(d, sec(d, 'Suite', 'List'), 'Sorties');
+    assert.ok(has('Suite', 'ReleasedDays') && !has('Suite', 'Window'));
+    // filtres, ordre, contenu, affichage : partout
+    for (const id of PRESETS.map((x) => x.Id)) {
+        for (const k of ['Genres', 'YearMin', 'OrderBy', 'Anchored', 'TasteShare', 'Content', 'MixMode', 'MinVotesMovies', 'MinVotesSeries', 'TasteFloor', 'Title', 'Size', 'RepeatPercent', 'MinTitles']) {
+            assert.ok(has(id, k), id + ' : ' + k);
+        }
+    }
+    // séparée : titre de chaque moitié, juste sous le choix
+    assert.ok(!has('Tendances', 'TitleMovies'));
+    setv(d, sec(d, 'Tendances', 'Kind'), 'Split');
+    assert.equal(sec(d, 'Tendances', 'TitleMovies').placeholder, 'Tendances : films');
+    assert.equal(sec(d, 'Suite', 'Kind').value, 'Split');
+    assert.equal(sec(d, 'Suite', 'TitleMovies').placeholder, 'Films pour toi', 'la suite du classement garde ses titres de toujours');
+    const card = d.querySelector('#rpSections .rp-section[data-id="Tendances"]');
+    assert.match(card.querySelector('.rp-splitnote').textContent, /À l'enregistrement : deux rangées dans Home Screen Sections/);
 });
 
-await test('sections personnalisées : une frappe caractère par caractère garde espaces, virgules et décimales ; titre par défaut non figé', async () => {
-    const { w, d, saved } = await open({ ...cfg, CustomSections: [], NextCustomId: 1 }, FACETS);
+await test('ancrage (« Parce que tu as aimé … ») : un réglage de toute section ; ressemblance et goûts font alors l\'ordre', async () => {
+    const { w, d, saved } = await open(cfg);
     await wait(50);
-    d.getElementById('rpCustomAdd').click();
-    const title = d.getElementById('rp_cs_Perso1_Title');
-    assert.equal(title.value, '', 'titre vide : le titre par défaut suit la langue de chaque lecteur');
-    assert.equal(title.placeholder, 'Ma sélection');
-    // comme au clavier : une touche, un événement input, le champ relu entre deux touches
-    const type = (id, text) => { const el = d.getElementById(id); el.focus(); el.value = ''; for (const ch of text) { d.getElementById(id).value += ch; d.getElementById(id).dispatchEvent(new w.Event('input', { bubbles: true })); } };
-    type('rp_cs_Perso1_People', 'Tom Hanks, Meg Ryan');
-    assert.equal(d.getElementById('rp_cs_Perso1_People').value, 'Tom Hanks, Meg Ryan');
-    // champ numérique : jsdom vide la valeur intermédiaire « 7. » (un navigateur la garde à l'écran) ; ce qui compte, c'est
-    // que le champ ne soit jamais reconstruit pendant la frappe, et la valeur finale
-    const rating = d.getElementById('rp_cs_Perso1_MinRating');
-    for (const v of ['7', '7.', '7.5']) { rating.value = v; rating.dispatchEvent(new w.Event('input', { bubbles: true })); }
-    assert.equal(d.getElementById('rp_cs_Perso1_MinRating'), rating, 'champ jamais reconstruit pendant la frappe');
-    assert.equal(rating.value, '7.5');
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    const c = saved.at(-1).CustomSections[0];
-    assert.deepEqual(c.People, ['Tom Hanks', 'Meg Ryan']);
-    assert.equal(c.MinRating, 7.5);
-    assert.equal(c.Title, '');
+    const off = (id, k) => sec(d, id, k).closest('.rp-field').classList.contains('rp-off');
+    assert.ok(sec(d, 'ParceQue1', 'Anchored').checked && !off('ParceQue1', 'SimilarityShare') && off('ParceQue1', 'OrderBy'));
+    assert.ok(off('Tendances', 'SimilarityShare') && !off('Tendances', 'TasteShare'));
+    const a = sec(d, 'Tendances', 'Anchored'); a.checked = true; a.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.ok(!off('Tendances', 'SimilarityShare') && off('Tendances', 'TasteShare') && off('Tendances', 'Rotation'));
+    assert.match(d.querySelector('#rpSections .rp-section[data-id="Tendances"] .rp-badge').textContent, /ancrée/);
+    assert.equal(sec(d, 'Tendances', 'Title').placeholder, 'Parce que tu as aimé {titre}');
+    await submit(d);
+    assert.equal(saved.at(-1).HomeSections.find((x) => x.Id === 'Tendances').Anchored, true);
 });
 
-await test('sections personnalisées en anglais', async () => {
-    const en = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/english.json'), 'utf8'));
-    const { d } = await open({ ...cfg, Language: 'English', CustomSections: [{ Id: 'Perso1', Title: '', Source: 'Ranking', Kind: 'Both', Content: 'Local', OrderBy: 'Taste' }] }, { ...FACETS, '/RecoPlus/I18n': { lang: 'en', dict: en } });
+await test('usages : une section, sinon leurs valeurs propres ou Jellyfin ; une section supprimée laisse Jellyfin répondre, et c\'est dit', async () => {
+    const { w, d, saved } = await open({ ...cfg, SuggestionsSection: 'Suite' });
     await wait(50);
-    assert.equal(d.querySelector('label[for="rp_cs_Perso1_Source"]').textContent, 'Where its titles come from');
-    assert.equal(d.querySelector('#rpCustomAdd span').textContent, 'Add a section');
-    assert.equal(d.querySelector('#rpOrder li[data-id="Perso1"] span').textContent, 'My selection', 'sans titre : le titre par défaut, traduit');
+    const sugg = d.getElementById('rp_c_SuggestionsSection'), recs = d.getElementById('rp_c_MovieRecsSection');
+    const values = (e) => [...e.options].map((o) => o.value);
+    assert.deepEqual(values(sugg), [...PRESETS.map((x) => x.Id), 'ParceQue', 'Jellyfin']);
+    assert.deepEqual(values(recs), ['ParceQue', 'Ancrees', ...PRESETS.map((x) => x.Id), 'Jellyfin']);
+    assert.equal(sugg.value, 'Suite');
+    assert.equal(recs.value, 'ParceQue', 'défaut : les catégories, comme avant');
+    // les options portent le titre de la section, qui suit la saisie
+    const ti = sec(d, 'Suite', 'Title'); setv(d, ti, 'La suite', 'input');
+    assert.equal([...sugg.options].find((o) => o.value === 'Suite').textContent, 'La suite');
+    [...d.querySelectorAll('#rpSections .rp-section[data-id="Suite"] .rp-section-head button.raised')].at(-1).click();
+    assert.equal(sugg.value, 'Jellyfin');
+    const why = sugg.closest('.rp-usage').querySelector('.rp-usage-why');
+    assert.ok(!why.classList.contains('rp-hidden'));
+    assert.match(why.textContent, /n'existe plus : Jellyfin répond/);
+    await submit(d);
+    assert.equal(saved.at(-1).SuggestionsSection, 'Jellyfin');
+    const again = await open({ ...cfg, MovieRecsSection: 'Perso9' });
+    await wait(50);
+    assert.equal(again.d.getElementById('rp_c_MovieRecsSection').value, 'Jellyfin');
+    assert.ok(!again.d.getElementById('rp_c_MovieRecsSection').closest('.rp-usage').querySelector('.rp-usage-why').classList.contains('rp-hidden'));
+    void w;
 });
 
-await test('onglet Accueil : la note « deux rangées » ne paraît que tant que le changement n\'est pas enregistré', async () => {
-    const { w, d } = await open({ ...cfg, KindTendances: 'Split', SeerrEnabled: true });
+await test('cartes : réglages sans effet grisés avec la raison (Seerr, contenu, mélange, reprises)', async () => {
+    const { w, d } = await open({ ...cfg, SeerrEnabled: false, RowRepeatMax: 1 });
     await wait(50);
-    const note = d.getElementById('rp_c_KindTendances_split'), kind = d.getElementById('rp_c_KindTendances');
-    assert.ok(note.classList.contains('rp-hidden'), 'déjà séparée : rien à annoncer');
-    kind.value = 'Both'; kind.dispatchEvent(new w.Event('change', { bubbles: true }));
-    assert.ok(!note.classList.contains('rp-hidden'));
-    assert.match(note.textContent, /une seule rangée dans Home Screen Sections à la place des deux/);
-    kind.value = 'Split'; kind.dispatchEvent(new w.Event('change', { bubbles: true }));
-    assert.ok(note.classList.contains('rp-hidden'), 'revenu à l\'état enregistré');
+    const why = (id, k) => { const f = sec(d, id, k).closest('.rp-field'); return f.classList.contains('rp-off') ? f.querySelector('.rp-why').textContent : ''; };
+    assert.equal(why('PourToi', 'Content'), 'Sans effet : Seerr non utilisé (onglet Seerr) : bibliothèque seule.');
+    assert.match(d.querySelector('#rpSections .rp-section[data-id="Tendances"] .rp-section-why').textContent, /rangée absente de l'accueil/);
+    assert.match(why('PourToi', 'RepeatPercent'), /une rangée au plus par titre/);
+    assert.equal(why('PourToi', 'Title'), '', 'les titres restent réglables');
+    const se = d.getElementById('rp_c_SeerrEnabled'); se.checked = true; se.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.equal(why('PourToi', 'Content'), '');
+    assert.equal(why('PourToi', 'MixEvery'), '', 'mélange à intervalle fixe par défaut');
+    assert.match(why('PourToi', 'MinFree'), /mélange à intervalle fixe choisi/);
+    setv(d, sec(d, 'PourToi', 'MixMode'), 'Score');
+    assert.match(why('PourToi', 'MixEvery'), /mélange libre choisi/);
+    setv(d, sec(d, 'PourToi', 'Content'), 'Local');
+    assert.match(why('PourToi', 'MixMode'), /contenu autre que « mélange »/);
+    assert.match(why('PourToi', 'TasteFloor'), /bibliothèque seule/);
+    // à venir : pas de votes ni de note à exiger ; nouvelles sorties : seuils aussi pour la bibliothèque
+    assert.match(why('AVenir', 'MinVotesMovies'), /pas encore de votes/);
+    assert.equal(why('Sorties', 'MinVotesSeries'), '');
+    assert.equal(sec(d, 'Sorties', 'MinVotesSeries').value, '25', 'votes des séries visibles (le quart d\'avant)');
 });
 
-await test('onglet Accueil : une ligne par rangée (titre, films ou séries, contenu), dans l\'ordre où elles se servent', async () => {
-    const { d } = await open({ ...cfg, RowNewTitle: 'Nouveautés pour vous', ExtendedTitle: 'À découvrir' });
+await test('cartes : charte (curseurs pour les parts, listes triées, libellés visibles) et niveaux d\'affichage', async () => {
+    const { d } = await open(cfg, FACETS);
     await wait(50);
-    const rows = d.querySelector('[data-fields="rows"]');
-    assert.equal(rows.closest('.rp-pane').getAttribute('data-pane'), 'accueil');
-    const ids = [...rows.querySelectorAll('input, select')].map((e) => e.id.replace('rp_c_', ''));
-    // chaque rangée commence par son interrupteur
-    const line = (k, title, src) => ['Show' + k, title, 'Kind' + k, src, 'Title' + k + 'Films', 'Title' + k + 'Series'];
-    assert.deepEqual(ids, [...line('PourToi', 'HssSectionTitle', 'SourcePourToi'), ...line('Tendances', 'RowTrendingTitle', 'SourceTendances'),
-        ...line('Populaires', 'RowPopularTitle', 'SourcePopulaires'), ...line('Sorties', 'RowReleasesTitle', 'SourceSorties'),
-        ...line('AVenir', 'RowUpcomingTitle', 'SourceAVenir'),
-        ...line('Nouveautes', 'RowNewTitle', 'SourceNouveautes'), ...line('ParceQue', 'RowBecauseTitle', 'SourceParceQue'),
-        'ShowSuite', 'RowSuiteTitle', 'KindSuite', 'SourceFilms', 'RowMoviesTitle', 'RowSeriesTitle']);
-    // charte : chaque case garde son libellé visible (la flèche des listes de Jellyfin se place sous lui) ; plus d'en-têtes de colonnes
-    assert.equal(rows.querySelectorAll('.rp-rowhead').length, 0);
-    assert.ok(!d.querySelector('label[for="rp_c_KindTendances"]').classList.contains('rp-vh'), 'libellé visible');
-    // titres des moitiés : visibles seulement quand la rangée est séparée ; la suite du classement l'est par défaut
-    const shown = (id) => !d.getElementById(id).closest('.rp-field').classList.contains('rp-hidden');
-    assert.ok(!shown('rp_c_TitleTendancesFilms') && !shown('rp_c__SubTendancesFilms'));
-    assert.ok(shown('rp_c_RowMoviesTitle') && shown('rp_c_RowSeriesTitle'), 'suite séparée par défaut : films et séries');
-    const ks = d.getElementById('rp_c_KindSuite'); ks.value = 'Movies'; ks.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.ok(shown('rp_c_RowMoviesTitle') && !shown('rp_c_RowSeriesTitle'), 'films seulement : la rangée films');
-    assert.ok(d.getElementById('rp_c_RowSuiteTitle').closest('.rp-field').classList.contains('rp-off'), 'titre réuni sans effet');
-    ks.value = 'Both'; ks.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.ok(!shown('rp_c_RowMoviesTitle') && !shown('rp_c_RowSeriesTitle') && !d.getElementById('rp_c_RowSuiteTitle').closest('.rp-field').classList.contains('rp-off'));
-    // chaque ligne occupe exactement 4 cases de la grille (rangée, titre, sortes, contenu)
-    const cells = [...rows.children].filter((e) => !e.classList.contains('rp-rowsep') && !e.classList.contains('rp-splitnote') && !e.classList.contains('rp-rowline'));
-    assert.equal(cells.length % 4, 0);
-    assert.deepEqual([...d.getElementById('rp_c_KindParceQue').options].map((o) => o.value), ['Both', 'Movies', 'Series', 'Split']);
-    assert.deepEqual([...d.getElementById('rp_c_SourceAVenir').options].map((o) => o.value), ['Local', 'Mix', 'Seerr']);
-    assert.equal(levelOf(rows), 1, 'de base');
-    assert.equal(d.getElementById('rp_c_RowNewTitle').value, 'Nouveautés pour vous');
-    assert.equal(d.querySelectorAll('[id$="Title"]:not([data-fields="rows"] *):not(#rp_c_ExtendedTitle)').length, 0, 'aucun autre titre de rangée ailleurs');
-    assert.equal(levelOf(d.getElementById('rp_c_ExtendedTitle')), 3, 'rangée à part (sans HSS) : réglage expert du mode étendu');
-    assert.ok(!d.querySelector('.content-primary').textContent.includes('prochain démarrage'), 'plus de redémarrage à annoncer');
+    for (const k of ['TasteShare', 'Rotation', 'SimilarityShare', 'TasteFloor', 'NewTopPercent', 'RepeatPercent']) {
+        const e = sec(d, k === 'NewTopPercent' ? 'Nouveautes' : 'Tendances', k);
+        assert.equal(e.type, 'range', k);
+        assert.ok(e.closest('.rp-slider').querySelector('.rp-slider-value').textContent.endsWith('%'), k);
+    }
+    assert.equal(sec(d, 'Tendances', 'MinVotesMovies').type, 'number');
+    assert.deepEqual([...sec(d, 'PourToi', 'Libraries').querySelectorAll('span')].map((x) => x.textContent), ['Anime', 'Films'], 'triées');
+    for (const s of d.querySelectorAll('#rpSections select')) { assert.ok(d.querySelector('label[for="' + s.id + '"]'), 'libellé visible : ' + s.id); }
+    assert.equal(levelOf(sec(d, 'PourToi', 'Title')), 1);
+    assert.equal(levelOf(sec(d, 'PourToi', 'Content')), 1);
+    assert.equal(levelOf(sec(d, 'PourToi', 'Genres')), 2);
+    assert.equal(levelOf(sec(d, 'PourToi', 'MinTitles')), 3);
+    assert.equal(levelOf(sec(d, 'Tendances', 'MinVotesMovies')), 3);
+    assert.equal(levelOf(d.getElementById('rp_c_RowRepeatMax')), 2);
+});
+
+await test('le nom de la section principale ({ROW}) suit le titre saisi, partout', async () => {
+    const c = JSON.parse(JSON.stringify(cfg));
+    c.HomeSections[0].Title = 'Contenu que vous devriez aimer';
+    const { d } = await open(c);
+    await wait(50);
+    assert.match(d.querySelector('[data-pane="listes"] .rp-sub').textContent, /« Contenu que vous devriez aimer »/);
+    setv(d, sec(d, 'PourToi', 'Title'), 'Pour vous', 'input');
+    assert.match(d.querySelector('[data-pane="listes"] .rp-sub').textContent, /« Pour vous »/);
+    setv(d, sec(d, 'PourToi', 'Kind'), 'Split');
+    assert.equal(sec(d, 'PourToi', 'TitleMovies').placeholder, 'Pour vous : films', 'filigrane = titre par défaut de la moitié');
+    const ui = d.querySelector('.content-primary');
+    assert.ok(!ui.textContent.includes('{ROW}'), 'modèle non remplacé');
+    assert.ok([...ui.querySelectorAll('.rp-tip')].every((t) => !t.getAttribute('aria-label').includes('{ROW}')));
 });
 
 await test('réglages sans objet masqués selon le mode, valeurs gardées', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
-    Object.assign(c, { ExtendedHomeRow: true, ExtendedMixMode: 'Score', ExtendedMixEvery: 4 });
+    Object.assign(c, { ExtendedHomeRow: true });
     Object.assign(c.Engine, { Diversity: 'Personalized', CalibrationStrength: 0.5, Weighting: 'TfIdf', WShortTerm: 0, SeriesByTime: true });
     const { d, saved } = await open(c);
     await wait(50);
     const hidden = (id) => d.getElementById(id).closest('.rp-field').classList.contains('rp-off');
-    assert.ok(hidden('rp_c_ExtendedMixEvery'), 'mélange libre : pas d\'intervalle');
-    assert.ok(!hidden('rp_c_ExtendedMinFree'), 'mélange libre : minimum visible');
     assert.ok(hidden('rp_e_CalibrationStrength') && !hidden('rp_e_Mmr'));
     assert.ok(hidden('rp_e_Bm25K1') && hidden('rp_e_ShortTermTitles') && hidden('rp_e_SeriesFullEpisodes') && !hidden('rp_e_SeriesFullHours'));
-    const sel = d.getElementById('rp_c_ExtendedMixMode'); sel.value = 'Interleave'; sel.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.ok(!hidden('rp_c_ExtendedMixEvery') && hidden('rp_c_ExtendedMinFree'));
     const div = d.getElementById('rp_e_Diversity'); div.value = 'Calibrated'; div.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.ok(!hidden('rp_e_CalibrationStrength') && hidden('rp_e_Mmr'));
     d.getElementById('rpForm').dispatchEvent(new d.defaultView.Event('submit', { cancelable: true }));
     await wait(50);
-    assert.equal(saved[0].ExtendedMixEvery, 4, 'valeur masquée gardée');
+    assert.ok(!('ExtendedHomeRow' in saved[0]) || saved[0].ExtendedHomeRow === true, 'ancien interrupteur jamais écrit par la page');
     assert.equal(saved[0].Engine.Mmr, 0.3);
-});
-
-await test('contenu de chaque rangée, rangées séparées, réglages du mélange seulement s\'il sert', async () => {
-    const c = JSON.parse(JSON.stringify(cfg));
-    Object.assign(c, { SourcePourToi: 'Mix', SourceNouveautes: 'Local', SourceParceQue: 'Local', SourceFilms: 'Seerr', SourceSeries: 'Local', RowMoviesTitle: 'Mes films', RowNewReleasedDays: 200, ExtendedMixMode: 'Score' });
-    const { d, saved } = await open(c);
-    await wait(50);
-    assert.equal(d.getElementById('rpMixBox').closest('.rp-pane').getAttribute('data-pane'), 'accueil', 'mélange à côté des rangées');
-    assert.ok(!d.getElementById('rp_c_ExtendedHomeRow'), 'ancien interrupteur retiré');
-    // rangée séparée : ce que HSS montrera, sous sa ligne ; le titre suit la saisie
-    const kind = d.getElementById('rp_c_KindParceQue'), note = d.getElementById('rp_c_KindParceQue_split');
-    assert.ok(note.classList.contains('rp-hidden'));
-    kind.value = 'Split'; kind.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.ok(!note.classList.contains('rp-hidden'));
-    assert.match(note.textContent, /À l'enregistrement : deux rangées dans Home Screen Sections/);
-    assert.equal(d.getElementById('rp_c_TitleParceQueFilms').placeholder, 'Parce que tu as aimé {titre} : films');
-    assert.ok(!d.getElementById('rp_c_TitleParceQueSeries').closest('.rp-field').classList.contains('rp-hidden'));
-    const nt = d.getElementById('rp_c_RowBecauseTitle'); nt.value = 'Comme {titre}'; nt.dispatchEvent(new d.defaultView.Event('input', { bubbles: true }));
-    assert.equal(d.getElementById('rp_c_TitleParceQueFilms').placeholder, 'Comme {titre} : films');
-    assert.equal(note.previousElementSibling, d.getElementById('rp_c_SourceParceQue').closest('.rp-field'), 'sous la ligne de la rangée');
-    assert.equal(note.nextElementSibling, d.getElementById('rp_c__SubParceQueFilms'), 'puis les titres des deux moitiés');
-    // titre de la ligne : « Titre de base » une fois séparée, sans effet quand les deux moitiés ont leur titre
-    const lab = () => d.querySelector('label[for="rp_c_RowBecauseTitle"]').textContent;
-    assert.equal(lab(), 'Titre de base');
-    const tf = d.getElementById('rp_c_TitleParceQueFilms'), ts = d.getElementById('rp_c_TitleParceQueSeries');
-    tf.value = 'Films comme {titre}'; tf.dispatchEvent(new d.defaultView.Event('input', { bubbles: true }));
-    assert.ok(!d.getElementById('rp_c_RowBecauseTitle').closest('.rp-field').classList.contains('rp-off'), 'une moitié sans titre : la base sert encore');
-    ts.value = 'Séries comme {titre}'; ts.dispatchEvent(new d.defaultView.Event('input', { bubbles: true }));
-    assert.equal(d.getElementById('rp_c_RowBecauseTitle').closest('.rp-field').getAttribute('data-why'), 'les deux rangées ont leur propre titre');
-    const hidden = (id) => d.getElementById(id).closest('.rp-field').classList.contains('rp-off');
-    const mixBox = () => d.getElementById('rpMixBox').classList.contains('rp-box-off');
-    assert.ok(!mixBox(), 'une rangée mélangée : réglages du mélange visibles');
-    assert.ok(hidden('rp_c_RowNewReleasedDays'), 'nouveautés en bibliothèque seule');
-    assert.ok(!hidden('rp_c_ExtendedTitle'), 'rangée à part possible');
-    const change = (id, v) => { const e = d.getElementById(id); e.value = v; e.dispatchEvent(new d.defaultView.Event('change', { bubbles: true })); };
-    change('rp_c_SourcePourToi', 'Local');
-    assert.ok(mixBox(), 'plus aucune rangée mélangée');
-    assert.ok(hidden('rp_c_ExtendedTitle'), 'pas de rangée à part');
-    change('rp_c_SourceNouveautes', 'Mix');
-    assert.ok(!mixBox() && !hidden('rp_c_RowNewReleasedDays'));
-    d.getElementById('rpForm').dispatchEvent(new d.defaultView.Event('submit', { cancelable: true }));
-    await wait(50);
-    assert.equal(saved[0].SourcePourToi, 'Local');
-    assert.equal(saved[0].SourceNouveautes, 'Mix');
-    assert.equal(saved[0].SourceFilms, 'Seerr');
-    assert.equal(saved[0].RowNewReleasedDays, 200);
-    assert.equal(saved[0].KindParceQue, 'Split');
-    assert.equal(saved[0].KindPourToi, 'Both', 'non touché : films et séries');
 });
 
 await test('réglages sans effet : grisés, désactivés, avec la raison (une fois par boîte si elle est commune)', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
-    Object.assign(c, { SeerrEnabled: false, SourcePourToi: 'Mix', TrackImpressions: true });
+    Object.assign(c, { SeerrEnabled: false, TrackImpressions: true });
     Object.assign(c.Engine, { WImpression: 0.5, WShortTerm: 0, ShortTermTitles: 5 });
     const { d, saved } = await open(c);
     await wait(50);
     const off = (id) => d.getElementById(id).closest('.rp-field').classList.contains('rp-off');
     const why = (id) => d.getElementById(id).closest('.rp-field').getAttribute('data-why');
     assert.ok(off('rp_c_ExtendedEnabled') && d.getElementById('rp_c_ExtendedEnabled').disabled);
-    assert.equal(why('rp_c_SourceFilms'), 'Seerr non utilisé (onglet Seerr) : bibliothèque seule');
-    assert.ok(!off('rp_c_RowMoviesTitle') && !off('rp_c_KindPourToi'), 'sans Seerr, les rangées de la bibliothèque restent réglables');
-    // listes du moment : sans Seerr, ces rangées n'existent pas
-    for (const id of ['rp_c_ShowTendances', 'rp_c_RowTrendingTitle', 'rp_c_KindTendances', 'rp_c_SourceAVenir', 'rp_c_TrendingWindow', 'rp_c_UpcomingTaste']) {
-        assert.equal(why(id), 'Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil', id);
-    }
-    const lbox = d.querySelector('[data-fields="ltr"]').closest('.rp-box');
-    assert.equal(lbox.querySelector('.rp-boxwhy').textContent, 'Sans effet : Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil.');
     assert.ok(off('rp_e_TrendingShare'), 'tendance dans la popularité : Seerr');
-    const box = d.getElementById('rpMixBox');
-    assert.ok(box.classList.contains('rp-box-off'));
-    assert.equal(box.querySelector('.rp-boxwhy').textContent, 'Sans effet : Seerr non utilisé (onglet Seerr).');
+    assert.ok(off('rp_c_SuggestionsArrivedFirst') && off('rp_c_HomeArrivedFirst'), 'demandes arrivées : Seerr');
     assert.ok(off('rp_e_RequestWeight'), 'demandes Seerr sans Seerr');
     assert.ok(!off('rp_c_SeerrUrl'), 'la connexion reste réglable');
     // facteur coupé : son réglage fin est grisé, avec le nom du facteur
@@ -613,11 +544,12 @@ await test('réglages sans effet : grisés, désactivés, avec la raison (une fo
     assert.ok(!off('rp_e_ShortTermTitles') && !d.getElementById('rp_e_ShortTermTitles').disabled);
     // Seerr activé : tout se rallume
     const se = d.getElementById('rp_c_SeerrEnabled'); se.checked = true; se.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.ok(!off('rp_c_SourceFilms') && !box.classList.contains('rp-box-off') && !off('rp_c_KindTendances'));
-    // mode étendu coupé : contenu = bibliothèque seule, mais les rangées de listes restent (titres de la bibliothèque)
+    const cwhy = (id, k) => d.getElementById('rp_s_' + id + '_' + k).closest('.rp-field').querySelector('.rp-why')?.textContent || '';
+    assert.equal(cwhy('Suite', 'Content'), '');
+    // mode étendu coupé : contenu = bibliothèque seule, mais les sections de listes restent (titres de la bibliothèque)
     const ee = d.getElementById('rp_c_ExtendedEnabled'); ee.checked = false; ee.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.equal(why('rp_c_SourceTendances'), 'mode étendu coupé (onglet Mode étendu) : bibliothèque seule');
-    assert.ok(!off('rp_c_KindTendances') && !off('rp_c_TrendingCount'));
+    assert.equal(cwhy('Tendances', 'Content'), 'Sans effet : mode étendu coupé (onglet Mode étendu) : bibliothèque seule.');
+    assert.ok(!d.getElementById('rp_s_Tendances_Kind').disabled && !d.getElementById('rp_s_Tendances_ListCount').disabled);
     ee.checked = true; ee.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     // plugin coupé : tout est grisé sauf l'interrupteur
     const en = d.getElementById('rp_c_Enabled'); en.checked = false; en.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
@@ -626,7 +558,7 @@ await test('réglages sans effet : grisés, désactivés, avec la raison (une fo
     d.getElementById('rpForm').dispatchEvent(new d.defaultView.Event('submit', { cancelable: true }));
     await wait(50);
     assert.equal(saved[0].Engine.ShortTermTitles, 5, 'valeur grisée puis rallumée gardée');
-    assert.equal(saved[0].SourcePourToi, 'Mix');
+    assert.equal(saved[0].HomeSections[0].Content, 'Mix');
 });
 
 await test('export du jeu de calibrage : téléchargé avec la session, en JSON', async () => {
@@ -914,6 +846,12 @@ await test('état : la tuile des rangées d\'accueil dit leur nombre, la liste e
 const EN = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/english.json'), 'utf8'));
 
 // textes français de la page : nœuds texte et attributs du HTML, champs F, littéraux t('…') / tf('…'), tables de libellés
+// réglages d'une section (tableau SF du script) : clé, libellé, type, aide, groupe, niveau, défaut affiché
+function sectionFields() {
+    const src = PAGE_SCRIPT.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1];
+    return [...src.matchAll(/^\s*\['(\w+)',\s*'((?:[^'\\]|\\.)*)',\s*'([^']+)',\s*'((?:[^'\\]|\\.)*)',\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*'(\w+)',\s*'(\d)',\s*'((?:[^'\\]|\\.)*)'/gm)]
+        .map((m) => ({ key: m[1], label: m[2], type: m[3], tip: m[4], group: m[5], level: m[6], def: m[7] }));
+}
 function pageTexts() {
     const keys = new Set();
     const add = (x, raw) => { x = raw ? String(x) : String(x).trim(); if (x && /[A-Za-zÀ-ÿ]/.test(x)) keys.add(x); };
@@ -930,16 +868,17 @@ function pageTexts() {
     for (const m of js.matchAll(/\bt[f]?\(\s*[^()']*\?\s*'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'/g)) { add(unq(m[1]), true); add(unq(m[2]), true); }
     for (const m of js.matchAll(/\[[\d.]+, '((?:[^'\\]|\\.)*)'\]/g)) add(unq(m[1]));
     for (const m of js.match(/var SOURCE_NAMES = \{([^}]*)\}/)[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)) add(unq(m[1]));
+    // réglages des sections (tableau SF) : libellé, aide, options, défaut affiché
+    for (const f of sectionFields()) { add(unq(f.label)); add(unq(f.tip)); add(unq(f.def)); if (f.type.startsWith('enum:')) unq(f.type).slice(5).split(',').forEach((o) => add(o.split('=')[1])); }
     return keys;
 }
 
-await test('par défaut, chaque rangée mélange bibliothèque et Seerr (serveur et page d\'accord)', async () => {
-    const cs = readFileSync(join(root, 'src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs'), 'utf8');
-    const rows = ['SourcePourToi', 'SourceNouveautes', 'SourceParceQue', 'SourceFilms', 'SourceTendances', 'SourcePopulaires'];
-    for (const k of rows) {
-        assert.match(cs, new RegExp('RowSource ' + k + ' \\{ get; set; \\} = RowSource\\.Mix;'), k + ' côté serveur');
-        assert.match(HTML, new RegExp("\\['" + k + "',[^\\n]*'c', 'mélange'\\]"), k + ' : défaut affiché');
-    }
+await test('par défaut, chaque section mélange bibliothèque et Seerr (À venir : hors bibliothèque), serveur et page d\'accord', async () => {
+    const cs = readFileSync(join(root, 'src/RecoPlus.Engine/Sections.cs'), 'utf8');
+    assert.match(cs, /var s = new HomeSection \{ Id = id, Content = RowSource\.Mix \};/);
+    assert.match(cs, /case HomeRows\.AVenir:[\s\S]{0,120}s\.Content = RowSource\.Seerr;/);
+    assert.deepEqual(PRESETS.filter((x) => x.Content !== 'Mix').map((x) => x.Id), ['AVenir']);
+    assert.match(PAGE_SCRIPT, /\['Content', 'Contenu', [^\n]*'ext', '1', 'mélange'\]/);
 });
 
 await test('calibrage : méthode par défaut = modèle de choix appris (rapide), pas automatique', async () => {
@@ -963,12 +902,13 @@ await test('langue : chaque texte de la page a sa traduction anglaise (mêmes pa
     }
     // tout littéral français du script (hors commentaires, champs F et classes CSS) passe par le dictionnaire
     const js = PAGE_SCRIPT.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^'\n]*$/gm, '');
-    const body = js.replace(/var F = \[[\s\S]*?\n\s*\];/, '');
+    const body = js.replace(/var F = \[[\s\S]*?\n\s*\];/, '').replace(/var SF = \[[\s\S]*?\n\s*\];/, '');
     const stray = [...body.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"))
         .filter((x) => /[a-zà-ÿ]{2,}[ '’][a-zà-ÿ«»]|[à-ÿ]/i.test(x) && !EN[x] && !/^(rp-|use strict|Playback Reporting)/.test(x));
     assert.deepEqual(stray, [], 'textes du script hors dictionnaire');
     // une option de liste sans libellé (virgule dans un libellé) donnerait « undefined »
-    for (const f of fieldsOf(HTML).filter((x) => x.type.startsWith('enum:'))) {
+    assert.equal(sectionFields().length, PAGE_SCRIPT.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].split('\n').filter((l) => /^\s*\['/.test(l)).length, 'chaque réglage de section lu');
+    for (const f of [...fieldsOf(HTML), ...sectionFields()].filter((x) => x.type.startsWith('enum:'))) {
         for (const o of f.type.slice(5).split(',')) { assert.equal(o.split('=').length, 2, f.key + ' : option mal formée « ' + o + ' »'); }
     }
 });
@@ -996,11 +936,12 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
     assert.equal(d.querySelector('.rp-tab[data-tab="general"]').textContent, 'General');
     assert.equal(d.querySelector('#rpRecompute span').textContent, 'Recompute now');
     assert.match(d.getElementById('rp_c_Enabled').closest('label').textContent, /Plugin enabled/);
-    assert.equal(d.getElementById('rp_c_HssSectionTitle').getAttribute('placeholder'), 'For you');
-    assert.equal(d.getElementById('rp_c_SourceFilms').closest('.rp-field').querySelector('label').textContent, 'Content');
-    assert.deepEqual([...d.getElementById('rp_c_KindTendances').options].map((o) => o.textContent), ['movies and series', 'movies only', 'series only', 'as 2 rows']);
-    const k = d.getElementById('rp_c_KindParceQue'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.equal(d.getElementById('rp_c_TitleParceQueFilms').placeholder, 'Because you liked {title}: movies');
+    assert.equal(d.getElementById('rp_s_PourToi_Title').getAttribute('placeholder'), 'For you');
+    assert.equal(d.getElementById('rp_s_Suite_Content').closest('.rp-field').querySelector('label').textContent, 'Content');
+    assert.deepEqual([...d.getElementById('rp_s_Tendances_Kind').options].map((o) => o.textContent), ['movies and series', 'movies only', 'series only', 'as 2 rows']);
+    const k = d.getElementById('rp_s_ParceQue1_Kind'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    assert.equal(d.getElementById('rp_s_ParceQue1_TitleMovies').placeholder, 'Because you liked {title}: movies');
+    assert.equal(d.querySelector('#rpSections .rp-section[data-id="ParceQue1"] .rp-badge').textContent, 'ranking · anchored');
     assert.equal(d.getElementById('rp_e_Mmr').closest('.rp-factor').querySelector('.rp-mult').textContent, '×1.00 · normal');
     assert.deepEqual([...d.getElementById('rp_c_Language').options].map((o) => o.textContent), ["Jellyfin's", 'French', 'English', 'Deutsch', 'Español']);
     // plus aucun texte de la page resté en français
@@ -1025,10 +966,10 @@ await test('langue : page en allemand (dictionnaire complété par l\'anglais c�
     assert.equal(d.querySelector('.rp-tab[data-tab="general"]').textContent, 'Allgemein');
     assert.equal(d.querySelector('#rpRecompute span').textContent, 'Jetzt neu berechnen');
     assert.match(d.getElementById('rp_c_Enabled').closest('label').textContent, /Plugin aktiv/);
-    assert.equal(d.getElementById('rp_c_HssSectionTitle').getAttribute('placeholder'), 'Für dich');
+    assert.equal(d.getElementById('rp_s_PourToi_Title').getAttribute('placeholder'), 'Für dich');
     assert.equal(d.getElementById('rp_e_Mmr').closest('.rp-factor').querySelector('.rp-mult').textContent, '×1,00 · normal', 'virgule décimale');
-    const k = d.getElementById('rp_c_KindParceQue'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.equal(d.getElementById('rp_c_TitleParceQueFilms').placeholder, 'Weil du {title} mochtest: Filme');
+    const k = d.getElementById('rp_s_ParceQue1_Kind'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    assert.equal(d.getElementById('rp_s_ParceQue1_TitleMovies').placeholder, 'Weil du {title} mochtest: Filme');
     assert.equal(d.getElementById('rp_c_ExtendedBoldness_lbl').textContent.length > 0, true);
     const fr = [];
     const walker = d.createTreeWalker(ui, d.defaultView.NodeFilter.SHOW_TEXT, { acceptNode: (x) => (x.parentNode.nodeName === 'SCRIPT' || x.parentNode.nodeName === 'STYLE' ? 2 : 1) });
@@ -1066,7 +1007,7 @@ await test('état : effet des recommandations (taux par rangée et par place, pa
 await test('langue : sans dictionnaire (serveur injoignable ou français), la page reste en français', async () => {
     const { d } = await open(cfg, { '/RecoPlus/I18n': { lang: 'fr', dict: {} } });
     assert.equal(d.querySelector('.rp-tab[data-tab="general"]').textContent, 'Général');
-    assert.equal(d.getElementById('rp_c_HssSectionTitle').getAttribute('placeholder'), 'Pour toi');
+    assert.equal(d.getElementById('rp_s_PourToi_Title').getAttribute('placeholder'), 'Pour toi');
 });
 
 await test('audace des découvertes : le curseur règle les filtres de l\'exploration, « réglée à la main » sinon', async () => {
@@ -1100,18 +1041,18 @@ await test('audace des découvertes : le curseur règle les filtres de l\'explor
 await test('enregistrer : un champ réactivé ou écrit par le calibrage ne bloque jamais (ticket #44)', async () => {
     // configuration telle que le serveur l'envoie : nouveautés hors bibliothèque à 365 j, mode étendu coupé ; puis des
     // valeurs du moteur écrites par la recherche par curseurs (hors du pas des champs)
-    const base = { ...cfg, ExtendedEnabled: false, SourceNouveautes: 'Mix', RowNewReleasedDays: 365, Engine: { ...cfg.Engine, HalfLifeDays: 54.04, GateTop: 32, RecencyFloor: 0.137 } };
+    const base = { ...cfg, ExtendedEnabled: false, Engine: { ...cfg.Engine, HalfLifeDays: 54.04, GateTop: 32, RecencyFloor: 0.137 } };
     const { d, saved } = await open(base);
     await wait(50);
     const box = d.getElementById('rp_c_ExtendedEnabled');
     box.checked = true;
     box.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.equal(d.getElementById('rp_c_RowNewReleasedDays').disabled, false);
+    assert.equal(d.getElementById('rp_s_Nouveautes_NewReleasedDays').disabled, false);
     d.getElementById('rpForm').requestSubmit();                       // vraie soumission : validation du navigateur comprise
     await wait(50);
     assert.equal(saved.length, 1, 'la configuration doit être enregistrée');
     assert.equal(saved[0].ExtendedEnabled, true);
-    assert.equal(saved[0].RowNewReleasedDays, 365);
+    assert.equal(saved[0].HomeSections.find((x) => x.Id === 'Nouveautes').NewReleasedDays, 365);
     assert.equal(saved[0].Engine.HalfLifeDays, 54.04);
     assert.equal(saved[0].Engine.GateTop, 32);
 });
@@ -1192,7 +1133,7 @@ await test('niveaux : essentiel par défaut, avancé et expert dévoilent leurs 
     };
     const level = (v) => { const sel = d.getElementById('rpLevel'); sel.value = v; sel.dispatchEvent(new w.Event('change', { bubbles: true })); };
     assert.ok(page.classList.contains('rp-lvl-1'), 'essentiel par défaut');
-    assert.ok(shown(d.getElementById('rp_c_HssSectionTitle')) && shown(d.getElementById('rp_c_SeerrUrl')), 'titres des rangées, Seerr : essentiels');
+    assert.ok(shown(d.getElementById('rp_s_PourToi_Title')) && shown(d.getElementById('rp_c_SeerrUrl')), 'titres des sections, Seerr : essentiels');
     assert.ok(!shown(d.querySelector('.rp-tab[data-tab="moteur"]')) && !shown(d.getElementById('rp_l_RandomPercent')), 'moteur, hasard : cachés');
     level('2');
     assert.ok(shown(d.querySelector('.rp-tab[data-tab="moteur"]')) && shown(d.getElementById('rp_l_RandomPercent')), 'avancé : moteur et composition');
