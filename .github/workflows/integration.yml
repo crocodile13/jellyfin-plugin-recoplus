@@ -327,7 +327,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          # après une publication : main (le catalogue publié) ; lancé à la main : la branche choisie (son test du catalogue)
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
