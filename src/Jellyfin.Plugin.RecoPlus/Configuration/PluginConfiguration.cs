@@ -237,6 +237,15 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
             .Select(c => int.TryParse(c.Id[5..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0).DefaultIfEmpty(0).Max();
         NextCustomId = Math.Max(Math.Max(1, NextCustomId), max + 1);
         SectionsOffered ??= new List<string>();
+        // XmlSerializer recrée une liste vide pour une ancienne propriété absente du fichier : déjà convertie, elle reste null
+        // (ni écrite ni montrée, comme juste après la conversion)
+        if (SectionsVersion >= 1)
+        {
+            CustomSections = CustomSections is { Count: > 0 } ? CustomSections : null;
+            SectionOrder = SectionOrder is { Count: > 0 } ? SectionOrder : null;
+            CustomsOffered = CustomsOffered is { Count: > 0 } ? CustomsOffered : null;
+        }
+
         return migrated || before != (HomeSections.Count, NextCustomId);
     }
 
