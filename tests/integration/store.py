@@ -58,7 +58,19 @@ def main() -> int:
     call("POST", "/Packages/Installed/Reco+", None, query={"assemblyGuid": pkg["guid"], "version": previous, "repositoryUrl": MANIFEST})
     # un plugin installé n'est chargé qu'au redémarrage : on attend la fin du téléchargement, pas sa présence dans /Plugins
     time.sleep(5)
-    sim.wait("installation de Reco+", lambda: not call("GET", "/Packages/Installing"), timeout=180)
+    installing, t0 = None, time.time()
+    while time.time() - t0 < 180:
+        installing = call("GET", "/Packages/Installing")
+        if not installing:
+            break
+        time.sleep(5)
+    if installing:
+        # ce que Jellyfin dit de l'installation, et son journal (téléchargement, somme de contrôle, plugin chargé)
+        logs = subprocess.run(["docker", "logs", "jf"], capture_output=True, text=True)
+        lines = [x for x in (logs.stdout + logs.stderr).splitlines() if any(k in x for k in ("Install", "install", "Package", "package", "Reco", "checksum", "Checksum", "ERR", "WRN"))]
+        out["installation en cours au bout de 3 min"] = installing
+        out["journal de Jellyfin"] = lines[-25:]
+        problems.append(f"installation de {previous} depuis le catalogue : toujours en cours au bout de 3 min ({json.dumps(installing)[:300]})")
     time.sleep(10)
     restart()
     p = reco()

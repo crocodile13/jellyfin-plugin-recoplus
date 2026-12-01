@@ -20,6 +20,12 @@ on:
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Run only this part (empty: everything)"
+        type: choice
+        options: ['', 'catalog']
+        default: ''
   workflow_run:
     workflows: ['Release']
     types: [completed]
@@ -65,6 +71,7 @@ jobs:
       - id: m
         env:
           EVENT: ${{ github.event_name }}
+          ONLY: ${{ inputs.only }}
           SHOTS: ${{ steps.v.outputs.shots }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -80,6 +87,8 @@ jobs:
           variants = ["reco", "hss", "full", "eco", "seerr", "je"]
           if ev == "workflow_run":
               runs = [(new, "eco")]
+          elif os.environ.get("ONLY") == "catalog":
+              runs = []
           else:
               runs = [(v, p) for v in (old, new) for p in variants] + [(v, "full") for v in versions[1:-1]]
               if ev != "pull_request":
@@ -97,14 +106,14 @@ jobs:
                   k = int(m.group(2))
                   last[k] = max(last.get(k, (0, "")), (int(m.group(3)), t[1:]))
           ups = [v for _, (_, v) in sorted(last.items(), reverse=True)]
-          print("upgrades=" + json.dumps([] if ev == "workflow_run" else ups))
+          print("upgrades=" + json.dumps([] if ev == "workflow_run" or os.environ.get("ONLY") else ups))
           print("latest=" + (ups[0] if ups else ""))
           PY
 
   jellyfin:
     name: Jellyfin ${{ matrix.jellyfin }} — ${{ matrix.plugins }}
     needs: gate
-    if: github.event_name != 'workflow_run' || needs.gate.outputs.shots == 'true'
+    if: needs.gate.outputs.matrix != '[]' && (github.event_name != 'workflow_run' || needs.gate.outputs.shots == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 75   # bench : la première analyse en ligne d'une bibliothèque de ~400 titres
     strategy:
