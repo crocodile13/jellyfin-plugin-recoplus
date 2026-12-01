@@ -24,6 +24,11 @@
                     --rp-ok: var(--jf-palette-success-main, #5cc46a);
                     --rp-warn: var(--jf-palette-warning-main, #e6a23c);
                     --rp-err: var(--jf-palette-error-main, #ec6262);
+                    /* même teinte pour du texte : mêlée à la couleur du texte, plus claire sur un thème sombre, plus foncée sur un
+                       clair (les couleurs d'état de Jellyfin, faites pour des fonds, sont trop sombres pour un texte : contraste AA) */
+                    --rp-ok-text: color-mix(in srgb, var(--rp-ok) 60%, currentColor);
+                    --rp-warn-text: color-mix(in srgb, var(--rp-warn) 60%, currentColor);
+                    --rp-err-text: color-mix(in srgb, var(--rp-err) 60%, currentColor);
                     --rp-rule: 1px solid var(--rp-line);
                     --rp-r: 8px; --rp-r-m: 6px; --rp-r-s: 4px;   /* arrondis : boîtes, cartes et bulles, petits éléments */
                     --rp-gap: 2em;                               /* entre deux colonnes de réglages */
@@ -42,7 +47,7 @@
                 #RecoPlusConfigPage .rp-h4, #RecoPlusConfigPage .rp-h5 { font-weight: 600; }
                 #RecoPlusConfigPage .rp-h4 { margin: 1em 0 .3em; font-size: .9em; text-transform: uppercase; letter-spacing: .04em; }
                 #RecoPlusConfigPage .rp-h5 { margin: .6em 0 .2em; font-size: .82em; }
-                #RecoPlusConfigPage .ok { color: var(--rp-ok); } #RecoPlusConfigPage .ko { color: var(--rp-err); }
+                #RecoPlusConfigPage .ok { color: var(--rp-ok-text); } #RecoPlusConfigPage .ko { color: var(--rp-err-text); }
                 #RecoPlusConfigPage .rp-result { font-size: .9em; }
 
                 /* en-tête, onglets, boîtes */
@@ -109,7 +114,7 @@
                 #RecoPlusConfigPage .rp-off input, #RecoPlusConfigPage .rp-off select { cursor: not-allowed; }
                 #RecoPlusConfigPage .rp-why { font-size: .8em; font-style: italic; margin: -.9em 0 1em; }
                 #RecoPlusConfigPage .rp-box-off .rp-why { display: none; }
-                #RecoPlusConfigPage .rp-boxwhy { font-style: italic; color: var(--rp-warn) !important; }
+                #RecoPlusConfigPage .rp-boxwhy { font-style: italic; color: var(--rp-warn-text) !important; }
 
                 /* curseurs : une part ou un dosage, valeur affichée à droite du libellé ; facteurs du moteur : interrupteur + force */
                 #RecoPlusConfigPage input[type=range] { width: 100%; accent-color: var(--rp-accent); }
@@ -182,8 +187,8 @@
                 /* journal (mode développeur) */
                 #RecoPlusConfigPage .rp-log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8em; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 65vh; overflow: auto; padding: .6em; border: var(--rp-rule); border-radius: var(--rp-r-m); margin-top: .8em; }
                 #RecoPlusConfigPage .rp-logline { padding: .1em 0; border-bottom: var(--rp-rule); }
-                #RecoPlusConfigPage .rp-logline.lv-WRN b { color: var(--rp-warn); }
-                #RecoPlusConfigPage .rp-logline.lv-ERR b, #RecoPlusConfigPage .rp-logline.lv-FTL b { color: var(--rp-err); }
+                #RecoPlusConfigPage .rp-logline.lv-WRN b { color: var(--rp-warn-text); }
+                #RecoPlusConfigPage .rp-logline.lv-ERR b, #RecoPlusConfigPage .rp-logline.lv-FTL b { color: var(--rp-err-text); }
                 #RecoPlusConfigPage .rp-logline.lv-ERR, #RecoPlusConfigPage .rp-logline.lv-FTL { background: color-mix(in srgb, var(--rp-err) 10%, transparent); }
                 #RecoPlusConfigPage .rp-log input, #RecoPlusConfigPage #rpLogFilter { font: inherit; }
 
