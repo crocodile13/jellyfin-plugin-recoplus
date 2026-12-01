@@ -8,6 +8,14 @@ import { JSDOM } from 'jsdom';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
 const HTML = readFileSync(join(root, 'src/Jellyfin.Plugin.RecoPlus/Web/configPage.html'), 'utf8');
+// bloc <script> de la page et page sans code, lus par l'analyseur HTML de jsdom (qui n'exécute rien par défaut), jamais par
+// une expression régulière sur du HTML
+const PAGE_SCRIPT = new JSDOM(HTML).window.document.querySelector('script').textContent;
+function pageWithoutCode() {
+    const d = new JSDOM(HTML);
+    d.window.document.querySelectorAll('script, style').forEach((e) => e.remove());
+    return d;
+}
 const csProps = (file) => new Set([...readFileSync(join(root, file), 'utf8').matchAll(/public\s+[\w<>?.,\s]+?\s+(\w+)\s*\{\s*get;\s*set;/g)].map((m) => m[1]));
 const PROPS = {
     c: csProps('src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs'),
@@ -40,7 +48,7 @@ async function open(cfg, extra) {
         updatePluginConfiguration: (id, c) => { saved.push(JSON.parse(JSON.stringify(c))); return Promise.resolve({}); },
     };
     w.confirm = () => true;
-    const script = HTML.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const script = PAGE_SCRIPT;
     w.eval(script);
     const page = w.document.querySelector('#RecoPlusConfigPage');
     page.dispatchEvent(new w.Event('pageshow'));
@@ -907,12 +915,12 @@ const EN = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/english.json'
 function pageTexts() {
     const keys = new Set();
     const add = (x, raw) => { x = raw ? String(x) : String(x).trim(); if (x && /[A-Za-zÀ-ÿ]/.test(x)) keys.add(x); };
-    const dom = new JSDOM(HTML.replace(/<script>[\s\S]*?<\/script>/, '').replace(/<style>[\s\S]*?<\/style>/, ''));
+    const dom = pageWithoutCode();
     const doc = dom.window.document;
     const walker = doc.createTreeWalker(doc.body, dom.window.NodeFilter.SHOW_TEXT);
     let n; while ((n = walker.nextNode())) add(n.nodeValue);
     doc.querySelectorAll('[title],[placeholder],[aria-label],[data-tpl]').forEach((e) => ['title', 'placeholder', 'aria-label', 'data-tpl'].forEach((a) => e.getAttribute(a) && add(e.getAttribute(a))));
-    const js = HTML.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const js = PAGE_SCRIPT;
     const unq = (x) => x.replace(/\\'/g, "'");
     for (const f of fieldsOf(HTML)) { add(unq(f.label)); add(unq(f.tip)); if (f.type.startsWith('enum:')) unq(f.type).slice(5).split(',').forEach((o) => add(o.split('=')[1])); }
     for (const m of js.matchAll(/^\s*\['\w+',[^\n]*'[cel]',\s*'((?:[^'\\]|\\.)*)'/gm)) add(unq(m[1]));
@@ -952,7 +960,7 @@ await test('langue : chaque texte de la page a sa traduction anglaise (mêmes pa
         assert.equal(ph(EN[k]), ph(k), 'paramètres : ' + k);
     }
     // tout littéral français du script (hors commentaires, champs F et classes CSS) passe par le dictionnaire
-    const js = HTML.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^'\n]*$/gm, '');
+    const js = PAGE_SCRIPT.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^'\n]*$/gm, '');
     const body = js.replace(/var F = \[[\s\S]*?\n\s*\];/, '');
     const stray = [...body.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"))
         .filter((x) => /[a-zà-ÿ]{2,}[ '’][a-zà-ÿ«»]|[à-ÿ]/i.test(x) && !EN[x] && !/^(rp-|use strict|Playback Reporting)/.test(x));

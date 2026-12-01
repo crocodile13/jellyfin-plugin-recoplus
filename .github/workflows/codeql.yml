@@ -1,7 +1,8 @@
 name: CodeQL
 
-# Analyse de sécurité du code (C# du plugin et du moteur, JavaScript des pages, Python des outils et des tests) : sur chaque
-# pull request, chaque push sur main et chaque lundi ; les alertes vont dans l'onglet Security du dépôt.
+# Analyse de sécurité et de qualité du code (C# du plugin et du moteur, JavaScript des pages, Python des outils et des tests,
+# workflows GitHub) : sur chaque pull request, chaque push sur main et chaque lundi ; les alertes vont dans l'onglet Security
+# du dépôt, et chacune se corrige (une fausse alerte : fermée par Marien, avec la raison).
 on:
   push:
     branches: [main]
@@ -23,16 +24,36 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: ['csharp', 'javascript-typescript', 'python']
+        include:
+          # C# compilé pour de vrai (types et chemins complets) ; les autres langages n'ont pas besoin de compilation
+          - language: csharp
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: python
+            build-mode: none
+          # les workflows GitHub eux-mêmes : injection par un titre de PR, permissions trop larges, actions non épinglées
+          - language: actions
+            build-mode: none
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        if: matrix.language == 'csharp'
+        with:
+          dotnet-version: '10.0.x'
 
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
-          queries: security-extended
+          build-mode: ${{ matrix.build-mode }}
+          # sécurité et qualité : aussi les bugs probables (code mort, conditions toujours vraies, exceptions perdues…)
+          queries: security-and-quality
           config-file: ./.github/codeql/codeql-config.yml
+
+      - name: Build (C#)
+        if: matrix.language == 'csharp'
+        run: dotnet build tests/RecoPlus.Tests -c Release -nologo
 
       - uses: github/codeql-action/analyze@v4
         with:

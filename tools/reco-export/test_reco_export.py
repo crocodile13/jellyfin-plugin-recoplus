@@ -125,7 +125,7 @@ class T(unittest.TestCase):
     def test_bad_key_and_perms(self):
         self.env.write_text(f"JF_URL=http://127.0.0.1:{self.srv.server_address[1]}\nJF_KEY=mauvaise\n")
         self.assertEqual(self.run_main(), 1)
-        os.chmod(self.env, 0o644)
+        os.chmod(self.env, 0o640)   # lisible par le groupe : déjà trop ouvert pour une clé, refusé
         with self.assertRaises(SystemExit): self.run_main()
 
 if __name__ == "__main__":
