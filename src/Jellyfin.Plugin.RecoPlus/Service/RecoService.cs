@@ -2042,7 +2042,7 @@ public sealed class RecoService : IDisposable
             {
                 Configuration.PluginConfiguration.JellyfinAnswers => Texts.T("Jellyfin (comportement normal)", lang),
                 Configuration.PluginConfiguration.BecauseFeed when usage == "MovieRecs" => Texts.T("« Parce que tu as aimé … » (catégories)", lang),
-                Configuration.PluginConfiguration.BecauseFeed => Texts.T("sections ancrées (« Parce que tu as aimé … »)", lang),
+                Configuration.PluginConfiguration.BecauseFeed => Texts.T("sections ancrées (« Parce que tu as aimé … » à tour de rôle)", lang),
                 Configuration.PluginConfiguration.AnchoredFeed => Texts.T("sections ancrées (une catégorie par section)", lang),
                 _ => HomeScreenSectionsIntegration.DisplayTitle(cfg, section, null, lang),
             };

@@ -315,6 +315,7 @@ public sealed class HomeSection
     }
 
     /// <summary>La section a un filtre de contenu (genres, personnes… ; pas les seuils TMDb des titres hors bibliothèque).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool Filtered => Genres.Count + ExcludeGenres.Count + People.Count + Studios.Count + Tags.Count + Countries.Count + Languages.Count
         + Libraries.Count > 0 || YearMin > 0 || YearMax > 0 || MinRating > 0;
 
