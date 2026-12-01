@@ -429,6 +429,10 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   jamais proposées (`EnableNewRows` : au démarrage, à chaque enregistrement, dans l'assistant) ; décochée, elle le reste.
   L'aperçu dit quelles rangées HSS ne montre pas au compte. Une section sans élément est créée masquée (`hide`) : le
   script de l'accueil la remplit et la démasque quand elle ne vit que hors bibliothèque.
+- **Piège HSS 3.0** (`HomeScreenSectionService.GetCachedSectionsForUser`) : les places (`OrderIndex`) du tableau doivent se
+  suivre après la place 0 ; un écart juste après elle et HSS ne sert plus **aucune** section à personne (accueil vide,
+  « Il n'y a rien ici »). Supprimer une section retire son entrée du tableau : `SyncSectionRows` referme la place laissée vide
+  (`OfferedRows.CloseGaps`) ; le test d'intégration vérifie que HSS sert encore des sections après une suppression.
 - Rangée séparée ou réunie (`ReconcileSplits`) : le tableau de l'administrateur est mis à jour (la nouvelle forme
   reprend les réglages de l'ancienne, à sa place), puis seulement les comptes qui ont leur propre choix. Enregistrer
   le choix d'un compte qui suit le tableau le figerait.
