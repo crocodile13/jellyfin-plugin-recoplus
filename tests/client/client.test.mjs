@@ -466,7 +466,7 @@ await test('menu du tableau de bord : l\'entrée Reco+ garde l\'icône Material 
     await wait(700);
     const icon = nav.querySelector('.material-icons');
     assert.equal(icon.textContent, 'style');
-    assert.equal(icon.attributes.length, 2, 'aucun attribut ajouté');
+    assert.deepEqual([...icon.attributes].map((a) => a.name), ['class'], 'aucun attribut ajouté');
     assert.ok(![...d.querySelectorAll('style')].some((x) => /icon\.svg|mask:/.test(x.textContent)), 'aucune règle qui remplace l\'icône');
 });
 

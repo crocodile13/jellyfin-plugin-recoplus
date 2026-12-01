@@ -982,7 +982,8 @@
                     ends.appendChild(el('span', null, t('aventureuse')));
                     inner.appendChild(ends);
                 } else if (type === 'share' || type === 'pct') {
-                    inner = el('div', { 'class': 'inputContainer rp-slider' });
+                    inner = el('div', { 'class': 'inputContainer' });
+                    inner.classList.add('rp-slider');
                     var head = el('div', { 'class': 'rp-slider-head' });
                     head.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
                     var out = el('output', { 'class': 'rp-slider-value', id: id + '_val', 'for': id });
@@ -1049,7 +1050,7 @@
                 });
                 if (base !== 'Suite') {
                     var lab = page.querySelector('label[for="' + idOf(KIND_TITLE[k]) + '"]');
-                    if (lab) { lab.textContent = t(split ? 'Titre de base' : 'Titre'); lab.classList.toggle('rp-vh', !split); }
+                    if (lab) { lab.textContent = t(split ? 'Titre de base' : 'Titre'); }   // libellé toujours visible (charte)
                 }
                 // ce que l'enregistrement changera dans Home Screen Sections : seulement quand la forme change
                 var saved = lastCfg && lastCfg[k] !== undefined && lastCfg[k] !== null ? String(lastCfg[k]) : (base === 'Suite' ? 'Split' : 'Both');
