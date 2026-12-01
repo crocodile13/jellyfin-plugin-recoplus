@@ -127,7 +127,7 @@ await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque r
 });
 
 await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages de liste', async () => {
-    const { d, saved } = await open(cfg);
+    const { d, w, saved } = await open(cfg);
     await wait(50);
     const userBoxes = [...d.querySelectorAll('#rp_c_ExcludedUsers input')];
     assert.deepEqual(userBoxes.map((c) => [c.value, c.checked]), [[users[0].id, false], [users[1].id, true]]);
@@ -137,7 +137,8 @@ await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages d
 
     userBoxes[0].checked = true;
     genreBoxes[3].checked = false;
-    d.getElementById('rp_l_RandomPercent').value = '10';
+    // curseur déplacé comme par l'utilisateur (un curseur émet toujours « input »)
+    const rnd = d.getElementById('rp_l_RandomPercent'); rnd.value = '10'; rnd.dispatchEvent(new w.Event('input', { bubbles: true }));
     d.getElementById('rp_l_MinSeries').value = '4';
     d.getElementById('rp_l_MinCommunityRating').value = '6.5';
     d.getElementById('rp_e_HalfLifeDays').value = '';
@@ -490,8 +491,9 @@ await test('onglet Accueil : une ligne par rangée (titre, films ou séries, con
         ...line('AVenir', 'RowUpcomingTitle', 'SourceAVenir'),
         ...line('Nouveautes', 'RowNewTitle', 'SourceNouveautes'), ...line('ParceQue', 'RowBecauseTitle', 'SourceParceQue'),
         'ShowSuite', 'RowSuiteTitle', 'KindSuite', 'SourceFilms', 'RowMoviesTitle', 'RowSeriesTitle']);
-    assert.deepEqual([...rows.querySelectorAll('.rp-rowhead')].map((e) => e.textContent), ['Rangée', 'Titre', 'Films ou séries', 'Contenu'], 'en-têtes de colonnes, une fois');
-    assert.ok(d.querySelector('label[for="rp_c_KindTendances"]').classList.contains('rp-vh'), 'libellé de case identique à son en-tête : pour les lecteurs d\'écran');
+    // charte : chaque case garde son libellé visible (la flèche des listes de Jellyfin se place sous lui) ; plus d'en-têtes de colonnes
+    assert.equal(rows.querySelectorAll('.rp-rowhead').length, 0);
+    assert.ok(!d.querySelector('label[for="rp_c_KindTendances"]').classList.contains('rp-vh'), 'libellé visible');
     // titres des moitiés : visibles seulement quand la rangée est séparée ; la suite du classement l'est par défaut
     const shown = (id) => !d.getElementById(id).closest('.rp-field').classList.contains('rp-hidden');
     assert.ok(!shown('rp_c_TitleTendancesFilms') && !shown('rp_c__SubTendancesFilms'));
@@ -1131,6 +1133,51 @@ await test('chaque valeur par défaut d\'un champ numérique respecte ses bornes
         if (v < min || v > max || Math.abs(q - Math.round(q)) > 1e-9) { bad.push(`${key}=${v} (min ${min}, max ${max}, pas ${step})`); }
     }
     assert.deepEqual(bad, []);
+});
+
+await test('charte : une forme par sorte de réglage (part = curseur, nombre = champ), libellés visibles, listes triées', async () => {
+    const users3 = [{ id: 'c'.repeat(32), name: 'Zoé', ready: true }, { id: 'a'.repeat(32), name: 'alice', ready: true }, { id: 'b'.repeat(32), name: 'Émile', ready: true }];
+    const { d } = await open(cfg, { '/RecoPlus/Status': { ...status, users: users3 } });
+    await wait(80);
+    // une part ou un dosage borné entre 0 et 1 n'est jamais un champ numérique
+    const numbers = [...d.querySelectorAll('#RecoPlusConfigPage input[type=number]')];
+    const bounded = numbers.filter((i) => i.min !== '' && i.max !== '' && +i.min >= 0 && +i.max <= 1);
+    assert.deepEqual(bounded.map((i) => i.id), [], 'part en champ numérique');
+    // chaque curseur d'une part affiche sa valeur, en pourcentage
+    const sliders = [...d.querySelectorAll('.rp-slider input[type=range]')].filter((r) => d.getElementById(r.id + '_val'));
+    assert.ok(sliders.length >= 20, 'parts en curseurs : ' + sliders.length);
+    sliders.forEach((r) => assert.match(d.getElementById(r.id + '_val').textContent, /^\d+ %$/, r.id));
+    // chaque liste déroulante a un libellé visible (la flèche de Jellyfin se place sous lui), jamais un libellé caché
+    [...d.querySelectorAll('#RecoPlusConfigPage select')].forEach((sel) => {
+        const lab = d.querySelector('label[for="' + sel.id + '"]') || sel.closest('label');
+        assert.ok(lab && !lab.closest('.rp-vh') && !lab.classList.contains('rp-vh') && lab.textContent.trim(), 'libellé visible : ' + sel.id);
+    });
+    assert.equal(d.querySelectorAll('.rp-vh').length, 0, 'aucun libellé caché');
+    // comptes : ordre alphabétique (sans tenir compte de la casse ni des accents), nom complet au survol
+    const names = [...d.querySelectorAll('#rp_c_ExcludedUsers label')].map((l) => l.title);
+    assert.deepEqual(names, ['alice', 'Émile', 'Zoé']);
+    assert.deepEqual([...d.querySelectorAll('#rpPreviewUser option')].map((o) => o.textContent), ['alice', 'Émile', 'Zoé']);
+    // mode développeur : une case de la boîte Diagnostic, en bas de l'onglet État, pas dans la barre des onglets
+    assert.ok(d.getElementById('rpDev').closest('.rp-pane[data-pane="etat"] .rp-diag'));
+    assert.ok(!d.getElementById('rpDev').closest('.rp-tabs'));
+});
+
+await test('charte : les réglages fins d\'un facteur sont sous lui et se grisent avec lui ; un curseur garde sa valeur tant qu\'on n\'y touche pas', async () => {
+    const { d, w, saved } = await open({ ...cfg, Engine: { ...cfg.Engine, WCollab: 0.5, Shrink: 20, MinCommon: 2, RecencyFloor: 0.137 } });
+    await wait(80);
+    const cell = d.getElementById('rp_e_WCollab').closest('.rp-factorcell');
+    assert.ok(cell.contains(d.getElementById('rp_e_Shrink')) && cell.contains(d.getElementById('rp_e_MinCommon')), '« vus ensemble » : ses réglages sous lui');
+    assert.equal(d.getElementById('rp_e_Shrink').disabled, false);
+    const on = d.getElementById('rp_e_WCollab_on'); on.checked = false; on.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.equal(d.getElementById('rp_e_Shrink').disabled, true, 'facteur coupé : ses réglages grisés');
+    assert.match(d.getElementById('rp_e_Shrink').closest('.rp-field').textContent, /Vus ensemble/);
+    on.checked = true; on.dispatchEvent(new w.Event('change', { bubbles: true }));
+    // 0,137 n'est pas sur le pas du curseur (0,05) : affichée arrondie, enregistrée telle quelle
+    assert.equal(d.getElementById('rp_e_RecencyFloor_val').textContent, '14 %');
+    d.getElementById('rpForm').requestSubmit();
+    await wait(50);
+    assert.equal(saved.at(-1).Engine.RecencyFloor, 0.137, 'valeur gardée sans action de l\'utilisateur');
+    assert.equal(saved.at(-1).Engine.Shrink, 20);
 });
 
 await test('niveaux : essentiel par défaut, avancé et expert dévoilent leurs réglages, valeurs cachées gardées à l\'enregistrement', async () => {

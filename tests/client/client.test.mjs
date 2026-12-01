@@ -457,20 +457,17 @@ await test('langue : celle de l\'interface Jellyfin envoyée au serveur, textes 
     assert.equal(cards[0].querySelector('button').textContent, '✓ requested');
 });
 
-await test('menu du tableau de bord : l\'icône de l\'entrée Reco+ devient le logo, sans toucher au DOM de l\'interface', async () => {
+await test('menu du tableau de bord : l\'entrée Reco+ garde l\'icône Material « style » de Jellyfin, intacte', async () => {
     const p = page({ hssCards: 0, data: { ...base } });
     const d = p.w.document;
     const nav = d.createElement('nav');
-    nav.innerHTML = '<a href="#/configurationpage?name=RecoPlus"><div class="MuiListItemIcon-root"><span class="material-icons MuiIcon-root">style</span></div><span>Reco+</span></a>'
-        + '<a href="#/configurationpage?name=Other"><div class="MuiListItemIcon-root"><span class="material-icons MuiIcon-root">folder</span></div></a>';
+    nav.innerHTML = '<a href="#/configurationpage?name=RecoPlus"><div class="MuiListItemIcon-root"><span class="material-icons MuiIcon-root">style</span></div><span>Reco+</span></a>';
     d.body.appendChild(nav);
     await wait(700);
-    const [mine, other] = nav.querySelectorAll('.material-icons');
-    assert.ok(mine.hasAttribute('data-recoplus-icon'), 'icône Reco+ marquée');
-    assert.ok(!other.hasAttribute('data-recoplus-icon'), 'les autres extensions ne bougent pas');
-    assert.equal(mine.textContent, 'style', 'nœud de l\'interface intact');
-    const css = [...d.querySelectorAll('style')].map((x) => x.textContent).join('');
-    assert.match(css, /\[data-recoplus-icon\]\{-webkit-text-fill-color:transparent;background-color:currentColor;-webkit-mask:url\("\/RecoPlus\/icon\.svg"\) center\/contain no-repeat;mask:url\("\/RecoPlus\/icon\.svg"\)/, 'logo d\'une seule couleur, celle du texte du menu');
+    const icon = nav.querySelector('.material-icons');
+    assert.equal(icon.textContent, 'style');
+    assert.equal(icon.attributes.length, 2, 'aucun attribut ajouté');
+    assert.ok(![...d.querySelectorAll('style')].some((x) => /icon\.svg|mask:/.test(x.textContent)), 'aucune règle qui remplace l\'icône');
 });
 
 await test('fiche d\'un titre ouvert depuis une rangée Reco+ : une ligne discrète dit pourquoi ; rien venant d\'ailleurs, rien sur les cartes', async () => {

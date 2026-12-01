@@ -10,148 +10,193 @@
     <div data-role="content">
         <div class="content-primary">
             <style>
-                /* couleurs du thème de Jellyfin, quel qu'il soit (sombre, clair, personnalisé) : lignes, fonds discrets et texte
-                   secondaire tirés de la couleur du texte ; accent et fond des bulles pris aux variables du thème s'il en a */
-                #RecoPlusConfigPage { --rp-line: color-mix(in srgb, currentColor 14%, transparent); --rp-soft: color-mix(in srgb, currentColor 5%, transparent);
-                    --rp-mute: color-mix(in srgb, currentColor 72%, transparent);   /* contraste WCAG AA (4,5:1) sur les thèmes sombres de Jellyfin */ --rp-accent: var(--jf-palette-primary-main, #00a4dc);
-                    --rp-paper: var(--jf-palette-background-paper, #202124); --rp-paper-text: var(--jf-palette-text-primary, #e8eaed); }
+                /* Charte (CLAUDE.md) : composants, classes et couleurs de Jellyfin d'abord ; ce qui suit ne fait que la mise en page.
+                   CSS plat (jsdom ne lit pas l'imbrication), une seule requête @media par largeur, valeurs répétées en variables. */
+                #RecoPlusConfigPage {
+                    /* couleurs du thème de Jellyfin, quel qu'il soit (sombre, clair, personnalisé) : lignes, fonds discrets et texte
+                       secondaire tirés de la couleur du texte ; accent, bulles et états pris aux variables du thème (repli entre parenthèses) */
+                    --rp-line: color-mix(in srgb, currentColor 14%, transparent);
+                    --rp-soft: color-mix(in srgb, currentColor 5%, transparent);
+                    --rp-mute: color-mix(in srgb, currentColor 72%, transparent);   /* contraste WCAG AA (4,5:1) sur les thèmes sombres de Jellyfin */
+                    --rp-accent: var(--jf-palette-primary-main, #00a4dc);
+                    --rp-paper: var(--jf-palette-background-paper, #202124);
+                    --rp-paper-text: var(--jf-palette-text-primary, #e8eaed);
+                    --rp-ok: var(--jf-palette-success-main, #5cc46a);
+                    --rp-warn: var(--jf-palette-warning-main, #e6a23c);
+                    --rp-err: var(--jf-palette-error-main, #ec6262);
+                    --rp-rule: 1px solid var(--rp-line);
+                    --rp-r: 8px; --rp-r-m: 6px; --rp-r-s: 4px;   /* arrondis : boîtes, cartes et bulles, petits éléments */
+                    --rp-gap: 2em;                               /* entre deux colonnes de réglages */
+                    --rp-tipw: 1.9em;                            /* place laissée à la bulle d'aide « ? » */
+                }
+                #RecoPlusConfigPage .rp-hidden { display: none !important; }
+                #RecoPlusConfigPage:not(.rp-devmode) .rp-dev { display: none !important; }
+                /* niveaux d'affichage : 1 essentiel, 2 avancé, 3 expert (réglages cachés gardés et enregistrés) */
+                #RecoPlusConfigPage.rp-lvl-1 [data-level="2"], #RecoPlusConfigPage.rp-lvl-1 [data-level="3"], #RecoPlusConfigPage.rp-lvl-2 [data-level="3"] { display: none !important; }
+
+                /* textes secondaires */
+                #RecoPlusConfigPage .rp-sub, #RecoPlusConfigPage .rp-box > p, #RecoPlusConfigPage .rp-h4, #RecoPlusConfigPage .rp-h5, #RecoPlusConfigPage .rp-why, #RecoPlusConfigPage .rp-kpi span, #RecoPlusConfigPage .rp-factor .rp-mult, #RecoPlusConfigPage .mute { color: var(--rp-mute); }
+                #RecoPlusConfigPage .rp-sub, #RecoPlusConfigPage .rp-box > p { max-width: 60em; }
+                #RecoPlusConfigPage .rp-sub { font-size: .9em; margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-box > p { font-size: .88em; margin: 0 0 .9em; }
+                #RecoPlusConfigPage .rp-h4, #RecoPlusConfigPage .rp-h5 { font-weight: 600; }
+                #RecoPlusConfigPage .rp-h4 { margin: 1em 0 .3em; font-size: .9em; text-transform: uppercase; letter-spacing: .04em; }
+                #RecoPlusConfigPage .rp-h5 { margin: .6em 0 .2em; font-size: .82em; }
+                #RecoPlusConfigPage .ok { color: var(--rp-ok); } #RecoPlusConfigPage .ko { color: var(--rp-err); }
+                #RecoPlusConfigPage .rp-result { font-size: .9em; }
+
+                /* en-tête, onglets, boîtes */
                 #RecoPlusConfigPage .rp-head { display: flex; align-items: baseline; gap: .8em; flex-wrap: wrap; margin: 1em 0 .2em; }
                 #RecoPlusConfigPage .rp-head h2 { margin: 0; }
                 #RecoPlusConfigPage .rp-links { margin-left: auto; display: flex; gap: 1.2em; font-size: .9em; }
                 #RecoPlusConfigPage .rp-links a { color: inherit; opacity: .75; text-decoration: none; }
                 #RecoPlusConfigPage .rp-links a:hover, #RecoPlusConfigPage .rp-links a:focus { opacity: 1; text-decoration: underline; }
-                #RecoPlusConfigPage .rp-sub { color: var(--rp-mute); font-size: .9em; margin: 0 0 1em; max-width: 60em; }
-                #RecoPlusConfigPage .rp-alert { background: color-mix(in srgb, #e04848 18%, transparent); border-left: 4px solid #e04848; padding: .7em 1em; border-radius: 4px; margin: .5em 0; }
+                #RecoPlusConfigPage .rp-alert { background: color-mix(in srgb, var(--rp-err) 18%, transparent); border-left: 4px solid var(--rp-err); padding: .7em 1em; border-radius: var(--rp-r-s); margin: .5em 0; }
                 #RecoPlusConfigPage .rp-alert b { display: block; }
-                #RecoPlusConfigPage .rp-tabs { display: flex; gap: .3em; flex-wrap: wrap; border-bottom: 1px solid var(--rp-line); margin: 1em 0; position: sticky; top: 0; z-index: 3; background: inherit; }
+                #RecoPlusConfigPage .rp-tabs { display: flex; gap: .3em; flex-wrap: wrap; border-bottom: var(--rp-rule); margin: 1em 0; position: sticky; top: 0; z-index: 3; background: inherit; }
                 #RecoPlusConfigPage .rp-tab { background: none; border: none; color: inherit; padding: .7em 1em; cursor: pointer; border-bottom: 2px solid transparent; font: inherit; opacity: .75; }
                 #RecoPlusConfigPage .rp-tab.on { border-bottom-color: var(--rp-accent); opacity: 1; }
                 #RecoPlusConfigPage .rp-pane { display: none; }
                 #RecoPlusConfigPage .rp-pane.on { display: block; }
-                #RecoPlusConfigPage .rp-box { background: var(--rp-soft); border-radius: 8px; padding: 1em 1.2em; margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-box, #RecoPlusConfigPage .rp-kpi, #RecoPlusConfigPage .rp-health { background: var(--rp-soft); border-radius: var(--rp-r); }
+                #RecoPlusConfigPage .rp-box, #RecoPlusConfigPage .rp-health { margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-box { padding: 1em 1.2em; }
                 #RecoPlusConfigPage .rp-box h3 { margin: 0 0 .3em; font-size: 1.05em; }
-                #RecoPlusConfigPage .rp-box > p { color: var(--rp-mute); font-size: .88em; margin: 0 0 .9em; max-width: 60em; }
                 /* Jellyfin borne les formulaires des pages de configuration (`.content-primary form`, environ 54em) : les onglets
                    du formulaire prenaient la moitié de la largeur de l'onglet État, et leurs listes coupaient leur texte */
                 #RecoPlusConfigPage #rpForm { max-width: none; }
-                #RecoPlusConfigPage .rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 2em; align-items: end; }
-                /* source d'exploration : son interrupteur, puis ses réglages fins (niveau expert) juste dessous, en retrait */
+                #RecoPlusConfigPage .rp-row, #RecoPlusConfigPage .rp-saved, #RecoPlusConfigPage .rp-addsection, #RecoPlusConfigPage .rp-custom-head { display: flex; flex-wrap: wrap; align-items: center; }
+                #RecoPlusConfigPage .rp-row { gap: .6em; margin-top: .6em; }
+                #RecoPlusConfigPage .rp-saved { gap: 1em; margin-top: .6em; }
+                #RecoPlusConfigPage .rp-save { position: sticky; bottom: 0; padding: .8em 0; background: inherit; z-index: 2; }
+                #RecoPlusConfigPage .rp-level { align-self: center; font-size: .9em; }
+                #RecoPlusConfigPage .rp-devtoggle { margin-left: auto; align-self: center; font-size: .9em; opacity: .8; cursor: pointer; white-space: nowrap; }
+                /* sélecteur de niveau : le menu de Jellyfin (emby-select), en petit dans la barre des onglets */
+                #RecoPlusConfigPage .rp-level-select { display: inline-block; margin: 0 0 0 .3em; vertical-align: middle; }
+                #RecoPlusConfigPage .rp-level-select select { width: auto; font-size: inherit; padding: .25em 2em .25em .6em; }
+
+                /* grilles de réglages : colonnes régulières */
+                #RecoPlusConfigPage .rp-grid, #RecoPlusConfigPage .rp-factors, #RecoPlusConfigPage .rp-checks, #RecoPlusConfigPage .rp-cs-checkgrid, #RecoPlusConfigPage .rp-kpis { display: grid; }
+                #RecoPlusConfigPage .rp-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 var(--rp-gap); align-items: end; }
+                #RecoPlusConfigPage .rp-factors { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 0 var(--rp-gap); }
+                #RecoPlusConfigPage .rp-cs-checkgrid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 var(--rp-gap); align-items: start; margin-bottom: .6em; }
+                #RecoPlusConfigPage .rp-checks { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .1em 1em; max-height: 18em; overflow: auto; padding: .3em 0; }
+                #RecoPlusConfigPage .rp-kpis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6em; margin-bottom: 1em; }
+                /* réglages fins sous ce qu'ils règlent (source d'exploration, facteur), en retrait ; bloc d'une liste du moment */
                 #RecoPlusConfigPage .rp-src { margin: 0 0 .4em; }
-                #RecoPlusConfigPage .rp-listblock { margin: 1em 0; padding: .2em 0 .2em 1em; border-left: 3px solid var(--rp-line); }
-                #RecoPlusConfigPage .rp-h5 { margin: .6em 0 .2em; font-size: .82em; font-weight: 600; color: var(--rp-mute); }
                 #RecoPlusConfigPage .rp-src-adv { margin: -.2em 0 .8em 2.2em; padding-left: .8em; border-left: 2px solid var(--rp-line); }
+                #RecoPlusConfigPage .rp-listblock { margin: 1em 0; padding: .2em 0 .2em 1em; border-left: 3px solid var(--rp-line); }
+
+                /* un réglage : composant de Jellyfin + bulle d'aide en haut à droite */
                 #RecoPlusConfigPage .rp-field { position: relative; }
                 #RecoPlusConfigPage .rp-field .inputContainer, #RecoPlusConfigPage .rp-field .selectContainer, #RecoPlusConfigPage .rp-field .checkboxContainer { margin-bottom: 1.2em; }
                 #RecoPlusConfigPage .rp-field .checkboxContainer { padding-right: 2em; }
-                #RecoPlusConfigPage .rp-field .inputLabel, #RecoPlusConfigPage .rp-field .selectLabel { display: block; padding-right: 1.9em; }
+                #RecoPlusConfigPage .rp-field .inputLabel, #RecoPlusConfigPage .rp-field .selectLabel { display: block; padding-right: var(--rp-tipw); }
+                /* cases de Jellyfin dans une grille, une ligne de facteur, la barre d'outils du journal ou une en-tête : sans la marge
+                   basse prévue pour un formulaire */
+                #RecoPlusConfigPage .rp-checks .checkboxContainer, #RecoPlusConfigPage .rp-factor .checkboxContainer, #RecoPlusConfigPage label.checkboxContainer:has(#rpLogAll),
+                #RecoPlusConfigPage .rp-custom-head .checkboxContainer, #RecoPlusConfigPage .rp-custom-head .inputContainer { margin: 0; }
+                /* noms trop longs (comptes, genres) : coupés par « … », entiers au survol (title) ; jamais par-dessus la colonne voisine */
+                #RecoPlusConfigPage .rp-checks > .checkboxContainer, #RecoPlusConfigPage .rp-factorcell { min-width: 0; }
+                #RecoPlusConfigPage .rp-checks .checkboxLabel, #RecoPlusConfigPage .rp-checks .checkboxContainer > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
                 /* aide au survol (et au toucher / clavier : focus) */
                 #RecoPlusConfigPage .rp-tip { position: absolute; top: 0; right: 0; width: 1.35em; height: 1.35em; border-radius: 50%; border: 1px solid var(--rp-mute); color: var(--rp-mute); font-size: .78em; line-height: 1.3em; text-align: center; cursor: help; user-select: none; z-index: 1; }
-                #RecoPlusConfigPage .rp-tip:hover, #RecoPlusConfigPage .rp-tip:focus { z-index: 50; color: #fff; border-color: var(--rp-accent); background: var(--rp-accent); outline: none; }
-                #RecoPlusConfigPage .rp-tip .rp-bubble { display: none; position: absolute; right: 0; top: 1.7em; width: min(24em, 80vw); background: var(--rp-paper); color: var(--rp-paper-text); border: 1px solid var(--rp-line); border-radius: 6px; padding: .7em .85em; font-size: 1.15em; line-height: 1.4; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.5); white-space: normal; cursor: auto; }
+                #RecoPlusConfigPage .rp-tip:hover, #RecoPlusConfigPage .rp-tip:focus { z-index: 50; color: var(--jf-palette-primary-contrastText, #fff); border-color: var(--rp-accent); background: var(--rp-accent); outline: none; }
+                #RecoPlusConfigPage .rp-tip .rp-bubble { display: none; position: absolute; right: 0; top: 1.7em; width: min(24em, 80vw); background: var(--rp-paper); color: var(--rp-paper-text); border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .7em .85em; font-size: 1.15em; line-height: 1.4; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.5); white-space: normal; cursor: auto; }
                 #RecoPlusConfigPage .rp-tip:hover .rp-bubble, #RecoPlusConfigPage .rp-tip:focus .rp-bubble { display: block; }
-                #RecoPlusConfigPage .rp-h4 { margin: 1em 0 .3em; font-size: .9em; color: var(--rp-mute); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-                #RecoPlusConfigPage .rp-factors { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 0 2em; }
+                /* réglage sans effet dans la configuration actuelle : grisé, raison dessous (ou une fois en tête de boîte) */
+                #RecoPlusConfigPage .rp-off > :not(.rp-why):not(.rp-tip) { opacity: .4; }
+                #RecoPlusConfigPage .rp-off input, #RecoPlusConfigPage .rp-off select { cursor: not-allowed; }
+                #RecoPlusConfigPage .rp-why { font-size: .8em; font-style: italic; margin: -.9em 0 1em; }
+                #RecoPlusConfigPage .rp-box-off .rp-why { display: none; }
+                #RecoPlusConfigPage .rp-boxwhy { font-style: italic; color: var(--rp-warn) !important; }
+
+                /* curseurs : une part ou un dosage, valeur affichée à droite du libellé ; facteurs du moteur : interrupteur + force */
+                #RecoPlusConfigPage input[type=range] { width: 100%; accent-color: var(--rp-accent); }
+                #RecoPlusConfigPage input[type=range]:disabled { opacity: .3; }
+                #RecoPlusConfigPage .rp-slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; padding-right: var(--rp-tipw); }
+                #RecoPlusConfigPage .rp-slider-head .inputLabel { padding-right: 0; }
+                #RecoPlusConfigPage .rp-slider-value, #RecoPlusConfigPage .rp-slider-ends output { font-weight: 600; }
+                #RecoPlusConfigPage .rp-slider-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+                #RecoPlusConfigPage .rp-slider-ends { display: flex; justify-content: space-between; font-size: .85em; opacity: .75; }
+                #RecoPlusConfigPage .rp-slider-ends output { opacity: 1; }
                 /* le nom du facteur garde la plus large colonne (sur deux lignes au plus) : avec le curseur plus large, les noms
                    longs passaient sur trois lignes et débordaient de leur ligne (captures de 1.2.0) */
-                #RecoPlusConfigPage .rp-factor { display: grid; grid-template-columns: minmax(12em, 1.7fr) minmax(6em, 1fr) 7.5em 1.6em; gap: .8em; align-items: center; padding: .45em 0; border-bottom: 1px solid var(--rp-line); }
+                #RecoPlusConfigPage .rp-factor { display: grid; grid-template-columns: minmax(12em, 1.7fr) minmax(6em, 1fr) 7.5em 1.6em; gap: .8em; align-items: center; padding: .45em 0; border-bottom: var(--rp-rule); }
                 #RecoPlusConfigPage .rp-factor .checkboxContainer { padding-right: 0; }
-                #RecoPlusConfigPage .rp-factor input[type=range] { width: 100%; accent-color: var(--rp-accent); }
-                #RecoPlusConfigPage .rp-factor input[type=range]:disabled { opacity: .3; }
-                #RecoPlusConfigPage .rp-factor .rp-mult { font-size: .85em; color: var(--rp-mute); white-space: nowrap; }
+                #RecoPlusConfigPage .rp-factor .rp-mult { font-size: .85em; white-space: nowrap; }
                 #RecoPlusConfigPage .rp-factor.off .rp-mult { opacity: .5; }
                 #RecoPlusConfigPage .rp-factor .rp-tip { position: relative; }
-                @media (max-width: 600px) { #RecoPlusConfigPage .rp-factors { grid-template-columns: 1fr; } #RecoPlusConfigPage .rp-factor { grid-template-columns: 1fr 1fr 1.6em; } #RecoPlusConfigPage .rp-factor .rp-mult { grid-column: 1 / 3; } }
+                #RecoPlusConfigPage .rp-factor > .rp-why { grid-column: 1 / -1; margin: 0; }
+
+                /* onglet Accueil : une rangée = un bloc, filet au-dessus de chaque rangée, intertitre net pour chaque groupe */
                 #RecoPlusConfigPage .rp-rows { display: grid; grid-template-columns: minmax(11em, 1.1fr) minmax(12em, 1.5fr) minmax(11em, 1.1fr) minmax(10em, 1fr); gap: 0 1.6em; align-items: end; }
-                /* une rangée = un bloc : filet au-dessus de chaque rangée, intertitre net pour chaque groupe, en-têtes de colonnes une
-                   fois en haut (les libellés des cases, identiques, ne restent que pour les lecteurs d'écran et sur petit écran) */
-                #RecoPlusConfigPage .rp-rowsep { grid-column: 1 / -1; margin: 1.4em 0 .2em; padding: .35em .6em; border-radius: 4px; background: var(--rp-line); font-size: .9em; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
-                #RecoPlusConfigPage .rp-rowline { grid-column: 1 / -1; border-top: 1px solid var(--rp-line); margin-top: .4em; }
-                #RecoPlusConfigPage .rp-rowhead { font-size: .8em; color: var(--rp-mute); font-weight: 600; padding-bottom: .3em; }
-                #RecoPlusConfigPage .rp-rows .rp-vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-                #RecoPlusConfigPage .rp-rows .rp-field { padding-right: 1.9em; }
+                #RecoPlusConfigPage .rp-rowsep { grid-column: 1 / -1; margin: 1.4em 0 .2em; padding: .35em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); font-size: .9em; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+                #RecoPlusConfigPage .rp-rowline { grid-column: 1 / -1; border-top: var(--rp-rule); margin-top: .4em; }
+                #RecoPlusConfigPage .rp-rows .rp-field { padding-right: var(--rp-tipw); }
                 #RecoPlusConfigPage .rp-rows .rp-field > .rp-tip { top: .9em; }
                 #RecoPlusConfigPage .rp-rows .rp-rowstart { display: flex; align-items: center; gap: .5em; padding-right: 0; margin-top: .9em; }
                 #RecoPlusConfigPage .rp-rows .rp-rowstart .checkboxContainer { margin: 0; padding-right: 0; font-weight: 600; }
                 #RecoPlusConfigPage .rp-rows .rp-rowstart > .rp-tip, #RecoPlusConfigPage .rp-rows .rp-note > .rp-tip { position: relative; top: auto; right: auto; display: inline-block; margin-left: .5em; vertical-align: middle; }
                 #RecoPlusConfigPage .rp-splitnote { grid-column: 1 / -1; margin: -.6em 0 1em; font-size: .85em; color: var(--rp-accent); }
-                @media (max-width: 900px) { #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr 1fr; } #RecoPlusConfigPage .rp-rowhead { display: none; } #RecoPlusConfigPage .rp-rows .rp-vh { position: static !important; width: auto; height: auto; clip: auto; } }
                 #RecoPlusConfigPage .rp-note { margin-bottom: 1.2em; padding-top: 1.4em; font-weight: 600; }
-                #RecoPlusConfigPage .rp-hidden { display: none !important; }
                 /* sections personnalisées : une carte par section ; ordre de priorité : une ligne par section */
-                #RecoPlusConfigPage .rp-custom { border: 1px solid var(--rp-line); border-radius: 6px; padding: .8em 1em; margin: 0 0 1em; }
-                #RecoPlusConfigPage .rp-custom.rp-cs-off > :not(.rp-custom-head) { opacity: .5; }
-                #RecoPlusConfigPage .rp-custom-head { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; margin-bottom: .6em; }
+                #RecoPlusConfigPage .rp-custom { border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .8em 1em; margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-custom.rp-cs-off > :not(.rp-custom-head), #RecoPlusConfigPage .rp-order li.rp-cs-off span { opacity: .5; }
+                #RecoPlusConfigPage .rp-custom-head { gap: 1em; margin-bottom: .6em; }
                 #RecoPlusConfigPage .rp-custom-head .rp-field { flex: 1 1 22em; }
-                #RecoPlusConfigPage .rp-custom-head .inputContainer { margin: 0; }
-                #RecoPlusConfigPage .rp-custom-head .checkboxContainer { margin: 0; }
                 #RecoPlusConfigPage .rp-cs-checks { display: flex; flex-wrap: wrap; gap: 0 1.2em; max-height: 12em; overflow: auto; }
-                #RecoPlusConfigPage .rp-addsection { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; }
+                #RecoPlusConfigPage .rp-addsection { gap: 1em; }
                 #RecoPlusConfigPage .rp-addsection select { max-width: 24em; }
-                #RecoPlusConfigPage .rp-cs-checkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 2em; align-items: start; margin-bottom: .6em; }
                 #RecoPlusConfigPage .rp-order { margin: 0; padding-left: 1.6em; }
-                #RecoPlusConfigPage .rp-order li { display: flex; align-items: center; gap: .6em; padding: .15em 0; border-bottom: 1px solid var(--rp-line); }
+                #RecoPlusConfigPage .rp-order li { display: flex; align-items: center; gap: .6em; padding: .15em 0; border-bottom: var(--rp-rule); }
                 #RecoPlusConfigPage .rp-order li span { flex: 1; }
-                #RecoPlusConfigPage .rp-order li.rp-cs-off span { opacity: .5; }
-                #RecoPlusConfigPage .rp-order button { background: none; border: 1px solid var(--rp-line); color: inherit; border-radius: 4px; cursor: pointer; padding: .1em .55em; font: inherit; }
+                #RecoPlusConfigPage .rp-order button { background: none; border: var(--rp-rule); color: inherit; border-radius: var(--rp-r-s); cursor: pointer; padding: .1em .55em; font: inherit; }
                 #RecoPlusConfigPage .rp-order button:disabled { opacity: .3; cursor: default; }
-                /* réglage sans effet dans la configuration actuelle : grisé, raison dessous (ou une fois en tête de boîte) */
-                #RecoPlusConfigPage .rp-off > :not(.rp-why):not(.rp-tip) { opacity: .4; }
-                #RecoPlusConfigPage .rp-off input, #RecoPlusConfigPage .rp-off select { cursor: not-allowed; }
-                #RecoPlusConfigPage .rp-why { font-size: .8em; color: var(--rp-mute); font-style: italic; margin: -.9em 0 1em; }
-                #RecoPlusConfigPage .rp-factor > .rp-why { grid-column: 1 / -1; margin: 0; }
-                #RecoPlusConfigPage .rp-box-off .rp-why { display: none; }
-                #RecoPlusConfigPage .rp-boxwhy { font-style: italic; color: #e6a23c !important; }
-                #RecoPlusConfigPage:not(.rp-devmode) .rp-dev { display: none !important; }
-                /* niveaux d'affichage : 1 essentiel, 2 avancé, 3 expert (réglages cachés gardés et enregistrés) */
-                #RecoPlusConfigPage.rp-lvl-1 [data-level="2"], #RecoPlusConfigPage.rp-lvl-1 [data-level="3"], #RecoPlusConfigPage.rp-lvl-2 [data-level="3"] { display: none !important; }
-                #RecoPlusConfigPage .rp-level { align-self: center; font-size: .9em; }
-                #RecoPlusConfigPage .rp-slider input[type=range] { width: 100%; accent-color: var(--rp-accent); }
+
+                /* onglet État : santé, indicateurs, tableaux */
+                #RecoPlusConfigPage .rp-health { padding: .9em 1.2em; border-left: 4px solid var(--rp-ok); }
+                #RecoPlusConfigPage .rp-health.warn { border-left-color: var(--rp-warn); }
+                #RecoPlusConfigPage .rp-health h3 { margin: 0 0 .4em; }
+                #RecoPlusConfigPage .rp-steps { list-style: none; margin: .4em 0 0; padding: 0; }
+                #RecoPlusConfigPage .rp-steps li { display: flex; gap: .7em; align-items: center; flex-wrap: wrap; padding: .35em 0; border-top: var(--rp-rule); }
+                #RecoPlusConfigPage .rp-steps li > b { min-width: 1.4em; }
+                #RecoPlusConfigPage .rp-steps .rp-result { margin-left: auto; }
+                #RecoPlusConfigPage .rp-kpi { padding: .7em .9em; }
+                #RecoPlusConfigPage .rp-kpi span { display: block; font-size: .8em; }
+                #RecoPlusConfigPage .rp-kpi b { font-size: 1.05em; }
+                #RecoPlusConfigPage table { border-collapse: collapse; width: 100%; }
+                #RecoPlusConfigPage td, #RecoPlusConfigPage th { padding: .45em .6em; border-bottom: var(--rp-rule); text-align: left; vertical-align: top; }
+
+                /* aperçu : affiches */
                 #RecoPlusConfigPage .rp-pv h4 { margin: 1em 0 .4em; }
                 #RecoPlusConfigPage .rp-pv-strip { display: flex; gap: .6em; overflow-x: auto; padding-bottom: .4em; }
                 #RecoPlusConfigPage .rp-pv-card { flex: 0 0 7.5em; font-size: .8em; line-height: 1.25; }
-                #RecoPlusConfigPage .rp-pv-img { position: relative; width: 7.5em; height: 11.25em; border-radius: 4px; background: var(--rp-soft) center/cover no-repeat; overflow: hidden; }
+                #RecoPlusConfigPage .rp-pv-img { position: relative; width: 7.5em; height: 11.25em; border-radius: var(--rp-r-s); background: var(--rp-soft) center/cover no-repeat; overflow: hidden; }
                 #RecoPlusConfigPage .rp-pv-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+                /* étiquette posée sur une affiche : sombre et blanche quel que soit le thème, l'affiche faisant le fond */
                 #RecoPlusConfigPage .rp-pv-tag { position: absolute; top: .3em; left: .3em; background: rgba(0,0,0,.7); color: #fff; border-radius: 3px; padding: 0 .35em; font-size: .85em; }
                 #RecoPlusConfigPage .rp-pv-name { margin-top: .3em; font-weight: 600; }
                 #RecoPlusConfigPage .rp-pv-why { opacity: .65; margin-top: .15em; }
-                #RecoPlusConfigPage .rp-slider-ends { display: flex; justify-content: space-between; font-size: .85em; opacity: .75; }
-                #RecoPlusConfigPage .rp-slider-ends output { font-weight: 600; opacity: 1; }
-                /* sélecteur de niveau : le menu de Jellyfin (emby-select, couleurs du thème pour lui et sa liste ouverte, comme les
-                   autres menus de la page), en petit dans la barre des onglets */
-                #RecoPlusConfigPage .rp-level-select { display: inline-block; margin: 0 0 0 .3em; vertical-align: middle; }
-                #RecoPlusConfigPage .rp-level-select select { width: auto; font-size: inherit; padding: .25em 2em .25em .6em; }
-                #RecoPlusConfigPage .rp-health { border-radius: 8px; padding: .9em 1.2em; margin: 0 0 1em; background: var(--rp-soft); border-left: 4px solid #5cc46a; }
-                #RecoPlusConfigPage .rp-health.warn { border-left-color: #e6a23c; }
-                #RecoPlusConfigPage .rp-health h3 { margin: 0 0 .4em; }
-                #RecoPlusConfigPage .rp-steps { list-style: none; margin: .4em 0 0; padding: 0; }
-                #RecoPlusConfigPage .rp-steps li { display: flex; gap: .7em; align-items: center; flex-wrap: wrap; padding: .35em 0; border-top: 1px solid var(--rp-line); }
-                #RecoPlusConfigPage .rp-steps li > b { min-width: 1.4em; }
-                #RecoPlusConfigPage .rp-steps .rp-result { margin-left: auto; }
-                #RecoPlusConfigPage .rp-saved { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; margin-top: .6em; }
-                #RecoPlusConfigPage .rp-tabtag { font-size: .72em; color: var(--rp-mute); border: 1px solid var(--rp-line); border-radius: 4px; padding: 0 .35em; margin-left: .3em; vertical-align: middle; }
-                #RecoPlusConfigPage .rp-devtoggle { margin-left: auto; align-self: center; font-size: .9em; opacity: .8; cursor: pointer; white-space: nowrap; }
-                #RecoPlusConfigPage .rp-log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8em; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 65vh; overflow: auto; padding: .6em; border: 1px solid var(--rp-line); border-radius: 6px; margin-top: .8em; }
-                #RecoPlusConfigPage .rp-logline { padding: .1em 0; border-bottom: 1px solid var(--rp-line); }
-                #RecoPlusConfigPage .rp-logline.lv-WRN b { color: #e6a23c; } #RecoPlusConfigPage .rp-logline.lv-ERR b, #RecoPlusConfigPage .rp-logline.lv-FTL b { color: #ec6262; }
-                #RecoPlusConfigPage .rp-logline.lv-ERR, #RecoPlusConfigPage .rp-logline.lv-FTL { background: color-mix(in srgb, #ec6262 10%, transparent); }
+
+                /* journal (mode développeur) */
+                #RecoPlusConfigPage .rp-log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8em; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 65vh; overflow: auto; padding: .6em; border: var(--rp-rule); border-radius: var(--rp-r-m); margin-top: .8em; }
+                #RecoPlusConfigPage .rp-logline { padding: .1em 0; border-bottom: var(--rp-rule); }
+                #RecoPlusConfigPage .rp-logline.lv-WRN b { color: var(--rp-warn); }
+                #RecoPlusConfigPage .rp-logline.lv-ERR b, #RecoPlusConfigPage .rp-logline.lv-FTL b { color: var(--rp-err); }
+                #RecoPlusConfigPage .rp-logline.lv-ERR, #RecoPlusConfigPage .rp-logline.lv-FTL { background: color-mix(in srgb, var(--rp-err) 10%, transparent); }
                 #RecoPlusConfigPage .rp-log input, #RecoPlusConfigPage #rpLogFilter { font: inherit; }
-                @media (max-width: 600px) { #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr; } #RecoPlusConfigPage .rp-rows .rp-note { padding-top: .6em; border-top: 1px solid var(--rp-line); } }
-                #RecoPlusConfigPage .rp-default { color: var(--rp-mute); font-size: .85em; margin-top: .4em; display: block; }
-                #RecoPlusConfigPage .rp-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .1em 1em; max-height: 18em; overflow: auto; padding: .3em 0; }
-                /* cases de Jellyfin (emby-checkbox) dans une grille, une ligne de facteur ou la barre des onglets : sans la marge
-                   basse prévue pour un formulaire */
-                #RecoPlusConfigPage .rp-checks .checkboxContainer, #RecoPlusConfigPage .rp-factor .checkboxContainer,
-                #RecoPlusConfigPage .rp-devtoggle.checkboxContainer, #RecoPlusConfigPage label.checkboxContainer:has(#rpLogAll) { margin: 0; }
-                #RecoPlusConfigPage .rp-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6em; margin-bottom: 1em; }
-                #RecoPlusConfigPage .rp-kpi { background: var(--rp-soft); border-radius: 8px; padding: .7em .9em; }
-                #RecoPlusConfigPage .rp-kpi span { display: block; color: var(--rp-mute); font-size: .8em; }
-                #RecoPlusConfigPage .rp-kpi b { font-size: 1.05em; }
-                #RecoPlusConfigPage table { border-collapse: collapse; width: 100%; }
-                #RecoPlusConfigPage td, #RecoPlusConfigPage th { padding: .45em .6em; border-bottom: 1px solid var(--rp-line); text-align: left; vertical-align: top; }
-                #RecoPlusConfigPage .ok { color: #5cc46a; } #RecoPlusConfigPage .ko { color: #ec6262; } #RecoPlusConfigPage .mute { color: var(--rp-mute); }
-                #RecoPlusConfigPage .rp-row { display: flex; gap: .6em; flex-wrap: wrap; align-items: center; margin-top: .6em; }
-                #RecoPlusConfigPage .rp-result { font-size: .9em; }
-                #RecoPlusConfigPage .rp-save { position: sticky; bottom: 0; padding: .8em 0; background: inherit; z-index: 2; }
+
+                /* petits écrans */
+                @media (max-width: 900px) {
+                    #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr 1fr; }
+                }
+                @media (max-width: 600px) {
+                    #RecoPlusConfigPage .rp-factors, #RecoPlusConfigPage .rp-rows { grid-template-columns: 1fr; }
+                    #RecoPlusConfigPage .rp-factor { grid-template-columns: 1fr 1fr 1.6em; }
+                    #RecoPlusConfigPage .rp-factor .rp-mult { grid-column: 1 / 3; }
+                    #RecoPlusConfigPage .rp-rows .rp-note { padding-top: .6em; border-top: var(--rp-rule); }
+                }
             </style>
 
             <div class="rp-head"><h2>Reco+</h2><span class="mute" id="rpVersion"></span>
@@ -172,7 +217,6 @@
                 <button type="button" class="rp-tab" data-tab="calibrage" data-level="2">Calibrage</button>
                 <button type="button" class="rp-tab rp-dev" data-tab="journal">Journal</button>
                 <label class="rp-level rp-devtoggle" title="Essentiel : ce qu'il faut pour que tout marche. Avancé : pour ajuster (facteurs du moteur, listes du moment, sources de découverte, calibrage). Expert : tous les réglages fins. Les réglages cachés gardent leur valeur. Réglage de ce navigateur.">Réglages : <span class="selectContainer selectContainer-inline rp-level-select"><select is="emby-select" id="rpLevel"><option value="1">essentiels</option><option value="2">avancés</option><option value="3">experts</option></select></span></label>
-                <label class="checkboxContainer rp-devtoggle" style="margin-left:1em" title="Outils de développement : journal en temps réel, export du jeu de calibrage, réglages statistiques et chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur."><input type="checkbox" is="emby-checkbox" id="rpDev"><span>Mode développeur</span></label>
             </div>
 
             <!-- ÉTAT -->
@@ -192,6 +236,11 @@
                     <button is="emby-button" type="button" class="raised" id="rpRecompute"><span>Recalculer maintenant</span></button>
                     <button is="emby-button" type="button" class="raised" id="rpRecheck"><span>Revérifier la compatibilité</span></button>
                     <span class="mute rp-result">Les calculs complets et le calibrage apparaissent aussi dans Tableau de bord → Tâches planifiées (catégorie Reco+).</span>
+                </div>
+                <div class="rp-box rp-diag">
+                    <h3>Diagnostic</h3>
+                    <p>Outils pour comprendre ou signaler un problème : journal en temps réel (onglet Journal), export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur.</p>
+                    <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpDev"><span>Mode développeur</span></label></div>
                 </div>
             </div>
 
@@ -219,7 +268,7 @@
                         <p>Une section entièrement à votre goût : d'où viennent ses titres, films ou séries, ses filtres, son ordre, sa taille. Elle rejoint les rangées de Home Screen Sections comme les autres (cochée une fois dans son tableau et chez les comptes qui ont leur propre choix) ; les rangées ci-dessus en sont des versions préréglées. Un titre n'apparaît jamais dans deux sections.</p>
                         <div id="rpCustoms"></div>
                         <div class="rp-row rp-addsection">
-                            <select is="emby-select" id="rpCustomFrom" aria-label="Point de départ"><option value="Ranking">à partir du classement du compte</option><option value="New">à partir des nouveautés de la bibliothèque</option><option value="List">à partir d'une liste du moment</option></select>
+                            <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpCustomFrom">Point de départ</label><select is="emby-select" id="rpCustomFrom"><option value="Ranking">à partir du classement du compte</option><option value="New">à partir des nouveautés de la bibliothèque</option><option value="List">à partir d'une liste du moment</option></select></div>
                             <button is="emby-button" type="button" class="raised" id="rpCustomAdd"><span>Ajouter une section</span></button>
                         </div>
                     </div>
@@ -260,13 +309,11 @@
                         <h4 class="rp-h4">Ce qui fait remonter un titre</h4><div class="rp-factors" data-fields="fsim"></div>
                         <h4 class="rp-h4">Bonus réservés aux titres qui collent déjà aux goûts (garde-fou)</h4><div class="rp-factors" data-fields="fbonus"></div>
                     </div>
-                    <div class="rp-box"><h3>Durées</h3><p>Combien de temps un signal compte.</p><div class="rp-grid" data-fields="durees"></div></div>
-                        <div class="rp-box" data-level="3"><h3>Signaux</h3><div class="rp-grid" data-fields="sigadv"></div></div>
-                        <div class="rp-box" data-level="3"><h3>Goût du moment et titres montrés sans être ouverts</h3><div class="rp-grid" data-fields="momentadv"></div></div>
-                        <div class="rp-box" data-level="3"><h3>Séries</h3><div class="rp-grid" data-fields="seriesadv"></div></div>
-                        <div class="rp-box" data-level="3"><h3>Bonus réservés et garde-fou</h3><div class="rp-grid" data-fields="bonusadv"></div></div>
-                        <div class="rp-box" data-level="3"><h3>Ce qui fait que deux titres se ressemblent</h3><div class="rp-factors" data-fields="contentadv"></div><div class="rp-grid" data-fields="contentnum"></div></div>
-                        <div class="rp-box" data-level="3"><h3>« Vus ensemble »</h3><div class="rp-grid" data-fields="collabadv"></div></div>
+                    <div class="rp-box"><h3>Historique</h3><p>Combien de temps un titre regardé compte. Les durées propres à un facteur (abandons, demandes, goût du moment…) sont sous ce facteur.</p><div class="rp-grid" data-fields="durees"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Signaux</h3><p>Ce qui fait d'un visionnage un goût : vu, simple zapping, ancienneté.</p><div class="rp-grid" data-fields="sigadv"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Séries</h3><p>Le poids d'une série selon ce qui en a été regardé, et quand elle compte comme abandonnée.</p><div class="rp-grid" data-fields="seriesadv"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Garde-fou et correction apprise</h3><p>Les bonus (nouveauté, popularité, note…) ne vont qu'aux titres qui collent déjà aux goûts du compte.</p><div class="rp-grid" data-fields="bonusadv"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Ce qui fait que deux titres se ressemblent</h3><p>Ce que le moteur compare entre deux titres, et avec quel poids.</p><div class="rp-factors" data-fields="contentadv"></div><div class="rp-grid" data-fields="contentnum"></div></div>
                     <div class="rp-row"><button is="emby-button" type="button" class="raised" id="rpEngineReset"><span>Remettre les réglages du moteur par défaut</span></button></div>
                 </div>
 
@@ -395,11 +442,11 @@
                     <p class="mute">Ce que Reco+ écrit dans le journal de Jellyfin, au fil de l'eau (niveau Information et au-dessus, réglé par Jellyfin). Les valeurs qui ressemblent à un secret (clé, jeton, mot de passe) sont masquées. Mis à jour toutes les 2 secondes tant que l'onglet est ouvert.</p>
                     <div class="rp-row">
                         <label class="checkboxContainer"><input type="checkbox" is="emby-checkbox" id="rpLogAll"><span>Tout Jellyfin</span></label>
-                        <select is="emby-select" id="rpLogLevel">
+                        <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpLogLevel">Niveaux</label><select is="emby-select" id="rpLogLevel">
                             <option value="">Tous les niveaux</option>
                             <option value="WRN">Avertissements et erreurs</option>
                             <option value="ERR">Erreurs seulement</option>
-                        </select>
+                        </select></div>
                         <input type="search" id="rpLogFilter" placeholder="Filtrer (texte)…" style="padding:.4em .6em">
                         <button is="emby-button" type="button" class="raised" id="rpLogPause"><span>Pause</span></button>
                         <button is="emby-button" type="button" class="raised" id="rpLogClear"><span>Effacer</span></button>
@@ -416,7 +463,7 @@
                     <p>Les rangées d'accueil du compte, dans leur ordre, telles qu'elles sont servies : titres hors bibliothèque à leur place, et sous chaque titre la raison de sa proposition. Après un Enregistrer, cliquez sur « Recalculer maintenant » (sinon chaque compte est recalculé à sa prochaine activité).</p>
                     <p class="rp-result mute rp-hidden" id="rpPreviewWait">Calcul en cours… l'aperçu s'affichera dès qu'il sera terminé.</p>
                     <div class="rp-row">
-                        <select is="emby-select" id="rpPreviewUser" aria-label="Compte à afficher"></select>
+                        <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpPreviewUser">Compte</label><select is="emby-select" id="rpPreviewUser"></select></div>
                         <button is="emby-button" type="button" class="raised" id="rpPreviewBtn"><span>Afficher</span></button>
                     </div>
                     <p id="rpPreviewHidden" class="rp-alert" hidden></p>
@@ -592,35 +639,35 @@
             ['ListsLongAgoYears', 'Vu il y a au moins (années)', 'int', 'Années depuis la dernière lecture avant qu\'un titre vu puisse revenir dans les rangées de listes.', 1, 1, 50, 'lcommon', 'c', '3'],
             ['TrendingWindow', 'Période', 'enum:Week=tendances de la semaine,Day=tendances du jour', 'Semaine : plus stable, ce qui dure. Jour : ce qui buzze aujourd\'hui, change vite.', 0, 0, 0, 'ltr', 'c', 'semaine'],
             ['TrendingCount', 'Titres lus par sorte', 'int', 'Les N premiers de la liste TMDb, pour les films et pour les séries (20 par page lue). Plus = plus de choix pour chaque compte, une tendance plus faible en bas de liste.', 5, 5, 100, 'ltr', 'c', '40'],
-            ['TrendingTaste', 'Part des goûts dans l\'ordre', 'num', '0 = l\'ordre de TMDb (la plus forte tendance d\'abord, la même pour tous). 1 = les goûts du compte seuls, parmi les tendances. Entre les deux, un mélange des deux classements.', 0.05, 0, 1, 'lto', 'c', '0,6'],
-            ['TrendingRotation', 'Renouvellement chaque jour', 'num', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lto', 'c', '0,3'],
+            ['TrendingTaste', 'Part des goûts dans l\'ordre', 'share', '0 = l\'ordre de TMDb (la plus forte tendance d\'abord, la même pour tous). 1 = les goûts du compte seuls, parmi les tendances. Entre les deux, un mélange des deux classements.', 0.05, 0, 1, 'lto', 'c', '0,6'],
+            ['TrendingRotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lto', 'c', '0,3'],
             ['PopularCount', 'Titres lus par sorte', 'int', 'Les N titres les plus votés de TMDb, pour les films et pour les séries (plus avec le renouvellement : le tirage du jour s\'y fait).', 5, 5, 100, 'lpr', 'c', '40'],
-            ['PopularTaste', 'Part des goûts dans l\'ordre', 'num', '0 = l\'ordre de TMDb ; 1 = les goûts du compte seuls, parmi ces titres.', 0.05, 0, 1, 'lpo', 'c', '0,6'],
-            ['PopularRotation', 'Renouvellement chaque jour', 'num', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lpo', 'c', '0,6'],
+            ['PopularTaste', 'Part des goûts dans l\'ordre', 'share', '0 = l\'ordre de TMDb ; 1 = les goûts du compte seuls, parmi ces titres.', 0.05, 0, 1, 'lpo', 'c', '0,6'],
+            ['PopularRotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lpo', 'c', '0,6'],
             ['ReleasesCount', 'Titres lus par sorte', 'int', 'Les N sorties récentes les plus populaires, pour les films et pour les séries (après les minimums ci-dessous).', 5, 5, 100, 'lsr', 'c', '40'],
-            ['ReleasesTaste', 'Part des goûts dans l\'ordre', 'num', '0 = l\'ordre de TMDb (popularité, la même pour tous) ; 1 = les goûts du compte seuls. Bas par défaut : la rangée suit l\'actualité plus que les goûts.', 0.05, 0, 1, 'lso', 'c', '0,3'],
+            ['ReleasesTaste', 'Part des goûts dans l\'ordre', 'share', '0 = l\'ordre de TMDb (popularité, la même pour tous) ; 1 = les goûts du compte seuls. Bas par défaut : la rangée suit l\'actualité plus que les goûts.', 0.05, 0, 1, 'lso', 'c', '0,3'],
             ['ReleasesDays', 'Sorties depuis (jours)', 'int', 'Films : sortis dans le pays du compte (salle, vidéo à la demande ou télévision) depuis ce nombre de jours ; sans date pour ce pays, la date de sortie TMDb. Séries : première diffusion depuis ce nombre de jours.', 1, 1, 365, 'lsr', 'c', '60'],
             ['ReleasesMinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi) ; en dessous, une sortie n\'est pas montrée, même dans la bibliothèque : la rangée garde ce que le public attend. 0 = aucun minimum.', 1, 0, 1000, 'lsf', 'c', '10'],
             ['ReleasesMinVotes', 'Votes TMDb minimum', 'int', 'Une sortie avec moins de votes n\'est pas montrée, même dans la bibliothèque : 100 votes, c\'est le quart le plus voté des films sortis depuis un à deux mois. 0 = aucun minimum. Règles des votes (âge du titre, séries) : en tête de la boîte.', 5, 0, 100000, 'lsf', 'c', '100'],
             ['ReleasesMinRating', 'Note TMDb minimale', 'num', 'Une sortie moins bien notée n\'est pas montrée, même dans la bibliothèque (note fiable, voir en tête de la boîte). 0 = aucun minimum.', 0.1, 0, 10, 'lsf', 'c', '6,5'],
-            ['ReleasesRotation', 'Renouvellement chaque jour', 'num', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lso', 'c', '0,3'],
+            ['ReleasesRotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'lso', 'c', '0,3'],
             ['UpcomingCount', 'Titres lus par sorte', 'int', 'Les N prochaines sorties, pour les films et pour les séries.', 5, 5, 100, 'lur', 'c', '40'],
-            ['UpcomingTaste', 'Part des goûts dans l\'ordre', 'num', '0 = l\'ordre de TMDb (popularité attendue) ; 1 = les goûts du compte seuls.', 0.05, 0, 1, 'luo', 'c', '0,8'],
-            ['UpcomingRotation', 'Renouvellement chaque jour', 'num', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'luo', 'c', '0,3'],
+            ['UpcomingTaste', 'Part des goûts dans l\'ordre', 'share', '0 = l\'ordre de TMDb (popularité attendue) ; 1 = les goûts du compte seuls.', 0.05, 0, 1, 'luo', 'c', '0,8'],
+            ['UpcomingRotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés (TMDb et goûts) sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe ; 1 = le plus de changement.', 0.05, 0, 1, 'luo', 'c', '0,3'],
             ['TrendingMinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi) ; en dessous, un titre hors bibliothèque n\'est pas proposé. Les titres de la bibliothèque passent toujours. 0 = aucun minimum.', 1, 0, 1000, 'lta', 'c', '0'],
             ['TrendingMinVotes', 'Votes TMDb minimum', 'int', 'Un titre hors bibliothèque avec moins de votes n\'est pas proposé : il est presque inconnu. 0 = aucun minimum. Règles des votes (âge du titre, séries) : en tête de la boîte.', 10, 0, 100000, 'lta', 'c', '300'],
             ['TrendingMinRating', 'Note TMDb minimale', 'num', 'Un titre hors bibliothèque moins bien noté n\'est pas proposé (note fiable, voir en tête de la boîte). 0 = aucun minimum.', 0.1, 0, 10, 'lta', 'c', '6'],
-            ['TrendingTasteFloor', 'Goût minimal', 'num', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lta', 'c', '0,3'],
+            ['TrendingTasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lta', 'c', '0,3'],
             ['PopularMinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi) ; en dessous, un titre hors bibliothèque n\'est pas proposé. Les titres de la bibliothèque passent toujours. 0 = aucun minimum.', 1, 0, 1000, 'lpa', 'c', '0'],
             ['PopularMinVotes', 'Votes TMDb minimum', 'int', 'Un titre hors bibliothèque avec moins de votes n\'est pas proposé : il est presque inconnu. 0 = aucun minimum. Règles des votes (âge du titre, séries) : en tête de la boîte.', 10, 0, 100000, 'lpa', 'c', '1000'],
             ['PopularMinRating', 'Note TMDb minimale', 'num', 'Un titre hors bibliothèque moins bien noté n\'est pas proposé (note fiable, voir en tête de la boîte). 0 = aucun minimum.', 0.1, 0, 10, 'lpa', 'c', '6,5'],
-            ['PopularTasteFloor', 'Goût minimal', 'num', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lpa', 'c', '0,3'],
-            ['ReleasesTasteFloor', 'Goût minimal', 'num', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Bas par défaut : l\'actualité d\'abord.', 0.05, 0, 1, 'lsa', 'c', '0,1'],
+            ['PopularTasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lpa', 'c', '0,3'],
+            ['ReleasesTasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Bas par défaut : l\'actualité d\'abord.', 0.05, 0, 1, 'lsa', 'c', '0,1'],
             ['UpcomingMinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi) ; en dessous, un titre hors bibliothèque n\'est pas proposé. Les titres de la bibliothèque passent toujours. 0 = aucun minimum. Pas encore sortis : ni votes ni note (relevé TMDb : aucun vote), donc pas de minimum de votes ni de note ; la popularité (l\'attente) et le goût font le tri.', 1, 0, 1000, 'lua', 'c', '10'],
-            ['UpcomingTasteFloor', 'Goût minimal', 'num', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lua', 'c', '0,5'],
+            ['UpcomingTasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres, 1 = mieux que tous. Plus haut = moins de titres, plus proches de ses goûts.', 0.05, 0, 1, 'lua', 'c', '0,5'],
             ['ExtendedTitle', 'Titre de la rangée à part (sans Home Screen Sections)', 'text', 'Seulement sans Home Screen Sections : les titres hors bibliothèque ont alors leur propre rangée, sous la première de l\'accueil (si la rangée principale en reçoit, onglet Accueil). Avec HSS, ils vont dans les rangées Reco+ et ce titre ne sert pas.', 0, 0, 0, 'xalone', 'c', 'À découvrir pour toi'],
             ['RowSize', 'Titres par rangée', 'int', 'Pour chaque rangée Reco+, {ROW} comprise (et pour chaque moitié d\'une rangée séparée).', 1, 5, 60, 'rowsadv', 'c', '20'],
-            ['RowRepeatPercent', 'Reprise entre rangées : parmi les meilleurs (%)', 'int', 'Un titre déjà montré dans une rangée revient dans une autre s\'il fait partie de ce pourcentage de ses meilleurs titres, selon ce qu\'elle cherche (ressemblance au titre aimé, place dans la liste du moment, goût du compte) ; jamais dans la rangée juste au-dessus. 0 = aucun titre dans deux rangées (par défaut).', 5, 0, 100, 'rowsadv', 'c', '0'],
+            ['RowRepeatPercent', 'Reprise entre rangées : parmi les meilleurs (%)', 'pct', 'Un titre déjà montré dans une rangée revient dans une autre s\'il fait partie de ce pourcentage de ses meilleurs titres, selon ce qu\'elle cherche (ressemblance au titre aimé, place dans la liste du moment, goût du compte) ; jamais dans la rangée juste au-dessus. 0 = aucun titre dans deux rangées (par défaut).', 5, 0, 100, 'rowsadv', 'c', '0'],
             ['RowRepeatMax', 'Reprise entre rangées : rangées au plus par titre', 'int', 'Nombre maximal de rangées où un même film ou une même série apparaît. 1 = aucun titre dans deux rangées.', 1, 1, 10, 'rowsadv', 'c', '3'],
             ['RowNewDays', 'Nouveautés : arrivées depuis (jours)', 'int', 'Seuls les titres ajoutés depuis ce nombre de jours vont dans la rangée des nouveautés.', 1, 1, 365, 'rowsadv', 'c', '30'],
             ['ExcludedUsers', '', 'users', '', 0, 0, 0, 'users', 'c'],
@@ -636,7 +683,7 @@
             ['UseTmdbLibrarySignal', 'Recommandations TMDb pour la bibliothèque', 'bool', 'Lit, via Seerr, les recommandations TMDb des titres les plus aimés de chaque compte (en cache, partagées avec le mode étendu) et en tire l\'« Accord TMDb » des titres de la bibliothèque (onglet Moteur) : ce que TMDb associe à ce que le compte aime, appris sur tous ses utilisateurs. Un titre recommandé partout pèse moins.', 0, 0, 0, 'sources', 'c', 'activé'],
             ['TmdbLibraryAnchors', 'Titres aimés lus pour la bibliothèque', 'int', 'Les N titres les plus aimés de chaque compte dont on lit les recommandations TMDb pour classer la bibliothèque.', 1, 1, 200, 'sources', 'c', '30'],
             ['Language', 'Langue de l\'interface', 'enum:System=celle de Jellyfin,French=français,English=English,German=Deutsch,Spanish=Español', 'Langue de cette page, des rangées et des cartes de l\'accueil, et des notifications. Celle de Jellyfin : la langue de l\'interface de chacun (sinon celle du serveur). Les rangées vues par les applications TV changent au prochain redémarrage de Jellyfin.', 0, 0, 0, 'lang', 'c', 'celle de Jellyfin'],
-            ['SimilarPersonalization', 'Personnalisation de « Plus comme ceci »', 'num', '0 = pure ressemblance avec le titre affiché. 1 = surtout les goûts du compte. 0,25 : la fiche reste le sujet, les goûts départagent.', 0.05, 0, 1, 'genadv', 'c', '0,25'],
+            ['SimilarPersonalization', 'Personnalisation de « Plus comme ceci »', 'share', '0 = pure ressemblance avec le titre affiché. 1 = surtout les goûts du compte. 0,25 : la fiche reste le sujet, les goûts départagent.', 0.05, 0, 1, 'genadv', 'c', '0,25'],
             ['DebounceSeconds', 'Recalcul d\'un compte après son activité (s)', 'int', 'Délai sans nouvelle action (lecture terminée, vu, favori, note) avant de recalculer le compte : chaque action repousse le recalcul, pour regrouper les actions rapprochées (zapping, épisodes enchaînés, plusieurs favoris d\'affilée).', 10, 10, 3600, 'genadv', 'c', '120'],
             ['UserMinIntervalMinutes', 'Écart minimal entre deux recalculs d\'un compte (min)', 'int', 'Un compte n\'est jamais recalculé plus souvent que ça, même très actif. 0 = pas de limite. Le bouton « Recalculer maintenant » l\'ignore.', 5, 0, 1440, 'genadv', 'c', '15'],
             ['ListSize', 'Taille de la liste par compte', 'int', 'Titres gardés par compte. Les pages qui en demandent davantage reçoivent la liste entière. Plus grand = un peu plus de mémoire et de disque.', 10, 20, 1000, 'genadv', 'c', '200'],
@@ -645,7 +692,7 @@
             ['PlaybackReportingDbPath', 'Base Playback Reporting', 'text', 'Vide = détection automatique. Sert à dater précisément le premier lancement de chaque titre, utile au calibrage.', 0, 0, 0, 'genadv', 'c', 'vide'],
 
             // ---- Listes
-            ['RandomPercent', 'Hasard (% du haut de liste)', 'int', 'Part du haut de liste (par défaut, les titres que montre la rangée {ROW}) tirée au hasard parmi tout ce qui est proposable au compte (bibliothèques autorisées, non vus, filtres respectés), à des places elles aussi tirées. Le tirage change chaque jour et reste le même dans la journée. 0 = aucun hasard.', 5, 0, 50, 'mix', 'l', '0'],
+            ['RandomPercent', 'Hasard (% du haut de liste)', 'pct', 'Part du haut de liste (par défaut, les titres que montre la rangée {ROW}) tirée au hasard parmi tout ce qui est proposable au compte (bibliothèques autorisées, non vus, filtres respectés), à des places elles aussi tirées. Le tirage change chaque jour et reste le même dans la journée. 0 = aucun hasard.', 5, 0, 50, 'mix', 'l', '0'],
             ['MinMovies', 'Minimum de films', 'int', 'Dans le haut de liste. S\'il en manque, les films les mieux classés remontent à la place des séries les moins bien classées. 0 = pas de minimum.', 1, 0, 20, 'mix', 'l', '0'],
             ['MinSeries', 'Minimum de séries', 'int', 'Dans le haut de liste. S\'il en manque, les séries les mieux classées remontent à la place des films les moins bien classés. 0 = pas de minimum. Si films + séries dépasse le haut de liste, partage au prorata.', 1, 0, 20, 'mix', 'l', '0'],
             ['MinCommunityRating', 'Note minimale de la communauté', 'num', 'Sur 10 (note TMDb/IMDb récupérée par Jellyfin). En dessous, jamais proposé. Un titre sans note passe. 0 = pas de filtre.', 0.5, 0, 10, 'filters', 'l', '0'],
@@ -686,7 +733,7 @@
             ['WHousehold', 'Avis du foyer', 'factor', 'Bonus des titres bien notés par les AUTRES comptes (avis Jellyfin Enhanced), uniquement s\'ils collent déjà aux goûts. La confiance croît avec le nombre d\'avis : un seul 5 étoiles pèse peu, cinq avis concordants pleinement (voir « Avis neutres ajoutés »).', 0, 0, 3, 'fbonus', 'e', '0,3', 0.3],
             ['Diversity', 'Diversité', 'enum:Personalized=personnalisée (suit la variété du compte),Calibrated=calibrée (part des genres de l\'historique),Fixed=fixe (la même pour tous)', 'Personnalisée : plusieurs forces de diversité sont essayées et la liste gardée est celle dont la variété ressemble le plus à celle de ce que le compte aime — un éclectique reçoit une liste variée, un fan d\'un seul genre une liste resserrée (la mieux évaluée sur l\'historique de référence). Calibrée (Steck, RecSys 2018) : la part de chaque genre dans la liste suit celle de l\'historique (70 % de thrillers vus → environ 70 % proposés, pas 100 %). Fixe : la même pénalité de redondance pour tous.', 0, 0, 0, 'diversmode', 'e', 'personnalisée'],
             ['Mmr', 'Pénalité de redondance', 'factor', 'Pénalise un titre trop proche de ceux déjà placés au-dessus. En diversité personnalisée, c\'est la force de base, multipliée selon le compte (×0 à ×4). Sans effet en diversité calibrée. Coupé : ordre pur des goûts, au risque de 5 films du même genre d\'affilée.', 0, 0, 3, 'divers', 'e', '0,3', 0.3],
-            ['CalibrationStrength', 'Diversité calibrée : force', 'num', 'De 0 (ordre des goûts) à 1 (seule la répartition des genres compte). Seulement en diversité calibrée.', 0.05, 0, 1, 'diversadv', 'e', '0,5'],
+            ['CalibrationStrength', 'Diversité calibrée : force', 'share', 'De 0 (ordre des goûts) à 1 (seule la répartition des genres compte). Seulement en diversité calibrée.', 0.05, 0, 1, 'diversadv', 'e', '0,5'],
             ['FeatGenre', 'Genres', 'factor', 'Poids des genres dans la ressemblance entre deux titres.', 0, 0, 3, 'contentadv', 'e', '1', 1],
             ['FeatTag', 'Mots-clés', 'factor', 'Poids des mots-clés (tags) dans la ressemblance.', 0, 0, 3, 'contentadv', 'e', '0,5', 0.5],
             ['FeatStudio', 'Studios', 'factor', 'Poids des studios dans la ressemblance.', 0, 0, 3, 'contentadv', 'e', '0,35', 0.35],
@@ -701,41 +748,41 @@
 
             // ---- Moteur
             ['HalfLifeDays', 'Demi-vie de l\'historique (jours)', 'num', 'Âge auquel un titre vu compte moitié moins. Plus court = suit les envies du moment ; plus long = goûts de fond. Référence MovieLens : 90 j.', 1, 7, 3650, 'durees', 'e', '90'],
-            ['AbandonDays', 'Marge (jours sans reprise)', 'num', 'Un titre commencé n\'est « abandonné » qu\'après ce délai sans reprise : avant, il est simplement en cours.', 1, 1, 365, 'durees', 'e', '30'],
-            ['RequestHalfLifeDays', 'Demi-vie d\'une demande (jours)', 'num', 'Une demande perd la moitié de son poids après ce délai.', 1, 1, 365, 'durees', 'e', '21'],
+            ['AbandonDays', 'Marge (jours sans reprise)', 'num', 'Un titre commencé n\'est « abandonné » qu\'après ce délai sans reprise : avant, il est simplement en cours.', 1, 1, 365, 'fx_AbandonWeight', 'e', '30'],
+            ['RequestHalfLifeDays', 'Demi-vie d\'une demande (jours)', 'num', 'Une demande perd la moitié de son poids après ce délai.', 1, 1, 365, 'fx_RequestWeight', 'e', '21'],
 
             ['Decay', 'Forme de la décroissance', 'enum:Exponential=exponentielle,Power=puissance', 'Exponentielle : l\'ancien s\'efface franchement. Puissance : l\'ancien s\'efface lentement et garde une traîne (Larrain, Parra et al. 2015).', 0, 0, 0, 'sigadv', 'e', 'exponentielle'],
-            ['RecencyFloor', 'Poids minimal d\'un titre ancien', 'num', 'Un titre très ancien ne descend jamais sous cette part de son poids (0-1).', 0.05, 0, 1, 'sigadv', 'e', '0,25'],
-            ['MovieDone', 'Film « vu » au-delà de', 'num', 'Part du film regardée (0-1) à partir de laquelle il compte comme vu.', 0.05, 0.3, 1, 'sigadv', 'e', '0,7'],
-            ['Zap', 'Simple zapping en dessous de', 'num', 'Part du film (0-1) en dessous de laquelle ce n\'est ni un goût ni un abandon.', 0.01, 0, 0.3, 'sigadv', 'e', '0,05'],
-            ['LikedUnseen', 'Poids d\'un titre aimé mais pas vu ici', 'num', 'Pouce ou favori sur un titre jamais lu sur ce serveur (vu ailleurs, ou marqué par erreur) : part de son poids (0-1). 1 = autant qu\'un titre vu et aimé ; 0 = ignoré.', 0.05, 0, 1, 'sigadv', 'e', '0,5'],
-            ['RequestMaxDays', 'Demande ignorée après (jours)', 'num', 'Une demande jamais regardée ne compte plus du tout après ce délai.', 1, 1, 730, 'sigadv', 'e', '90'],
-            ['ShortTermTitles', 'Goût du moment : derniers titres aimés', 'int', 'Nombre de titres aimés les plus récents (dernière activité) qui forment le goût du moment.', 1, 1, 30, 'momentadv', 'e', '5'],
-            ['ImpressionDays', 'Montré sans être ouvert : jours pour l\'effet', 'num', 'Après ce nombre de jours d\'affichage, environ deux tiers de la pénalité sont atteints (1 − e^(−jours/valeur)).', 1, 1, 90, 'momentadv', 'e', '7'],
-            ['ImpressionRecoveryDays', 'Montré sans être ouvert : oubli (jours)', 'num', 'La pénalité est divisée par deux tous les … jours sans nouvel affichage : un titre ignoré revient.', 1, 1, 365, 'momentadv', 'e', '30'],
+            ['RecencyFloor', 'Poids minimal d\'un titre ancien', 'share', 'Un titre très ancien ne descend jamais sous cette part de son poids (0-1).', 0.05, 0, 1, 'sigadv', 'e', '0,25'],
+            ['MovieDone', 'Film « vu » au-delà de', 'share', 'Part du film regardée (0-1) à partir de laquelle il compte comme vu.', 0.05, 0.3, 1, 'sigadv', 'e', '0,7'],
+            ['Zap', 'Simple zapping en dessous de', 'share', 'Part du film (0-1) en dessous de laquelle ce n\'est ni un goût ni un abandon.', 0.01, 0, 0.3, 'sigadv', 'e', '0,05'],
+            ['LikedUnseen', 'Poids d\'un titre aimé mais pas vu ici', 'share', 'Pouce ou favori sur un titre jamais lu sur ce serveur (vu ailleurs, ou marqué par erreur) : part de son poids (0-1). 1 = autant qu\'un titre vu et aimé ; 0 = ignoré.', 0.05, 0, 1, 'sigadv', 'e', '0,5'],
+            ['RequestMaxDays', 'Demande ignorée après (jours)', 'num', 'Une demande jamais regardée ne compte plus du tout après ce délai.', 1, 1, 730, 'fx_RequestWeight', 'e', '90'],
+            ['ShortTermTitles', 'Goût du moment : derniers titres aimés', 'int', 'Nombre de titres aimés les plus récents (dernière activité) qui forment le goût du moment.', 1, 1, 30, 'fx_WShortTerm', 'e', '5'],
+            ['ImpressionDays', 'Montré sans être ouvert : jours pour l\'effet', 'num', 'Après ce nombre de jours d\'affichage, environ deux tiers de la pénalité sont atteints (1 − e^(−jours/valeur)).', 1, 1, 90, 'fx_WImpression', 'e', '7'],
+            ['ImpressionRecoveryDays', 'Montré sans être ouvert : oubli (jours)', 'num', 'La pénalité est divisée par deux tous les … jours sans nouvel affichage : un titre ignoré revient.', 1, 1, 365, 'fx_WImpression', 'e', '30'],
             ['SeriesByTime', 'Poids d\'une série selon le temps regardé', 'bool', 'Compte les heures réellement regardées (durée de chaque épisode) plutôt que le nombre d\'épisodes : 150 épisodes de 15 min ne pèsent pas autant que 150 de 45 min. Durée inconnue : 45 min par épisode.', 0, 0, 0, 'seriesadv', 'e', 'activé'],
             ['SeriesFullHours', 'Heures pour qu\'une série compte pleinement', 'num', 'En dessous, le poids croît avec le logarithme des heures regardées.', 0.5, 0.5, 500, 'seriesadv', 'e', '7,5'],
             ['SeriesMaxWeight', 'Poids maximal d\'une série très regardée', 'num', 'Au-delà de 1, une série de 100 heures pèse plus qu\'une de 8 (jusqu\'à cette valeur). 1 = plafonné, la valeur la mieux évaluée.', 0.1, 1, 3, 'seriesadv', 'e', '1'],
             ['SeriesFullEpisodes', 'Épisodes pour qu\'une série compte pleinement', 'int', 'Seulement si le poids n\'est pas compté en temps : en dessous, le poids croît avec les épisodes vus.', 1, 1, 200, 'seriesadv', 'e', '10'],
             ['SeriesAbandonEpisodes', 'Abandonnée si au plus … épisodes vus', 'int', 'Première condition d\'abandon d\'une série.', 1, 0, 20, 'seriesadv', 'e', '2'],
-            ['SeriesAbandonFraction', '… et moins de cette part de la série', 'num', 'Deuxième condition (0-1).', 0.01, 0, 1, 'seriesadv', 'e', '0,1'],
+            ['SeriesAbandonFraction', '… et moins de cette part de la série', 'share', 'Deuxième condition (0-1).', 0.01, 0, 1, 'seriesadv', 'e', '0,1'],
             ['SeriesMinEpisodes', '… dans une série d\'au moins … épisodes', 'int', 'Troisième condition : on n\'abandonne pas une mini-série de 3 épisodes après 2.', 1, 1, 500, 'seriesadv', 'e', '6'],
             ['Rating', 'Note utilisée pour le bonus de qualité', 'enum:Community=communauté (TMDb ou IMDb…),Critic=critiques (Rotten Tomatoes…),Best=la meilleure des deux,Mean=la moyenne des deux', 'Note de la communauté : celle que fournissent les métadonnées (TMDb par défaut, IMDb avec OMDb). Critiques : à défaut, celle de la communauté. Un titre sans note est neutre (6,5/10).', 0, 0, 0, 'bonusadv', 'e', 'communauté'],
-            ['RatingPriorVotes', 'Confiance dans la note : votes fictifs', 'num', 'Moyenne bayésienne (méthode IMDb) : la note de la communauté est tirée vers 6,5 comme si ce nombre de votes à 6,5 s\'ajoutait. Une note de 9 sur 12 votes devient ≈ 6,7 ; sur 20 000 votes elle reste 9. Nécessite les votes TMDb (Seerr). 0 = note brute.', 10, 0, 100000, 'bonusadv', 'e', '150'],
-            ['OriginPrior', 'Origine du titre : titres fictifs dans la langue du pays', 'num', 'Préférence de départ de l\'origine du titre : nombre de titres fictifs dans la langue du pays du compte, mêlés à ses titres aimés. Plus haut = la langue du pays compte plus longtemps face à ce que le compte regarde ; 0 = seulement ce qu\'il regarde.', 1, 0, 100, 'bonusadv', 'e', '2'],
-            ['HouseholdPrior', 'Avis du foyer : avis neutres ajoutés', 'num', 'Nombre d\'avis fictifs à 3 étoiles mêlés aux avis du foyer avant d\'en faire la moyenne : avec 2, un seul avis à 5 étoiles donne 3,7 ; cinq avis à 5 en donnent 4,4.', 0.5, 0, 50, 'bonusadv', 'e', '2'],
-            ['ReleaseDays', 'Échelle de « sortie récente » (jours)', 'num', 'Le bonus de sortie récente décroît sur cette durée après la sortie.', 1, 7, 3650, 'bonusadv', 'e', '365'],
+            ['RatingPriorVotes', 'Confiance dans la note : votes fictifs', 'num', 'Moyenne bayésienne (méthode IMDb) : la note de la communauté est tirée vers 6,5 comme si ce nombre de votes à 6,5 s\'ajoutait. Une note de 9 sur 12 votes devient ≈ 6,7 ; sur 20 000 votes elle reste 9. Nécessite les votes TMDb (Seerr). 0 = note brute.', 10, 0, 100000, 'fx_WQuality', 'e', '150'],
+            ['OriginPrior', 'Origine du titre : titres fictifs dans la langue du pays', 'num', 'Préférence de départ de l\'origine du titre : nombre de titres fictifs dans la langue du pays du compte, mêlés à ses titres aimés. Plus haut = la langue du pays compte plus longtemps face à ce que le compte regarde ; 0 = seulement ce qu\'il regarde.', 1, 0, 100, 'fx_WOrigin', 'e', '2'],
+            ['HouseholdPrior', 'Avis du foyer : avis neutres ajoutés', 'num', 'Nombre d\'avis fictifs à 3 étoiles mêlés aux avis du foyer avant d\'en faire la moyenne : avec 2, un seul avis à 5 étoiles donne 3,7 ; cinq avis à 5 en donnent 4,4.', 0.5, 0, 50, 'fx_WHousehold', 'e', '2'],
+            ['ReleaseDays', 'Échelle de « sortie récente » (jours)', 'num', 'Le bonus de sortie récente décroît sur cette durée après la sortie.', 1, 7, 3650, 'fx_WRelease', 'e', '365'],
             ['WNeural', 'Correction apprise (réseau de neurones)', 'factor', 'N\'existe qu\'après un calibrage « Réseau de neurones » appliqué : petite correction non linéaire ajoutée au score. Coupé : le moteur ignore la correction (sans l\'effacer). Sans correction apprise, ce réglage n\'a aucun effet.', 0, 0, 2, 'bonusadv', 'e', '1 (si appris)', 1],
-            ['TrendingShare', 'Tendance TMDb dans la popularité', 'num', 'Le bonus de popularité compte aussi ce qui est en tendance sur TMDb (liste de la rangée Tendances, lue même si la rangée n\'est pas affichée), dans toutes les rangées : 0 = le foyer seul ; 1 = la première tendance vaut un titre vu par tout le foyer. L\'effet décroît le long de la liste (la 4e tendance compte moitié moins que la 1re). Garde-fou inchangé : seulement pour les titres qui collent déjà aux goûts. Nécessite Seerr.', 0.05, 0, 1, 'bonusadv', 'e', '0,5'],
+            ['TrendingShare', 'Tendance TMDb dans la popularité', 'share', 'Le bonus de popularité compte aussi ce qui est en tendance sur TMDb (liste de la rangée Tendances, lue même si la rangée n\'est pas affichée), dans toutes les rangées : 0 = le foyer seul ; 1 = la première tendance vaut un titre vu par tout le foyer. L\'effet décroît le long de la liste (la 4e tendance compte moitié moins que la 1re). Garde-fou inchangé : seulement pour les titres qui collent déjà aux goûts. Nécessite Seerr.', 0.05, 0, 1, 'fx_WPopularity', 'e', '0,5'],
             ['GateTop', 'Bonus réservés aux N premiers par goût', 'int', 'Garde-fou, toujours actif : seuls les N premiers titres par goût peuvent recevoir nouveauté, popularité et note. Un titre sans rapport avec le compte n\'est jamais poussé.', 5, 5, 500, 'bonusadv', 'e', '60'],
-            ['FreshDays', 'Échelle de nouveauté (jours)', 'num', 'Le bonus de nouveauté décroît sur cette durée après l\'ajout.', 1, 1, 365, 'bonusadv', 'e', '45'],
+            ['FreshDays', 'Échelle de nouveauté (jours)', 'num', 'Le bonus de nouveauté décroît sur cette durée après l\'ajout.', 1, 1, 365, 'fx_WFresh', 'e', '45'],
             ['Weighting', 'Pondération du contenu', 'enum:TfIdf=TF-IDF,Bm25=BM25', 'TF-IDF : une caractéristique rare (un réalisateur) pèse plus qu\'une courante (« Drame »). BM25 : variante qui atténue les titres très décrits.', 0, 0, 0, 'contentnum', 'e', 'TF-IDF'],
             ['Bm25K1', 'BM25 k1', 'num', 'Saturation : au-delà, une caractéristique répétée n\'apporte presque plus rien. Seulement en BM25.', 0.1, 0, 5, 'contentnum', 'e', '1,2'],
-            ['Bm25B', 'BM25 b', 'num', 'Correction de la longueur de description (0-1). Seulement en BM25.', 0.05, 0, 1, 'contentnum', 'e', '0,75'],
-            ['Actors', 'Acteurs pris en compte', 'int', 'Premiers du générique.', 1, 0, 30, 'contentnum', 'e', '8'],
-            ['StudiosKept', 'Studios pris en compte', 'int', 'Premiers studios listés.', 1, 0, 10, 'contentnum', 'e', '3'],
-            ['Shrink', 'Rétrécissement', 'num', 'Freine les liens « vus ensemble » appuyés sur peu de spectateurs, pour qu\'une seule personne qui regarde tout ne relie pas tous les titres (Ferrari Dacrema et al. 2019).', 1, 0, 1000, 'collabadv', 'e', '10'],
-            ['MinCommon', 'Spectateurs communs minimum', 'int', 'Deux titres ne sont liés que si au moins ce nombre de comptes ont vu les deux.', 1, 1, 50, 'collabadv', 'e', '2'],
+            ['Bm25B', 'BM25 b', 'share', 'Correction de la longueur de description (0-1). Seulement en BM25.', 0.05, 0, 1, 'contentnum', 'e', '0,75'],
+            ['Actors', 'Acteurs pris en compte', 'int', 'Premiers du générique.', 1, 0, 30, 'fx_FeatActor', 'e', '8'],
+            ['StudiosKept', 'Studios pris en compte', 'int', 'Premiers studios listés.', 1, 0, 10, 'fx_FeatStudio', 'e', '3'],
+            ['Shrink', 'Rétrécissement', 'num', 'Freine les liens « vus ensemble » appuyés sur peu de spectateurs, pour qu\'une seule personne qui regarde tout ne relie pas tous les titres (Ferrari Dacrema et al. 2019).', 1, 0, 1000, 'fx_WCollab', 'e', '10'],
+            ['MinCommon', 'Spectateurs communs minimum', 'int', 'Deux titres ne sont liés que si au moins ce nombre de comptes ont vu les deux.', 1, 1, 50, 'fx_WCollab', 'e', '2'],
 
             // ---- Seerr
             ['SeerrEnabled', 'Utiliser Seerr', 'bool', 'Demandes comme signal de goût, titres demandés arrivés en tête, mode étendu.', 0, 0, 0, 'seerr', 'c'],
@@ -773,7 +820,7 @@
             ['ExtendedPeople', 'Auteurs explorés', 'int', 'Filmographies lues (réalisation, création, scénario ; pas les rôles d\'acteur).', 1, 0, 50, 'xs_peopleadv', 'c', '10'],
             ['ExtendedStudioMinTitles', 'Studios : présents dans au moins … titres aimés', 'int', 'Studios pour les films, chaînes pour les séries.', 1, 1, 50, 'xs_studioadv', 'c', '3'],
             ['ExtendedStudios', 'Studios explorés', 'int', 'Par sorte (films, séries).', 1, 0, 30, 'xs_studioadv', 'c', '5'],
-            ['ExtendedLanguageMinShare', 'Langues : part minimale des titres aimés (%)', 'int', 'Une langue d\'origine n\'est explorée que si elle pèse au moins cette part des titres aimés (ex. japonais pour beaucoup d\'anime).', 1, 1, 100, 'xs_langadv', 'c', '15'],
+            ['ExtendedLanguageMinShare', 'Langues : part minimale des titres aimés (%)', 'pct', 'Une langue d\'origine n\'est explorée que si elle pèse au moins cette part des titres aimés (ex. japonais pour beaucoup d\'anime).', 1, 1, 100, 'xs_langadv', 'c', '15'],
             ['ExtendedCrossingsMax', 'Croisements explorés', 'int', 'Par sorte (films, séries) : les N couples genre × thème ou genre × langue d\'origine les plus forts dans les titres aimés. Listes plus étroites : la moitié des votes minimum suffit.', 1, 0, 30, 'xs_crossadv', 'c', '6'],
             ['ExtendedGemMinRating', 'Pépites : note TMDb minimale', 'num', 'Plus haute que pour les autres sources : avec peu de votes, une note est moins sûre.', 0.1, 0, 10, 'xs_gemsadv', 'c', '7,8'],
             ['ExtendedMinRuntime', 'Tout titre trouvé : durée minimale d\'un film (minutes)', 'int', 'Les films plus courts (courts métrages) ne sont pas proposés hors bibliothèque, listes du moment comprises. Durée inconnue : gardé. 0 = aucune limite.', 5, 0, 600, 'xfilt', 'c', '40'],
@@ -792,7 +839,7 @@
             ['ExtendedCrossings', 'Croisements de ses goûts', 'bool', 'Genre × thème (« drame » et « vengeance ») et genre × langue d\'origine (« animation » en japonais) : plus précis qu\'une piste seule, au cœur des goûts.', 0, 0, 0, 'xs_cross', 'c', 'activé'],
             ['ExtendedGems', 'Pépites peu connues', 'bool', 'Titres très bien notés mais avec peu de votes TMDb, que les listes des mieux notés ne montrent jamais : tous genres et genres préférés.', 0, 0, 0, 'xs_gems', 'c', 'activé'],
             ['ExtendedByLanguage', 'Ses langues d\'origine', 'bool', 'Langues d\'origine qui pèsent dans les titres aimés : titres bien notés dans ces langues.', 0, 0, 0, 'xs_lang', 'c', 'activé'],
-            ['ExtendedNoise', 'Hasard du jour (titres hors bibliothèque)', 'num', 'Bruit ajouté chaque jour au classement des titres hors bibliothèque : 0 = toujours le même ordre, 0,3 = les titres de valeur proche changent de place, 1 = beaucoup de mouvement. Un titre nettement moins bon ne passe pas devant un très bon. Fixe pour la journée.', 0.05, 0, 1, 'extsrc', 'c', '0,3'],
+            ['ExtendedNoise', 'Hasard du jour (titres hors bibliothèque)', 'share', 'Bruit ajouté chaque jour au classement des titres hors bibliothèque : 0 = toujours le même ordre, 0,3 = les titres de valeur proche changent de place, 1 = beaucoup de mouvement. Un titre nettement moins bon ne passe pas devant un très bon. Fixe pour la journée.', 0.05, 0, 1, 'extsrc', 'c', '0,3'],
 
             // ---- Calibrage (enregistrés dès qu'ils changent, comme la méthode)
             ['CalibrationFolds', 'Validation croisée : groupes de comptes', 'int', 'Chaque méthode est refaite sans un groupe de comptes et mesurée sur ce groupe, pour chaque groupe. Plus de groupes = mesure moins bruitée (chaque apprentissage voit plus de comptes) mais calcul plus long. 0 = automatique : la racine carrée du nombre de comptes, arrondie (autant de groupes que de comptes par groupe : 4 comptes → 2, 9 → 3, 16 → 4, 25 → 5), entre 2 et 10, jamais plus que le nombre de comptes.', 1, 0, 10, 'calib', 'c', '0 (automatique)'],
@@ -884,7 +931,25 @@
             return row;
         }
 
+        // réglages fins d'un facteur (groupe « fx_Facteur ») : sous lui, au niveau expert sauf ceux qu'on règle couramment
+        var FX_LEVEL = { AbandonWeight: '2', RequestWeight: '2' };
+        // part, dosage (curseur) : valeur affichée à côté du libellé, en pourcentage
+        function sliderText(f, x) {
+            var n = Number(x);
+            if (!isFinite(n)) { return ''; }
+            return f[2] === 'pct' ? percent(String(Math.round(n))) : percent(String(Math.round(n * 100)));
+        }
         function build() {
+            // facteurs d'abord, chacun dans sa cellule avec la place de ses réglages fins, remplie ensuite
+            F.forEach(function (f) {
+                if (f[2] !== 'factor') { return; }
+                var cell = el('div', { 'class': 'rp-factorcell' });
+                cell.appendChild(factorUi(f));
+                if (F.some(function (x) { return x[7] === 'fx_' + f[0]; })) {
+                    cell.appendChild(el('div', { 'class': 'rp-grid rp-src-adv', 'data-level': FX_LEVEL[f[0]] || '3', 'data-fields': 'fx_' + f[0] }));
+                }
+                page.querySelector('[data-fields="' + f[7] + '"]').appendChild(cell);
+            });
             F.forEach(function (f) {
                 var host = page.querySelector('[data-fields="' + f[7] + '"]');
                 var id = fid(f), type = f[2], wrap = el('div', { 'class': 'rp-field' }), inner;
@@ -892,18 +957,12 @@
                     host.appendChild(el('div', { 'class': 'rp-checks', id: id }));
                     return;
                 }
-                if (type === 'factor') {
-                    host.appendChild(factorUi(f));
-                    return;
-                }
+                if (type === 'factor') { return; }
                 if (type === 'blank') { host.appendChild(el('div', { 'aria-hidden': 'true', id: id })); return; }
                 if (type === 'sep') { host.appendChild(el('div', { 'class': 'rp-rowsep', id: id }, t(f[1]))); return; }
                 // onglet Accueil : en-têtes de colonnes en haut, un filet au-dessus de chaque rangée (pas de ses sous-lignes)
                 var rowStart = f[7] === 'rows' && (type === 'bool' || (type === 'note' && f[0].indexOf('_Sub') !== 0));
-                if (f[7] === 'rows' && !host.firstChild) {
-                    ['Rangée', 'Titre', 'Films ou séries', 'Contenu'].forEach(function (h) { host.appendChild(el('div', { 'class': 'rp-rowhead', 'aria-hidden': 'true' }, t(h))); });
-                }
-                if (rowStart && host.lastChild && !host.lastChild.classList.contains('rp-rowsep') && !host.lastChild.classList.contains('rp-rowhead')) {
+                if (rowStart && host.lastChild && !host.lastChild.classList.contains('rp-rowsep')) {
                     host.appendChild(el('div', { 'class': 'rp-rowline', 'aria-hidden': 'true' }));
                 }
                 if (type === 'note') {
@@ -922,6 +981,17 @@
                     ends.appendChild(el('output', { id: id + '_lbl' }));
                     ends.appendChild(el('span', null, t('aventureuse')));
                     inner.appendChild(ends);
+                } else if (type === 'share' || type === 'pct') {
+                    inner = el('div', { 'class': 'inputContainer rp-slider' });
+                    var head = el('div', { 'class': 'rp-slider-head' });
+                    head.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
+                    var out = el('output', { 'class': 'rp-slider-value', id: id + '_val', 'for': id });
+                    head.appendChild(out);
+                    inner.appendChild(head);
+                    var range = el('input', { type: 'range', id: id, step: f[4], min: f[5], max: f[6] });
+                    inner.appendChild(range);
+                    // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit à son pas)
+                    range.addEventListener('input', (function (ff, w, o, r) { return function () { w.__touched = true; o.textContent = sliderText(ff, r.value); }; })(f, wrap, out, range));
                 } else if (type === 'bool') {
                     inner = el('div', { 'class': 'checkboxContainer' });
                     var lab = el('label');
@@ -945,9 +1015,6 @@
                 wrap.appendChild(inner);
                 if (f[3]) { wrap.appendChild(tip(f)); }
                 if (rowStart) { wrap.classList.add('rp-rowstart'); }
-                // libellé identique à l'en-tête de sa colonne : gardé pour les lecteurs d'écran et les petits écrans
-                var lb = f[7] === 'rows' && inner.querySelector('.inputLabel, .selectLabel');
-                if (lb && /^(Titre|Films ou séries|Contenu)$/.test(f[1])) { lb.classList.add('rp-vh'); }
                 host.appendChild(wrap);
             });
             page.querySelectorAll('[data-fields="rows"] input').forEach(function (i) { i.addEventListener('input', applyTpl); });
@@ -1146,6 +1213,8 @@
             if ((ext || NEEDS_SEERR.indexOf(name) >= 0) && !G.seerr) { return t('Seerr non utilisé (onglet Seerr)'); }
             if (SOURCES.indexOf(name) >= 0 && (!G.seerr || !G.ext)) { return !G.seerr ? t('Seerr non utilisé (onglet Seerr) : bibliothèque seule') : t('mode étendu coupé (onglet Mode étendu) : bibliothèque seule'); }
             if (ext && name !== 'ExtendedEnabled' && !G.ext) { return t('mode étendu coupé (onglet Mode étendu)'); }
+            var fx = /^fx_(.+)$/.exec(f[7]);
+            if (fx && factorOff(fx[1])) { return factorOff(fx[1]); }
             return WHY[name] ? WHY[name]() : '';
         }
         // conteneur de chaque réglage et réglages de chaque boîte : cherchés une fois (la page ne change plus après build)
@@ -1175,7 +1244,13 @@
         }
         function boldApply() {
             var a = num('ExtendedBoldness');
-            BOLD.forEach(function (b) { $('#rp_c_' + b[0]).value = String(boldValue(b, a)); });
+            BOLD.forEach(function (b) { setValue(b[0], boldValue(b, a)); });
+        }
+        // valeur écrite par la page elle-même (préréglage) : comme si l'utilisateur l'avait choisie (curseur : valeur affichée)
+        function setValue(name, x) {
+            var f = fOf(name), e = $('#' + fid(f));
+            e.value = String(x);
+            if (f[2] === 'share' || f[2] === 'pct') { e.closest('.rp-field').__touched = true; $('#' + fid(f) + '_val').textContent = sliderText(f, e.value); }
         }
         function boldLabel() {
             var a = num('ExtendedBoldness');
@@ -1221,13 +1296,15 @@
         page.addEventListener('input', splitNotes);
 
         // listes à cocher (comptes, genres) : construites quand les données arrivent, cochées d'après la configuration
+        // listes de noms (comptes, genres) : ordre alphabétique de la langue de la page, sans tenir compte de la casse
+        function sortByLabel(items) { return items.slice().sort(function (a, b) { return String(a.label).localeCompare(String(b.label), LOCALE, { sensitivity: 'base' }); }); }
         function checks(f, items, selected) {
             var box = $('#' + fid(f));
             box.innerHTML = '';
             if (!items.length) { box.appendChild(el('span', { 'class': 'mute' }, f[2] === 'genres' ? t('Genres disponibles après le premier calcul.') : '…')); return; }
             var sel = (selected || []).map(function (x) { return String(x).toLowerCase(); });
-            items.forEach(function (it) {
-                var lab = el('label', { 'class': 'checkboxContainer' });
+            sortByLabel(items).forEach(function (it) {
+                var lab = el('label', { 'class': 'checkboxContainer', title: it.label });
                 var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', value: it.value });
                 cb.checked = sel.indexOf(String(it.value).toLowerCase()) >= 0;
                 lab.appendChild(cb);
@@ -1268,6 +1345,14 @@
                     e.closest('.rp-factor').__sync();
                     return;
                 }
+                if (f[2] === 'share' || f[2] === 'pct') {
+                    var sw0 = e.closest('.rp-field');
+                    sw0.__orig = v === null || v === undefined ? NaN : Number(v);
+                    sw0.__touched = false;
+                    e.value = isFinite(sw0.__orig) ? String(sw0.__orig) : e.value;
+                    $('#' + fid(f) + '_val').textContent = sliderText(f, isFinite(sw0.__orig) ? sw0.__orig : e.value);
+                    return;
+                }
                 if (f[2] === 'bool') { e.checked = v === undefined || v === null ? /^activée?$/.test(f[9] || '') : !!v; }   // absent : son défaut
                 else if (f[2].indexOf('enum:') === 0 && (v === null || v === undefined)) { e.selectedIndex = 0; }   // réglage absent : valeur par défaut (première)
                 else { e.value = v === null || v === undefined ? '' : v; }
@@ -1294,6 +1379,12 @@
                     var row = e.closest('.rp-factor');
                     var on = $('#' + fid(f) + '_on').checked;
                     dst[f[0]] = !on ? 0 : (!row.__touched && row.__orig > 0 ? row.__orig : Math.round(f[10] * parseFloat(e.value) * 10000) / 10000);
+                    return;
+                }
+                if (f[2] === 'share' || f[2] === 'pct') {
+                    var sw1 = e.closest('.rp-field');
+                    var x = !sw1.__touched && isFinite(sw1.__orig) ? sw1.__orig : parseFloat(e.value);
+                    dst[f[0]] = isNaN(x) ? 0 : (f[2] === 'pct' ? Math.round(x) : x);
                     return;
                 }
                 if (f[2] === 'bool') { dst[f[0]] = e.checked; }
@@ -1699,7 +1790,7 @@
             $('#rpCalRollback').disabled = !s.canRollback;
 
             var sel = $('#rpPreviewUser'), cur = sel.value; sel.innerHTML = '';
-            (s.users || []).forEach(function (u) { sel.appendChild(el('option', { value: u.id }, u.name + (u.ready ? '' : ' ' + t('(pas de liste)')))); });
+            sortByLabel((s.users || []).map(function (u) { return { u: u, label: u.name }; })).forEach(function (x) { var u = x.u; sel.appendChild(el('option', { value: u.id }, u.name + (u.ready ? '' : ' ' + t('(pas de liste)')))); });
             if (cur) { sel.value = cur; }
 
             var names = (s.users || []).map(function (u) { return u.id + u.name; }).join('|');
