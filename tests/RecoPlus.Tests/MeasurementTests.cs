@@ -133,9 +133,9 @@ public class MeasurementTests
     [Fact]
     public void LedgerIsPersistedPerAccountAndBrokenEntriesAreDropped()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "recoplus-led-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Join(Path.GetTempPath(), "recoplus-led-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
-        var file = Path.Combine(dir, "propositions.json");
+        var file = Path.Join(dir, "propositions.json");
         try
         {
             using (var st = new RecoLedger(() => file, NullLogger<RecoLedger>.Instance))

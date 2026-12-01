@@ -33,7 +33,7 @@ public sealed class HistoryStore : IDisposable
         _flush = new Timer(_ => Flush(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
 
-    private static string PathOnDisk => System.IO.Path.Combine(Plugin.Instance!.DataFolderPath, "premiers-lancements.json");
+    private static string PathOnDisk => System.IO.Path.Join(Plugin.Instance!.DataFolderPath, "premiers-lancements.json");
 
     private static string Key(Guid user, Guid title) => user.ToString("N") + "|" + title.ToString("N");
 

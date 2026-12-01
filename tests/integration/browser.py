@@ -131,7 +131,7 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
         try:
             page.wait_for_selector(".sections .verticalSection, .homeSectionsContainer .verticalSection, #txtManualName", timeout=60000)
         except Exception:
-            pass
+            pass   # rien d'affiché à temps : la suite constate ce que montre la page
         login = False
         if page.query_selector("#txtManualName") is not None:   # jeton injecté non repris : le formulaire de connexion
             login = True
@@ -144,7 +144,7 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
             try:
                 page.wait_for_selector(".sections .verticalSection, .homeSectionsContainer .verticalSection", timeout=60000)
             except Exception:
-                pass
+                pass   # accueil vide à temps : la suite constate ce que montre la page
         res = _stable(page)
         page.mouse.wheel(0, 1500)
         time.sleep(12)                                   # titres montrés : envoyés par lots

@@ -34,7 +34,7 @@ public sealed class PlaybackReportingReader
             return File.Exists(configured) ? configured : null;
         }
 
-        var guess = Path.Combine(_paths.DataPath, "playback_reporting.db");
+        var guess = Path.Join(_paths.DataPath, "playback_reporting.db");
         return File.Exists(guess) ? guess : null;
     }
 

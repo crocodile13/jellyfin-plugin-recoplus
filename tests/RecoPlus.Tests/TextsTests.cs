@@ -111,7 +111,7 @@ public class TextsTests
 
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
         {
-            if (File.Exists(Path.Combine(d.FullName, "src", "RecoPlus.Engine", "Texts.cs")))
+            if (File.Exists(Path.Join(d.FullName, "src", "RecoPlus.Engine", "Texts.cs")))
             {
                 return d.FullName;
             }
@@ -132,7 +132,7 @@ public class TextsTests
     private static Dictionary<string, string> SourceTexts()
     {
         var res = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root(), "src"), "*.cs", SearchOption.AllDirectories)
+        foreach (var file in Directory.EnumerateFiles(Path.Join(Root(), "src"), "*.cs", SearchOption.AllDirectories)
                      .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
         {
             var lines = File.ReadAllLines(file);

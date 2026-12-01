@@ -241,7 +241,7 @@ public sealed class RecoService : IDisposable
         }
     }
 
-    private static string CachePath => Path.Combine(Plugin.Instance!.DataFolderPath, "recommandations.json");
+    private static string CachePath => Path.Join(Plugin.Instance!.DataFolderPath, "recommandations.json");
 
     private static EngineSettings Settings => (Plugin.Instance?.Configuration.Engine ?? new EngineSettings()).Sanitized();
 
@@ -2054,7 +2054,6 @@ public sealed class RecoService : IDisposable
             return res;
         }
 
-        int size = Math.Clamp(cfg.RowSize, 5, 60);
         var pins = new HashSet<string>(r.Pinned, StringComparer.Ordinal);
         var ext = r.Extended.GroupBy(e => e.MediaType + ":" + e.TmdbId).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         PreviewCard? Local(string id) => lib.Titles.TryGetValue(id, out var t)

@@ -179,6 +179,7 @@ def call(method: str, path: str, body=None, query: dict | None = None, timeout=6
             if e.status != 503 or k == tries - 1:
                 raise
             time.sleep(3)
+    raise ValueError("call : tries doit valoir au moins 1")
 
 
 def _call(method: str, path: str, body=None, query: dict | None = None, timeout=60, token: str | None = None):
@@ -206,7 +207,7 @@ def wait(what: str, fn, timeout=600, every=5):
             if r:
                 return r
         except (HttpError, urllib.error.URLError, ConnectionError, TimeoutError):
-            pass
+            pass   # pas encore prêt : nouvel essai jusqu'au délai
         if time.time() - t0 > timeout:
             raise RuntimeError(f"délai dépassé : {what}")
         time.sleep(every)
@@ -313,6 +314,8 @@ def post_either(paths, query=None, body=None):
             if e.status != 404:
                 raise
             last = e
+    if last is None:
+        raise ValueError("post_either : aucune route donnée")
     raise last
 
 
@@ -1212,12 +1215,12 @@ def config_page_check(users):
             try:
                 page.select_option("#rpPreviewUser", users.get("anime") or next(iter(users.values())))
             except Exception:
-                pass
+                pass   # compte absent de la liste : aperçu du compte proposé par défaut
             page.click("#rpPreviewBtn")
             try:
                 page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
             except Exception:
-                pass
+                pass   # aperçu vide : la vérification qui suit porte sur les scripts, pas sur les cartes
             time.sleep(2)
             if page.evaluate("() => !!window.__rpxss"):
                 problems.append("page de configuration, aperçu : un script venu des métadonnées s'est exécuté")
@@ -2204,7 +2207,7 @@ def boldness_experiment():
                     d = eco.seerr("GET", f"/api/v1/{'tv' if it['MediaType'] == 'tv' else 'movie'}/{it['TmdbId']}")
                     votes.append(int(d.get("voteCount") or 0))
                 except Exception:
-                    pass
+                    pass   # fiche illisible : ce titre ne compte pas dans le relevé
             votes.sort()
             res[name] = {
                 "n": len(items),
@@ -2258,7 +2261,7 @@ def shots_take():
             try:
                 call("POST", f"/Items/{iid}/Refresh", query={"MetadataRefreshMode": "None", "ImageRefreshMode": "FullRefresh", "ReplaceAllImages": "false"})
             except HttpError:
-                pass
+                pass   # rafraîchissement refusé : le titre reste sans image, la capture le montre
         try:
             wait("images de la bibliothèque", lambda: len(missing()) <= 2 or None, timeout=600, every=15)
         except RuntimeError:

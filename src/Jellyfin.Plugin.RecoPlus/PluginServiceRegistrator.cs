@@ -35,16 +35,16 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         services.AddSingleton<UserHistory>();
         services.AddSingleton<UserDataReader>();
         services.AddSingleton(sp => new JellyfinEnhancedReader(
-            System.IO.Path.Combine(sp.GetRequiredService<MediaBrowser.Common.Configuration.IApplicationPaths>().PluginsPath, "configurations", "Jellyfin.Plugin.JellyfinEnhanced"),
+            System.IO.Path.Join(sp.GetRequiredService<MediaBrowser.Common.Configuration.IApplicationPaths>().PluginsPath, "configurations", "Jellyfin.Plugin.JellyfinEnhanced"),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<JellyfinEnhancedReader>>()));
         services.AddSingleton(sp => new ImpressionStore(
-            () => Plugin.Instance is null ? null : System.IO.Path.Combine(Plugin.Instance.DataFolderPath, "affichages.json"),
+            () => Plugin.Instance is null ? null : System.IO.Path.Join(Plugin.Instance.DataFolderPath, "affichages.json"),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ImpressionStore>>()));
         services.AddSingleton(sp => new UserPrefsStore(
-            () => Plugin.Instance is null ? null : System.IO.Path.Combine(Plugin.Instance.DataFolderPath, "preferences.json"),
+            () => Plugin.Instance is null ? null : System.IO.Path.Join(Plugin.Instance.DataFolderPath, "preferences.json"),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<UserPrefsStore>>()));
         services.AddSingleton(sp => new RecoLedger(
-            () => Plugin.Instance is null ? null : System.IO.Path.Combine(Plugin.Instance.DataFolderPath, "propositions.json"),
+            () => Plugin.Instance is null ? null : System.IO.Path.Join(Plugin.Instance.DataFolderPath, "propositions.json"),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RecoLedger>>()));
         services.AddSingleton<SeerrService>();
         services.AddSingleton<RecoService>();

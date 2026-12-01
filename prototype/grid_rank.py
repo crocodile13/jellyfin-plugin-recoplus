@@ -1,7 +1,8 @@
 """Grille du moteur à bonus réservés au haut du classement, évaluée sur la liste affichée (saga + MMR)."""
 import sys, itertools, pickle
 import numpy as np
-exec(open('listeval.py').read())
+with open('listeval.py') as f:
+    exec(f.read())
 P = dict(EN.DEFAULTS, half_life=90)
 for u, target, t0, ctx, cands in cache:                      # signaux calculés une seule fois (P fixe)
     ctx.P = P
@@ -39,7 +40,8 @@ if __name__ == "__main__":
         r = fast_lists(W)
         grid.append(((gt, fr, q, pop), sub(r, even), sub(r, odd), sub(r, range(len(r)))))
         print(grid[-1], flush=True)
-    pickle.dump(grid, open('grid_rank.pkl', 'wb'))
+    with open('grid_rank.pkl', 'wb') as f:
+        pickle.dump(grid, f)
     for name, a, b in (("pairs→impairs", 1, 2), ("impairs→pairs", 2, 1)):
         g = max(grid, key=lambda g: g[a][0] + g[a][1])
         print(name, g[0], "appr", tuple(round(x, 3) for x in g[a]), "test", tuple(round(x, 3) for x in g[b]))

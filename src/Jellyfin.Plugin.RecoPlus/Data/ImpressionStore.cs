@@ -37,6 +37,7 @@ public sealed partial class ImpressionStore : IDisposable
     private bool _dirty;
     private bool _loaded;
 
+    /// <summary>Magasin des titres montrés, lu au premier usage.</summary>
     /// <param name="path">Chemin du fichier (null tant que le plugin n'est pas prêt).</param>
     public ImpressionStore(Func<string?> path, ILogger<ImpressionStore> log)
     {

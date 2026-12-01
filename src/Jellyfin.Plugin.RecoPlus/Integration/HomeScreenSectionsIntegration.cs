@@ -336,7 +336,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     public static HomeScreenSectionsIntegration? Instance { get; private set; }
 
     /// <summary>Rangées de base déjà proposées à chaque compte qui a son propre choix de sections (voir <see cref="OfferedRows"/>).</summary>
-    private static string? OfferedPath => Plugin.Instance is null ? null : System.IO.Path.Combine(Plugin.Instance.DataFolderPath, "rangees-proposees.json");
+    private static string? OfferedPath => Plugin.Instance is null ? null : System.IO.Path.Join(Plugin.Instance.DataFolderPath, "rangees-proposees.json");
 
     private readonly object _offeredLock = new();
 
@@ -464,7 +464,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     private HashSet<Guid> SavedHssUsers()
     {
         var res = new HashSet<Guid>();
-        var file = System.IO.Path.Combine(_paths.PluginConfigurationsPath, "Jellyfin.Plugin.HomeScreenSections", "ModularHomeSettings.json");
+        var file = System.IO.Path.Join(_paths.PluginConfigurationsPath, "Jellyfin.Plugin.HomeScreenSections", "ModularHomeSettings.json");
         try
         {
             if (System.IO.File.Exists(file))

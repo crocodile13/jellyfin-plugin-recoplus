@@ -105,8 +105,6 @@ public static class NeuralNet
         const int K = ChoiceModel.K;
         Array.Clear(g);
         double f = 0;
-        var act = new double[Hidden];
-        var pre = new double[Hidden];
         foreach (var c in data)
         {
             var sc = new double[c.N];
