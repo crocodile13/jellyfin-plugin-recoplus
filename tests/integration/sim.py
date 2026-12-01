@@ -2343,7 +2343,9 @@ def browser_check():
             if "mbe" in EXPECT:
                 try:
                     again = browser.home(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name], OUT / f"accueil-{safe(label)}-sans-media-bar.png", [], block=("MediaBarEnhanced",))
-                    foreign = "Media Bar Enhanced" if not again.get("xss") else None
+                    if not again.get("bloqués"):
+                        problems.append(f"navigateur, {label} : rechargement sans Media Bar Enhanced, mais aucun de ses fichiers bloqué (attribution impossible)")
+                    foreign = "Media Bar Enhanced" if again.get("bloqués") and not again.get("xss") else None
                 except Exception as e:
                     problems.append(f"navigateur, {label} : rechargement sans Media Bar Enhanced impossible ({type(e).__name__}: {e})")
             if foreign:
