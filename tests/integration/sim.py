@@ -1566,7 +1566,7 @@ def bounds_check(users):
             walk(cfg)
             cfg.update(TimeZone="Pas/UnFuseau", Region="ZZ,??", RegionFallback="Atlantide", RatingCountry="XX")
             # sections inconnue et en double : ignorées, jamais une erreur
-            cfg["HomeSections"] = [{"Id": "Inconnue", "Source": "Futur"}] + (cfg.get("HomeSections") or []) + [dict((cfg.get("HomeSections") or [{}])[-1])]
+            cfg["HomeSections"] = [{"Id": "Inconnue", "Title": "identifiant inconnu"}] +(cfg.get("HomeSections") or []) + [dict((cfg.get("HomeSections") or [{}])[-1])]
             call("POST", f"/Plugins/{pid}/Configuration", cfg)
             recompute()
             st = call("GET", "/RecoPlus/Status")
@@ -2417,6 +2417,19 @@ def browser_check():
         except Exception as e:
             res = {"sections": 0, "echec": str(e)[:300]}
         res["erreurs"] = errors[:15]
+        if not res.get("sections") and "hss" in EXPECT:
+            # accueil vide : ce que HSS sert à ce compte, ce que Reco+ en dit, le tableau de l'administrateur (diagnostic)
+            diag = {}
+            for what, fn in (("HSS, sections du compte", lambda: call("GET", "/HomeScreen/Sections", query={"userId": uid}, token=as_user(name))),
+                             ("HSS, choix du compte", lambda: call("GET", "/ModularHomeViews/UserSettings", token=as_user(name))),
+                             ("HSS, tableau", lambda: [(x.get("SectionId"), x.get("Enabled")) for x in call("GET", f"/Plugins/{plugin_id('Home Screen')}/Configuration").get("SectionSettings") or []]),
+                             ("Reco+, parties coupées", lambda: call("GET", "/RecoPlus/Status").get("disabled")),
+                             ("Reco+, aperçu", lambda: sorted(preview_cards(uid)))):
+                try:
+                    diag[what] = str(fn())[:1500]
+                except Exception as e:
+                    diag[what] = f"{type(e).__name__}: {e}"[:300]
+            res["diagnostic"] = diag
         out[label] = res
         log(f"navigateur, {label} : {res.get('sections')} sections, {res.get('reco')} rangées Reco+, {res.get('ext')} cartes hors bibliothèque, erreurs {len(errors)}")
     cur = call("GET", f"/Plugins/{pid}/Configuration")
