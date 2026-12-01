@@ -56,7 +56,9 @@ def main() -> int:
 
     # l'avant-dernière, installée depuis le catalogue
     call("POST", "/Packages/Installed/Reco+", None, query={"assemblyGuid": pkg["guid"], "version": previous, "repositoryUrl": MANIFEST})
-    sim.wait("installation de Reco+", lambda: reco() is not None and not call("GET", "/Packages/Installing"), timeout=180)
+    # un plugin installé n'est chargé qu'au redémarrage : on attend la fin du téléchargement, pas sa présence dans /Plugins
+    time.sleep(5)
+    sim.wait("installation de Reco+", lambda: not call("GET", "/Packages/Installing"), timeout=180)
     time.sleep(10)
     restart()
     p = reco()
