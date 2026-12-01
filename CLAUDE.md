@@ -79,10 +79,9 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     Un réglage ouvert aux utilisateurs = un interrupteur `UserCanSet…` côté administrateur, coupé = le serveur décide.
   - `I18n.cs` : réglage de langue (`UiLanguage` : celle de Jellyfin, français, anglais), langue et pays des
     métadonnées du serveur (valeurs par défaut de la langue TMDb et du pays des classifications).
-  - `Web/icon.svg` : icône de l'entrée « Reco+ » du menu du tableau de bord (`EnableInMainMenu`, icône Material
-    « style » de secours ; `client.js` la remplace par CSS, sans toucher au DOM de l'interface). Logo d'une seule couleur
-    servant de masque (`mask`) à la couleur du texte du menu, comme les icônes voisines (choix de Marien : le logo en
-    couleur détonnait).
+  - Entrée « Reco+ » du menu du tableau de bord (`EnableInMainMenu`) : icône Material « style » de Jellyfin, telle
+    quelle, comme dans le menu des utilisateurs (choix de Marien : ni le logo en couleur, qui détonnait, ni un logo
+    monochrome tiré de l'original, qui n'est pas fait pour ça).
   - `Web/configPage.html` (page de configuration) et `Web/client.js` (script de l'accueil : titres des rangées
     « Parce que … », titres montrés, titres hors bibliothèque ; sur la fiche d'un titre ouvert depuis une rangée Reco+,
     la raison de la proposition, `Reasons.For` côté moteur). Choix de Marien : la raison est discrète, sur la fiche
@@ -335,7 +334,7 @@ de la CI.
   navigateur) : 1 essentiels (par défaut : ce qu'il faut pour que tout marche), 2 avancés (Moteur, Calibrage, listes du
   moment, mélange, tête de liste, sources de découverte), 3 experts (réglages fins du moteur, de l'exploration, statistiques
   du calibrage). Un réglage caché garde sa valeur et reste enregistré. Mode développeur à part (outils, pas réglages :
-  Journal, export, chemin du calibrage, apport des sources). Un nouveau réglage : choisir son niveau en se demandant
+  Journal, export, chemin du calibrage, apport des sources ; case de la boîte « Diagnostic » de l'onglet État). Un nouveau réglage : choisir son niveau en se demandant
   « faut-il le toucher pour que ça marche ? » (1), « pour ajuster ? » (2), sinon 3.
 - Aperçu : `RecoService.PreviewCards` compose chaque rangée comme le script de l'accueil (`Layouts` : « » = carte
   suivante de la bibliothèque), avec la raison de chaque titre ; la page la montre en affiches (`renderCards`, affiche
@@ -353,6 +352,55 @@ de la CI.
   chaque liste dans l'artifact (`tmdb-stats.json`) pour choisir les seuils ; l'analyse se fait à part.
 - Construction après le chargement de la langue (`__rpReady`) ; une variable locale ne s'appelle jamais `t`.
 - Une option de liste `enum:` ne contient pas de virgule dans son libellé (séparateur des options).
+
+## Charte de l'interface (page de configuration, page des utilisateurs, script de l'accueil)
+
+Demandée par Marien : une interface cohérente d'un onglet à l'autre, où la forme d'un réglage dit ce qu'il est. Vérifiée
+par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellés, tri, structure des listes déroulantes).
+
+- **Style de Jellyfin d'abord.** Composants et classes de Jellyfin (`emby-input`, `emby-select`, `emby-checkbox`,
+  `emby-button`, `selectContainer`, `inputContainer`, `checkboxContainer`,
+  `fieldDescription`…) et variables de son thème (`--jf-palette-*`, avec une valeur de repli) ; aucune couleur en dur
+  hors repli. Avant d'écrire une règle CSS : chercher dans les sources de jellyfin-web (version la plus ancienne prise en
+  charge) si une classe le fait déjà. Notre CSS ne fait que la mise en page (grilles, cartes, bulles d'aide) et reste
+  préfixée `#RecoPlusConfigPage`, en CSS plat : pas d'imbrication native (jsdom, qui fait tourner les tests de la page,
+  ne la lit pas et ignore alors toute la feuille) ; une seule requête `@media` par largeur, valeurs répétées en
+  variables `--rp-*`. Jamais le CSS d'un autre plugin : il change sans prévenir et peut être absent (seule
+  exception : les cartes de Jellyfin Enhanced, réutilisées entières quand il est là).
+- **Une forme par sorte de réglage** :
+  - activer / couper : case à cocher (`emby-checkbox`), libellé positif (« Utiliser… », pas « Ne pas… ») ;
+  - choisir parmi des options nommées : liste déroulante, première option = défaut ;
+  - **une part, un dosage, une force** (borné, sans unité : 0 à 1, pourcentage d'un tout, multiplicateur) : curseur
+    natif (`input type=range`, couleur d'accent du thème ; `emby-slider` de Jellyfin est fait pour le lecteur et n'est
+    pas chargé à coup sûr sur le tableau de bord), valeur affichée à côté du libellé (« 60 % », « ×1,5 ») ; type `share`
+    (0–1, affiché en %) ou `pct` (0–100). La valeur enregistrée reste celle reçue tant qu'on n'y touche pas (le curseur
+    l'arrondirait à son pas) ; une valeur écrite par la page (préréglage) passe par `setValue` ;
+  - **un nombre qui compte ou mesure** (titres, jours, votes, minutes, note sur 10, année) : champ numérique, unité entre
+    parenthèses dans le libellé, « 0 = automatique » dans l'aide s'il y a un mode automatique ;
+  - texte libre (titre, adresse) : champ texte, valeur par défaut en filigrane ; secret : champ masqué + état « …1234 » ;
+  - plusieurs éléments à cocher (comptes, genres) : grille de cases **triée par ordre alphabétique** (`localeCompare`
+    dans la langue de la page), nom trop long coupé par « … » et entier au survol (`title`).
+- **Libellés** : groupe nominal, majuscule au premier mot seulement, même vocabulaire partout (« goût minimal », « part
+  des goûts », « votes TMDb minimum », « note TMDb minimale », « renouvellement chaque jour », « titres lus par sorte »).
+  Chaque liste déroulante a un libellé **visible** au-dessus (`selectLabel`) : le style de Jellyfin place la flèche en
+  dessous d'un libellé (`.selectArrow { margin-top: 1.2em }`) ; dans une barre d'outils, `selectContainer-inline` avec
+  son libellé à gauche. Jamais de libellé caché pour un champ visible.
+- **Structure** : onglet → boîte (`rp-box` : titre, au plus deux phrases d'explication, contenu) → groupe (intertitre)
+  → grille de réglages. Un groupe logique = **une seule grille** (pas deux grilles pour deux niveaux d'affichage : le
+  niveau se met sur le réglage), colonnes régulières. Un réglage fin vit **sous ce qu'il règle** (facteur du moteur,
+  source d'exploration, section d'accueil), en retrait, et se grise avec lui ; jamais dans une boîte à part.
+- **Aide au survol** : l'effet concret, les bornes, la valeur par défaut, ce qui le rend sans effet ; deux phrases au plus.
+- **Sans effet** : grisé et désactivé avec la raison ; masqué seulement quand il n'a aucun sens dans la forme choisie et
+  réapparaît juste sous ce choix (voir « Page de configuration »).
+- **Niveaux** : essentiel, avancé, expert (sélecteur de la barre des onglets). Le mode développeur n'est pas un niveau :
+  c'est une case de la boîte « Diagnostic » en bas de l'onglet État (journal, export, chemin du calibrage).
+- **Nombres** : virgule décimale et « 50 % » hors anglais ; dates et heures au format du navigateur.
+- **Accessibilité** : chaque contrôle a un nom accessible, chaque texte un contraste AA (audit axe du test d'intégration),
+  tout se fait au clavier (bulles d'aide comprises).
+- **Icône** du menu du tableau de bord : l'icône Material « style » de Jellyfin (cartes en éventail), comme dans le menu
+  des utilisateurs (Plugin Pages) ; le logo en couleur reste pour le catalogue et les README.
+- Avant une refonte d'interface : présenter le plan à Marien et attendre son accord ; captures de chaque onglet ouvertes
+  et relues avant de les montrer.
 
 ## Faits utiles (vérifiés dans les sources des autres plugins)
 
@@ -389,6 +437,11 @@ de la CI.
 
 - Clé TMDb « movie:123 » (ou « tmdb:movie:123 ») : toujours `Exploration.TryTmdbKey` (lecture invariante, sorte
   vérifiée, clé mal formée ignorée), jamais un `Split(':')` à la main. Bootstrap par compte : `BootstrapByAccount`.
+- **Factoriser intelligemment, partout** (C#, JavaScript, CSS, Python, tests, workflows ; règle de Marien) : une même
+  idée écrite deux fois devient une fonction, une variable, une classe ou une règle partagée ; une valeur répétée (couleur,
+  marge, seuil, liste) a un seul nom. Sans tomber dans l'abstraction gratuite : on factorise ce qui change ensemble, pas ce
+  qui se ressemble par hasard. Avant d'écrire, chercher ce qui existe (`grep`) ; en relisant un fichier, retirer le code
+  mort (classes CSS, fonctions, réglages sans lecteur).
 - Une seule source de vérité : listes de rangées (`HomeRows.BaseRows`, `ListRows`, `KindRows`, `SourceRows`), titres
   (`HomeScreenSectionsIntegration.DisplayTitle`), réglages par rangée (`PluginConfiguration.SourceOf` / `KindOf` /
   `ListSettings`). Avant d'écrire une liste, un `switch` par rangée ou un petit utilitaire, chercher s'il existe déjà
@@ -405,7 +458,10 @@ de la CI.
   les membres `internal` du plugin (`InternalsVisibleTo`) : la configuration et les fonctions statiques du calcul se
   testent directement (`RowSwitchTests`).
 - Tout nouveau comportement a son test (moteur : xUnit ; page : jsdom), y compris le cas sans Seerr, sans HSS et la
-  langue anglaise. Tests sans `[Theory]` (le substitut local de xUnit ne connaît que `[Fact]`).
+  langue anglaise. Un changement ou un retrait met à jour, dans le même commit, **tous** les tests qui le touchent :
+  xUnit, jsdom (`client`, `configpage`, `userpage`), intégration (`sim.py`, `browser.py`, `shots.py`, `upgrade.py`,
+  `store.py`), outils (`reco-export`, `compat.py`) et workflows ; chercher (`grep`) chaque identifiant, classe, route,
+  texte ou réglage modifié dans `tests/` et `.github/` avant de livrer. Tests sans `[Theory]` (le substitut local de xUnit ne connaît que `[Fact]`).
 - Ce fichier se met à jour dans le même commit qu'un changement d'organisation, de convention ou un nouveau piège.
 - Ne jamais annoncer qu'une chose est faite, publiée ou testée sans l'avoir vérifiée.
 
@@ -452,6 +508,8 @@ de la CI.
   - Rien au démarrage (constructeur, migration) ne peut lever une exception sur une donnée enregistrée : `TryParse`,
     bornes cohérentes avec le type (un identifiant à 11 chiffres débordait un `int` et empêchait le plugin de démarrer).
   - Une valeur qui répète une source de vérité (fenêtre Jellyfin, version) se calcule depuis elle, jamais en dur.
+  - Deux conditions liées (client Seerr créé seulement si Seerr répond) : n'en tester qu'une, et dire laquelle ; les
+    tester ensemble cache une branche morte (l'état « désactivé » n'était jamais affiché).
 - **Écritures et concurrence**
   - Chaque fichier : un verrou d'écriture qui englobe la préparation du contenu, l'écriture et le renommage. Lister
     tous les appelants (minuterie, arrêt, requêtes, calculs parallèles). Préparer le contenu sous verrou puis écrire
@@ -468,11 +526,19 @@ de la CI.
     sans lien se liait à la première adresse demandée, donc à celle d'un test).
   - Requête qui porte un secret : aucune redirection suivie, outils annexes compris ; aucun journal qui écrive l'adresse
     complète.
+  - Workflow GitHub : jamais de `${{ … }}` collé dans un script `run:` ; la valeur passe par `env:` et le script lit la
+    variable (une valeur insérée est exécutée comme du code). Une valeur lue d'un fichier du dépôt est vérifiée (format)
+    avant usage.
+  - Alertes de sécurité (CodeQL, AI Scan, Dependabot, secrets) : relevées à chaque session et sur chaque PR, corrigées
+    dans le code ; une vraie fausse alerte est fermée par Marien (je ne ferme rien moi-même), avec sa raison.
 - **Interface**
   - Un champ n'est jamais réécrit pendant la frappe : valeur retenue telle quelle, nettoyée à l'enregistrement.
   - Ne jamais figer une traduction dans une donnée : un texte par défaut reste vide et se rend dans la langue du lecteur.
   - Enregistrer sans rien changer ne change aucune valeur : l'implicite reste implicite (ordre vide = ordre par défaut).
   - Chaque contrôle a un nom accessible, chaque texte un contraste suffisant (audit axe dans le test d'intégration).
+  - Suivre la charte de l'interface (section dédiée) ; une exception se justifie dans un commentaire.
+  - Aucune donnée réelle d'un serveur (nom de compte, adresse, titre regardé) dans une capture, un test ou un exemple, même
+    reçue de Marien : comptes fictifs du test d'intégration seulement.
 - **Tests**
   - Un test imite l'usage réel : frappe caractère par caractère, vraie durée d'une lecture, vraie mise à jour
     (installer, utiliser, remplacer, redémarrer), sinon il passe à côté du défaut.

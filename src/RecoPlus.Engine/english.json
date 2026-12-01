@@ -1158,5 +1158,15 @@
   "écriture impossible dans le dossier de données de Reco+": "cannot write to the Reco+ data folder",
   "{0} Les listes restent servies tant que Jellyfin tourne. Vérifiez l'espace disque et les droits du dossier {1}.": "{0} The lists are still served while Jellyfin runs. Check the disk space and the permissions of the folder {1}.",
   "Compte à afficher": "Account to show",
-  "défini pour une autre adresse : à saisir à nouveau": "set for another address: enter it again"
+  "défini pour une autre adresse : à saisir à nouveau": "set for another address: enter it again",
+  "Ce que le moteur compare entre deux titres, et avec quel poids.": "What the engine compares between two titles, and with what weight.",
+  "Ce qui fait d'un visionnage un goût : vu, simple zapping, ancienneté.": "What turns a viewing into a taste: watched, mere zapping, age.",
+  "Combien de temps un titre regardé compte. Les durées propres à un facteur (abandons, demandes, goût du moment…) sont sous ce facteur.": "How long a watched title counts. Durations that belong to a factor (abandons, requests, current taste…) are under that factor.",
+  "Compte": "Account",
+  "Diagnostic": "Diagnostics",
+  "Garde-fou et correction apprise": "Safeguard and learned correction",
+  "Le poids d'une série selon ce qui en a été regardé, et quand elle compte comme abandonnée.": "A series' weight depending on how much of it was watched, and when it counts as abandoned.",
+  "Les bonus (nouveauté, popularité, note…) ne vont qu'aux titres qui collent déjà aux goûts du compte.": "Bonuses (newness, popularity, rating…) only go to titles that already match the account's tastes.",
+  "Niveaux": "Levels",
+  "Outils pour comprendre ou signaler un problème : journal en temps réel (onglet Journal), export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur.": "Tools to understand or report a problem: live log (Log tab), calibration dataset export, detailed calibration path, contribution of each source in the preview. Setting of this browser."
 }
