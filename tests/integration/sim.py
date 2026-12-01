@@ -826,6 +826,12 @@ def preset_delete_check(users):
             out["supprimée"] = {"tableau": [x for x in hss_table() if x and x.startswith("RecoPlusNouveautes")], "potter": mine()}
             if out["supprimée"]["tableau"] or out["supprimée"]["potter"]:
                 problems.append(f"section « Nouveautés » supprimée : encore dans HSS {out['supprimée']}")
+            # aucune place vide laissée dans le tableau : HSS 3.0 ne sert plus rien quand un écart suit la première place
+            if "anime" in users:
+                served = call("GET", "/HomeScreen/Sections", query={"userId": users["anime"]}, token=as_user("anime")).get("Items") or []
+                out["sections servies par HSS (anime)"] = len(served)
+                if not served:
+                    problems.append("section « Nouveautés » supprimée : Home Screen Sections ne sert plus aucune section (place vide dans son tableau)")
     finally:
         cur = call("GET", f"/Plugins/{pid}/Configuration")
         call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, cur))

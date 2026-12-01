@@ -169,6 +169,37 @@ public static class SplitLayout
 /// </summary>
 public static class OfferedRows
 {
+    /// <summary>
+    /// Places (OrderIndex) du tableau de Home Screen Sections après le retrait d'entrées : une place que plus aucune entrée
+    /// n'occupe est refermée (les suivantes reculent d'un cran), les autres écarts du tableau restent tels quels. Home Screen
+    /// Sections 3.0 ne sert plus aucune section quand un écart suit la place 0 (vérifié dans ses sources : seul un écart
+    /// après une place supérieure à 0 est reconnu), et le retrait d'une section placée juste après la première en créait un.
+    /// </summary>
+    /// <param name="remaining">Places des entrées gardées, dans l'ordre du tableau.</param>
+    /// <param name="removed">Places des entrées retirées.</param>
+    /// <returns>Nouvelles places des entrées gardées, dans le même ordre.</returns>
+    public static int[] CloseGaps(IReadOnlyList<int> remaining, IEnumerable<int> removed)
+    {
+        var res = remaining.ToArray();
+        foreach (var k in removed.Distinct().OrderByDescending(x => x))
+        {
+            if (res.Contains(k))
+            {
+                continue;   // place encore occupée par une autre entrée : rien à refermer
+            }
+
+            for (int i = 0; i < res.Length; i++)
+            {
+                if (res[i] > k)
+                {
+                    res[i]--;
+                }
+            }
+        }
+
+        return res;
+    }
+
     /// <summary>Une rangée du tableau de l'administrateur : identifiant HSS, active, modifiable par chaque compte.</summary>
     public sealed record AdminRow(string Id, bool Enabled, bool AllowUserOverride);
 
