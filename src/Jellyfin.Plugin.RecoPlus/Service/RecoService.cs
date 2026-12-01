@@ -613,16 +613,18 @@ public sealed class RecoService : IDisposable
         _lastHist = hist.ToDictionary(kv => kv.Key, kv => kv.Value.ToDictionary(e => e.Key, e => e.Value.Copy(), StringComparer.Ordinal), StringComparer.Ordinal);
         progress?.Report(25);
 
+        // client seulement si Seerr répond : plus bas, « cl non nul » veut dire « Seerr disponible »
         var cl = seerr.Ok ? _seerr.Client() : null;
         var (titles, colls, tmdbOf, reviews, hiddenTmdb) = await Assemble(lib, hist, users, seerr, cl, only is null, cfg, ct).ConfigureAwait(false);
 
         // listes TMDb du moment (tendances, populaires, à venir) : rangées dédiées, et tendances dans la popularité
-        var lists = seerr.Ok && cl is not null
+        var lists = cl is not null
             ? await TmdbListsAsync(cl, lib, titles, colls, cfg, ct).ConfigureAwait(false)
             : new Dictionary<string, TmdbList>(StringComparer.Ordinal);
-        if (!(seerr.Ok && cl is not null))
+        if (cl is null)
         {
-            Status.TmdbLists = seerr.Ok ? "désactivé" : "Seerr indisponible";
+            // Seerr coupé ou non configuré : « désactivé » ; configuré mais injoignable : « Seerr indisponible »
+            Status.TmdbLists = _seerr.Configured ? "Seerr indisponible" : "désactivé";
             Status.TmdbListCounts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         }
 
@@ -639,7 +641,7 @@ public sealed class RecoService : IDisposable
         // mode étendu : candidats TMDb des titres aimés de chaque compte ciblé
         var targets = only is null ? users : users.Where(u => u.Id == only).ToList();
         var extCands = new Dictionary<string, ExtCandidates>(StringComparer.Ordinal);
-        if (cfg.ExtendedEnabled && seerr.Ok && cl is not null)
+        if (cfg.ExtendedEnabled && cl is not null)
         {
             // au calcul complet, l'exploration Seerr (la partie longue) n'est refaite que pour les comptes actifs récemment ;
             // les autres gardent leurs titres hors bibliothèque jusqu'à leur prochaine activité
@@ -701,7 +703,7 @@ public sealed class RecoService : IDisposable
 
         // accord TMDb pour la bibliothèque : recommandations TMDb des titres aimés (cache partagé avec le mode étendu)
         var libAgree = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
-        if (cfg.UseTmdbLibrarySignal && seerr.Ok && cl is not null && s.WTmdbAgreement > 0)
+        if (cfg.UseTmdbLibrarySignal && cl is not null && s.WTmdbAgreement > 0)
         {
             libAgree = await LibraryAgreement(targets, ctx, lib, tmdbOf, cl, cfg, ct).ConfigureAwait(false);
         }

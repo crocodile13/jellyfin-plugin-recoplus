@@ -597,6 +597,10 @@ def report(lib, users):
         problems.append(f"Jellyfin Enhanced : masquages ou avis non lus ({je_state})")
     if "seerr" in EXPECT and not (status["engine"].get("Seerr") or "").startswith("connecté"):
         problems.append(f"Seerr vu par Reco+ : {status['engine'].get('Seerr')}")
+    # sans Seerr configuré, les listes du moment sont « désactivé », pas « Seerr indisponible » (réservé à un Seerr configuré
+    # mais injoignable : vérifié quand le test l'arrête)
+    if "seerr" not in EXPECT and status["engine"].get("TmdbLists") != "désactivé":
+        problems.append(f"listes du moment sans Seerr : « {status['engine'].get('TmdbLists')} » au lieu de « désactivé »")
     if "hss" in EXPECT and "déclarées" not in (status.get("hss") or ""):
         problems.append(f"Home Screen Sections : {status.get('hss')}")
 
@@ -1855,6 +1859,9 @@ def seerr_outage_check(users):
             problems.append(f"Seerr arrêté : calcul en échec ({st['engine']['LastError']})")
         if (st["engine"].get("Seerr") or "").startswith("connecté"):
             problems.append(f"Seerr arrêté : l'état dit encore « {st['engine'].get('Seerr')} »")
+        out["listes du moment"] = st["engine"].get("TmdbLists")
+        if st["engine"].get("TmdbLists") != "Seerr indisponible":
+            problems.append(f"Seerr arrêté : listes du moment « {st['engine'].get('TmdbLists')} » au lieu de « Seerr indisponible »")
         if time.time() - t0 > 300:
             problems.append(f"Seerr arrêté : calcul de {time.time() - t0:.0f} s (coupe-circuit)")
         if not call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("items"):
