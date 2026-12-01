@@ -214,7 +214,8 @@ de la CI.
 
 - `ComputeCore` : bibliothèque, historiques (tous les comptes non ignorés), relevé Seerr, `Assemble` (titres, votes
   TMDb du cache, demandes et listes de suivi, avis et masquages de Jellyfin Enhanced), exploration Seerr (comptes
-  actifs), vecteurs, puis chaque compte en parallèle : candidats (ni vus ni déjà connus), tranches horaires si
+  actifs ; budget de 8 min par calcul complet, `ExplorationBudget` : au-delà, les comptes restants gardent leurs titres
+  hors bibliothèque et restent dus — réglages poussés à leurs maximums : 33 min mesurées sur le banc), vecteurs, puis chaque compte en parallèle : candidats (ni vus ni déjà connus), tranches horaires si
   l'heure de la journée est active, rangées, titres hors bibliothèque et composition des rangées.
 - Rangées d'accueil : `HomeRows.Allocate` remplit, dans l'ordre de `HomeRows.BaseRows` : « Pour
   toi », les listes TMDb du moment (Tendances, Populaires, Nouvelles sorties, À venir ; avec Seerr, `TmdbListsAsync`, ordre

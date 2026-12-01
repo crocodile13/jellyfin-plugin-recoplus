@@ -507,6 +507,9 @@ public sealed class RecoService : IDisposable
 
     private const string CacheAlert = "cache";
 
+    /// <summary>Durée maximale de l'exploration Seerr d'un calcul complet (les comptes non explorés le sont au suivant).</summary>
+    private static readonly TimeSpan ExplorationBudget = TimeSpan.FromMinutes(8);
+
     private readonly object _persistLock = new();
 
     /// <summary>
@@ -660,9 +663,20 @@ public sealed class RecoService : IDisposable
             {
                 _log.LogInformation("Reco+: Seerr exploration for {N} active account(s) out of {T}", extTargets.Count, targets.Count);
             }
+            var exploreStart = DateTime.UtcNow;
             for (int i = 0; i < extTargets.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
+                // budget de temps d'un calcul complet : avec des réglages d'exploration poussés à leurs maximums, des dizaines
+                // de milliers d'appels à Seerr (33 min mesurées sur le banc) ; au-delà, les comptes restants gardent leurs
+                // titres hors bibliothèque précédents et restent dus : ils sont explorés au calcul suivant
+                if (only is null && DateTime.UtcNow - exploreStart > ExplorationBudget)
+                {
+                    _log.LogWarning("Reco+: Seerr exploration stopped after {Min} min; {N} account(s) keep their previous titles outside the library until the next computation",
+                        ExplorationBudget.TotalMinutes, extTargets.Count - i);
+                    break;
+                }
+
                 var uk = extTargets[i].Id.ToString("N");
                 if (only is not null && _extMemo.TryGetValue(uk, out var memo) && DateTime.UtcNow - memo.At < ExtMemoTtl)
                 {
