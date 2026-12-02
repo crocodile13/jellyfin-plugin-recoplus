@@ -1277,9 +1277,17 @@ public sealed class RecoService : IDisposable
             // bibliothèque) ; nouveautés : sorties depuis son nombre de jours ; seuils TMDb (une liste les applique à la lecture)
             var pool = hs.Source == SectionSource.List ? pools.GetValueOrDefault(hs.Id) : null;
             bool fromList = pool is not null;
-            bool Fits(Title t) => Trending.Allows(kind, t.Kind) && (!hs.Filtered || hs.Accepts(t, null))
-                && (hs.Source != SectionSource.New || ((t.Released ?? 0) >= now - (hs.NewReleasedDays * Core.Day) && t.Released <= now))
-                && (fromList || hs.PassesTmdb(t.Kind == TitleKind.Series, t.Votes, t.Community, t.Released is double rd ? (now - rd) / Core.Day : null, Releases.ConfidentRating));
+            bool ReleasedRecently(Title t) => (t.Released ?? 0) >= now - (hs.NewReleasedDays * Core.Day) && t.Released <= now;
+            bool PassesThresholds(Title t) => hs.PassesTmdb(t.Kind == TitleKind.Series, t.Votes, t.Community, t.Released is double rd ? (now - rd) / Core.Day : null, Releases.ConfidentRating);
+            bool Fits(Title t)
+            {
+                if (!Trending.Allows(kind, t.Kind) || (hs.Filtered && !hs.Accepts(t, null)))
+                {
+                    return false;
+                }
+
+                return (hs.Source != SectionSource.New || ReleasedRecently(t)) && (fromList || PassesThresholds(t));
+            }
             // goût minimal : un titre hors bibliothèque doit aussi convenir au compte
             double floor = TasteBar(hs.TasteFloor);
             var cand = Enumerable.Range(0, recs.Count).Where(i => !taken.Contains(i) && (fromList ? poolIdx[hs.Id].Contains(i) : i < general.Count)

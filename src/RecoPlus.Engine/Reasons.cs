@@ -82,15 +82,10 @@ public static class Reasons
                     continue;
                 }
 
-                string? why = null;
-                if (anchorIds.TryGetValue(row, out var a) && T.TryGetValue(a, out var at))
-                {
-                    why = Texts.Pack(Exploration.BecauseTemplate(hist.GetValueOrDefault(a)), at.Name);
-                }
-                else
-                {
-                    why = rowReason(row);
-                }
+                // section ancrée : « Parce que tu as aimé X » ; sinon la raison propre à la rangée
+                string? why = anchorIds.TryGetValue(row, out var a) && T.TryGetValue(a, out var at)
+                    ? Texts.Pack(Exploration.BecauseTemplate(hist.GetValueOrDefault(a)), at.Name)
+                    : rowReason(row);
 
                 if (why is null && vec.TryGetValue(id, out var v))
                 {

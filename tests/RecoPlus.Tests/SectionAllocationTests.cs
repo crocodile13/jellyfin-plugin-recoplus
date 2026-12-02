@@ -27,8 +27,9 @@ public class SectionAllocationTests
         var list = new SectionSpec { Id = "Perso1", Source = SectionSource.List, List = ordered.Take(25).ToList(), Anchored = true };
         var rank = new SectionSpec { Id = "ParceQue1", Anchored = true, MinTitles = HomeRows.MinBecause };
         var (r, _, _) = Run(list, rank);
-        Assert.True(r.AnchorIds.ContainsKey("Perso1") && r.AnchorIds.ContainsKey("ParceQue1"));
-        Assert.NotEqual(r.AnchorIds["Perso1"], r.AnchorIds["ParceQue1"]);
+        Assert.True(r.AnchorIds.TryGetValue("Perso1", out var anchorList));
+        Assert.True(r.AnchorIds.TryGetValue("ParceQue1", out var anchorRank));
+        Assert.NotEqual(anchorList, anchorRank);
         Assert.All(r.Rows["Perso1"], id => Assert.Contains(id, ordered.Take(25)));
         Assert.DoesNotContain(r.AnchorIds["Perso1"], r.Rows["Perso1"]);
         // inversées dans l'ordre de priorité : le premier titre aimé va à la section du classement
