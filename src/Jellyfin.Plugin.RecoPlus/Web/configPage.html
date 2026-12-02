@@ -155,8 +155,9 @@
                 #RecoPlusConfigPage .rp-badge { font-size: .8em; padding: .1em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); white-space: nowrap; }
                 #RecoPlusConfigPage .rp-section-head { flex-wrap: nowrap; }
                 #RecoPlusConfigPage .rp-section-head .emby-button, #RecoPlusConfigPage .rp-section-head button.raised { margin: 0; flex: none; }
-                #RecoPlusConfigPage .rp-section-chips { display: flex; flex-wrap: wrap; gap: .3em; flex: 1 1 auto; min-width: 0; }
-                #RecoPlusConfigPage .rp-section-head > .checkboxContainer { flex: 0 1 auto; min-width: 0; }
+                #RecoPlusConfigPage .rp-section-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .25em; }
+                #RecoPlusConfigPage .rp-section-title > .checkboxContainer { margin: 0; }
+                #RecoPlusConfigPage .rp-section-chips { display: flex; flex-wrap: wrap; gap: .3em; padding-left: 2.4em; }
                 #RecoPlusConfigPage .rp-toggle { background: none; border: var(--rp-rule); border-radius: var(--rp-r-s); color: inherit; font: inherit; cursor: pointer; padding: .2em .6em; flex: none; }
                 #RecoPlusConfigPage .rp-toggle:focus-visible { outline: 2px solid var(--rp-accent); }
                 #RecoPlusConfigPage .rp-section-body { margin-top: .6em; }
@@ -164,7 +165,7 @@
                 #RecoPlusConfigPage .rp-move:disabled { opacity: .3; cursor: default; }
                 #RecoPlusConfigPage .rp-splitnote { margin: -.4em 0 .8em; font-size: .85em; color: var(--rp-accent); }
                 #RecoPlusConfigPage .rp-addsection { gap: 1em; }
-                #RecoPlusConfigPage .rp-addsection select { max-width: 30em; }
+                #RecoPlusConfigPage .rp-addsection .selectContainer { flex: 1 1 28em; max-width: 44em; }
 
                 /* onglet État : santé, indicateurs, tableaux */
                 #RecoPlusConfigPage .rp-health { padding: .9em 1.2em; border-left: 4px solid var(--rp-ok); }
@@ -1065,7 +1066,7 @@
             box.appendChild(el('label', { 'class': 'inputLabel', 'for': o.id, id: o.id + '_lbl' }, o.label));
             var chips = el('ul', { 'class': 'rp-chips', id: o.id + '_chips', 'aria-label': tf('{0} : valeurs choisies', o.label) });
             var inp = el('input', { type: 'text', 'class': 'rp-token-input emby-input', id: o.id, autocomplete: 'off', list: o.id + '_dl', 'aria-describedby': o.id + '_chips',
-                placeholder: t('Rechercher ou saisir, Entrée pour ajouter') });
+                placeholder: t('Rechercher ou saisir…'), title: t('Rechercher ou saisir, Entrée pour ajouter') });
             if (o.labelledBy) { inp.setAttribute('aria-labelledby', o.labelledBy + ' ' + o.id + '_lbl'); }
             if (o.group) { chips.setAttribute('aria-label', tf('{0} : valeurs choisies', o.group + ' — ' + o.label)); }
             var dl = el('datalist', { id: o.id + '_dl' });
@@ -1288,7 +1289,7 @@
             ['MinPopularity', 'Popularité TMDb minimale', 'num', 'Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi). 0 = aucun minimum.', 1, 0, 100000, 'ext', '3', '0', 'List'],
             ['TasteFloor', 'Goût minimal', 'share', 'Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres.', 0.05, 0, 1, 'ext', '3', '0']
         ];
-        var SEC_GROUPS = [['src', 'Source'], ['kind', 'Films ou séries'], ['show', 'Affichage'], ['order', 'Ordre'], ['filter', 'Filtres (vides : aucun)'], ['ext', 'Titres hors bibliothèque']];
+        var SEC_GROUPS = [['src', 'Source'], ['kind', 'Forme'], ['show', 'Affichage'], ['order', 'Ordre et ancrage'], ['filter', 'Filtres (vides : aucun)'], ['ext', 'Titres hors bibliothèque']];
         // une modification qui change les réglages montrés (source, forme, ancrage, contenu) reconstruit la carte
         var SEC_REBUILD = ['Source', 'List', 'Kind', 'Anchored', 'Content', 'MixMode', 'Enabled', 'Pins', 'LibraryThresholds'];
         function enumName(v, names) { return typeof v === 'number' ? (names[v] || names[0]) : (names.indexOf(v) >= 0 ? v : names[0]); }
@@ -1479,10 +1480,13 @@
                 cb.addEventListener('change', function () { c.Enabled = cb.checked; secChanged(c, true); });
                 on.appendChild(cb);
                 on.appendChild(el('span', { 'class': 'rp-section-name' }, secTitle(c)));
-                head.appendChild(on);
+                // titre puis résumé dessous, dans un même bloc qui prend la place libre de l'en-tête
+                var title = el('div', { 'class': 'rp-section-title' });
+                title.appendChild(on);
                 var chips = el('span', { 'class': 'rp-section-chips' });
                 secChips(c).forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); });
-                head.appendChild(chips);
+                title.appendChild(chips);
+                head.appendChild(title);
                 var dup = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); dup.appendChild(el('span', {}, t('Dupliquer')));
                 dup.addEventListener('click', function () {
                     var cp = copy(c);
