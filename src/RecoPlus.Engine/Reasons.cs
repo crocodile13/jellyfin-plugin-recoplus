@@ -63,7 +63,7 @@ public static class Reasons
 
             // suite d'une saga : le volet précédent que le compte a vu ou aimé
             var prev = Recommender.Franchise(ctx.Ds, id) is { } f && ctx.Ds.Collections.TryGetValue(f.Id, out var parts)
-                ? parts.Where(p => p != id && T.ContainsKey(p) && Sagas.Order(T[p], t) < 0 && sig.GetValueOrDefault(p) > 0).OrderBy(p => T[p], Comparer<Title>.Create(Sagas.Order)).LastOrDefault()
+                ? parts.Where(p => p != id && T.TryGetValue(p, out var pt) && Sagas.Order(pt, t) < 0 && sig.GetValueOrDefault(p) > 0).OrderBy(p => T[p], Comparer<Title>.Create(Sagas.Order)).LastOrDefault()
                 : null;
             res[id] = prev is null ? Texts.Pack("Volet suivant d'une saga que tu suis") : Texts.Pack("Suite de {0}", T[prev].Name);
         }

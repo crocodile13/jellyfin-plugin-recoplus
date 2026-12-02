@@ -1158,5 +1158,15 @@
   "écriture impossible dans le dossier de données de Reco+": "no se puede escribir en la carpeta de datos de Reco+",
   "{0} Les listes restent servies tant que Jellyfin tourne. Vérifiez l'espace disque et les droits du dossier {1}.": "{0} Las listas se siguen sirviendo mientras Jellyfin esté en marcha. Compruebe el espacio en disco y los permisos de la carpeta {1}.",
   "Compte à afficher": "Cuenta que mostrar",
-  "défini pour une autre adresse : à saisir à nouveau": "definido para otra dirección: vuelva a introducirlo"
+  "défini pour une autre adresse : à saisir à nouveau": "definido para otra dirección: vuelva a introducirlo",
+  "Ce que le moteur compare entre deux titres, et avec quel poids.": "Lo que el motor compara entre dos títulos, y con qué peso.",
+  "Ce qui fait d'un visionnage un goût : vu, simple zapping, ancienneté.": "Lo que convierte una reproducción en un gusto: visto, simple zapping, antigüedad.",
+  "Combien de temps un titre regardé compte. Les durées propres à un facteur (abandons, demandes, goût du moment…) sont sous ce facteur.": "Cuánto tiempo cuenta un título visto. Las duraciones propias de un factor (abandonos, solicitudes, gusto del momento…) están bajo ese factor.",
+  "Compte": "Cuenta",
+  "Diagnostic": "Diagnóstico",
+  "Garde-fou et correction apprise": "Salvaguarda y corrección aprendida",
+  "Le poids d'une série selon ce qui en a été regardé, et quand elle compte comme abandonnée.": "El peso de una serie según lo que se ha visto de ella, y cuándo cuenta como abandonada.",
+  "Les bonus (nouveauté, popularité, note…) ne vont qu'aux titres qui collent déjà aux goûts du compte.": "Las bonificaciones (novedad, popularidad, nota…) solo van a títulos que ya encajan con los gustos de la cuenta.",
+  "Niveaux": "Niveles",
+  "Outils pour comprendre ou signaler un problème : journal en temps réel (onglet Journal), export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur.": "Herramientas para entender o informar de un problema: registro en tiempo real (pestaña Registro), exportación del conjunto de calibración, recorrido detallado de la calibración, aporte de cada fuente en la vista previa. Ajuste de este navegador."
 }

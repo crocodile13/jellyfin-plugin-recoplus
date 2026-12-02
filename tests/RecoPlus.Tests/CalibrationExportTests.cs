@@ -15,7 +15,7 @@ public class CalibrationExportTests
     [Fact]
     public void ExportRoundTripsAndHidesAccounts()
     {
-        var ds = ParityTests.LoadDataset(JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden.json"))).RootElement.GetProperty("dataset"));
+        var ds = ParityTests.LoadDataset(JsonDocument.Parse(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "golden.json"))).RootElement.GetProperty("dataset"));
         // comptes aux identifiants « réels », un titre hors bibliothèque demandé, un avis du foyer
         var real = ds.Users.Keys.OrderBy(k => k, StringComparer.Ordinal).Select((k, i) => (k, Guid.Parse($"0000000{i}-1111-2222-3333-444444444444").ToString("N"))).ToList();
         var users = real.ToDictionary(x => x.Item2, x => ds.Users[x.k], StringComparer.Ordinal);

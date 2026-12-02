@@ -182,7 +182,7 @@ public class SignalTests
         };
         for (int i = 0; i < 5; i++)
         {
-            h.Add(new Interaction { Title = "bulk" + i, Played = true, Completion = 1, Start = Now - (100 * Core.Day) + (20 * i), Last = Now - (100 * Core.Day) + (20 * i) });
+            h.Add(new Interaction { Title = "bulk" + i, Played = true, Completion = 1, Start = Now - (100 * Core.Day) + (20.0 * i), Last = Now - (100 * Core.Day) + (20.0 * i) });
         }
 
         h.Add(new Interaction { Title = "three", Played = true, Completion = 1, Start = Now - (50 * Core.Day), Last = Now - (50 * Core.Day) });
@@ -199,7 +199,7 @@ public class SignalTests
     [Fact]
     public void BackfillMatchesThePrototype()
     {
-        var g = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "golden.json"))).RootElement;
+        var g = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Join(AppContext.BaseDirectory, "golden.json"))).RootElement;
         var ds = ParityTests.LoadDataset(g.GetProperty("dataset"));
         foreach (var h in ds.Users.Values)
         {

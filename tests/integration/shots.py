@@ -223,7 +223,7 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
                 try:
                     page.select_option("#rpPreviewUser", label=account[2])
                 except Exception:
-                    pass
+                    pass   # compte absent de la liste : aperçu du compte proposé par défaut
                 page.click("#rpPreviewBtn")
                 page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
                 time.sleep(4)

@@ -3,7 +3,6 @@ pour ne pas choisir des réglages qui ne collent qu'au hasard des données."""
 from __future__ import annotations
 
 import itertools
-import math
 import sys
 from collections import defaultdict
 

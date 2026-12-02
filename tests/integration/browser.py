@@ -114,8 +114,16 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
         page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
         page.on("console", lambda m: errors.append(f"console : {m.text}"[:400]) if m.type == "error" and "Failed to load resource" not in m.text and not m.text.startswith(FOREIGN) else None)
         page.on("response", lambda r: errors.append(f"HTTP {r.status} : {r.url.split('?')[0]}") if r.status >= 400 and not any(x in r.url for x in block) else None)
-        for blocked in block:
-            page.route(f"**/*{blocked}*", lambda route: route.abort())
+        # toute adresse qui contient le nom, sans tenir compte de la casse (un motif « **/*x* » ne voit que le dernier segment)
+        aborted: list = []
+        if block:
+            def _blocked(url: str) -> bool:
+                return any(x.lower() in url.lower() for x in block)
+
+            def _abort(route):
+                aborted.append(route.request.url.split("?")[0])
+                route.abort()
+            page.route(_blocked, _abort)
         # routes que Reco+ remplace, appelées par l'accueil (bandeaux comme Media Bar Enhanced), et titres montrés envoyés
         routes: dict = {}
         page.on("response", lambda r: _route(routes, r))
@@ -123,7 +131,7 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
         try:
             page.wait_for_selector(".sections .verticalSection, .homeSectionsContainer .verticalSection, #txtManualName", timeout=60000)
         except Exception:
-            pass
+            pass   # rien d'affiché à temps : la suite constate ce que montre la page
         login = False
         if page.query_selector("#txtManualName") is not None:   # jeton injecté non repris : le formulaire de connexion
             login = True
@@ -136,11 +144,12 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
             try:
                 page.wait_for_selector(".sections .verticalSection, .homeSectionsContainer .verticalSection", timeout=60000)
             except Exception:
-                pass
+                pass   # accueil vide à temps : la suite constate ce que montre la page
         res = _stable(page)
         page.mouse.wheel(0, 1500)
         time.sleep(12)                                   # titres montrés : envoyés par lots
         res["routes"] = routes
+        res["bloqués"] = aborted
         res["login_form"] = login
         res["script"] = page.evaluate("() => !!window.__recoPlusClient")
         page.screenshot(path=str(shot), full_page=True)

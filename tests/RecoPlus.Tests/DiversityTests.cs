@@ -176,7 +176,7 @@ public class DiversityTests
     [Fact]
     public void ChoiceModelStaysNearTheCurrentSettingsWithoutEvidence()
     {
-        var g = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "golden.json"))).RootElement;
+        var g = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Join(AppContext.BaseDirectory, "golden.json"))).RootElement;
         var ds = ParityTests.LoadDataset(g.GetProperty("dataset"));
         var start = new EngineSettings();
         var sim = new SimilarityIndex(Core.BuildVectors(ds.Titles, start));

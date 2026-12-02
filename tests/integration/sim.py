@@ -179,6 +179,7 @@ def call(method: str, path: str, body=None, query: dict | None = None, timeout=6
             if e.status != 503 or k == tries - 1:
                 raise
             time.sleep(3)
+    raise ValueError("call : tries doit valoir au moins 1")
 
 
 def _call(method: str, path: str, body=None, query: dict | None = None, timeout=60, token: str | None = None):
@@ -206,7 +207,7 @@ def wait(what: str, fn, timeout=600, every=5):
             if r:
                 return r
         except (HttpError, urllib.error.URLError, ConnectionError, TimeoutError):
-            pass
+            pass   # pas encore prêt : nouvel essai jusqu'au délai
         if time.time() - t0 > timeout:
             raise RuntimeError(f"délai dépassé : {what}")
         time.sleep(every)
@@ -313,6 +314,8 @@ def post_either(paths, query=None, body=None):
             if e.status != 404:
                 raise
             last = e
+    if last is None:
+        raise ValueError("post_either : aucune route donnée")
     raise last
 
 
@@ -594,6 +597,10 @@ def report(lib, users):
         problems.append(f"Jellyfin Enhanced : masquages ou avis non lus ({je_state})")
     if "seerr" in EXPECT and not (status["engine"].get("Seerr") or "").startswith("connecté"):
         problems.append(f"Seerr vu par Reco+ : {status['engine'].get('Seerr')}")
+    # sans Seerr configuré, les listes du moment sont « désactivé », pas « Seerr indisponible » (réservé à un Seerr configuré
+    # mais injoignable : vérifié quand le test l'arrête)
+    if "seerr" not in EXPECT and status["engine"].get("TmdbLists") != "désactivé":
+        problems.append(f"listes du moment sans Seerr : « {status['engine'].get('TmdbLists')} » au lieu de « désactivé »")
     if "hss" in EXPECT and "déclarées" not in (status.get("hss") or ""):
         problems.append(f"Home Screen Sections : {status.get('hss')}")
 
@@ -1212,12 +1219,12 @@ def config_page_check(users):
             try:
                 page.select_option("#rpPreviewUser", users.get("anime") or next(iter(users.values())))
             except Exception:
-                pass
+                pass   # compte absent de la liste : aperçu du compte proposé par défaut
             page.click("#rpPreviewBtn")
             try:
                 page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
             except Exception:
-                pass
+                pass   # aperçu vide : la vérification qui suit porte sur les scripts, pas sur les cartes
             time.sleep(2)
             if page.evaluate("() => !!window.__rpxss"):
                 problems.append("page de configuration, aperçu : un script venu des métadonnées s'est exécuté")
@@ -1852,6 +1859,9 @@ def seerr_outage_check(users):
             problems.append(f"Seerr arrêté : calcul en échec ({st['engine']['LastError']})")
         if (st["engine"].get("Seerr") or "").startswith("connecté"):
             problems.append(f"Seerr arrêté : l'état dit encore « {st['engine'].get('Seerr')} »")
+        out["listes du moment"] = st["engine"].get("TmdbLists")
+        if st["engine"].get("TmdbLists") != "Seerr indisponible":
+            problems.append(f"Seerr arrêté : listes du moment « {st['engine'].get('TmdbLists')} » au lieu de « Seerr indisponible »")
         if time.time() - t0 > 300:
             problems.append(f"Seerr arrêté : calcul de {time.time() - t0:.0f} s (coupe-circuit)")
         if not call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("items"):
@@ -2204,7 +2214,7 @@ def boldness_experiment():
                     d = eco.seerr("GET", f"/api/v1/{'tv' if it['MediaType'] == 'tv' else 'movie'}/{it['TmdbId']}")
                     votes.append(int(d.get("voteCount") or 0))
                 except Exception:
-                    pass
+                    pass   # fiche illisible : ce titre ne compte pas dans le relevé
             votes.sort()
             res[name] = {
                 "n": len(items),
@@ -2258,7 +2268,7 @@ def shots_take():
             try:
                 call("POST", f"/Items/{iid}/Refresh", query={"MetadataRefreshMode": "None", "ImageRefreshMode": "FullRefresh", "ReplaceAllImages": "false"})
             except HttpError:
-                pass
+                pass   # rafraîchissement refusé : le titre reste sans image, la capture le montre
         try:
             wait("images de la bibliothèque", lambda: len(missing()) <= 2 or None, timeout=600, every=15)
         except RuntimeError:
@@ -2343,7 +2353,9 @@ def browser_check():
             if "mbe" in EXPECT:
                 try:
                     again = browser.home(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name], OUT / f"accueil-{safe(label)}-sans-media-bar.png", [], block=("MediaBarEnhanced",))
-                    foreign = "Media Bar Enhanced" if not again.get("xss") else None
+                    if not again.get("bloqués"):
+                        problems.append(f"navigateur, {label} : rechargement sans Media Bar Enhanced, mais aucun de ses fichiers bloqué (attribution impossible)")
+                    foreign = "Media Bar Enhanced" if again.get("bloqués") and not again.get("xss") else None
                 except Exception as e:
                     problems.append(f"navigateur, {label} : rechargement sans Media Bar Enhanced impossible ({type(e).__name__}: {e})")
             if foreign:

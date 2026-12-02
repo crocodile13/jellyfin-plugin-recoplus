@@ -110,8 +110,8 @@ public class RegionsTests
     [Fact]
     public void UserPreferencesKeepOnlyWhatIsValidAndOpen()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "recoplus-prefs-" + Guid.NewGuid().ToString("N"));
-        var path = Path.Combine(dir, "preferences.json");
+        var dir = Path.Join(Path.GetTempPath(), "recoplus-prefs-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Join(dir, "preferences.json");
         try
         {
             var u = Guid.NewGuid().ToString("N");
@@ -132,7 +132,7 @@ public class RegionsTests
 
             // seulement ce que l'administrateur ouvre ; un pays mal formé est refusé
             Assert.True(store.Set(u, "be", false, canRegion: true, canExtended: false));
-            Assert.Equal(("BE", (bool?)null), (store.For(u).Region, store.For(u).Extended));
+            Assert.Equal<(string?, bool?)>(("BE", null), (store.For(u).Region, store.For(u).Extended));
             Assert.False(store.Set(u, "Belgique", null, canRegion: true, canExtended: true));
             Assert.True(store.Set(u, null, false, canRegion: false, canExtended: true));
             Assert.Equal(("BE", (bool?)false), (store.For(u).Region, store.For(u).Extended));

@@ -45,11 +45,11 @@ public class LogTailTests
     [Fact]
     public void ReadFollowsTheFileFromACursor()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "rp-logtail-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Join(Path.GetTempPath(), "rp-logtail-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {
-            var f = Path.Combine(dir, "log_20261020.log");
+            var f = Path.Join(dir, "log_20261020.log");
             File.WriteAllText(f, Sample);
             var a = LogTail.Read(dir, null, all: false);
             Assert.Equal(3, a.Entries.Count);
@@ -64,12 +64,12 @@ public class LogTailTests
             Assert.Equal("ligne incomplète", c.Entries.Single().Message);
 
             // nouveau fichier (jour suivant) : lu depuis son début ; un curseur farfelu ne sert jamais de chemin
-            var g = Path.Combine(dir, "log_20261021.log");
+            var g = Path.Join(dir, "log_20261021.log");
             File.WriteAllText(g, "[00:00:01] [INF] [3] Jellyfin.Plugin.RecoPlus.Service.RecoWorker: nouveau jour\n");
             File.SetLastWriteTimeUtc(g, DateTime.UtcNow.AddMinutes(1));
             Assert.Equal("nouveau jour", LogTail.Read(dir, c.Cursor, all: false).Entries.Single().Message);
             Assert.Equal("nouveau jour", LogTail.Read(dir, "../../etc/passwd|0", all: false).Entries.Single().Message);
-            Assert.Empty(LogTail.Read(Path.Combine(dir, "absent"), null, all: false).Entries);
+            Assert.Empty(LogTail.Read(Path.Join(dir, "absent"), null, all: false).Entries);
         }
         finally
         {

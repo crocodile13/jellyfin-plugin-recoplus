@@ -175,7 +175,7 @@ public class EngineTests
     [Fact]
     public void EvaluationMatchesPrototype()
     {
-        var g = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden.json"))).RootElement;
+        var g = JsonDocument.Parse(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "golden.json"))).RootElement;
         var ds = ParityTests.LoadDataset(g.GetProperty("dataset"));
         var s = ParityTests.Settings(g.GetProperty("cases")[0]);
         var ev = Calibrator.Events(ds);
@@ -195,7 +195,7 @@ public class EngineTests
     [Fact]
     public void CalibrationRefusesWithTooFewEvents()
     {
-        var g = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden.json"))).RootElement;
+        var g = JsonDocument.Parse(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "golden.json"))).RootElement;
         var ds = ParityTests.LoadDataset(g.GetProperty("dataset"));
         foreach (var u in ds.Users.Keys.OrderBy(k => k, StringComparer.Ordinal).Skip(2).ToList())
         {

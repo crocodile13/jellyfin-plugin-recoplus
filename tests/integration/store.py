@@ -56,7 +56,20 @@ def main() -> int:
 
     # l'avant-dernière, installée depuis le catalogue
     call("POST", "/Packages/Installed/Reco+", None, query={"assemblyGuid": pkg["guid"], "version": previous, "repositoryUrl": MANIFEST})
-    sim.wait("installation de Reco+", lambda: reco() is not None and not call("GET", "/Packages/Installing"), timeout=180)
+    # un plugin installé n'est chargé qu'au redémarrage : on attend son dossier décompressé dans /config/plugins (avec son
+    # meta.json), pas sa présence dans /Plugins (Jellyfin n'a pas de route qui liste les installations en cours)
+    def unpacked():
+        r = subprocess.run(["docker", "exec", "jf", "sh", "-c", "ls -d /config/plugins/*/ 2>/dev/null; ls /config/plugins/*/meta.json 2>/dev/null"],
+                           capture_output=True, text=True)
+        return [x for x in r.stdout.split() if "reco" in x.lower() and x.endswith("meta.json")]
+    try:
+        out["dossier installé"] = sim.wait("installation de Reco+", unpacked, timeout=180)
+    except RuntimeError:
+        logs = subprocess.run(["docker", "logs", "jf"], capture_output=True, text=True)
+        out["journal de Jellyfin"] = [x for x in (logs.stdout + logs.stderr).splitlines()
+                                      if any(k in x for k in ("Install", "install", "Package", "package", "Reco", "hecksum", "ERR", "WRN"))][-25:]
+        problems.append(f"installation de {previous} depuis le catalogue : rien décompressé dans /config/plugins en 3 min")
+        return finish(out)
     time.sleep(10)
     restart()
     p = reco()

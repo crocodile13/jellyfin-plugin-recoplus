@@ -26,6 +26,7 @@ public sealed class RecoLedger : IDisposable
     private bool _dirty;
     private bool _loaded;
 
+    /// <summary>Registre des propositions, lu au premier usage.</summary>
     /// <param name="path">Chemin du fichier (null tant que le plugin n'est pas prêt).</param>
     public RecoLedger(Func<string?> path, ILogger<RecoLedger> log)
     {

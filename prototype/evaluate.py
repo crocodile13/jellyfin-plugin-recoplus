@@ -5,7 +5,6 @@ et on regarde si ce titre y figurait (rang).
 « Adopté » = film vu en entier, ou série dont au moins 3 épisodes ont été vus."""
 from __future__ import annotations
 
-import math
 import statistics as st
 import sys
 from collections import defaultdict

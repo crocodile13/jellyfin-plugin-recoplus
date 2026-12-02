@@ -43,7 +43,7 @@ public class IntentAndPinsTests
         for (int i = 0; i < 5; i++)
         {
             // commencés à des mois d'écart, « marqués comme vus » ensemble aujourd'hui
-            h.Add(new Interaction { Title = "started" + i, Played = true, Completion = 1, Start = Now - ((100 + (20 * i)) * Day), Last = Now - 3600 + (10 * i) });
+            h.Add(new Interaction { Title = "started" + i, Played = true, Completion = 1, Start = Now - ((100 + (20.0 * i)) * Day), Last = Now - 3600 + (10.0 * i) });
         }
 
         // jamais commencés ici, marqués dans la même minute : date inconnue

@@ -1158,5 +1158,15 @@
   "écriture impossible dans le dossier de données de Reco+": "Schreiben in den Datenordner von Reco+ nicht möglich",
   "{0} Les listes restent servies tant que Jellyfin tourne. Vérifiez l'espace disque et les droits du dossier {1}.": "{0} Die Listen werden weiter ausgeliefert, solange Jellyfin läuft. Prüfen Sie den freien Speicherplatz und die Rechte des Ordners {1}.",
   "Compte à afficher": "Anzuzeigendes Konto",
-  "défini pour une autre adresse : à saisir à nouveau": "für eine andere Adresse gesetzt: erneut eingeben"
+  "défini pour une autre adresse : à saisir à nouveau": "für eine andere Adresse gesetzt: erneut eingeben",
+  "Ce que le moteur compare entre deux titres, et avec quel poids.": "Was die Engine zwischen zwei Titeln vergleicht, und mit welchem Gewicht.",
+  "Ce qui fait d'un visionnage un goût : vu, simple zapping, ancienneté.": "Was aus einer Wiedergabe einen Geschmack macht: gesehen, bloßes Zappen, Alter.",
+  "Combien de temps un titre regardé compte. Les durées propres à un facteur (abandons, demandes, goût du moment…) sont sous ce facteur.": "Wie lange ein gesehener Titel zählt. Dauern, die zu einem Faktor gehören (Abbrüche, Anfragen, aktueller Geschmack…), stehen unter diesem Faktor.",
+  "Compte": "Konto",
+  "Diagnostic": "Diagnose",
+  "Garde-fou et correction apprise": "Schutzregel und gelernte Korrektur",
+  "Le poids d'une série selon ce qui en a été regardé, et quand elle compte comme abandonnée.": "Das Gewicht einer Serie je nachdem, wie viel davon gesehen wurde, und wann sie als abgebrochen gilt.",
+  "Les bonus (nouveauté, popularité, note…) ne vont qu'aux titres qui collent déjà aux goûts du compte.": "Boni (Neuheit, Beliebtheit, Bewertung…) gehen nur an Titel, die bereits zum Geschmack des Kontos passen.",
+  "Niveaux": "Stufen",
+  "Outils pour comprendre ou signaler un problème : journal en temps réel (onglet Journal), export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur.": "Werkzeuge, um ein Problem zu verstehen oder zu melden: Live-Protokoll (Reiter Protokoll), Export des Kalibrierungsdatensatzes, detaillierter Kalibrierungspfad, Beitrag jeder Quelle in der Vorschau. Einstellung dieses Browsers."
 }

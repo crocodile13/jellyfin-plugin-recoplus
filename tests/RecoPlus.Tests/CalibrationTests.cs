@@ -9,7 +9,7 @@ namespace RecoPlus.Tests;
 
 public class CalibrationTests
 {
-    private static Dataset Golden() => ParityTests.LoadDataset(JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden.json"))).RootElement.GetProperty("dataset"));
+    private static Dataset Golden() => ParityTests.LoadDataset(JsonDocument.Parse(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "golden.json"))).RootElement.GetProperty("dataset"));
 
     [Fact]
     public void SnapshotSeesNothingFromTheFuture()

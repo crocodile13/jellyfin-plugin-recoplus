@@ -262,6 +262,7 @@ public static class HomeRows
         public Dictionary<string, string> AnchorIds { get; init; } = new(StringComparer.Ordinal);
     }
 
+    /// <summary>Répartit les titres entre les rangées, une section après l'autre dans l'ordre de priorité, sans doublon.</summary>
     /// <param name="ctx">Contexte du calcul.</param>
     /// <param name="vec">Vecteurs de contenu.</param>
     /// <param name="user">Compte.</param>
@@ -280,7 +281,6 @@ public static class HomeRows
     {
         var T = ctx.Ds.Titles;
         int size = Math.Clamp(o.Size, 5, 60);
-        int keep = size + Spare;
         var used = new HashSet<string>(StringComparer.Ordinal);
         var rows = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var anchors = new Dictionary<string, string>(StringComparer.Ordinal);

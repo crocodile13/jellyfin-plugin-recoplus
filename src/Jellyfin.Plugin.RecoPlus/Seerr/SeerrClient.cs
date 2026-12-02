@@ -15,6 +15,7 @@ namespace Jellyfin.Plugin.RecoPlus.Seerr;
 /// <summary>Erreur Seerr avec un message lisible (jamais la clé).</summary>
 public sealed class SeerrException : Exception
 {
+    /// <summary>Erreur d'un appel à Seerr, avec son message à traduire.</summary>
     /// <param name="packed">Message emballé (<see cref="Texts.Pack"/>) ; <see cref="Exception.Message"/> en est le rendu anglais (journal).</param>
     /// <param name="status">Code HTTP éventuel.</param>
     public SeerrException(string packed, HttpStatusCode? status = null)
@@ -526,6 +527,7 @@ public sealed class SeerrClient
         }
         catch (JsonException)
         {
+            // réponse d'erreur qui n'est pas du JSON (page HTML d'un proxy…) : message vide, le code HTTP suffit
         }
 
         throw (int)res.StatusCode switch

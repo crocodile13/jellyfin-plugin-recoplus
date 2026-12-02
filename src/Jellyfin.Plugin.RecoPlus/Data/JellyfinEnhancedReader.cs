@@ -33,6 +33,7 @@ public sealed class JellyfinEnhancedReader
     private readonly string _base;
     private readonly ILogger<JellyfinEnhancedReader> _log;
 
+    /// <summary>Lecteur des fichiers de Jellyfin Enhanced (masquages et avis), sans rien y écrire.</summary>
     /// <param name="basePath">Dossier de configuration de Jellyfin Enhanced (plugins/configurations/Jellyfin.Plugin.JellyfinEnhanced).</param>
     public JellyfinEnhancedReader(string basePath, ILogger<JellyfinEnhancedReader> log)
     {
@@ -59,7 +60,7 @@ public sealed class JellyfinEnhancedReader
             var key = u.ToString("N");
             var fb = new ExplicitFeedback();
             res[key] = fb;
-            var file = Path.Combine(_base, key, "hidden-content.json");
+            var file = Path.Join(_base, key, "hidden-content.json");
             try
             {
                 if (Load<HiddenFile>(file) is { Items: not null } hf)
@@ -101,7 +102,7 @@ public sealed class JellyfinEnhancedReader
 
         try
         {
-            if (Load<ReviewsFile>(Path.Combine(_base, "reviews.json")) is { Reviews: not null } rf)
+            if (Load<ReviewsFile>(Path.Join(_base, "reviews.json")) is { Reviews: not null } rf)
             {
                 foreach (var r in rf.Reviews.Values)
                 {
