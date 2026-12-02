@@ -41,7 +41,7 @@ public sealed class ListOptions
     public bool ShouldSerializeWindow() => Window != 0;
 
     /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
-    public bool ShouldSerializeRandomPercent() => RandomPercent != 0;
+    public bool ShouldSerializeRandomPercent() => Math.Abs(RandomPercent) > 0;
 
     /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
     public bool ShouldSerializeMinMovies() => MinMovies != 0;

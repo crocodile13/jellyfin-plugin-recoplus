@@ -55,7 +55,7 @@ public class SectionMigrationTests
         Assert.Equal((60, 100, 25, 10.0, true), (so.ReleasedDays, so.MinVotesMovies, so.MinVotesSeries, so.MinPopularity, so.LibraryThresholds));
         Assert.Equal(RowSource.Seerr, c.Section(HomeRows.AVenir)!.Content);
         // trois sections ancrées : « Parce que tu as aimé … » 1 à 3
-        Assert.All(new[] { "ParceQue1", "ParceQue2", "ParceQue3" }, id => Assert.True(c.Section(id)!.Anchored && c.Section(id)!.MinTitles == HomeRows.MinBecause && c.Section(id)!.SimilarityShare == 0.7));
+        Assert.All(new[] { "ParceQue1", "ParceQue2", "ParceQue3" }, id => Assert.True(c.Section(id)!.Anchored && c.Section(id)!.MinTitles == HomeRows.MinBecause && Math.Abs(c.Section(id)!.SimilarityShare - 0.7) < 1e-12));
         // usages et demandes arrivées
         Assert.Equal((HomeRows.PourToi, HomeRows.ParceQue), (c.SuggestionsFeed(), c.MovieRecsFeed()));
         Assert.True(c.HomeArrivedFirst && c.SuggestionsArrivedFirst && c.MovieRecsArrivedFirst);

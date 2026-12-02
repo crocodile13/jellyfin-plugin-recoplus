@@ -725,7 +725,7 @@
 
         // « {ROW} » = titre actuel de la section principale (la première active du classement qui porte les épinglés)
         function rowName() {
-            var m = typeof mainSection === 'function' ? mainSection() : null;
+            var m = mainSection();
             return quote(m ? secTitle(m) : t('Pour toi'));
         }
         function fillTpl(t) { return t.replace(/\{ROW\}/g, rowName()); }
@@ -1409,7 +1409,6 @@
             return wrap;
         }
         function langName(code) { try { return new Intl.DisplayNames([LANG], { type: 'language' }).of(code) || code; } catch (e) { return code; } }
-        function sfOf(k) { return SF.filter(function (f) { return f[0] === k; })[0]; }
 
         // une modification : les menus des usages et les raisons suivent ; la carte n'est reconstruite que pour un choix qui
         // change ses réglages montrés, jamais pendant la frappe
