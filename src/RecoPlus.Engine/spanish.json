@@ -1313,5 +1313,8 @@
   "Seulement les titres sortis cette année-là ou après. 0 ou vide = aucune.": "Solo los títulos estrenados ese año o después. 0 o vacío = ninguno.",
   "Année de sortie maximale": "Año de estreno máximo",
   "Seulement les titres sortis cette année-là ou avant. 0 ou vide = aucune.": "Solo los títulos estrenados ese año o antes. 0 o vacío = ninguno.",
-  "Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 ou vide = aucune.": "Nota de los metadatos (TMDb o IMDb). Un título sin nota no pasa. 0 o vacío = ninguna."
+  "Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 ou vide = aucune.": "Nota de los metadatos (TMDb o IMDb). Un título sin nota no pasa. 0 o vacío = ninguna.",
+  "Rechercher ou saisir…": "Buscar o escribir…",
+  "Forme": "Forma",
+  "Ordre et ancrage": "Orden y anclaje"
 }

@@ -350,7 +350,7 @@ await test('onglet Accueil : ce que Reco+ remplit, réglages communs, puis une c
     assert.ok(d.getElementById('rp_c_NewEpisodesPinned').closest('.rp-common'));
     // la même forme pour chaque section : les mêmes groupes, quelle que soit sa source
     for (const card of d.querySelectorAll('#rpSections .rp-section')) {
-        assert.deepEqual([...card.querySelectorAll('h5')].map((h) => h.textContent), ['Source', 'Films ou séries', 'Affichage', 'Ordre', 'Filtres (vides : aucun)', 'Titres hors bibliothèque'], card.getAttribute('data-id'));
+        assert.deepEqual([...card.querySelectorAll('h5')].map((h) => h.textContent), ['Source', 'Forme', 'Affichage', 'Ordre et ancrage', 'Filtres (vides : aucun)', 'Titres hors bibliothèque'], card.getAttribute('data-id'));
     }
     assert.ok(!pane.textContent.includes('n\'apparaît jamais dans deux'), 'reprises possibles : plus de promesse fausse');
 });
@@ -979,7 +979,8 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
     const k = d.getElementById('rp_s_ParceQue1_Kind'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.equal(d.getElementById('rp_s_ParceQue1_TitleMovies').placeholder, 'Because you liked {title}: movies');
     assert.deepEqual(chipTexts(d, 'ParceQue1'), ['ranking', 'as 2 rows', 'mix', 'anchored']);
-    assert.equal(d.getElementById('rp_s_PourToi_Genres').placeholder, EN['Rechercher ou saisir, Entrée pour ajouter']);
+    assert.equal(d.getElementById('rp_s_PourToi_Genres').placeholder, EN['Rechercher ou saisir…']);
+    assert.equal(d.getElementById('rp_s_PourToi_Genres').title, EN['Rechercher ou saisir, Entrée pour ajouter']);
     assert.equal(d.getElementById('rp_e_Mmr').closest('.rp-factor').querySelector('.rp-mult').textContent, '×1.00 · normal');
     assert.deepEqual([...d.getElementById('rp_c_Language').options].map((o) => o.textContent), ["Jellyfin's", 'French', 'English', 'Deutsch', 'Español']);
     // plus aucun texte de la page resté en français
@@ -1333,7 +1334,7 @@ await test('cartes repliées : une ligne de résumé, dépliées par un bouton, 
     for (const id of cardIds(d)) {
         assert.ok(bodyOf(d, id).hidden, 'repliée : ' + id);
         const head = d.querySelector('#rpSections .rp-section[data-id="' + id + '"] .rp-section-head');
-        assert.deepEqual([...head.children].map((x) => x.className.split(' ')[0] || x.tagName), ['rp-move', 'rp-move', 'checkboxContainer', 'rp-section-chips', 'raised', 'raised', 'rp-toggle'], id);
+        assert.deepEqual([...head.children].map((x) => x.className.split(' ')[0] || x.tagName), ['rp-move', 'rp-move', 'rp-section-title', 'raised', 'raised', 'rp-toggle'], id);
         assert.equal(toggleOf(d, id).getAttribute('aria-expanded'), 'false');
         assert.equal(toggleOf(d, id).getAttribute('aria-controls'), 'rp_s_' + id + '_body');
     }
@@ -1390,7 +1391,7 @@ await test('libellés des cartes clairs hors contexte : taille, minimum, 0 = auc
     const pt = saved[0].HomeSections[0];
     assert.deepEqual([pt.YearMin, pt.YearMax, pt.MinRating], [0, 0, 0], 'vide = 0 = aucune');
     // champ à jetons : filigrane et zone visible même vide
-    assert.equal(sec(d, 'PourToi', 'Genres').placeholder, 'Rechercher ou saisir, Entrée pour ajouter');
+    assert.equal(sec(d, 'PourToi', 'Genres').placeholder, 'Rechercher ou saisir…');
     assert.ok(sec(d, 'PourToi', 'Genres').closest('.rp-tokenzone').querySelector('.rp-chips'));
 });
 

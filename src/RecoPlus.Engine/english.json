@@ -1313,5 +1313,8 @@
   "Seulement les titres sortis cette année-là ou après. 0 ou vide = aucune.": "Only titles released that year or later. 0 or empty = none.",
   "Année de sortie maximale": "Maximum release year",
   "Seulement les titres sortis cette année-là ou avant. 0 ou vide = aucune.": "Only titles released that year or earlier. 0 or empty = none.",
-  "Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 ou vide = aucune.": "Metadata rating (TMDb or IMDb). A title without a rating does not pass. 0 or empty = none."
+  "Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 ou vide = aucune.": "Metadata rating (TMDb or IMDb). A title without a rating does not pass. 0 or empty = none.",
+  "Rechercher ou saisir…": "Search or type…",
+  "Forme": "Shape",
+  "Ordre et ancrage": "Order and anchoring"
 }
