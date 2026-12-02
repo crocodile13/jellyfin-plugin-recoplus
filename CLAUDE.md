@@ -587,6 +587,10 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   - Un test imite l'usage réel : frappe caractère par caractère, vraie durée d'une lecture, vraie mise à jour
     (installer, utiliser, remplacer, redémarrer), sinon il passe à côté du défaut.
   - Un test qui ne peut pas prouver ce qu'il annonce le dit dans le rapport, il ne passe pas en silence.
+  - Une erreur relevée est toujours jugée : jamais un compteur qui monte sur un run vert. Le test d'intégration classe les
+    erreurs du navigateur (`classify_home_errors`, liste `KNOWN_HOME_ERRORS` : chaque entrée dit d'où elle vient) et du
+    journal du serveur (`server_log_check`) : celles de Reco+ ou inconnues font échouer, celles d'ailleurs sont listées
+    avec leur raison. Une nouvelle entrée « connue » ne s'ajoute qu'après l'avoir attribuée.
   - Vérifier une structure (alias, identifiants), pas la présence d'un mot dans un texte (faux positifs : un nom de compte
     est aussi un genre).
   - Une erreur trouvée : chercher le même schéma ailleurs dans le code avant de la dire corrigée.
