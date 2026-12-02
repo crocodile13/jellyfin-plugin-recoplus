@@ -1316,5 +1316,7 @@
   "Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 ou vide = aucune.": "Bewertung aus den Metadaten (TMDb oder IMDb). Ein Titel ohne Bewertung kommt nicht durch. 0 oder leer = keine.",
   "Rechercher ou saisir…": "Suchen oder eingeben…",
   "Forme": "Form",
-  "Ordre et ancrage": "Reihenfolge und Verankerung"
+  "Ordre et ancrage": "Reihenfolge und Verankerung",
+  "ancrée : titre aimé n° {0}": "verankert: gemochter Titel Nr. {0}",
+  "taille commune": "gemeinsame Größe"
 }

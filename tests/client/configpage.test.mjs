@@ -455,7 +455,7 @@ await test('ancrage (« Parce que tu as aimé … ») : un réglage de toute sec
     assert.ok(off('Tendances', 'SimilarityShare') && !off('Tendances', 'TasteShare'));
     const a = sec(d, 'Tendances', 'Anchored'); a.checked = true; a.dispatchEvent(new w.Event('change', { bubbles: true }));
     assert.ok(!off('Tendances', 'SimilarityShare') && off('Tendances', 'TasteShare') && off('Tendances', 'Rotation'));
-    assert.ok(chipTexts(d, 'Tendances').includes('ancrée'));
+    assert.ok(chipTexts(d, 'Tendances').includes('ancrée : titre aimé n° 1'), 'première ancrée dans l\'ordre des cartes');
     assert.equal(sec(d, 'Tendances', 'Title').placeholder, 'Parce que tu as aimé {titre}');
     await submit(d);
     assert.equal(saved.at(-1).HomeSections.find((x) => x.Id === 'Tendances').Anchored, true);
@@ -978,7 +978,7 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
     assert.deepEqual([...d.getElementById('rp_s_Tendances_Kind').options].map((o) => o.textContent), ['movies and series', 'movies only', 'series only', 'as 2 rows']);
     const k = d.getElementById('rp_s_ParceQue1_Kind'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.equal(d.getElementById('rp_s_ParceQue1_TitleMovies').placeholder, 'Because you liked {title}: movies');
-    assert.deepEqual(chipTexts(d, 'ParceQue1'), ['ranking', 'as 2 rows', 'mix', 'anchored']);
+    assert.deepEqual(chipTexts(d, 'ParceQue1'), ['ranking', 'as 2 rows', 'mix', 'anchored: liked title #1']);
     assert.equal(d.getElementById('rp_s_PourToi_Genres').placeholder, EN['Rechercher ou saisir…']);
     assert.equal(d.getElementById('rp_s_PourToi_Genres').title, EN['Rechercher ou saisir, Entrée pour ajouter']);
     assert.equal(d.getElementById('rp_e_Mmr').closest('.rp-factor').querySelector('.rp-mult').textContent, '×1.00 · normal');
@@ -1339,6 +1339,11 @@ await test('cartes repliées : une ligne de résumé, dépliées par un bouton, 
         assert.equal(toggleOf(d, id).getAttribute('aria-controls'), 'rp_s_' + id + '_body');
     }
     assert.deepEqual(chipTexts(d, 'Suite'), ['classement', 'en 2 rangées', 'mélange']);
+    // les trois « Parce que » repliées se distinguent : chacune dit quel titre aimé elle prend
+    assert.deepEqual(['ParceQue1', 'ParceQue2', 'ParceQue3'].map((id) => chipTexts(d, id).at(-1)), ['ancrée : titre aimé n° 1', 'ancrée : titre aimé n° 2', 'ancrée : titre aimé n° 3']);
+    // taille 0 = la taille commune : champ vide, dit en filigrane
+    assert.equal(sec(d, 'PourToi', 'Size').value, '');
+    assert.equal(sec(d, 'PourToi', 'Size').placeholder, 'taille commune');
     assert.deepEqual(chipTexts(d, 'PourToi'), ['classement · épinglés en tête', 'films et séries', 'mélange']);
     assert.match(toggleOf(d, 'Tendances').getAttribute('aria-label'), /Tendances/);
     // déplier : bouton (activé au clavier comme à la souris), état retenu par ce navigateur

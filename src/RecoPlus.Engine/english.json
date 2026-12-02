@@ -1316,5 +1316,7 @@
   "Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 ou vide = aucune.": "Metadata rating (TMDb or IMDb). A title without a rating does not pass. 0 or empty = none.",
   "Rechercher ou saisir…": "Search or type…",
   "Forme": "Shape",
-  "Ordre et ancrage": "Order and anchoring"
+  "Ordre et ancrage": "Order and anchoring",
+  "ancrée : titre aimé n° {0}": "anchored: liked title #{0}",
+  "taille commune": "shared size"
 }
