@@ -137,7 +137,8 @@ def main() -> int:
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
     report["réglages changés"] = {k: v for k, v in TWEAKS.items() if k in cfg}
     cfg.update(report["réglages changés"])
-    if isinstance(cfg.get("Lists"), dict):
+    # composition du haut de liste : un réglage commun seulement avant 1.5.0 (ensuite, dans chaque section du classement)
+    if isinstance(cfg.get("Lists"), dict) and not cfg.get("SectionsVersion"):
         cfg["Lists"].update(TOP_TWEAKS)
         report["réglages changés"]["Lists"] = TOP_TWEAKS
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
