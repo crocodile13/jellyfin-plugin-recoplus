@@ -2012,7 +2012,7 @@ public sealed class RecoService : IDisposable
         var lib = Library ?? _index.Current;
         if (lib is null)
         {
-            return new { libraries = Array.Empty<object>(), genres = Array.Empty<string>(), countries = Array.Empty<string>(), languages = Array.Empty<string>(), studios = Array.Empty<string>(), tags = Array.Empty<string>() };
+            return new { libraries = Array.Empty<object>(), genres = Array.Empty<string>(), countries = Array.Empty<string>(), languages = Array.Empty<string>(), studios = Array.Empty<string>(), tags = Array.Empty<string>(), people = Array.Empty<string>() };
         }
 
         List<string> Top(Func<Title, IEnumerable<string>> of) => lib.Titles.Values.SelectMany(of).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim())
@@ -2026,6 +2026,7 @@ public sealed class RecoService : IDisposable
             languages = Top(t => t.Language is null ? Array.Empty<string>() : new[] { t.Language }),
             studios = Top(t => t.Studios),
             tags = Top(t => t.Tags),
+            people = Top(t => t.People.Values.SelectMany(x => x)),
         };
     }
 

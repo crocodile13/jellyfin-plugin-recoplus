@@ -1342,7 +1342,11 @@ def config_page_check(users):
             new = page.evaluate(cards)[-1]
             page.fill(f"#rp_s_{new}_Title", "Créée dans la page")
             page.select_option(f"#rp_s_{new}_Kind", "Movies")
-            page.click(f'#rp_s_{new}_Genres label:has(input[value="Animation"])')
+            # filtres : champs à jetons, frappe caractère par caractère puis Entrée (genre proposé, étiquette inconnue gardée)
+            page.type(f"#rp_s_{new}_Genres", "Animation", delay=15)
+            page.press(f"#rp_s_{new}_Genres", "Enter")
+            page.type(f"#rp_s_{new}_ExcludeTags", "found footage", delay=15)
+            page.press(f"#rp_s_{new}_ExcludeTags", "Enter")
             page.fill(f"#rp_s_{new}_Size", "7")
             order_before = page.evaluate(cards)
             page.click(f'#rpSections .rp-section[data-id="{new}"] button[data-move="-1"]')
@@ -1352,7 +1356,7 @@ def config_page_check(users):
             c = get()
             made = sec_get(c, new)
             out["section créée"] = made
-            want = {"Title": "Créée dans la page", "Kind": "Movies", "Genres": ["Animation"], "Size": 7, "Enabled": True, "Source": "Ranking"}
+            want = {"Title": "Créée dans la page", "Kind": "Movies", "Genres": ["Animation"], "ExcludeTags": ["found footage"], "Size": 7, "Enabled": True, "Source": "Ranking"}
             if not made or any(made.get(k) != v for k, v in want.items()):
                 problems.append(f"page : section créée mal enregistrée {made} (attendu {want})")
             i = order_before.index(new) if new in order_before else -1
@@ -1398,9 +1402,11 @@ def config_page_check(users):
                 page.wait_for_selector("#RecoPlusConfigPage .rp-tab", state="attached", timeout=90000)
                 time.sleep(3)
                 labels = dict(page.evaluate("() => [...document.querySelectorAll('#RecoPlusConfigPage .rp-tab')].map(b => [b.dataset.tab, b.textContent.trim()])"))
-                want = {"etat": tr["État"], "general": tr["Général"], "accueil": tr["Accueil"], "listes": tr["Listes"], "apercu": tr["Aperçu"]}
+                want = {"etat": tr["État"], "general": tr["Général"], "accueil": tr["Accueil"], "apercu": tr["Aperçu"]}
                 add = page.evaluate("() => (document.querySelector('#rpSectionAdd') || {}).textContent || ''").strip()
                 wrong = {k: labels.get(k) for k, v in want.items() if labels.get(k) != v}
+                if "listes" in labels:   # onglet Listes dissous en 1.5.0 (réglages dans l'onglet Accueil et les sections)
+                    wrong["onglet Listes"] = labels["listes"]
                 if add != tr["Ajouter une section"]:
                     wrong["#rpSectionAdd"] = add
                 rows = preview_cards(next(iter(users.values())) if not users.get("cinephile") else users["cinephile"], lang="fr")

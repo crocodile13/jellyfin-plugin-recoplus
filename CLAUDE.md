@@ -19,10 +19,12 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     jamais un titre demandé ; filtres des listes appliqués).
   - `Sections.cs` : sections d'accueil (`HomeSection` : toutes les rangées, préréglées ou ajoutées, ont les mêmes réglages
     possibles — source classement / nouveautés / liste du moment et ses réglages propres (épinglés, liste, période, titres
-    lus, sorties depuis, arrivées depuis, haut du classement…), sortes, filtres de contenu, seuils TMDb des titres hors
+    lus, sorties depuis, arrivées depuis, haut du classement, composition du haut de liste `Top*` d'une section du
+    classement…), sortes, filtres de contenu (chaque filtre de liste — genres, étiquettes et mots-clés, personnes, studios,
+    pays, langues, bibliothèques — a « inclure (au moins un) » et « exclure », `Exclude…`), seuils TMDb des titres hors
     bibliothèque (votes films et séries visibles, note fiable, popularité, goût minimal), ordre (part des goûts,
     renouvellement), ancrage sur un titre aimé (part de la ressemblance), contenu et mélange, titre, taille, minimum,
-    reprises ; `Sanitized`, `Accepts`, `PassesTmdb`, `Preset` / `Presets` = les sections par défaut, identifiants
+    reprises ; `Sanitized`, `Accepts`, `PassesTmdb`, `ComposesTop` / `Top(rowSize)` / `SameTop`, `Preset` / `Presets` = les sections par défaut, identifiants
     historiques), `SectionSpec` (prête pour la répartition), `SectionOrder.Effective` (ordre de priorité d'avant 1.5.0,
     lu une fois pour la migration).
   - `HomeRows.cs` : répartition sans doublon (`Allocate` : les sections dans l'ordre de priorité, une seule mécanique :
@@ -56,7 +58,9 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     mieux servi. À revoir sur de vrais historiques.
   - `Trending.cs` : listes TMDb du moment (intensité 1/√(1 + place), ordre tendance × goût), `KindFilter` (films,
     séries, les deux, séparées), `SplitLayout` (accueil HSS d'un compte quand une rangée est séparée ou réunie).
-  - `ListPolicy.cs` (présentation : hasard du jour, minimums films/séries, filtres), `Exploration.cs` (mode étendu :
+  - `ListPolicy.cs` (`ListOptions` : filtres communs à tout — genres et étiquettes exclus partout, note et année
+    minimales, lus aussi par « Plus comme ceci » et les épinglés — et `Shape`, composition du haut de liste reçue d'une
+    section ; la composition d'avant 1.5.0 n'y est plus écrite), `Exploration.cs` (mode étendu :
     sources, bruit du jour, note fiable ; `Top` compte les pistes par œuvre, une saga = une œuvre ; `SharesGenre` filtre
     les filmographies ; `IsThemeKeyword` écarte les mots-clés de fabrication, `IsReEdit` les remontages), `SimilarityIndex.cs` (produits scalaires précalculés), `Cpu.cs` (fils).
   - `Calibrator.cs` / `ChoiceModel.cs` / `NeuralNet.cs` : calibrage (voir plus bas). `Settings.cs` : `EngineSettings`
@@ -241,6 +245,16 @@ de la CI.
   « Parce que » masquée par HSS au-dessus d'une montrée ne prend plus de titre aimé.
 - Calcul d'une section : `RowOptionsOf` (sections actives → `SpecOf`), puis par compte `Complete` (liste du moment lue
   pour cette section, filtres, graine du jour) ; une section de liste n'existe que si sa liste a été lue (Seerr).
+- Composition du haut de liste (hasard du jour, minimums de films et de séries, haut de liste ; onglet Listes et commune
+  avant 1.5.0) : réglage de la source « classement du compte » de chaque section (`TopWindow`, `TopRandomPercent`,
+  `TopMinMovies`, `TopMinSeries` ; sans effet pour une section ancrée ou rangée autrement, `ComposesTop`). La liste
+  présentée du compte (`UserRecs.Ranked`, lue telle quelle par « Pour toi » et les suggestions) a celle de la première
+  section active qu'elle concerne (`PluginConfiguration.MainTop`) ; elle ordonne aussi les nouveautés. Une section du
+  classement d'une autre composition a sa propre liste présentée (`SectionSpec.Presented` / `Ordered`, une par
+  composition) ; un usage qui lit une telle section la calcule seule (`ReadsRankedList` faux). Migration : les valeurs
+  d'avant dans chaque section du classement (haut de liste automatique = la taille de la section), test sur le vrai XML
+  de 1.4.0. Onglet Listes dissous (demande de Marien : pas de réglages de l'accueil dispersés) : filtres, exclus partout,
+  diversité et sagas dans « Réglages communs à toutes les sections ».
   `TmdbListsAsync` lit une liste par section active ou lue par un usage (réglages de lecture identiques : une lecture) ; la
   tendance de la popularité (`Dataset.Trending`) est celle de la première section de tendances, sinon la semaine aux
   réglages par défaut. `ListPools` : une réserve hors bibliothèque par section ; `PlaceExternals` : tout vient de la
@@ -330,7 +344,8 @@ de la CI.
   (`ShouldSerialize…`) ; test qui relit un vrai XML de l'ancienne version (`SectionFeedTests`). Un nouveau réglage a pour
   défaut le comportement d'avant.
 - Onglet Accueil : « Ce que Reco+ remplit » (une petite carte par usage, ses réglages dessous), « Réglages communs à toutes
-  les sections » (taille, rangées au plus par titre, vus il y a longtemps, épinglés), puis une carte par section
+  les sections » (filtres et exclus partout, essentiels ; diversité et sagas, taille, rangées au plus par titre, vus il y a
+  longtemps, épinglés, avancés), puis une carte par section
   (`#rpSections`, `renderSections`) dans l'ordre de priorité : ↑↓, interrupteur, titre, sorte (badge), Dupliquer,
   Supprimer ; groupes Source (ses réglages propres seulement quand ils existent, `SF[10]`), Films ou séries, Affichage,
   Ordre, Filtres, Titres hors bibliothèque ; chaque réglage a son niveau (`SF[8]`) et sa raison s'il est sans effet
@@ -390,8 +405,15 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   - **un nombre qui compte ou mesure** (titres, jours, votes, minutes, note sur 10, année) : champ numérique, unité entre
     parenthèses dans le libellé, « 0 = automatique » dans l'aide s'il y a un mode automatique ;
   - texte libre (titre, adresse) : champ texte, valeur par défaut en filigrane ; secret : champ masqué + état « …1234 » ;
-  - plusieurs éléments à cocher (comptes, genres) : grille de cases **triée par ordre alphabétique** (`localeCompare`
-    dans la langue de la page), nom trop long coupé par « … » et entier au survol (`title`).
+  - plusieurs éléments connus à cocher (comptes) : grille de cases **triée par ordre alphabétique** (`localeCompare`
+    dans la langue de la page), nom trop long coupé par « … » et entier au survol (`title`) ;
+  - **plusieurs valeurs libres ou proposées** (genres, étiquettes, personnes, studios, pays, langues, bibliothèques) :
+    champ à jetons `tokenField` (un seul composant : une saisie qui cherche et ajoute, propositions de la bibliothèque
+    par `<datalist>` triée, Entrée ou clic sur une proposition ajoute, × nommé « Retirer … » retire, Retour arrière dans le
+    champ vide retire le dernier, texte laissé en quittant le champ ajouté, valeur inconnue gardée, doublon ignoré sans
+    tenir compte de la casse, ordre de saisie). Un filtre de liste d'une section = deux champs à jetons, « Inclure (au
+    moins un) » et « Exclure », sous le nom du filtre (`SF[11]`, nom accessible = filtre + libellé) ; genres et étiquettes
+    sont toujours deux filtres distincts.
 - **Libellés** : groupe nominal, majuscule au premier mot seulement, même vocabulaire partout (« goût minimal », « part
   des goûts », « votes TMDb minimum », « note TMDb minimale », « renouvellement chaque jour », « titres lus par sorte »).
   Chaque liste déroulante a un libellé **visible** au-dessus (`selectLabel`) : le style de Jellyfin place la flèche en

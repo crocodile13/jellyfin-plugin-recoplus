@@ -91,6 +91,13 @@
                 #RecoPlusConfigPage .rp-kpis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6em; margin-bottom: 1em; }
                 /* réglages fins sous ce qu'ils règlent (source d'exploration, facteur), en retrait ; bloc d'une liste du moment */
                 #RecoPlusConfigPage .rp-src { margin: 0 0 .4em; }
+                #RecoPlusConfigPage .rp-chips { display: flex; flex-wrap: wrap; gap: .3em; list-style: none; margin: .2em 0 .4em; padding: 0; }
+                #RecoPlusConfigPage .rp-chip { display: inline-flex; align-items: center; gap: .1em; max-width: 100%; padding: .1em .1em .1em .7em; border-radius: var(--rp-r); background: color-mix(in srgb, var(--rp-accent) 22%, transparent); border: var(--rp-rule); color: var(--rp-paper-text); }
+                #RecoPlusConfigPage .rp-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                #RecoPlusConfigPage .rp-chip-x { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 .45em; border-radius: var(--rp-r-s); line-height: 1.4; }
+                #RecoPlusConfigPage .rp-chip-x:hover, #RecoPlusConfigPage .rp-chip-x:focus-visible { background: var(--rp-line); outline: 2px solid var(--rp-accent); }
+                #RecoPlusConfigPage .rp-filterpair { min-width: 0; }
+                #RecoPlusConfigPage .rp-pairname { font-weight: 600; margin-top: .8em; }
                 #RecoPlusConfigPage .rp-src-adv { margin: -.2em 0 .8em 2.2em; padding-left: .8em; border-left: 2px solid var(--rp-line); }
 
                 /* un réglage : composant de Jellyfin + bulle d'aide en haut à droite */
@@ -199,7 +206,6 @@
                 <button type="button" class="rp-tab on" data-tab="etat">État</button>
                 <button type="button" class="rp-tab" data-tab="general">Général</button>
                 <button type="button" class="rp-tab" data-tab="accueil">Accueil</button>
-                <button type="button" class="rp-tab" data-tab="listes">Listes</button>
                 <button type="button" class="rp-tab" data-tab="seerr">Seerr</button>
                 <button type="button" class="rp-tab" data-tab="etendu">Mode étendu</button>
                 <button type="button" class="rp-tab" data-tab="notif">Notifications</button>
@@ -259,12 +265,22 @@
                         </div>
                         <p id="rpReplaceState" class="rp-sub"></p>
                     </div>
-                    <div class="rp-box rp-common" data-level="2"><h3>Réglages communs à toutes les sections</h3>
-                        <p>Ce qui vaut pour toutes les sections à la fois. Le reste se règle dans chaque section, plus bas.</p>
-                        <div class="rp-grid" data-fields="common"></div>
-                        <h4 class="rp-h4">En tête des sections du classement qui portent les épinglés</h4>
-                        <p class="rp-sub">Passent devant tout le reste, pendant un temps : un titre que le compte a demandé et qui vient d'arriver, puis les nouveautés de ce qu'il suit (nouveaux épisodes ou nouvelle saison d'une série qu'il a rattrapée, volet suivant d'une saga). Ensuite, ils sont classés comme n'importe quel titre. Chaque section choisit de les porter (sa source), chaque usage d'y mettre ou non les demandes arrivées.</p>
-                        <div class="rp-grid" data-fields="pins"></div>
+                    <div class="rp-box rp-common"><h3>Réglages communs à toutes les sections</h3>
+                        <p>Ce qui vaut pour toutes les sections et tous les usages à la fois. Le reste se règle dans chaque section, plus bas.</p>
+                        <h4 class="rp-h4">Filtres</h4>
+                        <p class="rp-sub">Un titre filtré n'est proposé nulle part : ni dans les sections, ni par les usages, ni en tête (nouveaux épisodes, volet suivant), ni dans « Plus comme ceci ». Ils s'ajoutent aux filtres de chaque section. Un titre sans note ou sans année passe.</p>
+                        <div class="rp-grid" data-fields="filters"></div>
+                        <div class="rp-grid" data-fields="excl"></div>
+                        <div data-level="2">
+                            <h4 class="rp-h4">Diversité et sagas</h4>
+                            <p class="rp-sub">Personnalisée (par défaut, la mieux évaluée) : la liste est aussi variée que ce que le compte regarde. Calibrée : la part de chaque genre suit celle de son historique. Fixe : la même pénalité de redondance pour tous.</p>
+                            <div class="rp-grid" data-fields="diversmode"></div><div class="rp-factors" data-fields="divers"></div><div class="rp-grid" data-fields="sagas"></div><div class="rp-grid" data-level="3" data-fields="diversadv"></div>
+                            <h4 class="rp-h4">Rangées</h4>
+                            <div class="rp-grid" data-fields="common"></div>
+                            <h4 class="rp-h4">En tête des sections du classement qui portent les épinglés</h4>
+                            <p class="rp-sub">Passent devant tout le reste, pendant un temps : un titre que le compte a demandé et qui vient d'arriver, puis les nouveautés de ce qu'il suit (nouveaux épisodes ou nouvelle saison d'une série qu'il a rattrapée, volet suivant d'une saga). Ensuite, ils sont classés comme n'importe quel titre. Chaque section choisit de les porter (sa source), chaque usage d'y mettre ou non les demandes arrivées.</p>
+                            <div class="rp-grid" data-fields="pins"></div>
+                        </div>
                     </div>
                     <div class="rp-box" id="rpSectionsBox"><h3>Sections de l'accueil</h3>
                         <p>Une carte par section, dans l'ordre de priorité : quand un titre conviendrait à plusieurs sections, la plus haute le prend, les suivantes choisissent parmi ce qui reste (sauf reprise permise par une section). Chaque section devient une rangée de Home Screen Sections (deux si elle est séparée en films et séries), où se règlent leur ordre d'affichage et les comptes qui les voient.</p>
@@ -276,14 +292,6 @@
                             <button is="emby-button" type="button" class="raised" id="rpSectionsReset"><span>Remettre les sections par défaut</span></button>
                         </div>
                     </div>
-                </div>
-
-                <!-- LISTES -->
-                <div class="rp-pane" data-pane="listes">
-                    <p class="rp-sub" data-tpl="Ce qui est montré, sans changer le calcul des goûts : ces réglages s'appliquent après le classement (ils n'entrent ni dans l'évaluation ni dans le calibrage). Ils valent pour {ROW}, les Suggestions et le mode étendu ; « Plus comme ceci » n'est filtré que par les comptes ignorés."></p>
-                    <div class="rp-box" data-level="2"><h3>Composition du haut de liste</h3><p data-tpl="Les premiers titres de la liste (« Haut de liste » : par défaut, autant que la rangée {ROW} en montre)."></p><div class="rp-grid" data-fields="mix"></div><div class="rp-grid" data-level="3" data-fields="mixadv"></div></div>
-                    <div class="rp-box"><h3>Filtres</h3><p>Un titre filtré n'est jamais proposé. Un titre sans note ou sans année passe.</p><div class="rp-grid" data-fields="filters"></div><h4 class="rp-h4">Genres jamais proposés</h4><div data-fields="genres"></div></div>
-                    <div class="rp-box" data-level="2"><h3>Diversité et sagas</h3><p>Personnalisée (par défaut, la mieux évaluée) : la liste est aussi variée que ce que le compte regarde. Calibrée : la part de chaque genre suit celle de son historique. Fixe : la même pénalité de redondance pour tous.</p><div class="rp-grid" data-fields="diversmode"></div><div class="rp-factors" data-fields="divers"></div><div class="rp-grid" data-fields="sagas"></div><div class="rp-grid" data-level="3" data-fields="diversadv"></div></div>
                 </div>
 
                 <!-- MOTEUR -->
@@ -549,24 +557,21 @@
             ['PlaybackReportingDbPath', 'Base Playback Reporting', 'text', 'Vide = détection automatique. Sert à dater précisément le premier lancement de chaque titre, utile au calibrage.', 0, 0, 0, 'genadv', 'c', 'vide'],
 
             // ---- Listes
-            ['RandomPercent', 'Hasard (% du haut de liste)', 'pct', 'Part du haut de liste (par défaut, les titres que montre la rangée {ROW}) tirée au hasard parmi tout ce qui est proposable au compte (bibliothèques autorisées, non vus, filtres respectés), à des places elles aussi tirées. Le tirage change chaque jour et reste le même dans la journée. 0 = aucun hasard.', 5, 0, 50, 'mix', 'l', '0'],
-            ['MinMovies', 'Minimum de films', 'int', 'Dans le haut de liste. S\'il en manque, les films les mieux classés remontent à la place des séries les moins bien classées. 0 = pas de minimum.', 1, 0, 20, 'mix', 'l', '0'],
-            ['MinSeries', 'Minimum de séries', 'int', 'Dans le haut de liste. S\'il en manque, les séries les mieux classées remontent à la place des films les moins bien classés. 0 = pas de minimum. Si films + séries dépasse le haut de liste, partage au prorata.', 1, 0, 20, 'mix', 'l', '0'],
             ['MinCommunityRating', 'Note minimale de la communauté', 'num', 'Sur 10 (note TMDb/IMDb récupérée par Jellyfin). En dessous, jamais proposé. Un titre sans note passe. 0 = pas de filtre.', 0.5, 0, 10, 'filters', 'l', '0'],
             ['MinYear', 'Année de sortie minimale', 'int', 'Avant cette année, jamais proposé. Un titre sans année passe. 0 = pas de filtre.', 1, 0, 2100, 'filters', 'l', '0'],
-            ['ExcludedGenres', '', 'genres', '', 0, 0, 0, 'genres', 'l'],
+            ['ExcludedGenres', 'Genres exclus partout', 'tokens', 'Un titre de l\'un de ces genres n\'est proposé nulle part. Tapez pour chercher parmi les genres de la bibliothèque, Entrée pour ajouter ; une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'excl', 'l', 'aucun'],
+            ['ExcludedTags', 'Étiquettes et mots-clés exclus partout', 'tokens', 'Un titre qui porte l\'une de ces étiquettes (Jellyfin) ou l\'un de ces mots-clés (TMDb) n\'est proposé nulle part. Indépendant des genres.', 0, 0, 0, 'excl', 'l', 'aucun'],
             ['Saga', 'Règle de saga', 'bool', 'Une seule entrée par saga, et c\'est le premier volet pas encore vu (pas le 4ᵉ quand on n\'a pas vu le 1ᵉʳ).', 0, 0, 0, 'sagas', 'e', 'activée'],
             ['ProposeMarked', 'Proposer aussi ce que le compte a déjà marqué', 'bool', 'Titres notés (avis, pouce), en favori, en liste de suivi ou demandés, mais pas lus sur ce serveur. Coupé par défaut : une note ou un favori, c\'est un titre déjà vu ; une liste de suivi, c\'est déjà une liste. Ces marques comptent toujours pour les goûts.', 0, 0, 0, 'filters', 'c', 'coupé'],
             ['HomeArrivedFirst', 'Demande arrivée en tête de l\'accueil', 'bool', 'Dans les sections du classement qui portent les épinglés (« Pour toi »). Coupé : seulement les nouveautés de ce que le compte suit ; chaque usage a son propre réglage.', 0, 0, 0, 'pins', 'c', 'activé'],
             ['NewEpisodesPinned', 'Nouveautés de ce que le compte suit', 'int', 'Nombre maximal de titres placés en tête : nouveaux épisodes d\'une série vue sur ce serveur et rattrapée, ou aimée et diffusés récemment ; volet suivant d\'une saga dont les volets précédents sont vus. 0 = jamais.', 1, 0, 20, 'pins', 'c', '3'],
             ['NewEpisodesMaxDays', 'Pendant (jours après l\'arrivée)', 'int', 'Au-delà, la nouveauté n\'est plus mise en avant (« À suivre » de Jellyfin prend le relais pour les séries).', 1, 1, 365, 'pins', 'c', '45'],
             ['RequestArrivedDays', 'Demande arrivée : en tête pendant (jours)', 'int', 'Un titre que le compte a demandé (Seerr) et qui vient d\'arriver dans la bibliothèque passe en tête pendant ce nombre de jours (sections qui portent les épinglés, et chaque usage selon son propre réglage), puis il est classé comme n\'importe quel titre. 0 = jamais en tête.', 1, 0, 30, 'pins', 'c', '3'],
-            ['Window', 'Haut de liste (titres)', 'int', 'Nombre de premiers titres auxquels s\'appliquent le hasard et les minimums. 0 = automatique : les « Titres par rangée » (onglet Accueil, boîte « Taille et reprises des rangées »), pour qu\'ils portent exactement sur ce que montre {ROW}.', 1, 0, 100, 'mixadv', 'l', '0 (automatique)'],
             ['SagaMax', 'Au-delà : regroupement thématique', 'int', 'Une collection plus grande que ce nombre n\'est pas une saga mais un regroupement (« Films Marvel », « Ghibli ») : 2 entrées au plus, sans règle de premier volet.', 1, 2, 100, 'diversadv', 'e', '12'],
 
             // ---- Facteurs de classement : interrupteur + force (×0,25 à ×3 de la valeur évaluée ; coupé = 0)
             ['FavoriteBoost', 'Favoris', 'factor', 'Un titre mis en favori compte davantage comme goût. Coupé : un favori compte comme un titre simplement vu.', 0, 0, 3, 'fsig', 'e', '1', 1],
-            ['RequestWeight', 'Demandes Seerr', 'factor', 'Un titre demandé dans Seerr compte comme un goût déclaré tant qu\'il n\'est pas vu (signal de court terme, voir la demi-vie). Plus fort : ce que le compte demande pèse davantage dans ses recommandations. Coupé : les demandes sont ignorées (les titres arrivés restent en tête, réglage de l\'onglet Listes).', 0, 0, 3, 'fsig', 'e', '0,6', 0.6],
+            ['RequestWeight', 'Demandes Seerr', 'factor', 'Un titre demandé dans Seerr compte comme un goût déclaré tant qu\'il n\'est pas vu (signal de court terme, voir la demi-vie). Plus fort : ce que le compte demande pèse davantage dans ses recommandations. Coupé : les demandes sont ignorées (les titres arrivés restent en tête, réglages communs de l\'onglet Accueil).', 0, 0, 3, 'fsig', 'e', '0,6', 0.6],
             ['AbandonWeight', 'Abandons', 'factor', 'Un titre commencé puis laissé (après la marge) compte en négatif. Plus fort : un abandon dit davantage « pas pour moi ». Coupé : les abandons sont ignorés.', 0, 0, 3, 'fsig', 'e', '0,5', 0.5],
             ['WNegative', 'Écarter ce qui ressemble aux abandons', 'factor', 'Pénalise les titres proches de ceux que le compte a abandonnés. Coupé : un abandon ne fait plus baisser les titres semblables.', 0, 0, 3, 'fsig', 'e', '0,6', 0.6],
             ['FavSeasonShare', 'Saison en favori', 'factor', 'Une saison mise en favori (sans la série) compte comme cette part d\'un favori : on peut aimer une saison sans aimer toute la série.', 0, 0, 1.66, 'fsig', 'e', '0,6 du favori', 0.6],
@@ -584,7 +589,7 @@
             ['WCollab', 'Vus ensemble dans le foyer', 'factor', 'Fait remonter les titres souvent regardés par les mêmes personnes que les titres aimés du compte (filtrage collaboratif, prudent sur un petit foyer).', 0, 0, 3, 'fsim', 'e', '0,3', 0.3],
             ['WFresh', 'Nouveauté', 'factor', 'Bonus des titres récemment ajoutés, uniquement s\'ils collent déjà aux goûts du compte (garde-fou). Plafonné : ×2 au plus.', 0, 0, 2, 'fbonus', 'e', '2', 2],
             ['WPopularity', 'Popularité', 'factor', 'Bonus des titres regardés par beaucoup de comptes du serveur, et de ceux en tendance sur TMDb (voir « Tendance TMDb dans la popularité », boîte « Bonus réservés et garde-fou »), uniquement s\'ils collent déjà aux goûts (garde-fou).', 0, 0, 3, 'fbonus', 'e', '0,5', 0.5],
-            ['WQuality', 'Note de la communauté', 'factor', 'Bonus des titres bien notés (TMDb/IMDb), uniquement s\'ils collent déjà aux goûts (garde-fou). Pour écarter les titres mal notés, utilisez plutôt le filtre « Note minimale » de l\'onglet Listes.', 0, 0, 3, 'fbonus', 'e', '0,1', 0.1],
+            ['WQuality', 'Note de la communauté', 'factor', 'Bonus des titres bien notés (TMDb/IMDb), uniquement s\'ils collent déjà aux goûts (garde-fou). Pour écarter les titres mal notés, utilisez plutôt le filtre « Note minimale » (onglet Accueil, réglages communs).', 0, 0, 3, 'fbonus', 'e', '0,1', 0.1],
             ['WTmdbAgreement', 'Accord TMDb', 'factor', 'Bonus des titres que TMDb recommande à partir de plusieurs titres aimés — hors bibliothèque (mode étendu) comme dans la bibliothèque (onglet Général, Sources) —, uniquement s\'ils collent déjà aux goûts (garde-fou).', 0, 0, 3, 'fbonus', 'e', '0,5', 0.5],
             ['WRelease', 'Sortie récente', 'factor', 'Bonus des titres sortis récemment (date de sortie, pas d\'ajout à la bibliothèque), uniquement s\'ils collent déjà aux goûts. Coupé par défaut : non évalué sur un historique réel — le Calibrage peut le proposer.', 0, 0, 3, 'fbonus', 'e', 'coupé (×1 = 1)', 1],
             ['WHousehold', 'Avis du foyer', 'factor', 'Bonus des titres bien notés par les AUTRES comptes (avis Jellyfin Enhanced), uniquement s\'ils collent déjà aux goûts. La confiance croît avec le nombre d\'avis : un seul 5 étoiles pèse peu, cinq avis concordants pleinement (voir « Avis neutres ajoutés »).', 0, 0, 3, 'fbonus', 'e', '0,3', 0.3],
@@ -793,11 +798,17 @@
             F.forEach(function (f) {
                 var host = page.querySelector('[data-fields="' + f[7] + '"]');
                 var id = fid(f), type = f[2], wrap = el('div', { 'class': 'rp-field' }), inner;
-                if (type === 'users' || type === 'genres') {
+                if (type === 'users') {
                     host.appendChild(el('div', { 'class': 'rp-checks', id: id }));
                     return;
                 }
                 if (type === 'factor') { return; }
+                if (type === 'tokens') {
+                    wrap.appendChild(tokenField({ id: id, label: t(f[1]), options: (function (k) { return function () { return globalOptions(k); }; })(f[0]) }));
+                    if (f[3]) { wrap.appendChild(tip(f)); }
+                    host.appendChild(wrap);
+                    return;
+                }
                 if (type === 'slider') {
                     inner = el('div', { 'class': 'inputContainer' });
                     inner.classList.add('rp-slider');
@@ -911,7 +922,7 @@
             ExtendedGemGenres: function () { return srcOff('ExtendedGems'); },
             TimeZone: function () { return factorOff('WTimeOfDay'); },
             Mmr: function () { return val('Diversity') === 'Calibrated' ? t('diversité calibrée choisie') : ''; },
-            CalibrationStrength: function () { return val('Diversity') !== 'Calibrated' ? t('diversité calibrée non choisie (onglet Listes)') : ''; },
+            CalibrationStrength: function () { return val('Diversity') !== 'Calibrated' ? t('diversité calibrée non choisie (réglages communs)') : ''; },
             SeriesFullHours: function () { return sw('SeriesByTime') ? '' : t('poids compté en épisodes'); },
             SeriesFullEpisodes: function () { return sw('SeriesByTime') ? t('poids compté en temps regardé') : ''; },
             Bm25K1: function () { return val('Weighting') !== 'Bm25' ? t('pondération TF-IDF choisie') : ''; },
@@ -959,7 +970,7 @@
         function holders() {
             if (HOLD) { return; }
             HOLD = F.map(function (f) {
-                if (f[2] === 'users' || f[2] === 'genres' || f[2] === 'blank') { return null; }
+                if (f[2] === 'users' || f[2] === 'blank') { return null; }
                 var e = $('#' + fid(f));
                 return e ? (e.closest('.rp-factor') || e.closest('.rp-field')) : null;
             });
@@ -1033,10 +1044,80 @@
         // listes à cocher (comptes, genres) : construites quand les données arrivent, cochées d'après la configuration
         // listes de noms (comptes, genres) : ordre alphabétique de la langue de la page, sans tenir compte de la casse
         function sortByLabel(items) { return items.slice().sort(function (a, b) { return String(a.label).localeCompare(String(b.label), LOCALE, { sensitivity: 'base' }); }); }
+        // champ à jetons (plusieurs valeurs libres ou proposées) : une seule saisie qui cherche et ajoute. Les propositions
+        // viennent de la bibliothèque (liste native du navigateur) ; Entrée, ou un clic sur une proposition, ajoute la valeur ;
+        // × sur un jeton le retire, Retour arrière dans le champ vide retire le dernier. Une valeur inconnue est gardée telle
+        // quelle, un doublon (sans tenir compte de la casse) ignoré, l'ordre de saisie gardé. Le même composant sert à chaque
+        // filtre de liste des sections et aux exclus partout.
+        // o : { id, label, values, options() → [{ value, label }], onChange(valeurs) }
+        function tokenField(o) {
+            var values = (o.values || []).slice();
+            var box = el('div', { 'class': 'rp-tokens inputContainer' });
+            box.appendChild(el('label', { 'class': 'inputLabel', 'for': o.id, id: o.id + '_lbl' }, o.label));
+            var chips = el('ul', { 'class': 'rp-chips', id: o.id + '_chips', 'aria-label': tf('{0} : valeurs choisies', o.label) });
+            var inp = el('input', { type: 'text', 'class': 'rp-token-input emby-input', id: o.id, autocomplete: 'off', list: o.id + '_dl', 'aria-describedby': o.id + '_chips' });
+            if (o.labelledBy) { inp.setAttribute('aria-labelledby', o.labelledBy + ' ' + o.id + '_lbl'); }
+            if (o.group) { chips.setAttribute('aria-label', tf('{0} : valeurs choisies', o.group + ' — ' + o.label)); }
+            var dl = el('datalist', { id: o.id + '_dl' });
+            function opts() { var x = o.options ? o.options() : []; return Array.isArray(x) ? x : []; }
+            function same(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
+            function has(v) { return values.some(function (x) { return same(x, v); }); }
+            function labelOf(v) { var m = opts().filter(function (x) { return same(x.value, v); })[0]; return m ? String(m.label) : String(v); }
+            function renderOptions() {
+                dl.innerHTML = '';
+                sortByLabel(opts()).forEach(function (x) { if (!has(x.value)) { dl.appendChild(el('option', { value: String(x.label) })); } });
+            }
+            function render() {
+                chips.innerHTML = '';
+                values.forEach(function (v, i) {
+                    var li = el('li', { 'class': 'rp-chip' });
+                    li.appendChild(el('span', { title: labelOf(v) }, labelOf(v)));
+                    var x = el('button', { type: 'button', 'class': 'rp-chip-x', 'aria-label': tf('Retirer {0}', labelOf(v)) }, '×');
+                    x.addEventListener('click', function () { remove(i); inp.focus(); });
+                    li.appendChild(x);
+                    chips.appendChild(li);
+                });
+                chips.classList.toggle('rp-hidden', !values.length);
+                renderOptions();
+            }
+            function changed() { render(); if (o.onChange) { o.onChange(values.slice()); } }
+            function add(text) {
+                var s = String(text || '').trim();
+                inp.value = '';
+                if (!s) { return; }
+                var m = opts().filter(function (x) { return same(x.label, s) || same(x.value, s); })[0];
+                var v = m ? m.value : s;
+                if (!has(v)) { values.push(v); changed(); }
+            }
+            function remove(i) { values.splice(i, 1); changed(); }
+            inp.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); add(inp.value); }   // jamais l'envoi du formulaire
+                else if (e.key === 'Backspace' && !inp.value && values.length) { e.preventDefault(); remove(values.length - 1); }
+            });
+            // proposition choisie dans la liste du navigateur : ajoutée tout de suite ; texte laissé en quittant le champ : ajouté
+            inp.addEventListener('input', function (e) { if (e.inputType === 'insertReplacementText') { add(inp.value); } });
+            inp.addEventListener('change', function () { if (inp.value.trim()) { add(inp.value); } });
+            box.appendChild(chips);
+            box.appendChild(inp);
+            box.appendChild(dl);
+            box.__set = function (v) { values = []; (v || []).forEach(function (x) { if (String(x).trim() && !has(x)) { values.push(x); } }); render(); };
+            box.__get = function () { return values.slice(); };
+            box.__refresh = render;
+            render();
+            return box;
+        }
+        // propositions des exclus partout : genres et étiquettes de la bibliothèque
+        function globalOptions(k) {
+            // genres : tous ceux de la bibliothèque (RecoPlus/Genres) et les plus fréquents (RecoPlus/Facets), sans doublon
+            var list = k === 'ExcludedTags' ? (facets && facets.tags) || [] : ((facets && facets.genres) || []).concat(genres);
+            var seen = {};
+            return list.filter(function (x) { var l = String(x).toLowerCase(); return seen[l] ? false : (seen[l] = true); }).map(function (x) { return { value: x, label: x }; });
+        }
+        function refreshTokens() { page.querySelectorAll('.rp-tokens').forEach(function (x) { if (x.__refresh) { x.__refresh(); } }); }
         function checks(f, items, selected) {
             var box = $('#' + fid(f));
             box.innerHTML = '';
-            if (!items.length) { box.appendChild(el('span', { 'class': 'mute' }, f[2] === 'genres' ? t('Genres disponibles après le premier calcul.') : '…')); return; }
+            if (!items.length) { box.appendChild(el('span', { 'class': 'mute' }, '…')); return; }
             var sel = (selected || []).map(function (x) { return String(x).toLowerCase(); });
             sortByLabel(items).forEach(function (it) {
                 var lab = el('label', { 'class': 'checkboxContainer', title: it.label });
@@ -1051,21 +1132,15 @@
             if (!lastCfg) { return; }
             F.forEach(function (f) {
                 if (f[2] === 'users') { checks(f, users.map(function (u) { return { value: u.id, label: u.name }; }), (lastCfg.ExcludedUsers || []).map(function (x) { return String(x).replace(/-/g, ''); })); }
-                if (f[2] === 'genres') {
-                    var cur = (lastCfg.Lists || {}).ExcludedGenres || [];
-                    // un genre exclu absent de la bibliothèque reste visible (et décochable)
-                    var all = genres.slice();
-                    cur.forEach(function (g) { if (all.map(function (x) { return x.toLowerCase(); }).indexOf(String(g).toLowerCase()) < 0) { all.push(g); } });
-                    checks(f, all.map(function (g) { return { value: g, label: g }; }), cur);
-                }
             });
         }
 
         function fill(cfg) {
             lastCfg = cfg;
             F.forEach(function (f) {
-                if (f[2] === 'users' || f[2] === 'genres') { return; }
+                if (f[2] === 'users') { return; }
                 var e = $('#' + fid(f)), v = src(cfg, f)[f[0]];
+                if (f[2] === 'tokens') { e.closest('.rp-tokens').__set(Array.isArray(v) ? v : []); return; }
                 if (f[2] === 'factor') {
                     var w = Number(v), on = isFinite(w) && w > 0;
                     $('#' + fid(f) + '_on').checked = on;
@@ -1104,11 +1179,12 @@
         function read(cfg) {
             F.forEach(function (f) {
                 var dst = src(cfg, f);
-                if (f[2] === 'users' || f[2] === 'genres') {
+                if (f[2] === 'users') {
                     dst[f[0]] = Array.prototype.map.call(page.querySelectorAll('#' + fid(f) + ' input:checked'), function (c) { return c.value; });
                     return;
                 }
                 var e = $('#' + fid(f));
+                if (f[2] === 'tokens') { dst[f[0]] = e.closest('.rp-tokens').__get(); return; }
                 if (f[2] === 'factor') {
                     var row = e.closest('.rp-factor');
                     var on = $('#' + fid(f) + '_on').checked;
@@ -1137,15 +1213,20 @@
         var SECS = [], SAVED_KIND = {}, NEXT = 1, facets = null, PRESETS = [];
         var SEC_ENUMS = { Source: ['Ranking', 'New', 'List'], Kind: ['Both', 'Movies', 'Series', 'Split'], Content: ['Local', 'Seerr', 'Mix'],
             OrderBy: ['Taste', 'Added', 'Released', 'Rating', 'Random'], Window: ['Week', 'Day'], MixMode: ['Interleave', 'Score'] };
-        var SEC_LISTS = ['Genres', 'ExcludeGenres', 'People', 'Studios', 'Tags', 'Countries', 'Languages', 'Libraries'];
+        var SEC_LISTS = ['Genres', 'ExcludeGenres', 'People', 'ExcludePeople', 'Studios', 'ExcludeStudios', 'Tags', 'ExcludeTags', 'Countries', 'ExcludeCountries', 'Languages', 'ExcludeLanguages', 'Libraries', 'ExcludeLibraries'];
         var LIST_NAMES = { Tendances: 'Tendances', Populaires: 'Les plus populaires de tous les temps', Sorties: 'Nouvelles sorties', AVenir: 'À venir' };
         var NOT_LIST = 'seulement pour une liste du moment';
-        // réglages d'une section : [clé, libellé, type, aide, pas, min, max, groupe, niveau, défaut affiché, condition]
+        // réglages d'une section : [clé, libellé, type, aide, pas, min, max, groupe, niveau, défaut affiché, condition, filtre]
         // condition : la source (« List », « List:Tendances »…) ou la forme (« Split ») qui fait exister le réglage ; ailleurs il
-        // n'a aucun sens et n'est pas montré (il réapparaît sous le choix qui le fait exister)
+        // n'a aucun sens et n'est pas montré (il réapparaît sous le choix qui le fait exister) ; filtre : nom commun des deux
+        // champs à jetons d'un filtre de liste (inclure, exclure), montrés ensemble
         var SF = [
             ['Source', 'Source des titres', 'enum:Ranking=classement du compte,List=liste du moment (TMDb),New=nouveautés de la bibliothèque', 'Classement du compte : tous ses titres possibles, du plus au moins à son goût. Liste du moment : une liste TMDb lue via Seerr (en cache 6 heures), rangée selon ses goûts. Nouveautés : les titres arrivés dans la bibliothèque depuis peu.', 0, 0, 0, 'src', '1', 'classement du compte'],
-            ['Pins', 'En tête : demandes arrivées et nouveautés suivies', 'bool', 'La section commence par les épinglés (réglages communs) puis montre la liste présentée telle quelle (haut de liste, onglet Listes), comme « Pour toi ». Coupé : le classement continue, sans reprendre les titres des sections qui portent les épinglés.', 0, 0, 0, 'src', '2', 'coupé', 'Ranking'],
+            ['Pins', 'En tête : demandes arrivées et nouveautés suivies', 'bool', 'La section commence par les épinglés (réglages communs) puis montre la liste présentée telle quelle (avec sa composition du haut de liste, ci-dessous), comme « Pour toi ». Coupé : le classement continue, sans reprendre les titres des sections qui portent les épinglés.', 0, 0, 0, 'src', '2', 'coupé', 'Ranking'],
+            ['TopRandomPercent', 'Haut de liste : hasard du jour', 'pct', 'Part du haut de liste tirée au hasard parmi tout ce qui est proposable au compte (bibliothèques autorisées, non vus, filtres respectés), à des places elles aussi tirées. Le tirage change chaque jour et reste le même dans la journée. 0 = aucun hasard.', 5, 0, 50, 'src', '2', '0', 'Ranking'],
+            ['TopMinMovies', 'Haut de liste : films au minimum', 'int', 'S\'il en manque, les films les mieux classés remontent à la place des séries les moins bien classées. 0 = pas de minimum.', 1, 0, 100, 'src', '2', '0', 'Ranking'],
+            ['TopMinSeries', 'Haut de liste : séries au minimum', 'int', 'S\'il en manque, les séries les mieux classées remontent à la place des films les moins bien classés. 0 = pas de minimum. Si films et séries dépassent ensemble le haut de liste, partage au prorata.', 1, 0, 100, 'src', '2', '0', 'Ranking'],
+            ['TopWindow', 'Haut de liste (titres)', 'int', 'Nombre de premiers titres auxquels s\'appliquent le hasard et les minimums. 0 = automatique : la taille de la section, pour qu\'ils portent exactement sur ce qu\'elle montre.', 1, 0, 100, 'src', '3', '0 (automatique)', 'Ranking'],
             ['List', 'Liste', 'enum:Tendances=Tendances,Populaires=Les plus populaires de tous les temps,Sorties=Nouvelles sorties,AVenir=À venir', 'Tendances : ce qui fait parler en ce moment. Les plus populaires de tous les temps : les titres les plus votés. Nouvelles sorties : sortis depuis peu dans le pays du compte. À venir : les prochaines sorties, à demander d\'avance.', 0, 0, 0, 'src', '1', 'Tendances', 'List'],
             ['Window', 'Période', 'enum:Week=tendances de la semaine,Day=tendances du jour', 'Semaine : plus stable, ce qui dure. Jour : ce qui buzze aujourd\'hui, change vite.', 0, 0, 0, 'src', '2', 'semaine', 'List:Tendances'],
             ['ReleasedDays', 'Sorties depuis (jours)', 'int', 'Films : sortis dans le pays du compte (salle, vidéo à la demande ou télévision) depuis ce nombre de jours ; sans date pour ce pays, la date de sortie TMDb. Séries : première diffusion depuis ce nombre de jours.', 1, 1, 365, 'src', '2', '60', 'List:Sorties'],
@@ -1166,17 +1247,23 @@
             ['Rotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe.', 0.05, 0, 1, 'order', '2', '0 %'],
             ['Anchored', 'Ancrée sur un titre aimé du compte', 'bool', 'La section se construit autour d\'un titre que le compte a aimé (« Parce que tu as aimé … ») : les titres de sa source qui lui ressemblent le plus. Les sections ancrées prennent les titres aimés dans l\'ordre des cartes (la première le plus marquant, la suivante le suivant), jamais le même ni deux d\'une même saga.', 0, 0, 0, 'order', '2', 'coupé'],
             ['SimilarityShare', 'Part de la ressemblance', 'share', 'Section ancrée : ressemblance au titre aimé face au goût du compte. 1 = la ressemblance seule.', 0.05, 0, 1, 'order', '2', '70 %'],
-            ['Genres', 'Genres (au moins un)', 'checks', '', 0, 0, 0, 'filter', '2', 'tous'],
-            ['ExcludeGenres', 'Genres exclus', 'checks', '', 0, 0, 0, 'filter', '2', 'aucun'],
-            ['Libraries', 'Bibliothèques', 'checks', 'Seulement les titres de ces bibliothèques Jellyfin ; un titre hors bibliothèque n\'en fait partie d\'aucune.', 0, 0, 0, 'filter', '2', 'toutes'],
+            ['Genres', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous. Genres de la bibliothèque proposés en tapant.', 0, 0, 0, 'filter', '2', 'tous', '', 'Genres'],
+            ['ExcludeGenres', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '2', 'aucun', '', 'Genres'],
+            ['Tags', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous. Étiquettes (Jellyfin) ou mots-clés (TMDb), indépendants des genres.', 0, 0, 0, 'filter', '2', 'tous', '', 'Étiquettes et mots-clés'],
+            ['ExcludeTags', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '2', 'aucun', '', 'Étiquettes et mots-clés'],
+            ['Libraries', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous. Bibliothèques Jellyfin ; un titre hors bibliothèque n\'en fait partie d\'aucune (il ne passe pas « inclure », il passe « exclure »).', 0, 0, 0, 'filter', '2', 'tous', '', 'Bibliothèques'],
+            ['ExcludeLibraries', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '2', 'aucun', '', 'Bibliothèques'],
+            ['People', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous. Réalisation, distribution, scénario… : le nom tel qu\'il est dans Jellyfin.', 0, 0, 0, 'filter', '3', 'tous', '', 'Personnes'],
+            ['ExcludePeople', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '3', 'aucun', '', 'Personnes'],
+            ['Studios', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous.', 0, 0, 0, 'filter', '3', 'tous', '', 'Studios ou chaînes'],
+            ['ExcludeStudios', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '3', 'aucun', '', 'Studios ou chaînes'],
+            ['Countries', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous.', 0, 0, 0, 'filter', '3', 'tous', '', 'Pays de production'],
+            ['ExcludeCountries', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '3', 'aucun', '', 'Pays de production'],
+            ['Languages', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous. Codes de langue (fr, ja, en…) ; un titre de langue inconnue ne passe pas « inclure », il passe « exclure ».', 0, 0, 0, 'filter', '3', 'tous', '', 'Langue originale'],
+            ['ExcludeLanguages', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '3', 'aucun', '', 'Langue originale'],
             ['YearMin', 'Année minimale', 'int', '0 = aucune.', 1, 0, 2200, 'filter', '2', '0'],
             ['YearMax', 'Année maximale', 'int', '0 = aucune.', 1, 0, 2200, 'filter', '2', '0'],
             ['MinRating', 'Note du public minimale (sur 10)', 'num', 'Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 = aucune.', 0.1, 0, 10, 'filter', '2', '0'],
-            ['Countries', 'Pays de production', 'list', 'Séparés par des virgules.', 0, 0, 0, 'filter', '3', ''],
-            ['Languages', 'Langue originale', 'list', 'Codes de langue (fr, ja, en…).', 0, 0, 0, 'filter', '3', ''],
-            ['Studios', 'Studios ou chaînes', 'list', 'Séparés par des virgules.', 0, 0, 0, 'filter', '3', ''],
-            ['People', 'Personnes', 'list', 'Réalisation, distribution, scénario… : le nom tel qu\'il est dans Jellyfin.', 0, 0, 0, 'filter', '3', ''],
-            ['Tags', 'Étiquettes ou mots-clés', 'list', 'Séparés par des virgules.', 0, 0, 0, 'filter', '3', ''],
             ['Content', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : titres du mode étendu (ou de la liste du moment) qui passent les mêmes filtres. Interface web seulement : les applications TV gardent la bibliothèque.', 0, 0, 0, 'ext', '1', 'mélange'],
             ['MixMode', 'Façon de mélanger', 'enum:Interleave=à intervalle fixe,Score=libre (classement du moteur)', 'À intervalle fixe : un titre hors bibliothèque toutes les N cartes. Libre : bibliothèque et hors bibliothèque notés ensemble par le moteur ; chacun prend la place de sa note.', 0, 0, 0, 'ext', '2', 'à intervalle fixe'],
             ['MixEvery', '1 titre hors bibliothèque toutes les … cartes', 'int', '3 = deux titres de la bibliothèque puis un à découvrir. 2 = un sur deux.', 1, 2, 20, 'ext', '2', '3'],
@@ -1234,6 +1321,8 @@
                 case 'TasteShare': return c.Anchored ? t('section ancrée : part de la ressemblance') : !list ? t(NOT_LIST) : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
                 case 'Rotation': return !list ? t(NOT_LIST) : c.Anchored ? t('section ancrée : part de la ressemblance') : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
                 case 'OrderBy': return c.Anchored ? t('section ancrée : la ressemblance et les goûts font l\'ordre') : '';
+                case 'TopRandomPercent': case 'TopMinMovies': case 'TopMinSeries': case 'TopWindow':
+                    return c.Anchored ? t('section ancrée : la ressemblance et les goûts font l\'ordre') : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
                 case 'SimilarityShare': return c.Anchored ? '' : t('section non ancrée');
                 case 'Title': return c.Kind === 'Split' && (c.TitleMovies || '').trim() && (c.TitleSeries || '').trim() ? t('les deux rangées ont leur propre titre') : '';
                 case 'RepeatPercent': return num('RowRepeatMax') <= 1 ? t('une rangée au plus par titre (réglages communs)') : '';
@@ -1251,14 +1340,14 @@
                 default: return '';
             }
         }
-        function listValues(v) { return String(v || '').split(/[,;\n]/).map(function (x) { return x.trim(); }).filter(function (x) { return x; }); }
         function secOptions(f) {
-            if (f[0] === 'Genres' || f[0] === 'ExcludeGenres') { return (facets && facets.genres || genres).map(function (x) { return { value: x, label: x }; }); }
-            if (f[0] === 'Libraries') { return (facets && facets.libraries || []).map(function (l) { return { value: l.id, label: l.name }; }); }
-            var key = { Countries: 'countries', Languages: 'languages', Studios: 'studios', Tags: 'tags' }[f[0]];
-            return key && facets ? facets[key] || [] : [];
+            var k = f[0].replace(/^Exclude/, '');
+            if (k === 'Genres') { return (facets && facets.genres || genres).map(function (x) { return { value: x, label: x }; }); }
+            if (k === 'Libraries') { return (facets && facets.libraries || []).map(function (l) { return { value: l.id, label: l.name }; }); }
+            var key = { Countries: 'countries', Languages: 'languages', Studios: 'studios', Tags: 'tags', People: 'people' }[k];
+            return (key && facets ? facets[key] || [] : []).map(function (x) { return { value: x, label: k === 'Languages' ? langName(x) + ' (' + x + ')' : x }; });
         }
-        function secField(c, f) {
+        function secField(c, f, pairLabel) {
             var key = f[0], type = f[2], id = 'rp_s_' + c.Id + '_' + key;
             var attrs = { 'class': 'rp-field', 'data-key': key }, inner;
             if (f[8] !== '1') { attrs['data-level'] = f[8]; }   // niveau d'affichage du réglage dans la carte
@@ -1294,50 +1383,26 @@
                 // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit à son pas)
                 range.addEventListener('input', function () { c[key] = type === 'pct' ? Math.round(parseFloat(range.value)) : parseFloat(range.value); out.textContent = sliderText(f, range.value); changed(false); });
                 inner.appendChild(range);
-            } else if (type === 'checks') {
-                inner = el('div', { 'class': 'inputContainer' });
-                inner.appendChild(el('div', { 'class': 'inputLabel', id: id + '_lbl' }, t(f[1])));
-                var box = el('div', { 'class': 'rp-checks', id: id, role: 'group', 'aria-labelledby': id + '_lbl' });
-                var cur = (c[key] || []).map(function (x) { return String(x).toLowerCase(); });
-                var items = secOptions(f).slice();
-                // une valeur choisie absente de la bibliothèque reste visible (et décochable)
-                (c[key] || []).forEach(function (v) { if (!items.some(function (o) { return String(o.value).toLowerCase() === String(v).toLowerCase(); })) { items.push({ value: v, label: v }); } });
-                if (!items.length) { box.appendChild(el('span', { 'class': 'mute' }, t('Disponibles après le premier calcul.'))); }
-                sortByLabel(items).forEach(function (o) {
-                    var l = el('label', { 'class': 'checkboxContainer', title: o.label });
-                    var x = el('input', { type: 'checkbox', is: 'emby-checkbox', value: o.value });
-                    x.checked = cur.indexOf(String(o.value).toLowerCase()) >= 0;
-                    x.addEventListener('change', function () { c[key] = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (y) { return y.value; }); changed(false); });
-                    l.appendChild(x);
-                    l.appendChild(el('span', {}, o.label));
-                    box.appendChild(l);
-                });
-                inner.appendChild(box);
+            } else if (type === 'tokens') {
+                inner = tokenField({ id: id, label: t(f[1]), labelledBy: pairLabel, group: f[11] ? t(f[11]) : '', values: c[key] || [], options: function () { return secOptions(f); },
+                    onChange: function (vs) { c[key] = vs; changed(false); } });
             } else {
                 inner = el('div', { 'class': 'inputContainer' });
                 inner.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, t(f[1])));
-                var a = { is: 'emby-input', id: id, type: type === 'list' || type === 'text' ? 'text' : 'number' };
+                var a = { is: 'emby-input', id: id, type: type === 'text' ? 'text' : 'number' };
                 if (type === 'int' || type === 'num') { a.min = f[5]; a.max = f[6]; a.step = f[4]; }
-                var opts = type === 'list' ? secOptions(f) : [];
-                if (type === 'list' && opts.length) { a.list = id + '_dl'; }
                 if (key === 'Title') { a.placeholder = secDefaultTitle(c); }
                 if (key === 'TitleMovies' || key === 'TitleSeries') { a.placeholder = c.Id === 'Suite' ? t(key === 'TitleMovies' ? 'Films pour toi' : 'Séries pour toi') : tf(key === 'TitleMovies' ? '{0} : films' : '{0} : séries', (c.Title || '').trim() || secDefaultTitle(c)); }
                 var inp = el('input', a);
-                inp.value = type === 'list' ? (c[key] || []).join(', ') : (c[key] === undefined || c[key] === null ? '' : String(c[key]));
+                inp.value = c[key] === undefined || c[key] === null ? '' : String(c[key]);
                 inp.addEventListener('input', function () {
-                    if (type === 'list') { c[key] = listValues(inp.value); }
-                    else if (type === 'int') { var i = parseInt(inp.value, 10); c[key] = isNaN(i) ? 0 : i; }
+                    if (type === 'int') { var i = parseInt(inp.value, 10); c[key] = isNaN(i) ? 0 : i; }
                     else if (type === 'num') { var n = parseFloat(String(inp.value).replace(',', '.')); c[key] = isNaN(n) ? 0 : n; }
                     else { c[key] = inp.value; }
                     // valeur retenue sans reconstruire la carte : le champ garde ce qui est en train d'être tapé
                     changed(false);
                 });
                 inner.appendChild(inp);
-                if (opts.length) {
-                    var dl = el('datalist', { id: id + '_dl' });
-                    opts.forEach(function (o) { dl.appendChild(el('option', { value: o, label: key === 'Languages' ? langName(o) : o })); });
-                    inner.appendChild(dl);
-                }
             }
             wrap.appendChild(inner);
             if (f[3]) { wrap.appendChild(tip(f)); }
@@ -1410,7 +1475,19 @@
                     var h = el('h5', { 'class': 'rp-h5' }, t(g[1]));
                     var grid = el('div', { 'class': g[0] === 'filter' ? 'rp-grid rp-cs-filters' : 'rp-grid' });
                     if (lvl > 1) { h.setAttribute('data-level', String(lvl)); grid.setAttribute('data-level', String(lvl)); }
-                    fs.forEach(function (f) { grid.appendChild(secField(c, f)); });
+                    var pairs = {};
+                    fs.forEach(function (f) {
+                        if (!f[11]) { grid.appendChild(secField(c, f)); return; }
+                        var pair = pairs[f[11]];
+                        if (!pair) {
+                            pair = pairs[f[11]] = el('div', { 'class': 'rp-filterpair', role: 'group', 'aria-labelledby': 'rp_s_' + c.Id + '_' + f[0] + '_name' });
+                            if (f[8] !== '1') { pair.setAttribute('data-level', f[8]); }
+                            pair.appendChild(el('div', { 'class': 'rp-pairname', id: 'rp_s_' + c.Id + '_' + f[0] + '_name' }, t(f[11])));
+                            pair.__name = 'rp_s_' + c.Id + '_' + f[0] + '_name';
+                            grid.appendChild(pair);
+                        }
+                        pair.appendChild(secField(c, f, pair.__name));
+                    });
                     card.appendChild(h);
                     card.appendChild(grid);
                     if (g[0] === 'kind') {
@@ -1643,8 +1720,8 @@
         function load() {
             Dashboard.showLoadingMsg();
             ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { fill(cfg); Dashboard.hideLoadingMsg(); });
-            api('GET', 'Genres').then(function (g) { genres = Array.isArray(g) ? g : []; renderChecks(); }, function () { genres = []; });
-            api('GET', 'Facets').then(function (f) { facets = f && typeof f === 'object' ? f : null; renderSections(); }, function () { facets = null; });
+            api('GET', 'Genres').then(function (g) { genres = Array.isArray(g) ? g : []; renderChecks(); refreshTokens(); }, function () { genres = []; });
+            api('GET', 'Facets').then(function (f) { facets = f && typeof f === 'object' ? f : null; renderSections(); refreshTokens(); }, function () { facets = null; });
             api('GET', 'Sections/Presets').then(function (l) { PRESETS = Array.isArray(l) ? l : []; }, function () { PRESETS = []; });
             refresh();
         }
@@ -1655,7 +1732,7 @@
             b.addEventListener('click', function () {
                 page.querySelectorAll('.rp-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
                 page.querySelectorAll('.rp-pane').forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-pane') === b.getAttribute('data-tab')); });
-                var formTab = ['general', 'accueil', 'listes', 'moteur', 'seerr', 'etendu', 'notif'].indexOf(b.getAttribute('data-tab')) >= 0;
+                var formTab = ['general', 'accueil', 'moteur', 'seerr', 'etendu', 'notif'].indexOf(b.getAttribute('data-tab')) >= 0;
                 $('#rpSaveBar').style.display = formTab ? '' : 'none';
             });
         });
@@ -1848,7 +1925,7 @@
             $('#rpSavedRecompute').addEventListener('click', recomputeAndPreview);
             $('#rpRecheck').addEventListener('click', function () { api('POST', 'Checks').then(refresh, refresh); });
             $('#rpEngineReset').addEventListener('click', function () {
-                if (confirm(t('Remettre les réglages du moteur par défaut ? (l\'actuel est gardé pour revenir en arrière ; les onglets Général et Listes ne changent pas)'))) { api('POST', 'Engine/Reset').then(load, load); }
+                if (confirm(t('Remettre les réglages du moteur par défaut ? (l\'actuel est gardé pour revenir en arrière ; les onglets Général et Accueil ne changent pas)'))) { api('POST', 'Engine/Reset').then(load, load); }
             });
             // méthode du calibrage : enregistrée dès qu'elle change ; avertissement si l'historique ne suffit pas
             var calData = null;

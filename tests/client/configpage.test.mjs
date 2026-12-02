@@ -68,7 +68,8 @@ function fieldsOf(html) {
 const BASE = {
     Id: '', Enabled: true, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
     NewTopPercent: 100, NewReleasedDays: 365, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
-    Countries: [], Languages: [], Libraries: [], YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,
+    Countries: [], Languages: [], Libraries: [], ExcludePeople: [], ExcludeStudios: [], ExcludeTags: [], ExcludeCountries: [], ExcludeLanguages: [],
+    ExcludeLibraries: [], TopWindow: 0, TopRandomPercent: 0, TopMinMovies: 0, TopMinSeries: 0, YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,
     TasteFloor: 0, OrderBy: 'Taste', TasteShare: 0.6, Rotation: 0, Anchored: false, SimilarityShare: 0.7, Content: 'Mix', MixMode: 'Interleave', MixEvery: 3,
     MinFree: 0, MaxFree: 0, DiscoverySlots: 0, Title: '', Size: 0, MinTitles: 0, RepeatPercent: 0,
 };
@@ -83,8 +84,28 @@ const cfg = {
     Enabled: true, SeerrEnabled: true, ExtendedEnabled: true, SimilarPersonalization: 0.25, ExcludedUsers: ['bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'],
     HomeSections: PRESETS, SectionsVersion: 1, NextCustomId: 1, RowSize: 20, RowRepeatMax: 3, SuggestionsSection: 'PourToi', MovieRecsSection: 'ParceQue',
     Engine: { HalfLifeDays: 90, Mmr: 0.3, Saga: true, Decay: 'Exponential' },
-    Lists: { Window: 20, RandomPercent: 0, MinMovies: 0, MinSeries: 0, ExcludedGenres: ['documentaire', 'Western'], MinCommunityRating: 0, MinYear: 0 },
+    Lists: { Window: 0, RandomPercent: 0, MinMovies: 0, MinSeries: 0, ExcludedGenres: ['documentaire', 'Western'], ExcludedTags: [], MinCommunityRating: 0, MinYear: 0 },
 };
+
+const sec = (d, id, key) => d.getElementById('rp_s_' + id + '_' + key);
+const setv = (d, e, v, ev = 'change') => { e.value = v; e.dispatchEvent(new d.defaultView.Event(ev, { bubbles: true })); };
+// champs à jetons : valeurs affichées, retrait par ×, frappe caractère par caractère puis Entrée
+const chipsOf = (d, id) => [...d.getElementById(id + '_chips').querySelectorAll('.rp-chip > span')].map((x) => x.textContent);
+function removeChip(d, id, label) {
+    const b = [...d.getElementById(id + '_chips').querySelectorAll('.rp-chip-x')].find((x) => x.closest('.rp-chip').querySelector('span').textContent === label);
+    assert.ok(b, 'jeton absent : ' + label);
+    b.click();
+}
+function typeToken(d, id, text, key = 'Enter') {
+    const w = d.defaultView, inp = d.getElementById(id);
+    inp.focus();
+    for (const ch of text) {
+        inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: ch, bubbles: true }));
+        inp.value += ch;
+        inp.dispatchEvent(new w.InputEvent('input', { bubbles: true, inputType: 'insertText', data: ch }));
+    }
+    if (key) { inp.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); }
+}
 
 await test('chaque réglage de la page existe côté serveur (aucune faute de nom)', async () => {
     const f = fieldsOf(HTML);
@@ -98,7 +119,7 @@ await test('chaque réglage de la page existe côté serveur (aucune faute de no
 await test('chaque réglage a une aide au survol', async () => {
     const { d } = await open(cfg);
     await wait(50);
-    const f = fieldsOf(HTML).filter((x) => !['users', 'genres', 'sep', 'blank'].includes(x.type));
+    const f = fieldsOf(HTML).filter((x) => !['users', 'sep', 'blank'].includes(x.type));
     const noTip = f.filter((x) => !x.tip).map((x) => x.key);
     assert.deepEqual(noTip, []);
     for (const x of f) {
@@ -115,11 +136,12 @@ await test('chaque groupe de champs a sa place dans la page, et les onglets rég
     const groups = new Set(fieldsOf(HTML).map((x) => x.group));
     for (const g of groups) { assert.ok(d.querySelector(`[data-fields="${g}"]`), 'groupe sans place : ' + g); }
     const bar = d.getElementById('rpSaveBar');
-    d.querySelector('[data-tab="listes"]').click();
+    d.querySelector('[data-tab="accueil"]').click();
     assert.equal(bar.style.display, '');
     d.querySelector('[data-tab="apercu"]').click();
     assert.equal(bar.style.display, 'none');
-    assert.ok(d.querySelector('[data-pane="listes"]').classList.contains('on') === false);
+    // onglet Listes dissous : ses réglages sont dans l'onglet Accueil (communs) ou dans les sections
+    assert.ok(!d.querySelector('[data-tab="listes"]') && !d.querySelector('[data-pane="listes"]'), 'plus d\'onglet Listes');
     void w;
 });
 
@@ -129,14 +151,22 @@ const levelOf = (e) => { let l = 1; for (let x = e; x; x = x.parentElement) { l 
 await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque réglage fin à son niveau, à côté de ce qu\'il règle', async () => {
     const { d } = await open(cfg);
     assert.equal(d.querySelectorAll('details').length, 0, 'plus de menus dépliants : ils doublaient le sélecteur de niveau');
-    assert.equal(levelOf(d.getElementById('rp_l_RandomPercent')), 2);
+    assert.equal(levelOf(sec(d, 'PourToi', 'TopRandomPercent')), 2);
     assert.equal(levelOf(d.getElementById('rp_e_Bm25K1')), 3);
     assert.equal(levelOf(d.getElementById('rp_e_GateTop')), 3);
     // réglage fin dans la boîte de ce qu'il règle
     const box = (id) => d.getElementById(id).closest('.rp-box');
-    assert.equal(box('rp_l_Window'), box('rp_l_RandomPercent'), 'taille du haut de liste avec sa composition');
+    const card0 = (e) => e.closest('.rp-section');
+    assert.equal(card0(sec(d, 'PourToi', 'TopWindow')), card0(sec(d, 'PourToi', 'TopRandomPercent')), 'taille du haut de liste avec sa composition');
     assert.equal(box('rp_e_SagaMax'), box('rp_e_Saga'), 'regroupement thématique avec la règle de saga');
-    assert.equal(levelOf(d.getElementById('rp_l_Window')), 3);
+    assert.equal(levelOf(sec(d, 'PourToi', 'TopWindow')), 3);
+    // filtres communs : essentiels, en tête des réglages communs ; diversité et sagas : avancées, au même endroit
+    for (const id of ['rp_l_MinCommunityRating', 'rp_l_MinYear', 'rp_c_ProposeMarked', 'rp_l_ExcludedGenres', 'rp_l_ExcludedTags']) {
+        assert.ok(d.getElementById(id).closest('.rp-common'), id);
+        assert.equal(levelOf(d.getElementById(id)), 1, id);
+    }
+    for (const id of ['rp_e_Diversity', 'rp_e_Saga']) { assert.ok(d.getElementById(id).closest('.rp-common'), id); assert.equal(levelOf(d.getElementById(id)), 2, id); }
+    assert.equal(levelOf(d.getElementById('rp_e_CalibrationStrength')), 3);
     assert.equal(d.getElementById('rp_c_ExtendedGemMinVotes').closest('.rp-src'), d.getElementById('rp_c_ExtendedGems').closest('.rp-src'), 'pépites : réglages sous leur source');
     assert.equal(levelOf(d.getElementById('rp_c_ExtendedGemMinVotes')), 3);
     const card = (id) => d.getElementById(id).closest('.rp-section');
@@ -150,15 +180,13 @@ await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages d
     await wait(50);
     const userBoxes = [...d.querySelectorAll('#rp_c_ExcludedUsers input')];
     assert.deepEqual(userBoxes.map((c) => [c.value, c.checked]), [[users[0].id, false], [users[1].id, true]]);
-    const genreBoxes = [...d.querySelectorAll('#rp_l_ExcludedGenres input')];
-    // « Western » n'est plus dans la bibliothèque mais reste exclu, et reste décochable
-    assert.deepEqual(genreBoxes.map((c) => [c.value, c.checked]), [['Animation', false], ['Documentaire', true], ['Science-Fiction', false], ['Western', true]]);
-
+    // « Western » n'est plus dans la bibliothèque mais reste exclu, et se retire ; un genre connu s'affiche sous son nom
+    assert.deepEqual(chipsOf(d, 'rp_l_ExcludedGenres'), ['Documentaire', 'Western']);
     userBoxes[0].checked = true;
-    genreBoxes[3].checked = false;
+    removeChip(d, 'rp_l_ExcludedGenres', 'Western');
     // curseur déplacé comme par l'utilisateur (un curseur émet toujours « input »)
-    const rnd = d.getElementById('rp_l_RandomPercent'); rnd.value = '10'; rnd.dispatchEvent(new w.Event('input', { bubbles: true }));
-    d.getElementById('rp_l_MinSeries').value = '4';
+    const rnd = sec(d, 'PourToi', 'TopRandomPercent'); rnd.value = '10'; rnd.dispatchEvent(new w.Event('input', { bubbles: true }));
+    setv(d, sec(d, 'PourToi', 'TopMinSeries'), '4', 'input');
     d.getElementById('rp_l_MinCommunityRating').value = '6.5';
     d.getElementById('rp_e_HalfLifeDays').value = '';
     d.getElementById('rpForm').dispatchEvent(new d.defaultView.Event('submit', { cancelable: true }));
@@ -166,9 +194,11 @@ await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages d
     assert.equal(saved.length, 1);
     const s = saved[0];
     assert.deepEqual(s.ExcludedUsers, [users[0].id, users[1].id]);
-    assert.deepEqual(s.Lists.ExcludedGenres, ['Documentaire']);
-    assert.equal(s.Lists.RandomPercent, 10);
-    assert.equal(s.Lists.MinSeries, 4);
+    assert.deepEqual(s.Lists.ExcludedGenres, ['documentaire'], 'valeur gardée telle qu\'enregistrée');
+    const pt = s.HomeSections.find((x) => x.Id === 'PourToi');
+    assert.equal(pt.TopRandomPercent, 10);
+    assert.equal(pt.TopMinSeries, 4);
+    assert.equal(s.Lists.RandomPercent, 0, 'plus réglée à l\'ancienne place');
     assert.equal(s.Lists.MinCommunityRating, 6.5);
     assert.equal(s.Engine.HalfLifeDays, 0, 'champ vidé → 0 (le serveur borne), jamais NaN');
     assert.equal(s.Engine.Mmr, 0.3, 'facteur inchangé');
@@ -253,7 +283,7 @@ await test('chaque onglet de réglages a des réglages fins, cachés au niveau e
     await wait(50);
     const panes = [...d.querySelectorAll('#rpForm .rp-pane')];
     const withFine = panes.filter((p) => p.querySelector('[data-level="3"] .rp-field, .rp-field[data-level="3"]'));
-    assert.ok(withFine.length >= 5, 'onglets avec réglages experts : ' + withFine.length);
+    assert.ok(withFine.length >= 4, 'onglets avec réglages experts : ' + withFine.length);
 });
 
 await test('calibrage : méthode enregistrée au changement, avertissement si l\'historique ne suffit pas', async () => {
@@ -278,11 +308,10 @@ await test('calibrage : méthode enregistrée au changement, avertissement si l\
 
 const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }, { id: 'lib2', name: 'Anime' }], genres: ['Animation', 'Drame'], countries: ['Japan', 'France'], languages: ['ja', 'fr'], studios: ['Studio Ghibli'], tags: ['witch'] } };
 
+
 // ---- sections de l'accueil (1.5.0) : toutes les rangées sont des sections ordinaires, une carte chacune
-const sec = (d, id, key) => d.getElementById('rp_s_' + id + '_' + key);
 const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
 const submit = async (d) => { d.getElementById('rpForm').requestSubmit(); await wait(50); };
-const setv = (d, e, v, ev = 'change') => { e.value = v; e.dispatchEvent(new d.defaultView.Event(ev, { bubbles: true })); };
 
 await test('sections par défaut : celles du serveur (identifiants historiques, dans l\'ordre), mêmes réglages que la page connaît', async () => {
     const homeRows = readFileSync(join(root, 'src/RecoPlus.Engine/HomeRows.cs'), 'utf8');
@@ -313,7 +342,7 @@ await test('onglet Accueil : ce que Reco+ remplit, réglages communs, puis une c
     for (const gone of ['rpOrder', 'rpMixBox', 'rpCustoms', 'rp_c_TrendingCount', 'rp_c_ShowPourToi', 'rp_c_ExtendedMixMode', 'rp_c_RowRepeatPercent', 'rp_c_RequestArrivedWhere']) {
         assert.ok(!d.getElementById(gone), 'retiré : ' + gone);
     }
-    assert.ok(!d.querySelector('[data-pane="listes"]').textContent.includes('En tête de liste'), 'épinglés : avec les réglages communs des sections');
+    assert.ok(!d.querySelector('[data-pane="listes"]'), 'épinglés, filtres, diversité : avec les réglages communs des sections');
     assert.ok(d.getElementById('rp_c_NewEpisodesPinned').closest('.rp-common'));
     // la même forme pour chaque section : les mêmes groupes, quelle que soit sa source
     for (const card of d.querySelectorAll('#rpSections .rp-section')) {
@@ -483,7 +512,8 @@ await test('cartes : charte (curseurs pour les parts, listes triées, libellés 
         assert.ok(e.closest('.rp-slider').querySelector('.rp-slider-value').textContent.endsWith('%'), k);
     }
     assert.equal(sec(d, 'Tendances', 'MinVotesMovies').type, 'number');
-    assert.deepEqual([...sec(d, 'PourToi', 'Libraries').querySelectorAll('span')].map((x) => x.textContent), ['Anime', 'Films'], 'triées');
+    assert.deepEqual([...d.querySelectorAll('#rp_s_PourToi_Libraries_dl option')].map((x) => x.value), ['Anime', 'Films'], 'propositions triées');
+    assert.ok(!d.querySelector('#rpSections .rp-checks'), 'plus de longues listes de cases à cocher');
     for (const s of d.querySelectorAll('#rpSections select')) { assert.ok(d.querySelector('label[for="' + s.id + '"]'), 'libellé visible : ' + s.id); }
     assert.equal(levelOf(sec(d, 'PourToi', 'Title')), 1);
     assert.equal(levelOf(sec(d, 'PourToi', 'Content')), 1);
@@ -498,9 +528,7 @@ await test('le nom de la section principale ({ROW}) suit le titre saisi, partout
     c.HomeSections[0].Title = 'Contenu que vous devriez aimer';
     const { d } = await open(c);
     await wait(50);
-    assert.match(d.querySelector('[data-pane="listes"] .rp-sub').textContent, /« Contenu que vous devriez aimer »/);
     setv(d, sec(d, 'PourToi', 'Title'), 'Pour vous', 'input');
-    assert.match(d.querySelector('[data-pane="listes"] .rp-sub').textContent, /« Pour vous »/);
     setv(d, sec(d, 'PourToi', 'Kind'), 'Split');
     assert.equal(sec(d, 'PourToi', 'TitleMovies').placeholder, 'Pour vous : films', 'filigrane = titre par défaut de la moitié');
     const ui = d.querySelector('.content-primary');
@@ -870,6 +898,8 @@ function pageTexts() {
     for (const m of js.match(/var SOURCE_NAMES = \{([^}]*)\}/)[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)) add(unq(m[1]));
     // réglages des sections (tableau SF) : libellé, aide, options, défaut affiché
     for (const f of sectionFields()) { add(unq(f.label)); add(unq(f.tip)); add(unq(f.def)); if (f.type.startsWith('enum:')) unq(f.type).slice(5).split(',').forEach((o) => add(o.split('=')[1])); }
+    // nom commun des deux champs à jetons d'un filtre de liste (dernière colonne du tableau SF)
+    for (const m of js.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/'tokens',[^\n]*, '', '((?:[^'\\]|\\.)*)'\],?$/gm)) add(unq(m[1]));
     return keys;
 }
 
@@ -1134,9 +1164,10 @@ await test('niveaux : essentiel par défaut, avancé et expert dévoilent leurs 
     const level = (v) => { const sel = d.getElementById('rpLevel'); sel.value = v; sel.dispatchEvent(new w.Event('change', { bubbles: true })); };
     assert.ok(page.classList.contains('rp-lvl-1'), 'essentiel par défaut');
     assert.ok(shown(d.getElementById('rp_s_PourToi_Title')) && shown(d.getElementById('rp_c_SeerrUrl')), 'titres des sections, Seerr : essentiels');
-    assert.ok(!shown(d.querySelector('.rp-tab[data-tab="moteur"]')) && !shown(d.getElementById('rp_l_RandomPercent')), 'moteur, hasard : cachés');
+    assert.ok(!shown(d.querySelector('.rp-tab[data-tab="moteur"]')) && !shown(d.getElementById('rp_s_PourToi_TopRandomPercent')), 'moteur, hasard : cachés');
+    assert.ok(shown(d.getElementById('rp_l_ExcludedGenres')), 'exclus partout : essentiels');
     level('2');
-    assert.ok(shown(d.querySelector('.rp-tab[data-tab="moteur"]')) && shown(d.getElementById('rp_l_RandomPercent')), 'avancé : moteur et composition');
+    assert.ok(shown(d.querySelector('.rp-tab[data-tab="moteur"]')) && shown(d.getElementById('rp_s_PourToi_TopRandomPercent')), 'avancé : moteur et composition');
     assert.ok(!shown(d.getElementById('rp_e_Bm25K1')), 'BM25 : expert');
     level('3');
     assert.ok(shown(d.getElementById('rp_e_Bm25K1')) && shown(d.getElementById('rp_e_GateTop')));
@@ -1195,6 +1226,96 @@ await test('après Enregistrer : recalculer et voir l\'aperçu, qui s\'affiche �
     await wait(5600);   // le prochain état (toutes les 5 s) voit la fin du calcul
     assert.ok(d.getElementById('rpPreviewWait').classList.contains('rp-hidden'));
     assert.equal(previews.length, 1, 'aperçu affiché une fois le calcul fini');
+});
+
+// ---- champs à jetons (plusieurs valeurs libres ou proposées) : un seul composant pour chaque filtre de liste
+await test('jetons : frappe caractère par caractère puis Entrée, propositions, retrait par clic et Retour arrière, valeur inconnue gardée', async () => {
+    const { d, w, saved } = await open(cfg, FACETS);
+    await wait(50);
+    const id = 'rp_s_PourToi_Genres';
+    const opts = () => [...d.querySelectorAll('#' + id + '_dl option')].map((x) => x.value);
+    assert.deepEqual(opts(), ['Animation', 'Drame'], 'propositions : les genres de la bibliothèque');
+    // rien n'est ajouté pendant la frappe, même quand le texte égale une proposition
+    typeToken(d, id, 'Dram', null);
+    assert.deepEqual(chipsOf(d, id), []);
+    d.getElementById(id).value = '';
+    typeToken(d, id, 'drame');
+    assert.deepEqual(chipsOf(d, id), ['Drame'], 'Entrée ajoute, sous le nom de la proposition');
+    assert.equal(d.getElementById(id).value, '', 'champ vidé');
+    assert.deepEqual(opts(), ['Animation'], 'une valeur choisie n\'est plus proposée');
+    typeToken(d, id, 'DRAME');
+    assert.deepEqual(chipsOf(d, id), ['Drame'], 'doublon ignoré (casse comprise)');
+    typeToken(d, id, 'Policier nordique');
+    assert.deepEqual(chipsOf(d, id), ['Drame', 'Policier nordique'], 'valeur inconnue gardée telle quelle, ordre de saisie');
+    // Retour arrière dans le champ vide : le dernier jeton part
+    d.getElementById(id).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+    assert.deepEqual(chipsOf(d, id), ['Drame']);
+    // × : retiré, le focus revient au champ ; bouton nommé
+    const x = d.querySelector('#' + id + '_chips .rp-chip-x');
+    assert.equal(x.getAttribute('aria-label'), 'Retirer Drame');
+    removeChip(d, id, 'Drame');
+    assert.deepEqual(chipsOf(d, id), []);
+    assert.equal(d.activeElement, d.getElementById(id));
+    // proposition choisie dans la liste du navigateur : ajoutée tout de suite
+    const inp = d.getElementById(id);
+    inp.value = 'Animation';
+    inp.dispatchEvent(new w.InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }));
+    assert.deepEqual(chipsOf(d, id), ['Animation']);
+    // texte laissé en quittant le champ : ajouté (rien de perdu à l'enregistrement)
+    typeToken(d, 'rp_s_PourToi_ExcludeTags', 'witch', null);
+    d.getElementById('rp_s_PourToi_ExcludeTags').dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.deepEqual(chipsOf(d, 'rp_s_PourToi_ExcludeTags'), ['witch']);
+    // bibliothèque : choisie par son nom, enregistrée par son identifiant
+    typeToken(d, 'rp_s_PourToi_Libraries', 'anime');
+    assert.deepEqual(chipsOf(d, 'rp_s_PourToi_Libraries'), ['Anime']);
+    // exclus partout : genres et étiquettes, deux champs séparés
+    typeToken(d, 'rp_l_ExcludedTags', 'zombie');
+    assert.deepEqual(chipsOf(d, 'rp_l_ExcludedTags'), ['zombie']);
+    assert.deepEqual(chipsOf(d, 'rp_l_ExcludedGenres'), ['Documentaire', 'Western']);
+    assert.equal(saved.length, 0, 'Entrée n\'envoie jamais le formulaire');
+    await submit(d);
+    assert.equal(saved.length, 1);
+    const pt = saved[0].HomeSections.find((s) => s.Id === 'PourToi');
+    assert.deepEqual([pt.Genres, pt.ExcludeTags, pt.Libraries], [['Animation'], ['witch'], ['lib2']]);
+    assert.deepEqual([saved[0].Lists.ExcludedGenres, saved[0].Lists.ExcludedTags], [['documentaire', 'Western'], ['zombie']]);
+    // relue : les mêmes jetons
+    const again = await open(saved[0], FACETS);
+    await wait(50);
+    assert.deepEqual(chipsOf(again.d, id), ['Animation']);
+    assert.deepEqual(chipsOf(again.d, 'rp_s_PourToi_Libraries'), ['Anime']);
+    assert.deepEqual(chipsOf(again.d, 'rp_l_ExcludedTags'), ['zombie']);
+});
+
+await test('jetons : chaque filtre de liste a « Inclure » et « Exclure », nommés avec leur filtre, dans chaque carte', async () => {
+    const { d } = await open(cfg, FACETS);
+    await wait(50);
+    const pairs = [['Genres', 'ExcludeGenres', 'Genres'], ['Tags', 'ExcludeTags', 'Étiquettes et mots-clés'], ['Libraries', 'ExcludeLibraries', 'Bibliothèques'],
+        ['People', 'ExcludePeople', 'Personnes'], ['Studios', 'ExcludeStudios', 'Studios ou chaînes'], ['Countries', 'ExcludeCountries', 'Pays de production'],
+        ['Languages', 'ExcludeLanguages', 'Langue originale']];
+    for (const card of cardIds(d)) {
+        for (const [inc, exc, name] of pairs) {
+            const a = sec(d, card, inc), b = sec(d, card, exc);
+            assert.ok(a && b, card + ' ' + inc);
+            assert.equal(a.closest('.rp-filterpair'), b.closest('.rp-filterpair'), 'les deux champs ensemble');
+            const names = (e) => e.getAttribute('aria-labelledby').split(' ').map((x) => d.getElementById(x).textContent).join(' ');
+            assert.equal(names(a), name + ' Inclure (au moins un)');
+            assert.equal(names(b), name + ' Exclure');
+            assert.ok(d.querySelector('label[for="' + a.id + '"]'), 'libellé visible');
+        }
+    }
+    // genres et étiquettes : deux filtres distincts, jamais un seul champ
+    assert.notEqual(sec(d, 'PourToi', 'Genres').closest('.rp-filterpair'), sec(d, 'PourToi', 'Tags').closest('.rp-filterpair'));
+    assert.deepEqual([...d.querySelectorAll('#rp_s_PourToi_Languages_dl option')].map((x) => x.value).length, 2, 'langues proposées');
+});
+
+await test('jetons : page anglaise (libellés, bouton de retrait)', async () => {
+    const { d } = await open({ ...cfg, Language: 'English' }, { ...FACETS, '/RecoPlus/I18n': { lang: 'en', dict: EN } });
+    await wait(50);
+    assert.equal(d.querySelector('label[for="rp_s_PourToi_Genres"]').textContent, EN['Inclure (au moins un)']);
+    assert.equal(d.querySelector('label[for="rp_s_PourToi_ExcludeGenres"]').textContent, EN['Exclure']);
+    assert.equal(d.querySelector('label[for="rp_l_ExcludedTags"]').textContent, EN['Étiquettes et mots-clés exclus partout']);
+    const x = d.querySelector('#rp_l_ExcludedGenres_chips .rp-chip-x');
+    assert.equal(x.getAttribute('aria-label'), EN['Retirer {0}'].replace('{0}', 'Documentaire'));
 });
 
 console.log(failures ? `\n${failures} test(s) en échec` : '\ntous les tests passent');
