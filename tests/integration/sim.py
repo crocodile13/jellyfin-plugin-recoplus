@@ -2400,8 +2400,8 @@ def browser_check():
         # titres aux métadonnées hostiles, forcés à l'écran (étiquettes qu'eux seuls portent, section en tête de la priorité)
         sections.append({"Id": trap, "Title": "Pièges", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local", "OrderBy": "Taste",
                          "Tags": ["javascript:window.__rpxss=1", "../../etc/passwd"]})
-    # pièges en tête de la priorité, avant la section ; sinon la section avant la suite du classement
-    sec_add(cfg, sections, first=bool(os.environ.get("SIM_HOSTILE")))
+    # pièges en tête de la priorité (ils prennent leurs titres avant tout le monde), puis la section ; sinon la section avant la suite
+    sec_add(cfg, sections[::-1] if os.environ.get("SIM_HOSTILE") else sections, first=bool(os.environ.get("SIM_HOSTILE")))
     cfg["NextCustomId"] = n + 2
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     recompute()
