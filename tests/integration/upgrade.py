@@ -50,6 +50,9 @@ MIGRATED |= {"HssSectionTitle", "RowRepeatPercent", "RowMoviesTitle", "RowSeries
              "PopularTasteFloor", "ReleasesMinPopularity", "ReleasesTasteFloor", "UpcomingMinPopularity", "UpcomingTasteFloor", "RowNewReleasedDays",
              "ExtendedMixMode", "ExtendedMixEvery", "ExtendedMinFree", "ExtendedMaxFree", "ExtendedDiscoverySlots", "RequestArrivedWhere",
              "SourceFilms"} | {p + r for p in ("Kind", "Show", "Source") for r in ROWS} | {"Title" + r + h for r in ROWS for h in ("Films", "Series")}
+# composition du haut de liste (onglet Listes avant 1.5.0) : retouchée avant, elle passe dans chaque section du classement
+TOP_TWEAKS = {"RandomPercent": 10, "MinSeries": 3}
+MIGRATED_PATHS = {"Lists.Window", "Lists.RandomPercent", "Lists.MinMovies", "Lists.MinSeries"}
 # où chaque réglage retouché par l'ancienne version doit se retrouver après la conversion en sections
 IN_SECTIONS = {"HssSectionTitle": ("PourToi", "Title"), "RowNewTitle": ("Nouveautes", "Title"), "RowNewDays": ("Nouveautes", "NewDays"),
                "KindNouveautes": ("Nouveautes", "Kind"), "TitleNouveautesFilms": ("Nouveautes", "TitleMovies")}
@@ -134,6 +137,9 @@ def main() -> int:
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
     report["réglages changés"] = {k: v for k, v in TWEAKS.items() if k in cfg}
     cfg.update(report["réglages changés"])
+    if isinstance(cfg.get("Lists"), dict):
+        cfg["Lists"].update(TOP_TWEAKS)
+        report["réglages changés"]["Lists"] = TOP_TWEAKS
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     sim.setup_hss()
     # tableau de HSS retouché par l'administrateur : une rangée coupée, une autre déplacée
@@ -173,7 +179,7 @@ def main() -> int:
     new_cfg = call("GET", f"/Plugins/{pid}/Configuration")
     # un réglage que l'ancienne version n'avait pas (nouveau, à son défaut) ne compte pas
     diff = [d for d in sim.config_diff(old["config"], new_cfg) if had(old["config"], d.split(" : ")[0])]
-    lost = [d for d in diff if d.split(" : ")[0].split(".")[0] not in MIGRATED]
+    lost = [d for d in diff if d.split(" : ")[0].split(".")[0] not in MIGRATED and d.split(" : ")[0] not in MIGRATED_PATHS]
     report["configuration"] = {"changé": diff[:30]}
     if lost:
         problems.append(f"mise à jour depuis {FROM} : réglages changés {lost[:8]}")
@@ -190,6 +196,11 @@ def main() -> int:
         for k, (sid, field) in IN_SECTIONS.items():
             if k in old["config"] and (secs.get(sid) or {}).get(field) != old["config"][k]:
                 problems.append(f"mise à jour : {k} = {old['config'][k]!r} avant, section {sid}.{field} = {(secs.get(sid) or {}).get(field)!r}")
+        # composition du haut de liste : la même dans chaque section du classement (l'accueil reste le même, comparé plus bas)
+        for sid in ("PourToi", "Suite", "ParceQue1"):
+            got = {k: (secs.get(sid) or {}).get("Top" + k) for k in TOP_TWEAKS}
+            if got != TOP_TWEAKS:
+                problems.append(f"mise à jour : composition du haut de liste {TOP_TWEAKS} avant, section {sid} {got}")
         missing = [i for i in ("PourToi", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite") if i not in secs]
         if missing:
             problems.append(f"mise à jour : sections d'avant absentes {missing}")
@@ -199,7 +210,7 @@ def main() -> int:
     (sim.OUT / "apres.xml").write_text(xml, encoding="utf-8")
     if "<OverrideSuggestions>" in xml or "<OverrideMovieRecommendations>" in xml:
         problems.append("mise à jour : anciens interrupteurs encore écrits dans la configuration après un enregistrement")
-    if old_rows := [k for k in ("<ShowPourToi>", "<KindNouveautes>", "<HssSectionTitle>", "<CustomSections", "<SectionOrder", "<ExtendedMixMode>") if k in xml]:
+    if old_rows := [k for k in ("<ShowPourToi>", "<KindNouveautes>", "<HssSectionTitle>", "<CustomSections", "<SectionOrder", "<ExtendedMixMode>", "<RandomPercent>") if k in xml]:
         problems.append(f"mise à jour : anciens réglages des rangées encore écrits après un enregistrement {old_rows}")
     sim.recompute()
     new = snapshot(users)

@@ -12,7 +12,7 @@ import time
 
 import browser
 
-TABS = [("etat", "status"), ("general", "general"), ("accueil", "home"), ("listes", "lists"), ("moteur", "engine"),
+TABS = [("etat", "status"), ("general", "general"), ("accueil", "home"), ("moteur", "engine"),
         ("etendu", "extended"), ("calibrage", "calibration"), ("apercu", "preview")]
 
 
