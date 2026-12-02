@@ -503,6 +503,20 @@ public sealed partial class PluginConfiguration
                 }
             }
 
+            // composition du haut de liste d'avant (onglet Listes, commune) : dans chaque section du classement, la même
+            // (haut de liste automatique d'avant = la taille des rangées ; gardé automatique si c'est la taille de la section)
+            var top = (Lists ?? new ListOptions()).Sanitized(RowSize);
+            foreach (var s in sections.Where(x => x.Source == SectionSource.Ranking))
+            {
+                int size = Math.Clamp(s.Size > 0 ? s.Size : RowSize, 5, 60);
+                (s.TopWindow, s.TopRandomPercent, s.TopMinMovies, s.TopMinSeries) = (top.Window == size ? 0 : top.Window, top.RandomPercent, top.MinMovies, top.MinSeries);
+            }
+
+            if (Lists is { } lists)
+            {
+                (lists.Window, lists.RandomPercent, lists.MinMovies, lists.MinSeries) = (0, 0, 0, 0);
+            }
+
             HomeSections = sections;
             // rangées déclarées avant : déjà dans le tableau de Home Screen Sections ou retirées par l'administrateur ; jamais
             // ajoutées d'office (comme avant, le bouton de mise en route s'en charge)

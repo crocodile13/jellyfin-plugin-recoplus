@@ -144,6 +144,24 @@ public sealed class HomeSection
     /// <summary>Dans une de ces bibliothèques Jellyfin (identifiants) ; un titre hors bibliothèque n'y est jamais.</summary>
     public List<string> Libraries { get; set; } = new();
 
+    /// <summary>Aucune de ces personnes.</summary>
+    public List<string> ExcludePeople { get; set; } = new();
+
+    /// <summary>Aucun de ces studios ou chaînes.</summary>
+    public List<string> ExcludeStudios { get; set; } = new();
+
+    /// <summary>Aucune de ces étiquettes ou mots-clés.</summary>
+    public List<string> ExcludeTags { get; set; } = new();
+
+    /// <summary>Aucun de ces pays de production.</summary>
+    public List<string> ExcludeCountries { get; set; } = new();
+
+    /// <summary>Langue originale autre que celles-ci (un titre de langue inconnue passe).</summary>
+    public List<string> ExcludeLanguages { get; set; } = new();
+
+    /// <summary>Dans aucune de ces bibliothèques Jellyfin (un titre hors bibliothèque passe).</summary>
+    public List<string> ExcludeLibraries { get; set; } = new();
+
     /// <summary>Année minimale (0 = aucune).</summary>
     public int YearMin { get; set; }
 
@@ -180,6 +198,20 @@ public sealed class HomeSection
 
     /// <summary>Renouvellement du jour d'une liste du moment (0 = ordre fixe ; <see cref="Trending.Daily"/>).</summary>
     public double Rotation { get; set; }
+
+    // ---- composition du haut de liste (source « classement du compte », dans l'ordre du classement)
+
+    /// <summary>Haut de liste concerné par le hasard et les minimums (0 = automatique : la taille de la section).</summary>
+    public int TopWindow { get; set; }
+
+    /// <summary>Part du haut de liste tirée au hasard du jour parmi tout ce qui est proposable au compte (0-50 %).</summary>
+    public double TopRandomPercent { get; set; }
+
+    /// <summary>Films au minimum dans le haut de liste.</summary>
+    public int TopMinMovies { get; set; }
+
+    /// <summary>Séries au minimum dans le haut de liste.</summary>
+    public int TopMinSeries { get; set; }
 
     /// <summary>
     /// Ancrage : la section se construit autour d'un titre aimé du compte (« Parce que tu as aimé … ») ; les sections ancrées
@@ -266,6 +298,12 @@ public sealed class HomeSection
         Countries = Clean(Countries),
         Languages = Clean(Languages),
         Libraries = Clean(Libraries),
+        ExcludePeople = Clean(ExcludePeople),
+        ExcludeStudios = Clean(ExcludeStudios),
+        ExcludeTags = Clean(ExcludeTags),
+        ExcludeCountries = Clean(ExcludeCountries),
+        ExcludeLanguages = Clean(ExcludeLanguages),
+        ExcludeLibraries = Clean(ExcludeLibraries),
         YearMin = YearMin is >= 1800 and <= 2200 ? YearMin : 0,
         YearMax = YearMax is >= 1800 and <= 2200 ? YearMax : 0,
         MinRating = double.IsFinite(MinRating) ? Math.Clamp(MinRating, 0, 10) : 0,
@@ -279,6 +317,10 @@ public sealed class HomeSection
         Rotation = Unit(Rotation),
         Anchored = Anchored,
         SimilarityShare = Unit(SimilarityShare),
+        TopWindow = Math.Clamp(TopWindow, 0, 100),
+        TopRandomPercent = double.IsFinite(TopRandomPercent) ? Math.Clamp(TopRandomPercent, 0, 50) : 0,
+        TopMinMovies = Math.Clamp(TopMinMovies, 0, 100),
+        TopMinSeries = Math.Clamp(TopMinSeries, 0, 100),
         Content = Enum.IsDefined(Content) ? Content : RowSource.Local,
         MixMode = Enum.IsDefined(MixMode) ? MixMode : MixMode.Interleave,
         MixEvery = Math.Clamp(MixEvery, 2, 20),
@@ -303,6 +345,12 @@ public sealed class HomeSection
         c.Countries = new(Countries);
         c.Languages = new(Languages);
         c.Libraries = new(Libraries);
+        c.ExcludePeople = new(ExcludePeople);
+        c.ExcludeStudios = new(ExcludeStudios);
+        c.ExcludeTags = new(ExcludeTags);
+        c.ExcludeCountries = new(ExcludeCountries);
+        c.ExcludeLanguages = new(ExcludeLanguages);
+        c.ExcludeLibraries = new(ExcludeLibraries);
         return c;
     }
 
@@ -311,13 +359,46 @@ public sealed class HomeSection
     {
         var c = Sanitized();
         c.Libraries = new List<string>();
+        c.ExcludeLibraries = new List<string>();
         return c;
     }
+
+    /// <summary>
+    /// La composition du haut de liste a un effet : source « classement du compte », ni ancrée ni rangée dans un autre ordre
+    /// (une section ancrée ou triée autrement réordonne tous ses titres : son haut de liste n'y change rien).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ComposesTop => Source == SectionSource.Ranking && !Anchored && OrderBy == SectionOrderBy.Taste;
+
+    /// <summary>
+    /// Composition du haut de liste de la section, bornée (<see cref="ListOptions.Sanitized"/>) ; haut de liste automatique =
+    /// la taille de la section. Sans les filtres de <see cref="ListOptions"/>, communs à toutes les sections.
+    /// </summary>
+    /// <param name="rowSize">Taille par défaut des rangées (section de taille 0).</param>
+    public ListOptions Top(int rowSize)
+    {
+        int size = Math.Clamp(Size > 0 ? Size : rowSize, 5, 60);
+        return new ListOptions
+        {
+            Window = TopWindow > 0 ? TopWindow : size,
+            RandomPercent = TopRandomPercent,
+            MinMovies = TopMinMovies,
+            MinSeries = TopMinSeries,
+        }.Sanitized(size);
+    }
+
+    /// <summary>Même composition du haut de liste (après bornes) : même liste présentée.</summary>
+    public static bool SameTop(ListOptions a, ListOptions b)
+        => a.Window == b.Window && a.RandomPercent.Equals(b.RandomPercent) && a.MinMovies == b.MinMovies && a.MinSeries == b.MinSeries;
 
     /// <summary>La section a un filtre de contenu (genres, personnes… ; pas les seuils TMDb des titres hors bibliothèque).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Filtered => Genres.Count + ExcludeGenres.Count + People.Count + Studios.Count + Tags.Count + Countries.Count + Languages.Count
-        + Libraries.Count > 0 || YearMin > 0 || YearMax > 0 || MinRating > 0;
+        + Libraries.Count + ExcludePeople.Count + ExcludeStudios.Count + ExcludeTags.Count + ExcludeCountries.Count + ExcludeLanguages.Count
+        + ExcludeLibraries.Count > 0 || YearMin > 0 || YearMax > 0 || MinRating > 0;
+
+    private static bool None(IReadOnlyList<string> unwanted, IEnumerable<string> have)
+        => unwanted.Count == 0 || !have.Any(h => unwanted.Contains(h, StringComparer.OrdinalIgnoreCase));
 
     private static bool Any(IReadOnlyList<string> wanted, IEnumerable<string> have)
         => wanted.Count == 0 || have.Any(h => wanted.Contains(h, StringComparer.OrdinalIgnoreCase));
@@ -329,12 +410,15 @@ public sealed class HomeSection
     /// </summary>
     public bool Accepts(Title t, IReadOnlyCollection<string>? libraries)
     {
-        if (!Any(Genres, t.Genres) || (ExcludeGenres.Count > 0 && t.Genres.Any(g => ExcludeGenres.Contains(g, StringComparer.OrdinalIgnoreCase))))
+        // chaque filtre de liste : au moins une des valeurs à inclure (vide : tout), aucune des valeurs à exclure
+        if (!Any(Genres, t.Genres) || !None(ExcludeGenres, t.Genres))
         {
             return false;
         }
 
-        if (!Any(People, t.People.Values.SelectMany(x => x)) || !Any(Studios, t.Studios) || !Any(Tags, t.Tags) || !Any(Countries, t.Countries))
+        var people = t.People.Values.SelectMany(x => x);
+        if (!Any(People, people) || !Any(Studios, t.Studios) || !Any(Tags, t.Tags) || !Any(Countries, t.Countries)
+            || !None(ExcludePeople, people) || !None(ExcludeStudios, t.Studios) || !None(ExcludeTags, t.Tags) || !None(ExcludeCountries, t.Countries))
         {
             return false;
         }
@@ -344,7 +428,17 @@ public sealed class HomeSection
             return false;
         }
 
+        if (t.Language is not null && ExcludeLanguages.Contains(t.Language, StringComparer.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         if (Libraries.Count > 0 && (libraries is null || !libraries.Any(l => Libraries.Contains(l, StringComparer.OrdinalIgnoreCase))))
+        {
+            return false;
+        }
+
+        if (libraries is not null && !None(ExcludeLibraries, libraries))
         {
             return false;
         }
@@ -484,6 +578,15 @@ public sealed class SectionSpec
 
     /// <summary>Graine du hasard du jour (compte et jour).</summary>
     public string Seed { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Section du classement avec sa propre composition du haut de liste : sa liste présentée (épinglés en tête) ; null = celle
+    /// du compte reçue par <see cref="HomeRows.Allocate"/>.
+    /// </summary>
+    public IReadOnlyList<string>? Presented { get; init; }
+
+    /// <summary>Même cas : son ordre des titres de la bibliothèque (sa liste présentée puis le reste par score) ; null = celui du compte.</summary>
+    public IReadOnlyList<string>? Ordered { get; init; }
 }
 
 /// <summary>Ordre de priorité enregistré avant 1.5.0 (sections préréglées et personnalisées), lu une fois pour la migration.</summary>

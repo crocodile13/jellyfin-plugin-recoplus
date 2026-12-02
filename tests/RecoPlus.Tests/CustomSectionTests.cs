@@ -59,6 +59,18 @@ public class CustomSectionTests
         Assert.False(new HomeSection { Libraries = new() { "lib-anime" } }.Sanitized().Accepts(t, null), "hors bibliothèque : jamais dans une bibliothèque");
         Assert.False(Ok(new HomeSection { Studios = new() { "Pixar" } }));
         Assert.True(Ok(new HomeSection { Tags = new() { "Witch" } }));
+        // chaque filtre de liste a aussi ses exclusions (vides : rien d'exclu), cumulées avec ce qu'il inclut
+        Assert.False(Ok(new HomeSection { ExcludeTags = new() { "WITCH" } }));
+        Assert.False(Ok(new HomeSection { ExcludePeople = new() { "hayao miyazaki" } }));
+        Assert.False(Ok(new HomeSection { ExcludeStudios = new() { "Studio Ghibli" } }));
+        Assert.False(Ok(new HomeSection { ExcludeCountries = new() { "japan" } }));
+        Assert.False(Ok(new HomeSection { ExcludeLanguages = new() { "ja" } }));
+        Assert.False(Ok(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }));
+        Assert.True(Ok(new HomeSection { ExcludeTags = new() { "robot" }, ExcludeLibraries = new() { "lib-films" }, ExcludeLanguages = new() { "fr" } }));
+        Assert.False(Ok(new HomeSection { Genres = new() { "Animation" }, ExcludeTags = new() { "witch" } }), "inclure et exclure se cumulent");
+        Assert.True(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }.Sanitized().Accepts(t, null), "hors bibliothèque : dans aucune, donc pas exclu");
+        Assert.True(new HomeSection { ExcludeTags = new() { "x" } }.Sanitized().Filtered);
+        Assert.Empty(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }.WithoutLibraries().ExcludeLibraries);
         // valeur inconnue : ne passe pas un filtre qui la demande
         var bare = new Title { Id = "y", Kind = TitleKind.Movie };
         Assert.False(new HomeSection { YearMin = 1990 }.Sanitized().Accepts(bare, libs));

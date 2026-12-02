@@ -22,14 +22,32 @@ public sealed class ListOptions
     /// <summary>Minimum de séries dans le haut de liste.</summary>
     public int MinSeries { get; set; }
 
-    /// <summary>Genres jamais proposés (insensible à la casse et aux accents).</summary>
+    /// <summary>Genres jamais proposés, nulle part (insensible à la casse et aux accents).</summary>
     public List<string> ExcludedGenres { get; set; } = new();
+
+    /// <summary>Étiquettes et mots-clés jamais proposés, nulle part (insensible à la casse et aux accents).</summary>
+    public List<string> ExcludedTags { get; set; } = new();
 
     /// <summary>Note minimale de la communauté (0-10) ; 0 = pas de filtre. Un titre sans note passe.</summary>
     public double MinCommunityRating { get; set; }
 
     /// <summary>Année de sortie minimale ; 0 = pas de filtre. Un titre sans année passe.</summary>
     public int MinYear { get; set; }
+
+    // configuration du plugin : depuis 1.5.0, la composition du haut de liste est réglée dans chaque section du classement ;
+    // les valeurs d'avant sont lues une fois (migration), remises à zéro, puis plus écrites (XmlSerializer)
+
+    /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
+    public bool ShouldSerializeWindow() => Window != 0;
+
+    /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
+    public bool ShouldSerializeRandomPercent() => RandomPercent != 0;
+
+    /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
+    public bool ShouldSerializeMinMovies() => MinMovies != 0;
+
+    /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
+    public bool ShouldSerializeMinSeries() => MinSeries != 0;
 
     /// <summary>Copie ramenée dans un domaine sûr.</summary>
     /// <param name="rowSize">Taille des rangées d'accueil : haut de liste quand il est automatique (0).</param>
@@ -52,6 +70,7 @@ public sealed class ListOptions
             MinMovies = movies,
             MinSeries = series,
             ExcludedGenres = (ExcludedGenres ?? new()).Select(Normalize).Where(g => g.Length > 0).Distinct().ToList(),
+            ExcludedTags = (ExcludedTags ?? new()).Select(Normalize).Where(g => g.Length > 0).Distinct().Take(200).ToList(),
             MinCommunityRating = double.IsFinite(MinCommunityRating) ? Math.Clamp(MinCommunityRating, 0, 10) : 0,
             MinYear = Math.Clamp(MinYear, 0, 3000),
         };
@@ -85,10 +104,15 @@ public sealed class ListOptions
 /// <summary>Filtres et mise en forme des listes (hasard reproductible, minimums de films et de séries).</summary>
 public static class ListPolicy
 {
-    /// <summary>Le titre passe les filtres (genres exclus, note minimale, année minimale).</summary>
+    /// <summary>Le titre passe les filtres communs (genres et étiquettes exclus partout, note minimale, année minimale).</summary>
     public static bool Allows(Title t, ListOptions o)
     {
         if (o.ExcludedGenres.Count > 0 && t.Genres.Any(g => o.ExcludedGenres.Contains(ListOptions.Normalize(g))))
+        {
+            return false;
+        }
+
+        if (o.ExcludedTags.Count > 0 && t.Tags.Any(g => o.ExcludedTags.Contains(ListOptions.Normalize(g))))
         {
             return false;
         }
