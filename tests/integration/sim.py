@@ -1267,7 +1267,9 @@ def config_page_check(users):
     def submit(page):
         page.evaluate("() => document.querySelector('#rpSaved').classList.add('rp-hidden')")
         page.click("#rpSaveBar button[type=submit]")
-        page.wait_for_selector("#rpSaved:not(.rp-hidden)", state="visible", timeout=30000)
+        # enregistrer passe par Jellyfin, qui peut être occupé par un calcul complet : 30 s ne suffisaient pas toujours (12.4 je,
+        # 2026-12-02, le même test vert juste avant et juste après)
+        page.wait_for_selector("#rpSaved:not(.rp-hidden)", state="visible", timeout=90000)
         time.sleep(1)
 
     try:
