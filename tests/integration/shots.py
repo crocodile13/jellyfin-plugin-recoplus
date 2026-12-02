@@ -7,6 +7,7 @@ injecté (jamais écrit sur disque).
 """
 from __future__ import annotations
 
+import base64
 import json
 import time
 
@@ -43,6 +44,28 @@ def _open(page, url, path, name, password, ready, out, tag):
     except Exception:
         page.screenshot(path=str(out / f"echec-{tag}.jpg"), quality=70)   # pour voir ce qui bloque
         raise
+
+
+# cartes visibles dont l'image, sur la capture de la vue (PNG en base64), est un aplat : écart-type de la luminosité sous 4
+# (une affiche dépasse largement 20 ; un fond de carte sans image vaut 0). Renvoie leurs titres.
+FLAT_CARDS = """async (png) => {
+  const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const k = img.width / window.innerWidth, out = [];
+  for (const card of document.querySelectorAll('.verticalSection .card')) {
+    const box = card.querySelector('.cardImageContainer, .cardImage, img');
+    if (!box) { continue; }
+    const r = box.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40 || r.top < 0 || r.bottom > window.innerHeight || r.left < 0 || r.right > window.innerWidth) { continue; }
+    const d = g.getImageData(Math.round((r.left + 6) * k), Math.round((r.top + 6) * k), Math.round((r.width - 12) * k), Math.round((r.height - 12) * k)).data;
+    let n = 0, s = 0, s2 = 0;
+    for (let i = 0; i < d.length; i += 16) { const y = (d[i] + d[i + 1] + d[i + 2]) / 3; n++; s += y; s2 += y * y; }
+    const sd = Math.sqrt(Math.max(0, s2 / n - (s / n) * (s / n)));
+    if (sd < 4) { out.push((card.querySelector('.cardText') || card).textContent.trim().slice(0, 40)); }
+  }
+  return out;
+}"""
 
 
 def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out, log=print) -> list:
@@ -189,6 +212,22 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             page.screenshot(path=str(out / f"echec-home-{lang}.jpg"), type="jpeg", quality=70)
             b.close()
             raise RuntimeError(f"home-{lang}: cards still grey")
+        # contrôle sur les pixels : la page peut dire qu'une image est posée alors que rien n'est peint (capture de 1.5.0 :
+        # cartes de la bibliothèque d'un gris uni, écart-type 0, avec toutes les vérifications ci-dessus vertes). La vue est
+        # recopiée dans un canevas et chaque carte visible doit montrer autre chose qu'un aplat
+        flat = []
+        for attempt in range(4):
+            png = base64.b64encode(page.screenshot()).decode()
+            flat = page.evaluate(FLAT_CARDS, png)
+            if not flat:
+                break
+            log(f"accueil ({lang}) : {len(flat)} carte(s) peinte(s) d'un aplat, passe {attempt + 1} : {flat[:6]}")
+            page.evaluate(load)
+            time.sleep(3)
+        else:
+            page.screenshot(path=str(out / f"echec-home-{lang}.jpg"), type="jpeg", quality=70)
+            b.close()
+            raise RuntimeError(f"home-{lang}: cards painted flat (no poster on screen)")
         name = f"home-{lang}.jpg"
         page.screenshot(path=str(out / name), type="jpeg", quality=82, full_page=True,
                         clip={"x": 0, "y": max(0, top - 24), "width": 1440, "height": 1150})
