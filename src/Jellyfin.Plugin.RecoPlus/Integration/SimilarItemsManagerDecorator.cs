@@ -175,8 +175,13 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         var categories = section == Configuration.PluginConfiguration.AnchoredFeed ? r.AnchoredCategories : r.MovieCategories;
         if (section is not Configuration.PluginConfiguration.BecauseFeed and not Configuration.PluginConfiguration.AnchoredFeed)
         {
-            var feed = cfg is null ? null : SuggestionsFilter.Feed(r, section, cfg.ReadsRankedList(section));
-            if (feed is null || cfg is null)
+            if (cfg is null)
+            {
+                return null;
+            }
+
+            var feed = SuggestionsFilter.Feed(r, section, cfg.ReadsRankedList(section));
+            if (feed is null)
             {
                 return null;
             }
