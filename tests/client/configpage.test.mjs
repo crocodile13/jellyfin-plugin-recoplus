@@ -32,7 +32,8 @@ const users = [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'alice', ready: t
 const status = { version: '1.0.3.0', engine: { UsersWithRecs: 1 }, alerts: [], checks: [], disabled: {}, hss: 'ok', secrets: { seerrApiKey: 'non défini', webhookUrl: 'non défini', webhookToken: 'non défini' }, calibration: {}, canRollback: false, users };
 
 async function open(cfg, extra) {
-    const dom = new JSDOM(HTML, { runScripts: 'outside-only', pretendToBeVisual: true });
+    // extra.__url : page avec une adresse, donc un stockage local (sans adresse, jsdom n'en donne pas : la page s'en passe)
+    const dom = new JSDOM(HTML, { runScripts: 'outside-only', pretendToBeVisual: true, ...(extra && extra.__url ? { url: extra.__url } : {}) });
     const w = dom.window;
     const saved = [], calls = [];
     const store = JSON.parse(JSON.stringify(cfg));
@@ -88,6 +89,9 @@ const cfg = {
 };
 
 const sec = (d, id, key) => d.getElementById('rp_s_' + id + '_' + key);
+const chipTexts = (d, id) => [...d.querySelectorAll('#rpSections .rp-section[data-id="' + id + '"] .rp-section-chips .rp-badge')].map((x) => x.textContent);
+const toggleOf = (d, id) => d.querySelector('#rpSections .rp-section[data-id="' + id + '"] .rp-toggle');
+const bodyOf = (d, id) => d.getElementById('rp_s_' + id + '_body');
 const setv = (d, e, v, ev = 'change') => { e.value = v; e.dispatchEvent(new d.defaultView.Event(ev, { bubbles: true })); };
 // champs à jetons : valeurs affichées, retrait par ×, frappe caractère par caractère puis Entrée
 const chipsOf = (d, id) => [...d.getElementById(id + '_chips').querySelectorAll('.rp-chip > span')].map((x) => x.textContent);
@@ -426,10 +430,13 @@ await test('mêmes réglages possibles pour toute section ; ceux de la source so
     assert.ok(has('Suite', 'ReleasedDays') && !has('Suite', 'Window'));
     // filtres, ordre, contenu, affichage : partout
     for (const id of PRESETS.map((x) => x.Id)) {
-        for (const k of ['Genres', 'YearMin', 'OrderBy', 'Anchored', 'TasteShare', 'Content', 'MixMode', 'MinVotesMovies', 'MinVotesSeries', 'TasteFloor', 'Title', 'Size', 'RepeatPercent', 'MinTitles']) {
+        for (const k of ['Genres', 'YearMin', 'OrderBy', 'Anchored', 'Content', 'MixMode', 'MinVotesMovies', 'MinVotesSeries', 'TasteFloor', 'Title', 'Size', 'RepeatPercent', 'MinTitles']) {
             assert.ok(has(id, k), id + ' : ' + k);
         }
     }
+    // part des goûts et renouvellement : n'existent que pour une liste du moment, sous la source (jamais grisés ailleurs)
+    assert.ok(has('Tendances', 'TasteShare') && has('Tendances', 'Rotation') && !has('PourToi', 'TasteShare') && !has('Nouveautes', 'Rotation'));
+    assert.equal(sec(d, 'Tendances', 'TasteShare').closest('.rp-grid'), sec(d, 'Tendances', 'ListCount').closest('.rp-grid'), 'avec les réglages de la liste');
     // séparée : titre de chaque moitié, juste sous le choix
     assert.ok(!has('Tendances', 'TitleMovies'));
     setv(d, sec(d, 'Tendances', 'Kind'), 'Split');
@@ -448,7 +455,7 @@ await test('ancrage (« Parce que tu as aimé … ») : un réglage de toute sec
     assert.ok(off('Tendances', 'SimilarityShare') && !off('Tendances', 'TasteShare'));
     const a = sec(d, 'Tendances', 'Anchored'); a.checked = true; a.dispatchEvent(new w.Event('change', { bubbles: true }));
     assert.ok(!off('Tendances', 'SimilarityShare') && off('Tendances', 'TasteShare') && off('Tendances', 'Rotation'));
-    assert.match(d.querySelector('#rpSections .rp-section[data-id="Tendances"] .rp-badge').textContent, /ancrée/);
+    assert.ok(chipTexts(d, 'Tendances').includes('ancrée'));
     assert.equal(sec(d, 'Tendances', 'Title').placeholder, 'Parce que tu as aimé {titre}');
     await submit(d);
     assert.equal(saved.at(-1).HomeSections.find((x) => x.Id === 'Tendances').Anchored, true);
@@ -971,7 +978,8 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
     assert.deepEqual([...d.getElementById('rp_s_Tendances_Kind').options].map((o) => o.textContent), ['movies and series', 'movies only', 'series only', 'as 2 rows']);
     const k = d.getElementById('rp_s_ParceQue1_Kind'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.equal(d.getElementById('rp_s_ParceQue1_TitleMovies').placeholder, 'Because you liked {title}: movies');
-    assert.equal(d.querySelector('#rpSections .rp-section[data-id="ParceQue1"] .rp-badge').textContent, 'ranking · anchored');
+    assert.deepEqual(chipTexts(d, 'ParceQue1'), ['ranking', 'as 2 rows', 'mix', 'anchored']);
+    assert.equal(d.getElementById('rp_s_PourToi_Genres').placeholder, EN['Rechercher ou saisir, Entrée pour ajouter']);
     assert.equal(d.getElementById('rp_e_Mmr').closest('.rp-factor').querySelector('.rp-mult').textContent, '×1.00 · normal');
     assert.deepEqual([...d.getElementById('rp_c_Language').options].map((o) => o.textContent), ["Jellyfin's", 'French', 'English', 'Deutsch', 'Español']);
     // plus aucun texte de la page resté en français
@@ -1316,6 +1324,74 @@ await test('jetons : page anglaise (libellés, bouton de retrait)', async () => 
     assert.equal(d.querySelector('label[for="rp_l_ExcludedTags"]').textContent, EN['Étiquettes et mots-clés exclus partout']);
     const x = d.querySelector('#rp_l_ExcludedGenres_chips .rp-chip-x');
     assert.equal(x.getAttribute('aria-label'), EN['Retirer {0}'].replace('{0}', 'Documentaire'));
+});
+
+await test('cartes repliées : une ligne de résumé, dépliées par un bouton, retenues par le navigateur, jamais enregistrées', async () => {
+    const { d, w, saved } = await open(cfg, { __url: 'http://localhost/web/' });
+    await wait(50);
+    // repliées par défaut : en-tête sur une ligne (↑ ↓, interrupteur et titre, résumé, Dupliquer, Supprimer, déplier)
+    for (const id of cardIds(d)) {
+        assert.ok(bodyOf(d, id).hidden, 'repliée : ' + id);
+        const head = d.querySelector('#rpSections .rp-section[data-id="' + id + '"] .rp-section-head');
+        assert.deepEqual([...head.children].map((x) => x.className.split(' ')[0] || x.tagName), ['rp-move', 'rp-move', 'checkboxContainer', 'rp-section-chips', 'raised', 'raised', 'rp-toggle'], id);
+        assert.equal(toggleOf(d, id).getAttribute('aria-expanded'), 'false');
+        assert.equal(toggleOf(d, id).getAttribute('aria-controls'), 'rp_s_' + id + '_body');
+    }
+    assert.deepEqual(chipTexts(d, 'Suite'), ['classement', 'en 2 rangées', 'mélange']);
+    assert.deepEqual(chipTexts(d, 'PourToi'), ['classement · épinglés en tête', 'films et séries', 'mélange']);
+    assert.match(toggleOf(d, 'Tendances').getAttribute('aria-label'), /Tendances/);
+    // déplier : bouton (activé au clavier comme à la souris), état retenu par ce navigateur
+    toggleOf(d, 'Tendances').click();
+    assert.ok(!bodyOf(d, 'Tendances').hidden);
+    assert.equal(toggleOf(d, 'Tendances').getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(JSON.parse(w.localStorage.getItem('recoplus.sections.open')), ['Tendances']);
+    // une reconstruction (ordre changé) garde l'état ; le résumé suit les réglages
+    d.querySelector('#rpSections .rp-section[data-id="PourToi"] button[data-move="1"]').click();
+    assert.ok(!bodyOf(d, 'Tendances').hidden && bodyOf(d, 'PourToi').hidden);
+    setv(d, sec(d, 'Tendances', 'Content'), 'Local');
+    assert.deepEqual(chipTexts(d, 'Tendances'), ['liste : Tendances', 'films et séries', 'bibliothèque seule']);
+    // une carte ajoutée ou dupliquée s'ouvre dépliée
+    d.querySelector('#rpSections .rp-section[data-id="Nouveautes"] .rp-section-head button.raised').click();
+    const dup = cardIds(d)[cardIds(d).indexOf('Nouveautes') + 1];
+    assert.ok(!bodyOf(d, dup).hidden, 'copie dépliée');
+    // l'état de dépliage n'est jamais dans la configuration
+    toggleOf(d, 'Tendances').click();
+    await submit(d);
+    assert.equal(saved.length, 1);
+    assert.ok(!JSON.stringify(saved[0]).includes('recoplus.sections.open') && !('Open' in saved[0].HomeSections[0]) && !('Expanded' in saved[0].HomeSections[0]));
+});
+
+await test('cartes toutes repliées : enregistrer ne change aucune valeur, ni de section ni d\'ailleurs', async () => {
+    const stored = JSON.parse(JSON.stringify(cfg));
+    stored.HomeSections[0].Genres = ['Animation'];
+    stored.HomeSections[0].YearMin = 1990;
+    stored.HomeSections[1].ExcludeTags = ['zombie'];
+    stored.HomeSections[1].TasteShare = 0.63;
+    const { d, saved } = await open(stored);
+    await wait(50);
+    assert.ok(cardIds(d).every((id) => bodyOf(d, id).hidden));
+    await submit(d);
+    assert.equal(saved.length, 1);
+    assert.deepEqual(saved[0].HomeSections, stored.HomeSections);
+});
+
+await test('libellés des cartes clairs hors contexte : taille, minimum, 0 = aucune en filigrane', async () => {
+    const c = JSON.parse(JSON.stringify(cfg));
+    c.HomeSections[0].YearMax = 2010;
+    const { d, saved } = await open(c);
+    await wait(50);
+    const label = (id, k) => d.querySelector('label[for="rp_s_' + id + '_' + k + '"]').textContent;
+    assert.equal(label('PourToi', 'Size'), 'Taille de la rangée (titres)');
+    assert.equal(label('PourToi', 'MinTitles'), 'Titres au minimum pour afficher la rangée');
+    for (const k of ['YearMin', 'MinRating']) { assert.equal(sec(d, 'PourToi', k).value, '', k); assert.equal(sec(d, 'PourToi', k).placeholder, 'aucune', k); }
+    assert.equal(sec(d, 'PourToi', 'YearMax').value, '2010');
+    setv(d, sec(d, 'PourToi', 'YearMax'), '', 'input');
+    await submit(d);
+    const pt = saved[0].HomeSections[0];
+    assert.deepEqual([pt.YearMin, pt.YearMax, pt.MinRating], [0, 0, 0], 'vide = 0 = aucune');
+    // champ à jetons : filigrane et zone visible même vide
+    assert.equal(sec(d, 'PourToi', 'Genres').placeholder, 'Rechercher ou saisir, Entrée pour ajouter');
+    assert.ok(sec(d, 'PourToi', 'Genres').closest('.rp-tokenzone').querySelector('.rp-chips'));
 });
 
 console.log(failures ? `\n${failures} test(s) en échec` : '\ntous les tests passent');
