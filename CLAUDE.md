@@ -160,7 +160,10 @@ de la CI.
 - Publication automatique (`release.yml`) : release « Reco+ 1.x.y — Jellyfin A to B » (fenêtre lue dans `compat.json`).
 - Une version publiée ne se modifie pas : une correction est une nouvelle version.
 - PR des contributeurs extérieurs : la CI et le test d'intégration les vérifient, **seul Marien** les valide et les
-  merge (jamais moi, sauf demande explicite). Mes PR et celles de Marien : je merge moi-même une fois tout vert.
+  merge (jamais moi, sauf demande explicite). Mes PR et celles de Marien : je merge moi-même une fois tout vert. PR de
+  Dependabot : je les vérifie (CI verte, nombre de tests inchangé dans le journal, intégration verte si `src/` change ;
+  une dépendance fournie par Jellyfin à l'exécution ne dépasse jamais la version qu'il embarque), je merge les saines, je
+  ferme les autres avec la raison et j'empêche leur retour dans `dependabot.yml` ; je ne les laisse pas attendre.
   Modèles : `.github/ISSUE_TEMPLATE/` (formulaires bug et idée), `.github/pull_request_template.md` (checklist),
   `CONTRIBUTING.md` ; à tenir à jour avec ces règles.
 - Captures du README et du wiki (`assets/screenshots/`) : refaites par `integration.yml` après chaque publication (job
