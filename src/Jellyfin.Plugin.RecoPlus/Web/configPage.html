@@ -1318,7 +1318,11 @@
             var src = c.Source === 'List' ? tf('liste : {0}', t(LIST_NAMES[c.List] || 'Tendances')) : c.Source === 'New' ? t('nouveautés') : t('classement');
             if (c.Pins && c.Source === 'Ranking' && !c.Anchored) { src += ' · ' + t('épinglés en tête'); }
             var out = [src, sfOption('Kind', c.Kind), sfOption('Content', c.Content)];
-            if (c.Anchored) { out.push(t('ancrée')); }
+            // section ancrée : quel titre aimé elle prend (les ancrées actives prennent les titres aimés dans l'ordre des cartes)
+            if (c.Anchored) {
+                var rank = SECS.filter(function (x) { return x.Anchored && x.Enabled !== false; }).indexOf(c) + 1;
+                out.push(rank > 0 ? tf('ancrée : titre aimé n° {0}', rank) : t('ancrée'));
+            }
             return out;
         }
         // cartes repliées par défaut ; dépliées : retenues par ce navigateur (jamais enregistrées dans la configuration)
@@ -1422,8 +1426,8 @@
                 var a = { is: 'emby-input', id: id, type: type === 'text' ? 'text' : 'number' };
                 if (type === 'int' || type === 'num') { a.min = f[5]; a.max = f[6]; a.step = f[4]; }
                 if (key === 'Title') { a.placeholder = secDefaultTitle(c); }
-                var noneIfZero = key === 'YearMin' || key === 'YearMax' || key === 'MinRating';   // 0 = aucune : champ vide, « aucune » en filigrane
-                if (noneIfZero) { a.placeholder = t('aucune'); }
+                var noneIfZero = key === 'YearMin' || key === 'YearMax' || key === 'MinRating' || key === 'Size';   // 0 = aucune / la taille commune : champ vide, dit en filigrane
+                if (noneIfZero) { a.placeholder = key === 'Size' ? t('taille commune') : t('aucune'); }
                 if (key === 'TitleMovies' || key === 'TitleSeries') { a.placeholder = c.Id === 'Suite' ? t(key === 'TitleMovies' ? 'Films pour toi' : 'Séries pour toi') : tf(key === 'TitleMovies' ? '{0} : films' : '{0} : séries', (c.Title || '').trim() || secDefaultTitle(c)); }
                 var inp = el('input', a);
                 inp.value = c[key] === undefined || c[key] === null || (noneIfZero && !c[key]) ? '' : String(c[key]);

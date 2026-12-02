@@ -1316,5 +1316,7 @@
   "Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 ou vide = aucune.": "Nota de los metadatos (TMDb o IMDb). Un título sin nota no pasa. 0 o vacío = ninguna.",
   "Rechercher ou saisir…": "Buscar o escribir…",
   "Forme": "Forma",
-  "Ordre et ancrage": "Orden y anclaje"
+  "Ordre et ancrage": "Orden y anclaje",
+  "ancrée : titre aimé n° {0}": "anclada: título favorito n.º {0}",
+  "taille commune": "tamaño común"
 }
