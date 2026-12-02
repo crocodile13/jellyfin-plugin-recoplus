@@ -91,7 +91,9 @@
                 #RecoPlusConfigPage .rp-kpis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6em; margin-bottom: 1em; }
                 /* réglages fins sous ce qu'ils règlent (source d'exploration, facteur), en retrait ; bloc d'une liste du moment */
                 #RecoPlusConfigPage .rp-src { margin: 0 0 .4em; }
-                #RecoPlusConfigPage .rp-chips { display: flex; flex-wrap: wrap; gap: .3em; list-style: none; margin: .2em 0 .4em; padding: 0; }
+                #RecoPlusConfigPage .rp-tokenzone { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; padding: .3em; border: 1px dashed var(--rp-line); border-radius: var(--rp-r-s); background: var(--rp-soft); }
+                #RecoPlusConfigPage .rp-tokenzone .rp-token-input { flex: 1 1 12em; min-width: 8em; }
+                #RecoPlusConfigPage .rp-chips { display: flex; flex-wrap: wrap; gap: .3em; list-style: none; margin: 0; padding: 0; }
                 #RecoPlusConfigPage .rp-chip { display: inline-flex; align-items: center; gap: .1em; max-width: 100%; padding: .1em .1em .1em .7em; border-radius: var(--rp-r); background: color-mix(in srgb, var(--rp-accent) 22%, transparent); border: var(--rp-rule); color: var(--rp-paper-text); }
                 #RecoPlusConfigPage .rp-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
                 #RecoPlusConfigPage .rp-chip-x { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 .45em; border-radius: var(--rp-r-s); line-height: 1.4; }
@@ -148,9 +150,16 @@
                 #RecoPlusConfigPage .rp-usage .rp-h4 { margin-top: 0; }
                 #RecoPlusConfigPage .rp-section { margin: 0 0 1em; }
                 #RecoPlusConfigPage .rp-section.rp-cs-off > :not(.rp-section-head) { opacity: .5; }
-                #RecoPlusConfigPage .rp-section-head { gap: .8em; margin-bottom: .4em; }
+                #RecoPlusConfigPage .rp-section-head { gap: .6em; }
                 #RecoPlusConfigPage .rp-section-name { font-weight: 600; }
-                #RecoPlusConfigPage .rp-badge { font-size: .8em; padding: .1em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); margin-right: auto; }
+                #RecoPlusConfigPage .rp-badge { font-size: .8em; padding: .1em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); white-space: nowrap; }
+                #RecoPlusConfigPage .rp-section-head { flex-wrap: nowrap; }
+                #RecoPlusConfigPage .rp-section-head .emby-button, #RecoPlusConfigPage .rp-section-head button.raised { margin: 0; flex: none; }
+                #RecoPlusConfigPage .rp-section-chips { display: flex; flex-wrap: wrap; gap: .3em; flex: 1 1 auto; min-width: 0; }
+                #RecoPlusConfigPage .rp-section-head > .checkboxContainer { flex: 0 1 auto; min-width: 0; }
+                #RecoPlusConfigPage .rp-toggle { background: none; border: var(--rp-rule); border-radius: var(--rp-r-s); color: inherit; font: inherit; cursor: pointer; padding: .2em .6em; flex: none; }
+                #RecoPlusConfigPage .rp-toggle:focus-visible { outline: 2px solid var(--rp-accent); }
+                #RecoPlusConfigPage .rp-section-body { margin-top: .6em; }
                 #RecoPlusConfigPage .rp-move { background: none; border: var(--rp-rule); color: inherit; border-radius: var(--rp-r-s); cursor: pointer; padding: .1em .55em; font: inherit; }
                 #RecoPlusConfigPage .rp-move:disabled { opacity: .3; cursor: default; }
                 #RecoPlusConfigPage .rp-splitnote { margin: -.4em 0 .8em; font-size: .85em; color: var(--rp-accent); }
@@ -1055,7 +1064,8 @@
             var box = el('div', { 'class': 'rp-tokens inputContainer' });
             box.appendChild(el('label', { 'class': 'inputLabel', 'for': o.id, id: o.id + '_lbl' }, o.label));
             var chips = el('ul', { 'class': 'rp-chips', id: o.id + '_chips', 'aria-label': tf('{0} : valeurs choisies', o.label) });
-            var inp = el('input', { type: 'text', 'class': 'rp-token-input emby-input', id: o.id, autocomplete: 'off', list: o.id + '_dl', 'aria-describedby': o.id + '_chips' });
+            var inp = el('input', { type: 'text', 'class': 'rp-token-input emby-input', id: o.id, autocomplete: 'off', list: o.id + '_dl', 'aria-describedby': o.id + '_chips',
+                placeholder: t('Rechercher ou saisir, Entrée pour ajouter') });
             if (o.labelledBy) { inp.setAttribute('aria-labelledby', o.labelledBy + ' ' + o.id + '_lbl'); }
             if (o.group) { chips.setAttribute('aria-label', tf('{0} : valeurs choisies', o.group + ' — ' + o.label)); }
             var dl = el('datalist', { id: o.id + '_dl' });
@@ -1097,8 +1107,11 @@
             // proposition choisie dans la liste du navigateur : ajoutée tout de suite ; texte laissé en quittant le champ : ajouté
             inp.addEventListener('input', function (e) { if (e.inputType === 'insertReplacementText') { add(inp.value); } });
             inp.addEventListener('change', function () { if (inp.value.trim()) { add(inp.value); } });
-            box.appendChild(chips);
-            box.appendChild(inp);
+            // jetons et saisie dans une même zone : un champ vide se lit déjà comme un champ à plusieurs valeurs
+            var zone = el('div', { 'class': 'rp-tokenzone' });
+            zone.appendChild(chips);
+            zone.appendChild(inp);
+            box.appendChild(zone);
             box.appendChild(dl);
             box.__set = function (v) { values = []; (v || []).forEach(function (x) { if (String(x).trim() && !has(x)) { values.push(x); } }); render(); };
             box.__get = function () { return values.slice(); };
@@ -1215,7 +1228,6 @@
             OrderBy: ['Taste', 'Added', 'Released', 'Rating', 'Random'], Window: ['Week', 'Day'], MixMode: ['Interleave', 'Score'] };
         var SEC_LISTS = ['Genres', 'ExcludeGenres', 'People', 'ExcludePeople', 'Studios', 'ExcludeStudios', 'Tags', 'ExcludeTags', 'Countries', 'ExcludeCountries', 'Languages', 'ExcludeLanguages', 'Libraries', 'ExcludeLibraries'];
         var LIST_NAMES = { Tendances: 'Tendances', Populaires: 'Les plus populaires de tous les temps', Sorties: 'Nouvelles sorties', AVenir: 'À venir' };
-        var NOT_LIST = 'seulement pour une liste du moment';
         // réglages d'une section : [clé, libellé, type, aide, pas, min, max, groupe, niveau, défaut affiché, condition, filtre]
         // condition : la source (« List », « List:Tendances »…) ou la forme (« Split ») qui fait exister le réglage ; ailleurs il
         // n'a aucun sens et n'est pas montré (il réapparaît sous le choix qui le fait exister) ; filtre : nom commun des deux
@@ -1230,6 +1242,8 @@
             ['List', 'Liste', 'enum:Tendances=Tendances,Populaires=Les plus populaires de tous les temps,Sorties=Nouvelles sorties,AVenir=À venir', 'Tendances : ce qui fait parler en ce moment. Les plus populaires de tous les temps : les titres les plus votés. Nouvelles sorties : sortis depuis peu dans le pays du compte. À venir : les prochaines sorties, à demander d\'avance.', 0, 0, 0, 'src', '1', 'Tendances', 'List'],
             ['Window', 'Période', 'enum:Week=tendances de la semaine,Day=tendances du jour', 'Semaine : plus stable, ce qui dure. Jour : ce qui buzze aujourd\'hui, change vite.', 0, 0, 0, 'src', '2', 'semaine', 'List:Tendances'],
             ['ReleasedDays', 'Sorties depuis (jours)', 'int', 'Films : sortis dans le pays du compte (salle, vidéo à la demande ou télévision) depuis ce nombre de jours ; sans date pour ce pays, la date de sortie TMDb. Séries : première diffusion depuis ce nombre de jours.', 1, 1, 365, 'src', '2', '60', 'List:Sorties'],
+            ['TasteShare', 'Part des goûts', 'share', '0 = l\'ordre de TMDb (le même pour tous) ; 1 = les goûts du compte seuls, parmi les titres de la liste.', 0.05, 0, 1, 'src', '2', '60 %', 'List'],
+            ['Rotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe.', 0.05, 0, 1, 'src', '2', '0 %', 'List'],
             ['ListCount', 'Titres lus par sorte', 'int', 'Les N premiers de la liste TMDb, pour les films et pour les séries (plus avec le renouvellement : le tirage du jour s\'y fait).', 5, 5, 100, 'src', '2', '40', 'List'],
             ['LibraryThresholds', 'Seuils TMDb aussi pour la bibliothèque', 'bool', 'Les votes, la note et la popularité TMDb minimum (titres hors bibliothèque, plus bas) écartent aussi les titres de la bibliothèque : la rangée garde ce que le public attend vraiment (nouvelles sorties par défaut).', 0, 0, 0, 'src', '3', 'coupé (nouvelles sorties : activé)', 'List'],
             ['NewDays', 'Arrivées depuis (jours)', 'int', 'Seuls les titres ajoutés à la bibliothèque depuis ce nombre de jours.', 1, 1, 3650, 'src', '1', '30', 'New'],
@@ -1239,12 +1253,10 @@
             ['TitleMovies', 'Titre de la rangée des films', 'text', 'Vide = le titre de la section suivi de « : films ».', 0, 0, 0, 'kind', '1', '', 'Split'],
             ['TitleSeries', 'Titre de la rangée des séries', 'text', 'Vide = le titre de la section suivi de « : séries ».', 0, 0, 0, 'kind', '1', '', 'Split'],
             ['Title', 'Titre', 'text', 'Titre sur l\'accueil. Vide = le titre par défaut, dans la langue de chacun. Section ancrée : {titre} (ou {title}) est remplacé par le titre aimé, dans l\'interface web ; les autres clients affichent le titre sans lui.', 0, 0, 0, 'show', '1', ''],
-            ['Size', 'Titres', 'int', 'Titres de la rangée. 0 = la taille commune (réglages communs).', 1, 0, 60, 'show', '2', '0'],
+            ['Size', 'Taille de la rangée (titres)', 'int', 'Nombre de titres de la rangée. 0 = la taille commune (réglages communs).', 1, 0, 60, 'show', '2', '0'],
             ['RepeatPercent', 'Reprend des titres déjà montrés : parmi ses meilleurs', 'pct', 'Un titre déjà montré plus haut revient dans cette section s\'il fait partie de ce pourcentage de ses meilleurs titres, selon ce qu\'elle cherche ; jamais dans la rangée juste au-dessus, ni au-delà des « rangées au plus par titre » (réglages communs). 0 = jamais.', 5, 0, 100, 'show', '2', '0'],
-            ['MinTitles', 'Titres au minimum', 'int', 'En dessous, la rangée reste vide, donc masquée, sans rien prendre aux suivantes ; section ancrée : elle passe au titre aimé suivant. 0 = aucun minimum.', 1, 0, 60, 'show', '3', '0 (Nouveautés : 4 ; ancrée : 6)'],
+            ['MinTitles', 'Titres au minimum pour afficher la rangée', 'int', 'En dessous, la rangée reste vide, donc masquée, sans rien prendre aux suivantes ; section ancrée : elle passe au titre aimé suivant. 0 = aucun minimum.', 1, 0, 60, 'show', '3', '0 (Nouveautés : 4 ; ancrée : 6)'],
             ['OrderBy', 'Ordre', 'enum:Taste=selon la source et les goûts,Added=arrivés récemment,Released=sortis récemment,Rating=mieux notés,Random=hasard du jour', 'Selon la source et les goûts : le goût du compte (liste du moment : l\'ordre de la liste mêlé au goût, selon la part des goûts). Arrivés ou sortis récemment ; mieux notés (note du public) ; hasard du jour (le même toute la journée, propre à chaque compte).', 0, 0, 0, 'order', '2', 'selon la source et les goûts'],
-            ['TasteShare', 'Part des goûts', 'share', '0 = l\'ordre de TMDb (le même pour tous) ; 1 = les goûts du compte seuls, parmi les titres de la liste.', 0.05, 0, 1, 'order', '2', '60 %'],
-            ['Rotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe.', 0.05, 0, 1, 'order', '2', '0 %'],
             ['Anchored', 'Ancrée sur un titre aimé du compte', 'bool', 'La section se construit autour d\'un titre que le compte a aimé (« Parce que tu as aimé … ») : les titres de sa source qui lui ressemblent le plus. Les sections ancrées prennent les titres aimés dans l\'ordre des cartes (la première le plus marquant, la suivante le suivant), jamais le même ni deux d\'une même saga.', 0, 0, 0, 'order', '2', 'coupé'],
             ['SimilarityShare', 'Part de la ressemblance', 'share', 'Section ancrée : ressemblance au titre aimé face au goût du compte. 1 = la ressemblance seule.', 0.05, 0, 1, 'order', '2', '70 %'],
             ['Genres', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous. Genres de la bibliothèque proposés en tapant.', 0, 0, 0, 'filter', '2', 'tous', '', 'Genres'],
@@ -1261,9 +1273,9 @@
             ['ExcludeCountries', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '3', 'aucun', '', 'Pays de production'],
             ['Languages', 'Inclure (au moins un)', 'tokens', 'Seulement les titres qui en ont au moins un. Vide : tous. Codes de langue (fr, ja, en…) ; un titre de langue inconnue ne passe pas « inclure », il passe « exclure ».', 0, 0, 0, 'filter', '3', 'tous', '', 'Langue originale'],
             ['ExcludeLanguages', 'Exclure', 'tokens', 'Aucun titre qui en a un. Vide : aucun. Une valeur inconnue est gardée telle quelle.', 0, 0, 0, 'filter', '3', 'aucun', '', 'Langue originale'],
-            ['YearMin', 'Année minimale', 'int', '0 = aucune.', 1, 0, 2200, 'filter', '2', '0'],
-            ['YearMax', 'Année maximale', 'int', '0 = aucune.', 1, 0, 2200, 'filter', '2', '0'],
-            ['MinRating', 'Note du public minimale (sur 10)', 'num', 'Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 = aucune.', 0.1, 0, 10, 'filter', '2', '0'],
+            ['YearMin', 'Année de sortie minimale', 'int', 'Seulement les titres sortis cette année-là ou après. 0 ou vide = aucune.', 1, 0, 2200, 'filter', '2', '0'],
+            ['YearMax', 'Année de sortie maximale', 'int', 'Seulement les titres sortis cette année-là ou avant. 0 ou vide = aucune.', 1, 0, 2200, 'filter', '2', '0'],
+            ['MinRating', 'Note du public minimale (sur 10)', 'num', 'Note des métadonnées (TMDb ou IMDb). Un titre sans note ne passe pas. 0 ou vide = aucune.', 0.1, 0, 10, 'filter', '2', '0'],
             ['Content', 'Contenu', 'enum:Local=bibliothèque seule,Mix=mélange,Seerr=hors bibliothèque', 'Hors bibliothèque : titres du mode étendu (ou de la liste du moment) qui passent les mêmes filtres. Interface web seulement : les applications TV gardent la bibliothèque.', 0, 0, 0, 'ext', '1', 'mélange'],
             ['MixMode', 'Façon de mélanger', 'enum:Interleave=à intervalle fixe,Score=libre (classement du moteur)', 'À intervalle fixe : un titre hors bibliothèque toutes les N cartes. Libre : bibliothèque et hors bibliothèque notés ensemble par le moteur ; chacun prend la place de sa note.', 0, 0, 0, 'ext', '2', 'à intervalle fixe'],
             ['MixEvery', '1 titre hors bibliothèque toutes les … cartes', 'int', '3 = deux titres de la bibliothèque puis un à découvrir. 2 = un sur deux.', 1, 2, 20, 'ext', '2', '3'],
@@ -1296,10 +1308,28 @@
             return c.Source === 'New' ? t('Nouveautés pour toi') : t('Ma sélection');
         }
         function secTitle(c) { return String((c.Title || '').trim() || secDefaultTitle(c)).replace(/\s*\{(titre|title)\}/i, '…'); }
-        function secBadge(c) {
-            var b = c.Source === 'List' ? tf('liste : {0}', t(LIST_NAMES[c.List] || 'Tendances')) : c.Source === 'New' ? t('nouveautés') : t('classement');
-            return b + (c.Anchored ? ' · ' + t('ancrée') : '') + (c.Pins && c.Source === 'Ranking' && !c.Anchored ? ' · ' + t('épinglés en tête') : '');
+        function sfOption(key, v) {
+            var f = SF.filter(function (x) { return x[0] === key; })[0];
+            var o = f && f[2].substring(5).split(',').map(function (x) { return x.split('='); }).filter(function (kv) { return kv[0] === v; })[0];
+            return o ? t(o[1]) : String(v);
         }
+        function secChips(c) {
+            var src = c.Source === 'List' ? tf('liste : {0}', t(LIST_NAMES[c.List] || 'Tendances')) : c.Source === 'New' ? t('nouveautés') : t('classement');
+            if (c.Pins && c.Source === 'Ranking' && !c.Anchored) { src += ' · ' + t('épinglés en tête'); }
+            var out = [src, sfOption('Kind', c.Kind), sfOption('Content', c.Content)];
+            if (c.Anchored) { out.push(t('ancrée')); }
+            return out;
+        }
+        // cartes repliées par défaut ; dépliées : retenues par ce navigateur (jamais enregistrées dans la configuration)
+        var OPEN = (function () { try { var v = JSON.parse(window.localStorage.getItem('recoplus.sections.open') || '[]'); return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }) : []; } catch (e) { return []; } })();
+        var REVEAL = null;
+        function secIsOpen(id) { return OPEN.indexOf(id) >= 0; }
+        function secSetOpen(id, on) {
+            OPEN = OPEN.filter(function (x) { return x !== id; });
+            if (on) { OPEN.push(id); }
+            try { window.localStorage.setItem('recoplus.sections.open', JSON.stringify(OPEN)); } catch (e) { /* navigation privée : pour cette page seulement */ }
+        }
+        function secReveal(id) { secSetOpen(id, true); REVEAL = id; }
         // section principale (la première active du classement qui porte les épinglés, sinon la première du classement) : {ROW}
         function mainSection() {
             var on = SECS.filter(function (c) { return c.Enabled !== false && c.Source === 'Ranking' && !c.Anchored; });
@@ -1318,8 +1348,7 @@
             var list = c.Source === 'List';
             switch (k) {
                 case 'Pins': return c.Anchored ? t('section ancrée : autour d\'un titre aimé') : '';
-                case 'TasteShare': return c.Anchored ? t('section ancrée : part de la ressemblance') : !list ? t(NOT_LIST) : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
-                case 'Rotation': return !list ? t(NOT_LIST) : c.Anchored ? t('section ancrée : part de la ressemblance') : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
+                case 'TasteShare': case 'Rotation': return c.Anchored ? t('section ancrée : part de la ressemblance') : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
                 case 'OrderBy': return c.Anchored ? t('section ancrée : la ressemblance et les goûts font l\'ordre') : '';
                 case 'TopRandomPercent': case 'TopMinMovies': case 'TopMinSeries': case 'TopWindow':
                     return c.Anchored ? t('section ancrée : la ressemblance et les goûts font l\'ordre') : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
@@ -1392,9 +1421,11 @@
                 var a = { is: 'emby-input', id: id, type: type === 'text' ? 'text' : 'number' };
                 if (type === 'int' || type === 'num') { a.min = f[5]; a.max = f[6]; a.step = f[4]; }
                 if (key === 'Title') { a.placeholder = secDefaultTitle(c); }
+                var noneIfZero = key === 'YearMin' || key === 'YearMax' || key === 'MinRating';   // 0 = aucune : champ vide, « aucune » en filigrane
+                if (noneIfZero) { a.placeholder = t('aucune'); }
                 if (key === 'TitleMovies' || key === 'TitleSeries') { a.placeholder = c.Id === 'Suite' ? t(key === 'TitleMovies' ? 'Films pour toi' : 'Séries pour toi') : tf(key === 'TitleMovies' ? '{0} : films' : '{0} : séries', (c.Title || '').trim() || secDefaultTitle(c)); }
                 var inp = el('input', a);
-                inp.value = c[key] === undefined || c[key] === null ? '' : String(c[key]);
+                inp.value = c[key] === undefined || c[key] === null || (noneIfZero && !c[key]) ? '' : String(c[key]);
                 inp.addEventListener('input', function () {
                     if (type === 'int') { var i = parseInt(inp.value, 10); c[key] = isNaN(i) ? 0 : i; }
                     else if (type === 'num') { var n = parseFloat(String(inp.value).replace(',', '.')); c[key] = isNaN(n) ? 0 : n; }
@@ -1435,6 +1466,7 @@
             SECS.forEach(function (c, i) {
                 var card = el('div', { 'class': 'rp-section' + (c.Enabled !== false ? '' : ' rp-cs-off'), 'data-id': c.Id });
                 var head = el('div', { 'class': 'rp-section-head' });
+                var open = secIsOpen(c.Id);
                 [[-1, '↑', 'Monter'], [1, '↓', 'Descendre']].forEach(function (m) {
                     var b = el('button', { type: 'button', 'class': 'rp-move', 'data-move': String(m[0]), 'aria-label': tf('{0} : {1}', t(m[2]), secTitle(c)) }, m[1]);
                     b.disabled = i + m[0] < 0 || i + m[0] >= SECS.length;
@@ -1448,13 +1480,16 @@
                 on.appendChild(cb);
                 on.appendChild(el('span', { 'class': 'rp-section-name' }, secTitle(c)));
                 head.appendChild(on);
-                head.appendChild(el('span', { 'class': 'rp-badge' }, secBadge(c)));
+                var chips = el('span', { 'class': 'rp-section-chips' });
+                secChips(c).forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); });
+                head.appendChild(chips);
                 var dup = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); dup.appendChild(el('span', {}, t('Dupliquer')));
                 dup.addEventListener('click', function () {
                     var cp = copy(c);
                     cp.Id = 'Perso' + NEXT++;
                     cp.Title = tf('{0} (copie)', (c.Title || '').trim() || secDefaultTitle(c));
                     SECS.splice(i + 1, 0, cp);
+                    secReveal(cp.Id);
                     secChanged(cp, true);
                 });
                 var del = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); del.appendChild(el('span', {}, t('Supprimer')));
@@ -1465,8 +1500,22 @@
                 });
                 head.appendChild(dup);
                 head.appendChild(del);
+                // déplier / replier : un bouton (clavier compris), état retenu par ce navigateur, jamais dans la configuration
+                var body = el('div', { 'class': 'rp-section-body', id: 'rp_s_' + c.Id + '_body' });
+                var tog = el('button', { type: 'button', 'class': 'rp-toggle', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': body.id,
+                    'aria-label': tf('Réglages de la section : {0}', secTitle(c)) }, open ? '▴' : '▾');
+                tog.addEventListener('click', function () {
+                    var now = tog.getAttribute('aria-expanded') !== 'true';
+                    secSetOpen(c.Id, now);
+                    tog.setAttribute('aria-expanded', now ? 'true' : 'false');
+                    tog.textContent = now ? '▴' : '▾';
+                    body.hidden = !now;
+                });
+                head.appendChild(tog);
+                body.hidden = !open;
                 card.appendChild(head);
                 card.appendChild(el('p', { 'class': 'rp-why rp-section-why' }));
+                card.appendChild(body);
                 SEC_GROUPS.forEach(function (g) {
                     var fs = SF.filter(function (f) { return f[7] === g[0] && sfShows(c, f); });
                     if (!fs.length) { return; }
@@ -1487,13 +1536,13 @@
                         }
                         pair.appendChild(secField(c, f, pair.__name));
                     });
-                    card.appendChild(h);
-                    card.appendChild(grid);
+                    body.appendChild(h);
+                    body.appendChild(grid);
                     if (g[0] === 'kind') {
                         // forme changée : ce que l'enregistrement changera dans Home Screen Sections
                         var was = SAVED_KIND[c.Id];
                         if (was && (was === 'Split') !== (c.Kind === 'Split')) {
-                            card.appendChild(el('p', { 'class': 'rp-splitnote' }, c.Kind === 'Split'
+                            body.appendChild(el('p', { 'class': 'rp-splitnote' }, c.Kind === 'Split'
                                 ? '⇉ ' + t('À l\'enregistrement : deux rangées dans Home Screen Sections (« … : films » et « … : séries ») à la place de celle-ci, chez les comptes qui l\'affichaient.')
                                 : '⇇ ' + t('À l\'enregistrement : une seule rangée dans Home Screen Sections à la place des deux, chez les comptes qui les affichaient.')));
                         }
@@ -1502,6 +1551,10 @@
                 host.appendChild(card);
             });
             if (focus && $('#' + focus)) { $('#' + focus).focus(); }
+            // carte ajoutée ou dupliquée : dépliée, et amenée à l'écran
+            var shown = REVEAL && $('#rpSections .rp-section[data-id="' + REVEAL + '"]');
+            REVEAL = null;
+            if (shown && typeof shown.scrollIntoView === 'function') { shown.scrollIntoView({ block: 'nearest' }); }
             sectionsWhen();
             renderAddOptions();
         }
@@ -1522,6 +1575,8 @@
                 });
                 var name = card.querySelector('.rp-section-name');
                 if (name) { name.textContent = secTitle(c); }
+                var chips = card.querySelector('.rp-section-chips');
+                if (chips) { var cs = secChips(c); if (Array.prototype.map.call(chips.children, function (x) { return x.textContent; }).join('|') !== cs.join('|')) { chips.innerHTML = ''; cs.forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); }); } }
                 var msgs = [];
                 if (!G.enabled) { msgs.push(t('plugin coupé (onglet Général)')); }
                 if (c.Source === 'List' && !G.seerr) { msgs.push(t('Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil')); }
@@ -1547,6 +1602,7 @@
             p.Id = 'Perso' + NEXT++;
             p.Enabled = true;
             SECS.push(p);
+            secReveal(p.Id);
             secChanged(p, true);
         }
         function secReset() {

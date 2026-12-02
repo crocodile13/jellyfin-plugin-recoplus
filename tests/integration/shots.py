@@ -219,6 +219,14 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
         for tab, label in TABS:
             page.click(f'.rp-tab[data-tab="{tab}"]')
             time.sleep(1.5)
+            if tab == "accueil":
+                # cartes repliées par défaut : la première dépliée, pour montrer les réglages d'une section
+                try:
+                    if page.get_attribute("#rpSections .rp-section .rp-toggle >> nth=0", "aria-expanded") != "true":
+                        page.click("#rpSections .rp-section .rp-toggle >> nth=0")
+                        time.sleep(0.5)
+                except Exception:
+                    pass   # carte introuvable : la capture montre les cartes repliées
             if tab == "apercu":
                 try:
                     page.select_option("#rpPreviewUser", label=account[2])

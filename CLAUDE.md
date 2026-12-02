@@ -346,8 +346,12 @@ de la CI.
 - Onglet Accueil : « Ce que Reco+ remplit » (une petite carte par usage, ses réglages dessous), « Réglages communs à toutes
   les sections » (filtres et exclus partout, essentiels ; diversité et sagas, taille, rangées au plus par titre, vus il y a
   longtemps, épinglés, avancés), puis une carte par section
-  (`#rpSections`, `renderSections`) dans l'ordre de priorité : ↑↓, interrupteur, titre, sorte (badge), Dupliquer,
-  Supprimer ; groupes Source (ses réglages propres seulement quand ils existent, `SF[10]`), Films ou séries, Affichage,
+  (`#rpSections`, `renderSections`) dans l'ordre de priorité, **repliée par défaut** : en-tête sur une ligne (↑↓,
+  interrupteur et titre, résumé `secChips` : source · sortes · contenu · ancrée, Dupliquer, Supprimer, bouton déplier
+  `aria-expanded`) ; dépliage retenu par navigateur (`recoplus.sections.open`, jamais dans la configuration ; une carte
+  ajoutée ou dupliquée s'ouvre dépliée) ; l'enregistrement lit le modèle `SECS`, pas le DOM : une carte repliée garde
+  tout. Corps : groupes Source (ses réglages propres seulement quand ils existent, `SF[10]` : part des goûts et
+  renouvellement sous une liste du moment, composition du haut de liste sous le classement), Films ou séries, Affichage,
   Ordre, Filtres, Titres hors bibliothèque ; chaque réglage a son niveau (`SF[8]`) et sa raison s'il est sans effet
   (`sfWhy`). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
   section » depuis un modèle et « Remettre les sections par défaut » : `RecoPlus/Sections/Presets` (une seule source de
