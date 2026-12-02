@@ -2163,9 +2163,13 @@ def hostile_seerr_check(users):
                     errors: list = []
                     info = call("GET", "/System/Info/Public")
                     res = browser.home(BASE, info.get("Id", ""), users[name], tok, name, PASSWORDS[name], OUT / "accueil-seerr-malveillant.png", errors)
-                    out[m]["navigateur"] = {"script exécuté": res.get("xss"), "cartes hors bibliothèque": res.get("ext")}
+                    ours, known = classify_home_errors(errors)
+                    out[m]["navigateur"] = {"script exécuté": res.get("xss"), "cartes hors bibliothèque": res.get("ext"),
+                                            "erreurs de Reco+ ou inconnues": ours[:10], "erreurs connues d'ailleurs": known}
                     if res.get("xss"):
                         problems.append("Seerr malveillant : un script venu de Seerr s'est exécuté sur l'accueil")
+                    if ours:
+                        problems.append(f"Seerr malveillant, navigateur : {len(ours)} erreur(s) de Reco+ ou inconnues {ours[:3]}")
                 except Exception as e:
                     problems.append(f"Seerr malveillant, navigateur : {type(e).__name__}: {e}")
     finally:
@@ -2382,6 +2386,51 @@ def shots_take():
     return made
 
 
+# erreurs du navigateur sur l'accueil qui ne viennent pas de Reco+ : listées avec leur raison, jamais comptées comme les
+# siennes ; toute autre erreur (de Reco+ ou inconnue) est un problème. Ne rien ajouter ici sans l'avoir attribué.
+KNOWN_HOME_ERRORS = (
+    (re.compile(r"^HTTP 404 : \S+/web/avatars/list\.txt$"), "interface de Jellyfin : liste d'avatars absente du serveur"),
+    (re.compile(r"^HTTP 404 : \S+/Items/[0-9a-f]{32}/Images/\w+/\d+$"), "bibliothèque de test : image absente (l'interface de Jellyfin la demande)"),
+    (re.compile(r"^HTTP 404 : \S+/web/x$"), "titre piégé inséré comme du HTML par Media Bar Enhanced (faille connue de ce plugin)"),
+)
+
+
+def classify_home_errors(errors: list) -> tuple[list, dict]:
+    """Sépare les erreurs de l'accueil : (celles de Reco+ ou inconnues, {raison : nombre} pour les connues d'ailleurs)."""
+    ours, known = [], {}
+    for e in errors:
+        why = next((w for rx, w in KNOWN_HOME_ERRORS if rx.search(str(e))), None)
+        if why and not ("web/x" in str(e) and "mbe" not in EXPECT):   # « x » n'est attribuable qu'avec Media Bar Enhanced
+            known[why] = known.get(why, 0) + 1
+        else:
+            ours.append(e)
+    return ours, known
+
+
+def server_log_check() -> dict:
+    """Erreurs du journal de Jellyfin sur tout le run : celles de Reco+ (catégorie Jellyfin.Plugin.RecoPlus, ou une exception
+    dont la pile passe par lui) sont des problèmes, même quand elles ne cassent rien ailleurs ; celles des autres
+    composants sont comptées par message. Les pannes provoquées par le test (Seerr malveillant, écriture impossible,
+    fichiers abîmés) écrivent des avertissements, pas des erreurs."""
+    import subprocess
+    logs = subprocess.run(["docker", "logs", "jf"], capture_output=True, text=True)
+    lines = (logs.stdout + logs.stderr).splitlines()
+    ours, others = [], {}
+    for i, line in enumerate(lines):
+        m = re.match(r"\[[\d:. -]+\] \[(ERR|FTL)\] \[\d+\] ([\w.]+): (.*)", line)
+        if not m:
+            continue
+        stack = " ".join(lines[i + 1:i + 30])   # la pile suit la ligne
+        if m.group(2).startswith("Jellyfin.Plugin.RecoPlus") or "Jellyfin.Plugin.RecoPlus" in stack or "RecoPlus.Engine" in stack:
+            ours.append(line[:300])
+        else:
+            key = f"{m.group(2)} : {re.sub(r'[0-9a-f]{32}|[0-9a-f-]{36}|\d+', '…', m.group(3))[:160]}"
+            others[key] = others.get(key, 0) + 1
+    if ours:
+        problems.append(f"journal du serveur : {len(ours)} erreur(s) de Reco+ {ours[:3]}")
+    return {"erreurs de Reco+": ours[:20], "erreurs d'autres composants": others}
+
+
 def browser_check():
     """Accueil d'un compte dans un vrai navigateur, mode étendu actif puis coupé (ticket #50) ; captures dans l'artifact."""
     try:
@@ -2428,7 +2477,11 @@ def browser_check():
                                OUT / f"accueil-{safe(label)}.png", errors)
         except Exception as e:
             res = {"sections": 0, "echec": str(e)[:300]}
-        res["erreurs"] = errors[:15]
+        ours, known = classify_home_errors(errors)
+        res["erreurs"] = ours[:15]
+        res["erreurs connues d'ailleurs"] = known
+        if ours:
+            problems.append(f"navigateur, {label} : {len(ours)} erreur(s) de Reco+ ou inconnues sur l'accueil {ours[:3]}")
         if not res.get("sections") and "hss" in EXPECT:
             # accueil vide : ce que HSS sert à ce compte, ce que Reco+ en dit, le tableau de l'administrateur (diagnostic)
             diag = {}
@@ -2443,7 +2496,8 @@ def browser_check():
                     diag[what] = f"{type(e).__name__}: {e}"[:300]
             res["diagnostic"] = diag
         out[label] = res
-        log(f"navigateur, {label} : {res.get('sections')} sections, {res.get('reco')} rangées Reco+, {res.get('ext')} cartes hors bibliothèque, erreurs {len(errors)}")
+        log(f"navigateur, {label} : {res.get('sections')} sections, {res.get('reco')} rangées Reco+, {res.get('ext')} cartes hors bibliothèque, "
+            f"erreurs de Reco+ ou inconnues {len(ours)}, connues d'ailleurs {sum(known.values())}")
     cur = call("GET", f"/Plugins/{pid}/Configuration")
     call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, cur))
     foreign_flaws: dict = {}
@@ -2722,6 +2776,10 @@ def run():
         r["sécurité"] = security_check(users)
     except Exception as e:
         problems.append(f"sécurité : {e}")
+    try:   # tout le run vu : une erreur écrite par Reco+ dans le journal du serveur fait échouer, celles d'ailleurs sont listées
+        r["journal du serveur"] = server_log_check()
+    except Exception as e:
+        problems.append(f"journal du serveur : {type(e).__name__}: {e}")
     r["problems"] = problems
     (OUT / "report.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     md = markdown(r)
