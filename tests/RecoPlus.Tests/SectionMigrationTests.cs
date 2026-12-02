@@ -103,6 +103,76 @@ public class SectionMigrationTests
     }
 
     [Fact]
+    public void TopOfListCompositionOf140MovesIntoEveryRankingSection()
+    {
+        // la vraie configuration de 1.4.0, avec une composition du haut de liste (onglet Listes, commune avant 1.5.0)
+        var xml = Xml140.Replace("<RandomPercent>0</RandomPercent>", "<RandomPercent>10</RandomPercent>", StringComparison.Ordinal)
+            .Replace("<MinSeries>0</MinSeries>", "<MinSeries>4</MinSeries>", StringComparison.Ordinal);
+        var c = Read(xml);
+        var old = c.Lists.Sanitized(c.RowSize);
+        Assert.Equal((14, 10.0, 4), (old.Window, old.RandomPercent, old.MinSeries));
+        Assert.True(c.MigrateSections());
+        // chaque section du classement la reçoit ; haut de liste automatique (la taille de la section, 14 comme avant)
+        foreach (var s in c.Sections())
+        {
+            var want = s.Source == SectionSource.Ranking ? (0, 10.0, 0, 4) : (0, 0.0, 0, 0);
+            Assert.Equal(want, (s.TopWindow, s.TopRandomPercent, s.TopMinMovies, s.TopMinSeries));
+        }
+
+        // la liste présentée a exactement la composition d'avant ; « Pour toi » la lit toujours telle quelle
+        Assert.True(HomeSection.SameTop(old, c.MainTop()));
+        Assert.True(c.ReadsRankedList(HomeRows.PourToi));
+        Assert.All(c.Sections().Where(s => s.ComposesTop), s => Assert.True(HomeSection.SameTop(old, s.Top(c.RowSize))));
+        // plus écrite à l'ancienne place ; relue, rien ne change (les filtres restent communs)
+        var written = Write(c);
+        Assert.DoesNotContain("<RandomPercent>", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("<MinSeries>", written, StringComparison.Ordinal);
+        Assert.Contains("<TopRandomPercent>10</TopRandomPercent>", written, StringComparison.Ordinal);
+        var back = Read(written);
+        Assert.Equal((0.0, 0), (back.Lists.RandomPercent, back.Lists.MinSeries));
+        Assert.True(HomeSection.SameTop(old, back.MainTop()));
+    }
+
+    [Fact]
+    public void AnExplicitTopOfListOf140StaysExplicitWhereItDiffersFromTheSectionSize()
+    {
+        var xml = Xml140.Replace("<Window>0</Window>", "<Window>30</Window>", StringComparison.Ordinal)
+            .Replace("<MinMovies>0</MinMovies>", "<MinMovies>5</MinMovies>", StringComparison.Ordinal);
+        var c = Read(xml);
+        var old = c.Lists.Sanitized(c.RowSize);
+        Assert.True(c.MigrateSections());
+        Assert.Equal((30, 5), (c.Section(HomeRows.PourToi)!.TopWindow, c.Section(HomeRows.Suite)!.TopMinMovies));
+        Assert.True(HomeSection.SameTop(old, c.MainTop()));
+    }
+
+    [Fact]
+    public void EachRankingSectionHasItsOwnTopOfList()
+    {
+        var c = new PluginConfiguration();
+        var secs = c.Sections();
+        // par défaut : aucune composition, la liste présentée est le classement
+        Assert.All(secs.Where(s => s.ComposesTop), s => Assert.Equal((0.0, 0, 0), (s.Top(c.RowSize).RandomPercent, s.Top(c.RowSize).MinMovies, s.Top(c.RowSize).MinSeries)));
+        // haut de liste automatique = la taille de la section
+        var p = secs.First(s => s.Id == HomeRows.PourToi);
+        p.Size = 12;
+        Assert.Equal(12, p.Top(c.RowSize).Window);
+        // une section du classement avec sa propre composition : l'usage qui la lit ne prend plus la liste présentée
+        var mine = HomeSection.Preset(HomeRows.PourToi).Copy();
+        (mine.Id, mine.TopRandomPercent) = ("Perso1", 20);
+        c.HomeSections = secs.Append(mine).ToList();
+        Assert.True(c.ReadsRankedList(HomeRows.PourToi));
+        Assert.False(c.ReadsRankedList("Perso1"));
+        // la composition principale suit la première section active qu'elle concerne
+        c.HomeSections.First(s => s.Id == HomeRows.PourToi).Enabled = false;
+        c.HomeSections.First(s => s.Id == HomeRows.Suite).Enabled = false;
+        Assert.Equal(20.0, c.MainTop().RandomPercent);
+        // ancrée ou rangée dans un autre ordre : la composition n'a pas d'effet
+        Assert.False(c.Sections().First(s => s.Id == "ParceQue1").ComposesTop);
+        mine.OrderBy = SectionOrderBy.Rating;
+        Assert.False(mine.ComposesTop);
+    }
+
+    [Fact]
     public void ANewInstallGetsTheDefaultSections()
     {
         var c = new PluginConfiguration();

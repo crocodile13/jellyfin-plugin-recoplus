@@ -66,6 +66,22 @@ public class SectionAllocationTests
     }
 
     [Fact]
+    public void ARankingSectionWithItsOwnTopOfListUsesItsOwnPresentedList()
+    {
+        var (_, ordered, _) = Run();
+        // sa propre liste présentée (une autre composition du haut de liste) : à la place de celle du compte
+        var own = ordered.Skip(5).Take(20).Concat(ordered.Take(5)).ToList();
+        var ownOrdered = own.Concat(ordered.Skip(25)).ToList();
+        var (r, _, _) = Run(new SectionSpec { Id = "PourToi", Pins = true, Presented = own, Ordered = ownOrdered });
+        Assert.Equal(own.Take(8), r.Rows["PourToi"].Take(8));
+        var (shared, _, _) = Run(new SectionSpec { Id = "PourToi", Pins = true });
+        Assert.Equal(ordered.Take(8), shared.Rows["PourToi"].Take(8));
+        // une section du classement qui n'en porte pas : son ordre propre
+        var (plain, _, _) = Run(new SectionSpec { Id = "Perso1", Ordered = ownOrdered });
+        Assert.Equal(ownOrdered.Take(8), plain.Rows["Perso1"].Take(8));
+    }
+
+    [Fact]
     public void NewArrivalsCanBeLimitedToTheTopOfTheRanking()
     {
         var (all, _, _) = Run(new SectionSpec { Id = "N", Source = SectionSource.New, NewDays = 400 });

@@ -729,6 +729,9 @@ public sealed class RecoService : IDisposable
         // sections de l'accueil (bornées), lues une fois pour tout le calcul
         var sections = cfg.Sections();
         var secs = sections.ToDictionary(x => x.Id, StringComparer.Ordinal);
+        // composition du haut de la liste présentée (« Pour toi » par défaut) ; une section du classement d'une autre
+        // composition a sa propre liste présentée
+        var mainTop = cfg.MainTop(sections);
         var prep = targets.Select(u => (U: u, Accessible: _history.Accessible(u), Rows: RowOptionsOf(cfg, HomeScreenSectionsIntegration.EnabledFor(_services, u.Id)),
             Region: RegionOf(u, cfg))).ToList();
         foreach (var p in prep)
@@ -790,18 +793,45 @@ public sealed class RecoService : IDisposable
 
                     // présentation : hasard du jour et minimums films/séries (le classement par goût reste intact pour les catégories)
                     var pool = cands.Where(id => !pinned.Contains(id)).ToList();
-                    var shaped = ListPolicy.Shape(ranked, pool, id => titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, lo, ListPolicy.Seed(key, DateTime.UtcNow));
+                    var topSeed = ListPolicy.Seed(key, DateTime.UtcNow);
+                    List<string> Shaped(ListOptions top) => ListPolicy.Shape(ranked, pool, id => titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, topSeed);
+                    var shaped = Shaped(mainTop);
 
-                    // rangées d'accueil supplémentaires, sans doublons entre elles ni avec « Pour toi »
-                    var shownSet = new HashSet<string>(shaped, StringComparer.Ordinal);
-                    var ordered = shaped.Concat(pool.Where(id => !shownSet.Contains(id)).OrderByDescending(id => sc[id]).ThenBy(id => id, StringComparer.Ordinal)).ToList();
-                    // les usages ne dépendent pas de ce que HSS montre au compte : leur classement, sans épinglés
-                    var feedOrdered = ordered;
                     // aucune section à épinglés (« Pour toi ») montrée ni calculée (coupée, masquée par HSS) : les épinglés
                     // (nouveaux épisodes, volet suivant, demande arrivée) passent en tête des autres, soumis à leurs filtres
-                    if (!rowOpts.Sections.Any(sp => sp.Pins && !sp.Anchored && sp.Source == SectionSource.Ranking && RowShown(rowOpts, sp.Id)))
+                    bool pinsAhead = !rowOpts.Sections.Any(sp => sp.Pins && !sp.Anchored && sp.Source == SectionSource.Ranking && RowShown(rowOpts, sp.Id));
+
+                    // ordre des titres de la bibliothèque : la liste présentée, puis le reste par score ; les usages ne
+                    // dépendent pas de ce que HSS montre au compte (feed : leur classement, sans épinglés devant)
+                    List<string> OrderOf(List<string> sh, bool feed)
                     {
-                        ordered = homePins.Where(id => !shownSet.Contains(id)).Concat(ordered).ToList();
+                        var shownSet = new HashSet<string>(sh, StringComparer.Ordinal);
+                        var o = sh.Concat(pool.Where(id => !shownSet.Contains(id)).OrderByDescending(id => sc[id]).ThenBy(id => id, StringComparer.Ordinal)).ToList();
+                        return !feed && pinsAhead ? homePins.Where(id => !shownSet.Contains(id)).Concat(o).ToList() : o;
+                    }
+
+                    var ordered = OrderOf(shaped, false);
+                    var feedOrdered = OrderOf(shaped, true);
+
+                    // sections du classement d'une autre composition du haut de liste : leur propre liste présentée (une par
+                    // composition, partagée entre les sections qui ont la même)
+                    var tops = new List<(ListOptions Top, List<string> Presented, List<string> Ordered, List<string> Feed)>();
+                    (List<string> Presented, List<string> Ordered, List<string> Feed)? OwnTop(HomeSection hs)
+                    {
+                        if (!hs.ComposesTop || HomeSection.SameTop(hs.Top(cfg.RowSize), mainTop))
+                        {
+                            return null;
+                        }
+
+                        var top = hs.Top(cfg.RowSize);
+                        foreach (var x in tops.Where(x => HomeSection.SameTop(x.Top, top)))
+                        {
+                            return (x.Presented, x.Ordered, x.Feed);
+                        }
+
+                        var sh = Shaped(top);
+                        tops.Add((top, homePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
+                        return (tops[^1].Presented, tops[^1].Ordered, tops[^1].Feed);
                     }
 
                     // sections de ce compte : titres de leur liste du moment dans son ordre (tendance et goût), filtres
@@ -820,13 +850,14 @@ public sealed class RecoService : IDisposable
                     // une section de liste du moment n'existe que si sa liste a été lue (Seerr) ; ses filtres sur les titres de la
                     // bibliothèque (bibliothèques inconnues, lecture impossible : ce filtre-là est sans effet plutôt que de tout écarter) ;
                     // une section ajoutée pendant le calcul attend le suivant
-                    List<SectionSpec> Complete(RowOptions o) => o.Sections.Where(sp => secs.ContainsKey(sp.Id) && (sp.Source != SectionSource.List || lists.ContainsKey(sp.Id))).Select(sp =>
+                    List<SectionSpec> Complete(RowOptions o, bool feed) => o.Sections.Where(sp => secs.ContainsKey(sp.Id) && (sp.Source != SectionSource.List || lists.ContainsKey(sp.Id))).Select(sp =>
                     {
                         var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
                         Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
-                        return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed);
+                        var own = OwnTop(hs);
+                        return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed, own?.Presented, feed ? own?.Feed : own?.Ordered);
                     }).ToList();
-                    ro.Sections = Complete(rowOpts);
+                    ro.Sections = Complete(rowOpts, false);
                     var home = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, ro);
                     // usages (suggestions, recommandations de films) : les sections qu'ils lisent, calculées seules, comme si
                     // elles étaient les seules rangées (ni coupées par les autres, ni dépendantes de ce que HSS montre au compte) ;
@@ -839,7 +870,7 @@ public sealed class RecoService : IDisposable
                         fo.Revivable = ro.Revivable;
                         fo.Saga = ro.Saga;          // règle de saga du réglage, comme sur l'accueil
                         fo.SagaMax = ro.SagaMax;
-                        fo.Sections = Complete(fo);
+                        fo.Sections = Complete(fo, true);
                         var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), feedOrdered, sc, fo);
                         var forms = FeedForms(cfg, fs).ToList();
                         feeds[fs] = HomeRows.RoundRobin(forms.Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
@@ -1065,8 +1096,11 @@ public sealed class RecoService : IDisposable
     /// Section prête pour la répartition : ses réglages, et pour un compte ses titres de liste du moment (dans son ordre),
     /// ses filtres et sa graine du jour.
     /// </summary>
-    internal static SectionSpec SpecOf(HomeSection h, IReadOnlyList<string>? list = null, Func<string, bool>? accept = null, string seed = "") => new()
+    internal static SectionSpec SpecOf(HomeSection h, IReadOnlyList<string>? list = null, Func<string, bool>? accept = null, string seed = "",
+        IReadOnlyList<string>? presented = null, IReadOnlyList<string>? ordered = null) => new()
     {
+        Presented = presented,
+        Ordered = ordered,
         Id = h.Id,
         Source = h.Source,
         Kind = h.Kind,

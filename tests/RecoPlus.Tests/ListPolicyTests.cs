@@ -124,6 +124,17 @@ public class ListPolicyTests
     }
 
     [Fact]
+    public void TagsExcludedEverywhereAreSeparateFromGenres()
+    {
+        var o = new ListOptions { ExcludedTags = new() { " Zombie ", "found-footage" } }.Sanitized();
+        Title T(string g, string tag) => new() { Id = "x", Kind = TitleKind.Movie, Genres = new[] { g }, Tags = new[] { tag } };
+        Assert.False(ListPolicy.Allows(T("Horreur", "ZOMBIE"), o));
+        Assert.False(ListPolicy.Allows(T("Horreur", "Found Footage"), o));
+        Assert.True(ListPolicy.Allows(T("Zombie", "vampire"), o), "un genre du même nom n'est pas une étiquette");
+        Assert.True(ListPolicy.Allows(T("Horreur", "vampire"), new ListOptions().Sanitized()));
+    }
+
+    [Fact]
     public void AutomaticWindowFollowsTheRowSize()
     {
         Assert.Equal(12, new ListOptions().Sanitized(12).Window);                 // 0 = la taille des rangées

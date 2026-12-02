@@ -89,10 +89,12 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         var taste = user is null ? null : Reco.For(user.Id)?.Taste;
         double maxTaste = taste is { Count: > 0 } ? Math.Max(1e-9, taste.Values.Max()) : 1;
         double pers = Math.Clamp(Plugin.Instance!.Configuration.SimilarPersonalization, 0, 1);
+        // filtres communs (exclus partout, note et année minimales) : « Plus comme ceci » ne lit aucune section
+        var filters = (Plugin.Instance!.Configuration.Lists ?? new ListOptions()).Sanitized();
         var scored = new List<(string Id, double S)>();
         foreach (var (tid, t) in lib.Titles)
         {
-            if (t.Kind != src.Kind || tid == id || !vec.TryGetValue(tid, out var tv))
+            if (t.Kind != src.Kind || tid == id || !vec.TryGetValue(tid, out var tv) || !ListPolicy.Allows(t, filters))
             {
                 continue;
             }

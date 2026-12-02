@@ -158,10 +158,26 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>
     /// L'usage lit la liste présentée elle-même (déjà calculée : <c>UserRecs.Ranked</c>) : section du classement qui porte
-    /// les épinglés, sans ancrage, filtre ni autre ordre, films et séries (« Pour toi » par défaut).
+    /// les épinglés, sans ancrage, filtre ni autre ordre, films et séries (« Pour toi » par défaut), avec la composition du
+    /// haut de liste de la liste présentée (<see cref="MainTop"/>).
     /// </summary>
     public bool ReadsRankedList(string feed) => Section(feed) is { Source: SectionSource.Ranking, Pins: true, Anchored: false, Filtered: false, OrderBy: SectionOrderBy.Taste } s
-        && s.Kind is KindFilter.Both or KindFilter.Split;
+        && s.Kind is KindFilter.Both or KindFilter.Split && HomeSection.SameTop(s.Top(RowSize), MainTop());
+
+    /// <summary>
+    /// Composition du haut de la liste présentée du compte (<c>UserRecs.Ranked</c>) : celle de la première section active, dans
+    /// l'ordre de priorité, que la composition concerne (<see cref="HomeSection.ComposesTop"/> : « Pour toi » par défaut),
+    /// sinon de la première qu'elle concerne, sinon aucune. Elle ordonne aussi les titres des sections qui suivent le
+    /// classement sans en avoir une propre (nouveautés, sections triées par le goût) ; une section du classement d'une autre
+    /// composition a sa propre liste présentée.
+    /// </summary>
+    /// <param name="sections">Sections bornées déjà lues pour un calcul (null : celles de la configuration).</param>
+    public ListOptions MainTop(IReadOnlyList<HomeSection>? sections = null)
+    {
+        var all = (sections ?? Sections()).Where(x => x.ComposesTop).ToList();
+        var main = all.FirstOrDefault(x => x.Enabled) ?? all.FirstOrDefault();
+        return main?.Top(RowSize) ?? new ListOptions().Sanitized(RowSize);
+    }
 
     /// <summary>Tous les épinglés en tête de l'usage (section qui les porte, titres aimés) ; sinon les demandes arrivées seules.</summary>
     public bool PinsWholeList(string feed) => feed is BecauseFeed or AnchoredFeed || Section(feed) is { Source: SectionSource.Ranking, Pins: true };
@@ -376,7 +392,10 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <summary>Titres aimés par compte dont on lit les recommandations TMDb pour la bibliothèque.</summary>
     public int TmdbLibraryAnchors { get; set; } = 30;
 
-    /// <summary>Présentation des listes : filtres, hasard du jour, minimums de films et de séries.</summary>
+    /// <summary>
+    /// Filtres communs à toutes les sections et à tous les usages (genres jamais proposés, note et année minimales). Avant
+    /// 1.5.0, aussi la composition du haut de liste : elle est passée dans les sections du classement (<see cref="MigrateSections"/>).
+    /// </summary>
     public ListOptions Lists { get; set; } = new();
 
     /// <summary>Comptes ignorés par Reco+ (identifiants) : Jellyfin leur répond normalement et leur historique ne compte pas pour le foyer.</summary>

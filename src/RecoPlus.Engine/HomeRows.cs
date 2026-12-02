@@ -382,7 +382,7 @@ public static class HomeRows
             {
                 SectionSource.List => s.List.Where(id => candidates.Contains(id) || o.Revivable.Contains(id)),
                 SectionSource.New => Arrivals(s),
-                _ => ordered,
+                _ => s.Ordered ?? ordered,
             };
             return s.Accept is null ? pool : pool.Where(s.Accept);
         }
@@ -443,7 +443,8 @@ public static class HomeRows
         // disparaître ses titres de l'accueil)
         void DoPins(SectionSpec s)
         {
-            var list = s.Accept is null ? pourToi : pourToi.Concat(ordered).Distinct(StringComparer.Ordinal).Where(s.Accept);
+            var presented = s.Presented ?? pourToi;
+            var list = s.Accept is null ? presented : presented.Concat(s.Ordered ?? ordered).Distinct(StringComparer.Ordinal).Where(s.Accept);
             if (s.OrderBy != SectionOrderBy.Taste)
             {
                 list = Ordered(s, list);
