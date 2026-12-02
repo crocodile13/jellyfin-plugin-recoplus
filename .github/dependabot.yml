@@ -18,3 +18,7 @@ updates:
       day: monday
     ignore:
       - dependency-name: 'Jellyfin.*'
+      # fourni par Jellyfin à l'exécution (ExcludeAssets="runtime") : suit la version qu'il embarque, jamais plus haut
+      # (Sqlite 11 sur Jellyfin 12.x : FileNotFoundException, lecture de Playback Reporting coupée — PR #96)
+      - dependency-name: 'Microsoft.Data.Sqlite.Core'
+        update-types: ['version-update:semver-major']
