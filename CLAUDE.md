@@ -158,10 +158,21 @@ de la CI.
 - Tout passe par `main` (pas de branche de développement) : une branche de travail partant de `origin/main` à jour, PR,
   CI et test d'intégration verts (boucle `gh pr checks` sans `watch` ; échec : `gh run view --log-failed`), rapport
   relu, merge `--rebase`. Une correction après push = un commit de plus sur la même branche avant merge.
-- **Une version publiée = un ensemble cohérent**, pas un changement : numéros `1.MINEUR.CORRECTIF.0` (série 1.x, on
-  ne passe pas en 2) ; nouvelles fonctions et changements visibles → version mineure (1.2.0), correctifs → version
-  corrective (1.1.1). Les changements intermédiaires se mergent **sans** toucher `manifest.json` (rien n'est publié) ;
-  la version se monte une fois l'ensemble fini et mesuré. Un correctif qui gêne des utilisateurs sort tout de suite.
+- **Charte des numéros de version** :
+  - format `1.MINEUR.CORRECTIF.0` : quatre nombres, comme l'attend le catalogue de Jellyfin (le dernier reste 0) ;
+  - **correctif** (1.4.1) : un défaut corrigé, rien de nouveau de visible ; **mineure** (1.5.0) : une fonction ou un
+    changement visible, la mise à jour garde les réglages et l'accueil ; **majeure** (2.0.0) : seulement une vraie
+    rupture — nouvelle version majeure de l'interface des plugins de Jellyfin, ou réglage / comportement abandonné sans
+    reprise possible. Une grosse refonte qui ne casse rien reste une mineure (1.5.0, choix de Marien) ;
+  - **une version publiée = un ensemble cohérent**, pas un changement : les changements intermédiaires se mergent
+    **sans** toucher `manifest.json` (rien n'est publié) ; la version se monte une fois l'ensemble fini et mesuré. Un
+    correctif qui gêne des utilisateurs sort tout de suite ;
+  - historique : 1.0.1 à 1.0.55 = phase de développement (alpha), une version par changement ; versions groupées depuis
+    1.1.0. Le catalogue (`manifest.json`) ne liste que la série groupée (depuis 1.5.0) ; les 1.0.x restent dans les
+    releases GitHub (le test de montée de version les y télécharge) ;
+  - pas de préversion publique : les essais passent par les branches `sim-*` et les PR ;
+  - texte du catalogue (`meta.json`, en anglais) : « 1.MINEUR.CORRECTIF (Jellyfin A to B): » puis ce qui change pour un
+    administrateur, les corrections, et ce que devient sa configuration (réglages gardés, retour en arrière).
 - Monter une version : `Version`, `AssemblyVersion`, `FileVersion` du csproj, `meta.json` (version, changelog en
   anglais commençant par « 1.MINEUR.CORRECTIF » puis la fenêtre Jellyfin) et une rubrique en tête de `CHANGELOG.md`.
   **`manifest.json` ne se touche pas** : la publication y ajoute l'entrée (changelog et `targetAbi` de `meta.json`,
