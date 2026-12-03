@@ -35,6 +35,8 @@ async function open(cfg, extra) {
     // extra.__url : page avec une adresse, donc un stockage local (sans adresse, jsdom n'en donne pas : la page s'en passe)
     const dom = new JSDOM(HTML, { runScripts: 'outside-only', pretendToBeVisual: true, ...(extra && extra.__url ? { url: extra.__url } : {}) });
     const w = dom.window;
+    // extra.__storage : stockage local déjà rempli (une page rechargée dans le même navigateur)
+    Object.entries((extra && extra.__storage) || {}).forEach(([k, v]) => w.localStorage.setItem(k, v));
     const saved = [], calls = [];
     const store = JSON.parse(JSON.stringify(cfg));
     w.Dashboard = { showLoadingMsg() {}, hideLoadingMsg() {}, alert(m) { throw new Error(m); }, processPluginConfigurationUpdateResult() {} };
@@ -44,7 +46,8 @@ async function open(cfg, extra) {
             const u = o.url.split('?')[0];
             calls.push(o.url);
             return Promise.resolve(extra && extra[u] !== undefined ? (typeof extra[u] === 'function' ? extra[u](o) : extra[u]) : u === '/RecoPlus/Status' ? status : u === '/RecoPlus/Genres' ? ['Animation', 'Documentaire', 'Science-Fiction']
-                : u === '/RecoPlus/Sections/Presets' ? JSON.parse(JSON.stringify(PRESETS)) : {});
+                : u === '/RecoPlus/Sections/Presets' ? JSON.parse(JSON.stringify(PRESETS))
+                : u === '/RecoPlus/Sections/Blank' ? JSON.parse(JSON.stringify(BASE)) : {});
         },
         getPluginConfiguration: () => Promise.resolve(JSON.parse(JSON.stringify(store))),
         updatePluginConfiguration: (id, c) => { saved.push(JSON.parse(JSON.stringify(c))); return Promise.resolve({}); },
@@ -182,11 +185,13 @@ await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque r
 await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages de liste', async () => {
     const { d, w, saved } = await open(cfg);
     await wait(50);
-    const userBoxes = [...d.querySelectorAll('#rp_c_ExcludedUsers input')];
-    assert.deepEqual(userBoxes.map((c) => [c.value, c.checked]), [[users[0].id, false], [users[1].id, true]]);
+    // comptes ignorés : un champ à jetons ; le compte enregistré (identifiant avec tirets) s'affiche sous son nom
+    assert.deepEqual(chipsOf(d, 'rp_c_ExcludedUsers'), ['bob']);
     // « Western » n'est plus dans la bibliothèque mais reste exclu, et se retire ; un genre connu s'affiche sous son nom
     assert.deepEqual(chipsOf(d, 'rp_l_ExcludedGenres'), ['Documentaire', 'Western']);
-    userBoxes[0].checked = true;
+    typeToken(d, 'rp_c_ExcludedUsers', 'ali', null);   // en cours de frappe : rien d'ajouté
+    assert.deepEqual(chipsOf(d, 'rp_c_ExcludedUsers'), ['bob']);
+    typeToken(d, 'rp_c_ExcludedUsers', 'ce');           // « alice » complet + Entrée : retenu par son identifiant
     removeChip(d, 'rp_l_ExcludedGenres', 'Western');
     // curseur déplacé comme par l'utilisateur (un curseur émet toujours « input »)
     const rnd = sec(d, 'PourToi', 'TopRandomPercent'); rnd.value = '10'; rnd.dispatchEvent(new w.Event('input', { bubbles: true }));
@@ -197,7 +202,7 @@ await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages d
     await wait(50);
     assert.equal(saved.length, 1);
     const s = saved[0];
-    assert.deepEqual(s.ExcludedUsers, [users[0].id, users[1].id]);
+    assert.deepEqual(s.ExcludedUsers, [users[1].id, users[0].id], 'identifiants, dans l\'ordre de saisie');
     assert.deepEqual(s.Lists.ExcludedGenres, ['documentaire'], 'valeur gardée telle qu\'enregistrée');
     const pt = s.HomeSections.find((x) => x.Id === 'PourToi');
     assert.equal(pt.TopRandomPercent, 10);
@@ -350,7 +355,7 @@ await test('onglet Accueil : ce que Reco+ remplit, réglages communs, puis une c
     assert.ok(d.getElementById('rp_c_NewEpisodesPinned').closest('.rp-common'));
     // la même forme pour chaque section : les mêmes groupes, quelle que soit sa source
     for (const card of d.querySelectorAll('#rpSections .rp-section')) {
-        assert.deepEqual([...card.querySelectorAll('h5')].map((h) => h.textContent), ['Source', 'Forme', 'Affichage', 'Ordre et ancrage', 'Filtres (vides : aucun)', 'Titres hors bibliothèque'], card.getAttribute('data-id'));
+        assert.deepEqual([...card.querySelectorAll('fieldset.rp-sgroup > legend')].map((h) => h.textContent), ['Source', 'Forme', 'Affichage', 'Ordre et ancrage', 'Filtres (vides : aucun)', 'Titres hors bibliothèque'], card.getAttribute('data-id'));
     }
     assert.ok(!pane.textContent.includes('n\'apparaît jamais dans deux'), 'reprises possibles : plus de promesse fausse');
 });
@@ -855,10 +860,13 @@ await test('pays des comptes : code inconnu signalé sans griser le champ ; sans
     await wait(50);
     const region = d.getElementById('rp_c_Region');
     const note = () => region.closest('.rp-field').querySelector('.rp-badcode');
-    region.value = 'UK'; region.dispatchEvent(new d.defaultView.Event('input', { bubbles: true }));
+    typeToken(d, 'rp_c_Region', 'UK');
     assert.match(note().textContent, /UK/);
     assert.equal(region.disabled, false, 'à corriger : pas grisé');
-    region.value = 'gb'; region.dispatchEvent(new d.defaultView.Event('input', { bubbles: true }));
+    removeChip(d, 'rp_c_Region', 'UK');
+    typeToken(d, 'rp_c_Region', 'gb');   // code tapé en minuscules : le pays connu
+    assert.equal(chipsOf(d, 'rp_c_Region').length, 1);
+    assert.match(chipsOf(d, 'rp_c_Region')[0], /\(GB\)$/);
     assert.ok(note().classList.contains('rp-hidden'));
     // pays fixé pour tous : le pays de repli ne sert plus
     assert.ok(d.getElementById('rp_c_RegionFallback').closest('.rp-field').classList.contains('rp-off'));
@@ -867,6 +875,36 @@ await test('pays des comptes : code inconnu signalé sans griser le champ ; sans
     assert.equal(region.disabled, false, 'origine des titres : le pays sert encore');
     const origin = d.getElementById('rp_e_WOrigin_on'); origin.checked = false; origin.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.match(region.closest('.rp-field').querySelector('.rp-why').textContent, /Origine du titre/);
+});
+
+await test('pays : plusieurs pays en jetons, un seul pays en liste déroulante ; la notation reçue gardée tant qu\'on n\'y touche pas', async () => {
+    const { d, saved } = await open({ ...cfg, Region: 'FR, be', RegionFallback: 'gb', RatingCountry: 'XX' }, { '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
+    await wait(50);
+    // les codes reçus deviennent des jetons nommés ; « international » est proposé
+    assert.equal(chipsOf(d, 'rp_c_Region').length, 2);
+    assert.ok([...d.querySelectorAll('#rp_c_Region_dl option')].some((o) => /^international/.test(o.value)));
+    // un seul pays : liste déroulante, la valeur par défaut d'abord, puis les pays par nom ; une valeur inconnue enregistrée reste
+    const fb = d.getElementById('rp_c_RegionFallback');
+    assert.equal(fb.tagName, 'SELECT');
+    assert.equal(fb.options[0].value, '');
+    assert.equal(fb.value, 'GB');
+    assert.equal(fb.options.length, 4);
+    const rc = d.getElementById('rp_c_RatingCountry');
+    assert.equal(rc.value, 'XX', 'valeur inconnue gardée');
+    assert.match(rc.closest('.rp-field').querySelector('.rp-badcode').textContent, /XX/);
+    // enregistrer sans rien toucher ne change rien
+    await submit(d);
+    assert.equal(saved[0].Region, 'FR, be');
+    assert.equal(saved[0].RegionFallback, 'gb', 'montré « GB », enregistré tel quel');
+    assert.equal(saved[0].RatingCountry, 'XX');
+    // international choisi : « * »
+    removeChip(d, 'rp_c_Region', chipsOf(d, 'rp_c_Region')[1]);
+    removeChip(d, 'rp_c_Region', chipsOf(d, 'rp_c_Region')[0]);
+    typeToken(d, 'rp_c_Region', '*');
+    fb.value = 'BE';
+    await submit(d);
+    assert.equal(saved[1].Region, '*');
+    assert.equal(saved[1].RegionFallback, 'BE');
 });
 
 await test('état : la tuile des rangées d\'accueil dit leur nombre, la liste entière au survol', async () => {
@@ -1117,7 +1155,7 @@ await test('chaque valeur par défaut d\'un champ numérique respecte ses bornes
 
 await test('charte : une forme par sorte de réglage (part = curseur, nombre = champ), libellés visibles, listes triées', async () => {
     const users3 = [{ id: 'c'.repeat(32), name: 'Zoé', ready: true }, { id: 'a'.repeat(32), name: 'alice', ready: true }, { id: 'b'.repeat(32), name: 'Émile', ready: true }];
-    const { d } = await open(cfg, { '/RecoPlus/Status': { ...status, users: users3 } });
+    const { d } = await open({ ...cfg, ExcludedUsers: [] }, { '/RecoPlus/Status': { ...status, users: users3 } });
     await wait(80);
     // une part ou un dosage borné entre 0 et 1 n'est jamais un champ numérique
     const numbers = [...d.querySelectorAll('#RecoPlusConfigPage input[type=number]')];
@@ -1133,9 +1171,8 @@ await test('charte : une forme par sorte de réglage (part = curseur, nombre = c
         assert.ok(lab && !lab.closest('.rp-vh') && !lab.classList.contains('rp-vh') && lab.textContent.trim(), 'libellé visible : ' + sel.id);
     });
     assert.equal(d.querySelectorAll('.rp-vh').length, 0, 'aucun libellé caché');
-    // comptes : ordre alphabétique (sans tenir compte de la casse ni des accents), nom complet au survol
-    const names = [...d.querySelectorAll('#rp_c_ExcludedUsers label')].map((l) => l.title);
-    assert.deepEqual(names, ['alice', 'Émile', 'Zoé']);
+    // comptes : propositions par ordre alphabétique (sans tenir compte de la casse ni des accents)
+    assert.deepEqual([...d.querySelectorAll('#rp_c_ExcludedUsers_dl option')].map((o) => o.value), ['alice', 'Émile', 'Zoé']);
     assert.deepEqual([...d.querySelectorAll('#rpPreviewUser option')].map((o) => o.textContent), ['alice', 'Émile', 'Zoé']);
     // mode développeur : une case de la boîte Diagnostic, en bas de l'onglet État, pas dans la barre des onglets
     assert.ok(d.getElementById('rpDev').closest('.rp-pane[data-pane="etat"] .rp-diag'));
@@ -1325,6 +1362,75 @@ await test('jetons : page anglaise (libellés, bouton de retrait)', async () => 
     assert.equal(d.querySelector('label[for="rp_l_ExcludedTags"]').textContent, EN['Étiquettes et mots-clés exclus partout']);
     const x = d.querySelector('#rp_l_ExcludedGenres_chips .rp-chip-x');
     assert.equal(x.getAttribute('aria-label'), EN['Retirer {0}'].replace('{0}', 'Documentaire'));
+});
+
+await test('cartes : un cadre par groupe, un par sous-ensemble et par filtre ; modèle vierge ; réglages en plus selon le niveau', async () => {
+    const { d, w, saved } = await open(cfg);
+    await wait(50);
+    // quel champ se rapporte à quoi : chaque réglage est dans le cadre de son groupe, les sous-ensembles dans le leur
+    const within = (id, key) => sec(d, id, key).closest('.rp-subgroup');
+    const nameOf = (x) => x && x.querySelector('.rp-subname').textContent;
+    assert.equal(nameOf(within('PourToi', 'TopMinMovies')), 'Haut de liste');
+    assert.equal(within('PourToi', 'TopMinMovies'), within('PourToi', 'TopWindow'), 'haut de liste : un seul cadre');
+    assert.equal(nameOf(within('PourToi', 'SimilarityShare')), 'Ancrage');
+    assert.equal(nameOf(within('PourToi', 'YearMin')), 'Années et note du public');
+    assert.equal(nameOf(within('Tendances', 'MinVotesSeries')), 'Seuils des titres hors bibliothèque');
+    assert.ok(within('PourToi', 'TopMinMovies').closest('fieldset.rp-sgroup').querySelector('legend').textContent === 'Source');
+    assert.equal(within('PourToi', 'Title'), null, 'un réglage du groupe reste dans sa grille');
+    // un filtre : inclure et exclure dans la même boîte, sous son nom
+    const pair = sec(d, 'PourToi', 'Genres').closest('.rp-filterpair');
+    assert.equal(pair, sec(d, 'PourToi', 'ExcludeGenres').closest('.rp-filterpair'));
+    assert.equal(pair.querySelector('.rp-pairname').textContent, 'Genres');
+    // modèle vierge, en tête des modèles : le classement sans épinglés, sans ancrage ni filtre (fourni par le serveur)
+    const from = d.getElementById('rpSectionFrom');
+    assert.equal(from.options[0].value, '');
+    assert.match(from.options[0].textContent, /^modèle vierge/);
+    from.value = ''; d.getElementById('rpSectionAdd').click();
+    const id = cardIds(d).at(-1);
+    assert.match(id, /^Perso\d+$/);
+    // niveau basique (par défaut) : la carte dépliée dit combien de réglages en plus les autres niveaux montrent
+    const hint = d.querySelector('#rpSections .rp-section[data-id="' + id + '"] .rp-levelhint');
+    assert.ok(!hint.classList.contains('rp-hidden'));
+    assert.match(hint.textContent, /Plus de réglages au niveau avancé \(\d+\) ou expert \(\d+\)\./);
+    hint.querySelector('button').click();
+    assert.equal(d.getElementById('rpLevel').value, '2', 'le lien passe au niveau avancé');
+    assert.match(hint.textContent, /^Plus de réglages au niveau expert \(\d+\)\./);
+    d.getElementById('rpLevel').value = '3'; d.getElementById('rpLevel').dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.ok(hint.classList.contains('rp-hidden'), 'niveau expert : plus rien de caché');
+    await submit(d);
+    const blank = saved.at(-1).HomeSections.find((x) => x.Id === id);
+    assert.equal(blank.Source, 'Ranking');
+    assert.ok(!blank.Pins && !blank.Anchored && !blank.Genres.length, 'rien de particulier');
+});
+
+await test('boîtes : repliables par leur titre (un bouton), dépliées par défaut, repliage retenu par le navigateur', async () => {
+    const url = 'http://localhost/web/#/configurationpage?name=RecoPlus';
+    const first = await open(cfg, { __url: url });
+    const d = first.d;
+    const boxes = [...d.querySelectorAll('#RecoPlusConfigPage .rp-box')].filter((b) => b.querySelector(':scope > h3'));
+    assert.ok(boxes.length > 10);
+    boxes.forEach((b) => {
+        const btn = b.querySelector(':scope > h3 > button.rp-boxtoggle');
+        assert.ok(btn, 'titre sans bouton : ' + b.querySelector('h3').textContent);
+        assert.equal(btn.getAttribute('aria-expanded'), 'true', 'dépliée par défaut');
+    });
+    const box = d.querySelector('[data-fields="fsig"]').closest('.rp-box');
+    const btn = box.querySelector('.rp-boxtoggle');
+    btn.click();
+    assert.equal(btn.getAttribute('aria-expanded'), 'false');
+    assert.ok(box.classList.contains('rp-folded'));
+    // repliée : ses réglages restent dans la page et sont enregistrés tels quels
+    await submit(d);
+    assert.equal(first.saved[0].Engine.HalfLifeDays, 90);
+    const kept = first.w.localStorage.getItem('recoplus.boxes.folded');
+    assert.equal(JSON.parse(kept).length, 1);
+    // rechargement : la boîte reste repliée, les autres dépliées
+    const again = await open(cfg, { __url: url, __storage: { 'recoplus.boxes.folded': kept } });
+    const box2 = again.d.querySelector('[data-fields="fsig"]').closest('.rp-box');
+    assert.ok(box2.classList.contains('rp-folded'));
+    assert.equal(again.d.querySelectorAll('.rp-box.rp-folded').length, 1);
+    box2.querySelector('.rp-boxtoggle').click();
+    assert.ok(!box2.classList.contains('rp-folded'));
 });
 
 await test('cartes repliées : une ligne de résumé, dépliées par un bouton, retenues par le navigateur, jamais enregistrées', async () => {

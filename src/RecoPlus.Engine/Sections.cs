@@ -527,6 +527,12 @@ public sealed class HomeSection
             = (SectionSource.List, list, taste, rotation, popularity, votes, SeriesVotes(votes), rating, floor);
     }
 
+    /// <summary>
+    /// Modèle vierge de « Ajouter une section » : le classement du compte, sans épinglés, sans ancrage, sans filtre, avec
+    /// les valeurs par défaut de chaque réglage.
+    /// </summary>
+    public static HomeSection Blank() => Preset(string.Empty);
+
     /// <summary>Sections créées par défaut (et par « Remettre les sections par défaut »), dans l'ordre de priorité.</summary>
     public static List<HomeSection> Presets() => HomeRows.PresetIds.Select(Preset).ToList();
 }
