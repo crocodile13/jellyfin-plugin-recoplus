@@ -1332,5 +1332,22 @@
   "Fiches demandées à Seerr pour départager les candidats : seuls les titres détaillés peuvent être classés, c'est le réglage qui compte le plus. Plus = meilleur choix mais plus d'appels au premier calcul (ensuite en cache 14 jours).": "Detail pages requested from Seerr to decide between candidates: only detailed titles can be ranked, it is the setting that matters most. More = better choice but more calls on the first computation (then cached 14 days).",
   "Votes TMDb minimum d'un titre trouvé par l'exploration, quelle que soit sa source (écarte courts métrages, avant-premières, titres confidentiels) ; un titre pas encore sorti est toujours écarté. Les listes du moment ont leurs propres seuils, dans chaque section (onglet Accueil).": "Minimum TMDb votes for a title found by the exploration, whatever its source (rules out short films, previews, obscure titles); an unreleased title is always ruled out. Current lists have their own thresholds, in each section (Home tab).",
   "Jusqu'où le calibrage s'éloigne du réglage actuel. Prudent : la plus courte étape qui fait presque aussi bien que la meilleure (sans preuve nette, on bouge moins) ; meilleure étape : gagne parfois un peu plus, mais suit plus souvent le hasard de l'historique.": "How far calibration moves away from the current setting. Cautious: the shortest step that does almost as well as the best (without clear evidence, it moves less); best step: sometimes gains a little more, but follows the history's chance more often.",
-  "Appels de Reco+ à Seerr par seconde pendant un calcul, au plus. Trop haut, Seerr peut ne plus répondre aux utilisateurs pendant le calcul ; plus bas, le calcul est plus long (listes et fiches restent en cache).": "Reco+ calls to Seerr per second during a computation, at most. Too high, Seerr may stop answering users during the computation; lower, the computation takes longer (lists and detail pages stay cached)."
+  "Appels de Reco+ à Seerr par seconde pendant un calcul, au plus. Trop haut, Seerr peut ne plus répondre aux utilisateurs pendant le calcul ; plus bas, le calcul est plus long (listes et fiches restent en cache).": "Reco+ calls to Seerr per second during a computation, at most. Too high, Seerr may stop answering users during the computation; lower, the computation takes longer (lists and detail pages stay cached).",
+  "Modifier plusieurs sections": "Edit several sections",
+  "Terminer la modification groupée": "Finish editing together",
+  "Choisir :": "Choose:",
+  "Toutes": "All",
+  "Listes du moment": "Current lists",
+  "Classement": "Ranking",
+  "Ancrées": "Anchored",
+  "Aucune": "None",
+  "Choisir": "Choose",
+  "Choisir pour modifier ensemble : {0}": "Choose to edit together: {0}",
+  "Cochez au moins deux sections pour les modifier ensemble.": "Tick at least two sections to edit them together.",
+  "Modifier {0} sections : {1}": "Edit {0} sections: {1}",
+  "valeurs différentes": "different values",
+  "différentes": "different",
+  "Appliquer aux sections choisies": "Apply to the chosen sections",
+  "Annuler": "Cancel",
+  "{0} : {1} sections sur {2}": "{0}: {1} sections out of {2}"
 }

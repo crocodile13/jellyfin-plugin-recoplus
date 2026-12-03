@@ -108,6 +108,9 @@
                 #RecoPlusConfigPage .rp-cs-filters { grid-template-columns: repeat(auto-fill, minmax(min(100%, 32em), 1fr)); gap: 0 1em; align-items: start; }
                 #RecoPlusConfigPage .rp-filterpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr)); gap: 0 1em; }
                 #RecoPlusConfigPage .rp-filterpair > .rp-pairname { grid-column: 1 / -1; }
+                #RecoPlusConfigPage .rp-chip-partial { border-style: dashed; background: transparent; }
+                #RecoPlusConfigPage .rp-bulk { border-color: var(--rp-accent); }
+                #RecoPlusConfigPage .rp-bulkpick { display: flex; flex-wrap: wrap; gap: .3em .8em; align-items: center; }
                 #RecoPlusConfigPage .rp-levelhint { margin: .2em 0 .4em; font-size: .85em; color: var(--rp-mute); }
                 #RecoPlusConfigPage .rp-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--rp-accent); text-decoration: underline; cursor: pointer; }
                 #RecoPlusConfigPage .rp-src-adv { margin: .5em 0 .8em 2.2em; padding-left: .8em; border-left: 2px solid var(--rp-line); }
@@ -315,6 +318,11 @@
                     <div class="rp-box" id="rpSectionsBox"><h3>Sections de l'accueil</h3>
                         <p>Une carte par section, dans l'ordre de priorité : quand un titre conviendrait à plusieurs sections, la plus haute le prend, les suivantes choisissent parmi ce qui reste (sauf reprise permise par une section). Chaque section devient une rangée de Home Screen Sections (deux si elle est séparée en films et séries), où se règlent leur ordre d'affichage et les comptes qui les voient.</p>
                         <p>Une section coupée n'existe plus sur l'accueil : ni calculée, ni lue sur TMDb, et absente de Home Screen Sections au prochain redémarrage de Jellyfin (d'ici là, vide donc masquée) ; ses réglages sont gardés. Une section supprimée sort aussi du tableau de Home Screen Sections et du choix des comptes.</p>
+                        <div class="rp-row rp-bulkbar">
+                            <button is="emby-button" type="button" class="raised" id="rpBulk" aria-pressed="false"><span>Modifier plusieurs sections</span></button>
+                            <span class="rp-bulkpick" id="rpBulkPick"></span>
+                        </div>
+                        <div id="rpBulkHost"></div>
                         <div id="rpSections"></div>
                         <div class="rp-row rp-addsection">
                             <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpSectionFrom">Modèle</label><select is="emby-select" id="rpSectionFrom"></select></div>
@@ -1138,7 +1146,8 @@
         // × sur un jeton le retire, Retour arrière dans le champ vide retire le dernier. Une valeur inconnue est gardée telle
         // quelle, un doublon (sans tenir compte de la casse) ignoré, l'ordre de saisie gardé. Le même composant sert à chaque
         // filtre de liste des sections et aux exclus partout.
-        // o : { id, label, values, options() → [{ value, label }], onChange(valeurs), empty : ce que veut dire le champ vide }
+        // o : { id, label, values, options() → [{ value, label }], onChange(valeurs), empty : ce que veut dire le champ vide,
+        //       partial : { counts, total } (éditeur de plusieurs sections : chez combien de sections est chaque jeton) }
         function tokenField(o) {
             var values = (o.values || []).slice();
             var box = el('div', { 'class': 'rp-tokens inputContainer' });
@@ -1161,7 +1170,11 @@
                 chips.innerHTML = '';
                 values.forEach(function (v, i) {
                     var li = el('li', { 'class': 'rp-chip' });
-                    li.appendChild(el('span', { title: labelOf(v) }, labelOf(v)));
+                    // éditeur de plusieurs sections : un jeton que seules certaines ont, en pointillé, et combien au survol
+                    var part = o.partial && o.partial.counts[String(v).toLowerCase()];
+                    var some = part && part < o.partial.total;
+                    if (some) { li.classList.add('rp-chip-partial'); }
+                    li.appendChild(el('span', { title: some ? tf('{0} : {1} sections sur {2}', labelOf(v), part, o.partial.total) : labelOf(v) }, labelOf(v)));
                     var x = el('button', { type: 'button', 'class': 'rp-chip-x', 'aria-label': tf('Retirer {0}', labelOf(v)) }, '×');
                     x.addEventListener('click', function () { remove(i); inp.focus(); });
                     li.appendChild(x);
@@ -1504,7 +1517,7 @@
                 // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit à son pas)
                 range.addEventListener('input', function () { c[key] = type === 'pct' ? Math.round(parseFloat(range.value)) : parseFloat(range.value); out.textContent = sliderText(f, range.value); changed(false); });
             } else if (type === 'tokens') {
-                inner = tokenField({ id: id, label: t(f[1]), labelledBy: pairLabel, group: f[11] ? t(f[11]) : '', values: c[key] || [], options: function () { return secOptions(f); },
+                inner = tokenField({ id: id, label: t(f[1]), labelledBy: pairLabel, group: f[11] ? t(f[11]) : '', values: c[key] || [], partial: c.__partial && c.__partial[key], options: function () { return secOptions(f); },
                     onChange: function (vs) { c[key] = vs; changed(false); } });
             } else {
                 inner = ctl.box;
@@ -1530,6 +1543,7 @@
         // une modification : les menus des usages et les raisons suivent ; la carte n'est reconstruite que pour un choix qui
         // change ses réglages montrés, jamais pendant la frappe
         function secChanged(c, rebuild) {
+            if (c && c.__bulk) { return; }   // éditeur de plusieurs sections : rien ne change avant « Appliquer »
             usageOptions();
             if (rebuild) { renderSections(); } else { sectionsWhen(); }
             applyTpl();
@@ -1542,6 +1556,167 @@
             var card = $('#rpSections .rp-section[data-id="' + x.Id + '"]');
             var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector('button[data-move]:not(:disabled)'));
             if (again) { again.focus(); }
+        }
+        // corps d'une carte de section (et de l'éditeur de plusieurs sections) : un cadre par groupe, un cadre par sous-ensemble
+        // et par filtre, la note des réglages cachés par le niveau ; shows(f) : le réglage existe dans cette carte
+        function secBody(c, body, shows) {
+            SEC_GROUPS.forEach(function (g) {
+                var fs = SF.filter(function (f) { return f[7] === g[0] && shows(f); });
+                if (!fs.length) { return; }
+                var lvlOf = function (list) { return list.reduce(function (m, f) { return Math.min(m, +f[8]); }, 3); };
+                // un groupe = un cadre titré (fieldset) ; ses sous-ensembles (haut de liste, ancrage, années, seuils TMDb) ont
+                // le leur, sous les réglages du groupe : on voit d'un coup d'œil quel champ se rapporte à quoi
+                var set = el('fieldset', { 'class': 'rp-sgroup' });
+                set.appendChild(el('legend', { 'class': 'rp-h5' }, t(g[1])));
+                var grid = el('div', { 'class': g[0] === 'filter' ? 'rp-grid rp-cs-filters' : 'rp-grid' });
+                if (lvlOf(fs) > 1) { set.setAttribute('data-level', String(lvlOf(fs))); }
+                set.appendChild(grid);
+                var pairs = {}, subs = {};
+                fs.forEach(function (f) {
+                    var sk = SEC_SUB[f[0]];
+                    if (sk) {
+                        var sub = subs[sk];
+                        if (!sub) {
+                            var subFields = fs.filter(function (x) { return SEC_SUB[x[0]] === sk; });
+                            sub = subs[sk] = el('div', { 'class': 'rp-subgroup', role: 'group', 'aria-labelledby': 'rp_s_' + c.Id + '_' + sk + '_name' });
+                            if (lvlOf(subFields) > 1) { sub.setAttribute('data-level', String(lvlOf(subFields))); }
+                            sub.appendChild(el('div', { 'class': 'rp-subname', id: 'rp_s_' + c.Id + '_' + sk + '_name' }, t(SEC_SUB_NAMES[sk])));
+                            sub.__grid = el('div', { 'class': 'rp-grid' });
+                            sub.appendChild(sub.__grid);
+                            set.appendChild(sub);
+                        }
+                        sub.__grid.appendChild(secField(c, f));
+                        return;
+                    }
+                    if (!f[11]) { grid.appendChild(secField(c, f)); return; }
+                    var pair = pairs[f[11]];
+                    if (!pair) {
+                        pair = pairs[f[11]] = el('div', { 'class': 'rp-filterpair', role: 'group', 'aria-labelledby': 'rp_s_' + c.Id + '_' + f[0] + '_name' });
+                        if (f[8] !== '1') { pair.setAttribute('data-level', f[8]); }
+                        pair.appendChild(el('div', { 'class': 'rp-pairname', id: 'rp_s_' + c.Id + '_' + f[0] + '_name' }, t(f[11])));
+                        pair.__name = 'rp_s_' + c.Id + '_' + f[0] + '_name';
+                        grid.appendChild(pair);
+                    }
+                    pair.appendChild(secField(c, f, pair.__name));
+                });
+                if (!grid.children.length) { grid.remove(); }
+                body.appendChild(set);
+                if (g[0] === 'kind') {
+                    // forme changée : ce que l'enregistrement changera dans Home Screen Sections
+                    var was = SAVED_KIND[c.Id];
+                    if (was && (was === 'Split') !== (c.Kind === 'Split')) {
+                        body.appendChild(el('p', { 'class': 'rp-splitnote' }, c.Kind === 'Split'
+                            ? '⇉ ' + t('À l\'enregistrement : deux rangées dans Home Screen Sections (« … : films » et « … : séries ») à la place de celle-ci, chez les comptes qui l\'affichaient.')
+                            : '⇇ ' + t('À l\'enregistrement : une seule rangée dans Home Screen Sections à la place des deux, chez les comptes qui les affichaient.')));
+                    }
+                }
+            });
+            // réglages de cette section que le niveau d'affichage cache : dit discrètement, en bas de la carte dépliée
+            var shownHere = SF.filter(shows);
+            var hint = el('p', { 'class': 'rp-levelhint' });
+            hint.__n2 = shownHere.filter(function (f) { return f[8] === '2'; }).length;
+            hint.__n3 = shownHere.filter(function (f) { return f[8] === '3'; }).length;
+            body.appendChild(hint);
+        }
+        // Modifier plusieurs sections : on coche des cartes, un éditeur montre les réglages qu'elles ont toutes (valeur
+        // commune, ou « valeurs différentes ») ; seul ce qu'on touche est appliqué, à toutes, et seulement au clic sur
+        // « Appliquer » (puis Enregistrer, comme le reste). Filtres à jetons : ajouter ou retirer, jamais remplacer.
+        var BULK = null;   // null : mode coupé ; sinon { ids : sections cochées }
+        var BULK_SKIP = ['Title', 'TitleMovies', 'TitleSeries'];   // propres à chaque section : pas modifiés ensemble
+        var BULK_SETS = [['Toutes', function () { return true; }], ['Listes du moment', function (c) { return c.Source === 'List'; }],
+            ['Classement', function (c) { return c.Source === 'Ranking'; }], ['Ancrées', function (c) { return !!c.Anchored; }], ['Aucune', function () { return false; }]];
+        function bulkPick(ids, on) {
+            BULK.ids = BULK.ids.filter(function (x) { return ids.indexOf(x) < 0; });
+            if (on) { BULK.ids = BULK.ids.concat(ids); }
+            renderSections();
+        }
+        function bulkMode(on) {
+            BULK = on ? { ids: [] } : null;
+            $('#rpBulk').setAttribute('aria-pressed', on ? 'true' : 'false');
+            $('#rpBulk').querySelector('span').textContent = on ? t('Terminer la modification groupée') : t('Modifier plusieurs sections');
+            renderSections();
+        }
+        function renderBulk() {
+            var host = $('#rpBulkHost'), bar = $('#rpBulkPick');
+            if (!host || !bar) { return; }
+            host.innerHTML = '';
+            bar.innerHTML = '';
+            if (!BULK) { return; }
+            // raccourcis de choix
+            bar.appendChild(el('span', { 'class': 'mute' }, t('Choisir :')));
+            BULK_SETS.forEach(function (x) {
+                var b = el('button', { type: 'button', 'class': 'rp-linkbtn' }, t(x[0]));
+                b.addEventListener('click', function () { BULK.ids = SECS.filter(x[1]).map(function (c) { return c.Id; }); renderSections(); });
+                bar.appendChild(b);
+            });
+            var picked = SECS.filter(function (c) { return BULK.ids.indexOf(c.Id) >= 0; });
+            var box = el('div', { 'class': 'rp-section rp-bulk', role: 'region', 'aria-labelledby': 'rp_bulk_title' });
+            var head = el('div', { 'class': 'rp-section-head' });
+            head.appendChild(el('div', { 'class': 'rp-section-title rp-section-name', id: 'rp_bulk_title' }, picked.length < 2
+                ? t('Cochez au moins deux sections pour les modifier ensemble.')
+                : tf('Modifier {0} sections : {1}', picked.length, picked.map(secTitle).join(' · '))));
+            box.appendChild(head);
+            host.appendChild(box);
+            if (picked.length < 2) { return; }
+            // section virtuelle : valeur commune, sinon rien (et « valeurs différentes » à l'écran) ; jetons : tous ceux présents
+            var V = { Id: 'bulk', __bulk: true }, partial = {}, initial = {}, differ = {}, touched = {};
+            SF.forEach(function (f) {
+                var k = f[0], vals = picked.map(function (c) { return c[k]; });
+                if (f[2] === 'tokens') {
+                    var counts = {}, union = [];
+                    vals.forEach(function (list) { (list || []).forEach(function (x) { var l = String(x).toLowerCase(); if (!counts[l]) { counts[l] = 0; union.push(x); } counts[l]++; }); });
+                    V[k] = union.slice();
+                    initial[k] = union.slice();
+                    partial[k] = { counts: counts, total: picked.length };
+                    return;
+                }
+                var same = vals.every(function (v) { return JSON.stringify(v) === JSON.stringify(vals[0]); });
+                V[k] = same ? vals[0] : undefined;
+                if (!same) { differ[k] = true; }
+            });
+            V.__partial = partial;
+            var body = el('div', { 'class': 'rp-section-body' });
+            secBody(V, body, function (f) { return BULK_SKIP.indexOf(f[0]) < 0 && picked.every(function (c) { return sfShows(c, f); }); });
+            box.appendChild(body);
+            // valeurs différentes : dites, sans en choisir une
+            Object.keys(differ).forEach(function (k) {
+                var e = body.querySelector('#rp_s_bulk_' + k);
+                if (!e) { return; }
+                if (e.type === 'checkbox') { e.indeterminate = true; }
+                else if (e.tagName === 'SELECT') { var o = el('option', { value: '' }, t('valeurs différentes')); e.insertBefore(o, e.firstChild); e.value = ''; }
+                else if (e.type === 'range') { var out = body.querySelector('#rp_s_bulk_' + k + '_val'); if (out) { out.textContent = t('différentes'); } }
+                else { e.value = ''; e.placeholder = t('valeurs différentes'); }
+            });
+            ['input', 'change'].forEach(function (ev) {
+                body.addEventListener(ev, function (e) { var h = e.target.closest && e.target.closest('[data-key]'); if (h) { touched[h.getAttribute('data-key')] = true; } });
+            });
+            var apply = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' });
+            apply.classList.add('button-submit'); apply.appendChild(el('span', {}, t('Appliquer aux sections choisies')));
+            var cancel = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); cancel.appendChild(el('span', {}, t('Annuler')));
+            apply.addEventListener('click', function () {
+                Object.keys(touched).forEach(function (k) {
+                    var f = SF.filter(function (x) { return x[0] === k; })[0];
+                    if (!f) { return; }
+                    if (f[2] === 'tokens') {
+                        var low = function (list) { return list.map(function (x) { return String(x).toLowerCase(); }); };
+                        var now = V[k] || [], removed = low(initial[k]).filter(function (x) { return low(now).indexOf(x) < 0; });
+                        var added = now.filter(function (x) { return low(initial[k]).indexOf(String(x).toLowerCase()) < 0; });
+                        picked.forEach(function (c) {
+                            var list = (c[k] || []).filter(function (x) { return removed.indexOf(String(x).toLowerCase()) < 0; });
+                            added.forEach(function (x) { if (low(list).indexOf(String(x).toLowerCase()) < 0) { list.push(x); } });
+                            c[k] = list;
+                        });
+                    } else if (V[k] !== undefined) {
+                        picked.forEach(function (c) { c[k] = JSON.parse(JSON.stringify(V[k])); });
+                    }
+                });
+                secChanged(null, true);
+            });
+            cancel.addEventListener('click', function () { renderSections(); });
+            var row = el('div', { 'class': 'rp-row' });
+            row.appendChild(apply);
+            row.appendChild(cancel);
+            box.appendChild(row);
         }
         function renderSections() {
             var host = $('#rpSections');
@@ -1572,6 +1747,16 @@
                 secChips(c).forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); });
                 title.appendChild(chips);
                 head.appendChild(title);
+                if (BULK) {
+                    var pick = el('label', { 'class': 'checkboxContainer' });
+                    pick.classList.add('rp-pick');
+                    var pcb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: 'rp_s_' + c.Id + '_pick', 'aria-label': tf('Choisir pour modifier ensemble : {0}', secTitle(c)) });
+                    pcb.checked = BULK.ids.indexOf(c.Id) >= 0;
+                    pcb.addEventListener('change', function () { bulkPick([c.Id], pcb.checked); });
+                    pick.appendChild(pcb);
+                    pick.appendChild(el('span', {}, t('Choisir')));
+                    head.insertBefore(pick, head.firstChild);
+                }
                 var dup = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); dup.appendChild(el('span', {}, t('Dupliquer')));
                 dup.addEventListener('click', function () {
                     var cp = copy(c);
@@ -1604,65 +1789,10 @@
                 card.appendChild(head);
                 card.appendChild(el('p', { 'class': 'rp-why rp-section-why' }));
                 card.appendChild(body);
-                SEC_GROUPS.forEach(function (g) {
-                    var fs = SF.filter(function (f) { return f[7] === g[0] && sfShows(c, f); });
-                    if (!fs.length) { return; }
-                    var lvlOf = function (list) { return list.reduce(function (m, f) { return Math.min(m, +f[8]); }, 3); };
-                    // un groupe = un cadre titré (fieldset) ; ses sous-ensembles (haut de liste, ancrage, années, seuils TMDb) ont
-                    // le leur, sous les réglages du groupe : on voit d'un coup d'œil quel champ se rapporte à quoi
-                    var set = el('fieldset', { 'class': 'rp-sgroup' });
-                    set.appendChild(el('legend', { 'class': 'rp-h5' }, t(g[1])));
-                    var grid = el('div', { 'class': g[0] === 'filter' ? 'rp-grid rp-cs-filters' : 'rp-grid' });
-                    if (lvlOf(fs) > 1) { set.setAttribute('data-level', String(lvlOf(fs))); }
-                    set.appendChild(grid);
-                    var pairs = {}, subs = {};
-                    fs.forEach(function (f) {
-                        var sk = SEC_SUB[f[0]];
-                        if (sk) {
-                            var sub = subs[sk];
-                            if (!sub) {
-                                var subFields = fs.filter(function (x) { return SEC_SUB[x[0]] === sk; });
-                                sub = subs[sk] = el('div', { 'class': 'rp-subgroup', role: 'group', 'aria-labelledby': 'rp_s_' + c.Id + '_' + sk + '_name' });
-                                if (lvlOf(subFields) > 1) { sub.setAttribute('data-level', String(lvlOf(subFields))); }
-                                sub.appendChild(el('div', { 'class': 'rp-subname', id: 'rp_s_' + c.Id + '_' + sk + '_name' }, t(SEC_SUB_NAMES[sk])));
-                                sub.__grid = el('div', { 'class': 'rp-grid' });
-                                sub.appendChild(sub.__grid);
-                                set.appendChild(sub);
-                            }
-                            sub.__grid.appendChild(secField(c, f));
-                            return;
-                        }
-                        if (!f[11]) { grid.appendChild(secField(c, f)); return; }
-                        var pair = pairs[f[11]];
-                        if (!pair) {
-                            pair = pairs[f[11]] = el('div', { 'class': 'rp-filterpair', role: 'group', 'aria-labelledby': 'rp_s_' + c.Id + '_' + f[0] + '_name' });
-                            if (f[8] !== '1') { pair.setAttribute('data-level', f[8]); }
-                            pair.appendChild(el('div', { 'class': 'rp-pairname', id: 'rp_s_' + c.Id + '_' + f[0] + '_name' }, t(f[11])));
-                            pair.__name = 'rp_s_' + c.Id + '_' + f[0] + '_name';
-                            grid.appendChild(pair);
-                        }
-                        pair.appendChild(secField(c, f, pair.__name));
-                    });
-                    if (!grid.children.length) { grid.remove(); }
-                    body.appendChild(set);
-                    if (g[0] === 'kind') {
-                        // forme changée : ce que l'enregistrement changera dans Home Screen Sections
-                        var was = SAVED_KIND[c.Id];
-                        if (was && (was === 'Split') !== (c.Kind === 'Split')) {
-                            body.appendChild(el('p', { 'class': 'rp-splitnote' }, c.Kind === 'Split'
-                                ? '⇉ ' + t('À l\'enregistrement : deux rangées dans Home Screen Sections (« … : films » et « … : séries ») à la place de celle-ci, chez les comptes qui l\'affichaient.')
-                                : '⇇ ' + t('À l\'enregistrement : une seule rangée dans Home Screen Sections à la place des deux, chez les comptes qui les affichaient.')));
-                        }
-                    }
-                });
-                // réglages de cette section que le niveau d'affichage cache : dit discrètement, en bas de la carte dépliée
-                var shownHere = SF.filter(function (f) { return sfShows(c, f); });
-                var hint = el('p', { 'class': 'rp-levelhint' });
-                hint.__n2 = shownHere.filter(function (f) { return f[8] === '2'; }).length;
-                hint.__n3 = shownHere.filter(function (f) { return f[8] === '3'; }).length;
-                body.appendChild(hint);
+                secBody(c, body, function (f) { return sfShows(c, f); });
                 host.appendChild(card);
             });
+            renderBulk();
             levelHints();
             if (focus && $('#' + focus)) { $('#' + focus).focus(); }
             // carte ajoutée ou dupliquée : dépliée, et amenée à l'écran
@@ -2063,6 +2193,7 @@
         function wire() {
             // sections : une nouvelle à partir d'un modèle (à la fin, donc la moins prioritaire), ou celles par défaut
             $('#rpSectionAdd').addEventListener('click', secAdd);
+            $('#rpBulk').addEventListener('click', function () { bulkMode(!BULK); });
             $('#rpSectionsReset').addEventListener('click', secReset);
             // Un seul « Enregistrer » : réglages + secrets saisis
             var langBefore = 'System';
