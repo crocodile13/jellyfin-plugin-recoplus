@@ -846,6 +846,22 @@ await test('calibrage : écarts en %, méthode sans changement signalée, applic
     assert.ok(!/\+0\.0008/.test(t), 'pas de valeur brute');
 });
 
+await test('charte CSS : aucune couleur en dur hors des variables --rp-* et des replis du thème, tout est préfixé', async () => {
+    const css = new JSDOM(HTML).window.document.querySelector('style').textContent.replace(/\/\*[\s\S]*?\*\//g, '');
+    const COLOR = /#[0-9a-fA-F]{3,8}\b|rgba?\(|\b(white|black)\b/;
+    const bad = [];
+    for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        rule[1].split(',').map((x) => x.trim()).filter(Boolean).forEach((sel) => { if (!sel.startsWith('#RecoPlusConfigPage') && !sel.startsWith('@')) { bad.push('sélecteur non préfixé : ' + sel); } });
+        for (const decl of rule[2].split(';')) {
+            const [prop, ...rest] = decl.split(':');
+            const value = rest.join(':').replace(/var\(--[\w-]+,\s*[^)]*\)/g, 'var()');   // repli d'une variable du thème : permis
+            if (COLOR.test(value) && !prop.trim().startsWith('--rp-') && !/white-space/.test(prop)) { bad.push(rule[1].trim().slice(0, 60) + ' → ' + decl.trim()); }
+        }
+    }
+    assert.deepEqual(bad, []);
+    assert.equal((css.match(/@media/g) || []).length, 1, 'une seule requête @media');
+});
+
 await test('le choix de niveau est un menu de Jellyfin comme les autres (couleurs du thème, liste ouverte comprise)', async () => {
     // menu nu : options blanc sur blanc (1.1.1), puis couleurs du système qui détonnaient dans le thème sombre (1.1.2)
     const { d } = await open(cfg);

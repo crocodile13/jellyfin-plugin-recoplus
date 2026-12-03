@@ -259,7 +259,11 @@ await test('sans Home Screen Sections : une seule rangée à part, sous la premi
     assert.equal(rows.length, 1);
     assert.equal(p.sections.children[1].id, 'recoplus-extended-row');
     assert.equal(rows[0].querySelectorAll('.recoplus-ext').length, 8);
-    assert.match(rows[0].querySelector('.itemsContainer').style.cssText, /scrollbar-width: none/);
+    assert.ok(rows[0].querySelector('.itemsContainer').classList.contains('recoplus-scrollrow'));
+    // la feuille du script : défilement sans barre, aucune couleur (celles du thème de Jellyfin)
+    const sheet = [...p.w.document.querySelectorAll('style')].map((x) => x.textContent).join('\n');
+    assert.match(sheet, /\.recoplus-scrollrow\{[^}]*scrollbar-width:none/);
+    assert.doesNotMatch(sheet, /#[0-9a-fA-F]{3,8}\b|rgba?\(|color:/);
 });
 
 await test('aucune rangée avec des titres hors bibliothèque : rien n\'est ajouté', async () => {
@@ -366,7 +370,7 @@ await test('rangée en paysage sans Jellyfin Enhanced : cartes Reco+ au format d
     assert.equal(c.length, 2);
     assert.ok(c.every((x) => x.classList.contains('overflowBackdropCard')));
     assert.match(c[0].querySelector('.cardImageContainer').style.backgroundImage, /w780\/bd\.jpg/);
-    assert.equal(c[1].querySelector('.cardImageContainer').style.backgroundSize, 'contain', 'sans image de fond : affiche entière');
+    assert.ok(c[1].querySelector('.cardImageContainer').classList.contains('recoplus-whole'), 'sans image de fond : affiche entière');
 });
 
 await test('Jellyfin Enhanced chargé après coup : ses cartes remplacent celles de Reco+', async () => {

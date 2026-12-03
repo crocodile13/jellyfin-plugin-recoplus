@@ -24,6 +24,8 @@
                     --rp-ok: var(--jf-palette-success-main, #5cc46a);
                     --rp-warn: var(--jf-palette-warning-main, #e6a23c);
                     --rp-err: var(--jf-palette-error-main, #ec6262);
+                    /* sur une image (affiche de l'aperçu) et sous une bulle : indépendants du thème, l'image ou la page peut être claire ou sombre */
+                    --rp-onimage-bg: rgba(0,0,0,.7); --rp-onimage-text: #fff; --rp-shadow: 0 6px 18px rgba(0,0,0,.5);
                     /* même teinte pour du texte : mêlée à la couleur de texte principale du thème (pas à currentColor, atténué par endroits), plus claire sur un thème sombre, plus foncée sur un
                        clair (les couleurs d'état de Jellyfin, faites pour des fonds, sont trop sombres pour un texte : contraste AA) */
                     --rp-ok-text: color-mix(in srgb, var(--rp-ok) 55%, var(--rp-paper-text));
@@ -127,7 +129,7 @@
                 /* aide au survol (et au toucher / clavier : focus) */
                 #RecoPlusConfigPage .rp-tip { position: absolute; top: 0; right: 0; width: 1.35em; height: 1.35em; border-radius: 50%; border: 1px solid var(--rp-mute); color: var(--rp-mute); font-size: .78em; line-height: 1.3em; text-align: center; cursor: help; user-select: none; z-index: 1; }
                 #RecoPlusConfigPage .rp-tip:hover, #RecoPlusConfigPage .rp-tip:focus { z-index: 50; color: var(--jf-palette-primary-contrastText, #fff); border-color: var(--rp-accent); background: var(--rp-accent); outline: none; }
-                #RecoPlusConfigPage .rp-tip .rp-bubble { display: none; position: absolute; right: 0; top: 1.7em; width: min(24em, 80vw); background: var(--rp-paper); color: var(--rp-paper-text); border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .7em .85em; font-size: 1.15em; line-height: 1.4; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.5); white-space: normal; cursor: auto; }
+                #RecoPlusConfigPage .rp-tip .rp-bubble { display: none; position: absolute; right: 0; top: 1.7em; width: min(24em, 80vw); background: var(--rp-paper); color: var(--rp-paper-text); border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .7em .85em; font-size: 1.15em; line-height: 1.4; text-align: left; box-shadow: var(--rp-shadow); white-space: normal; cursor: auto; }
                 #RecoPlusConfigPage .rp-tip:hover .rp-bubble, #RecoPlusConfigPage .rp-tip:focus .rp-bubble { display: block; }
                 /* réglage sans effet dans la configuration actuelle : grisé, raison dessous (ou une fois en tête de boîte) */
                 #RecoPlusConfigPage .rp-off > :not(.rp-why):not(.rp-tip) { opacity: .4; }
@@ -205,7 +207,7 @@
                 #RecoPlusConfigPage .rp-pv-img { position: relative; width: 7.5em; height: 11.25em; border-radius: var(--rp-r-s); background: var(--rp-soft) center/cover no-repeat; overflow: hidden; }
                 #RecoPlusConfigPage .rp-pv-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
                 /* étiquette posée sur une affiche : sombre et blanche quel que soit le thème, l'affiche faisant le fond */
-                #RecoPlusConfigPage .rp-pv-tag { position: absolute; top: .3em; left: .3em; background: rgba(0,0,0,.7); color: #fff; border-radius: 3px; padding: 0 .35em; font-size: .85em; }
+                #RecoPlusConfigPage .rp-pv-tag { position: absolute; top: .3em; left: .3em; background: var(--rp-onimage-bg); color: var(--rp-onimage-text); border-radius: var(--rp-r-s); padding: 0 .35em; font-size: .85em; }
                 #RecoPlusConfigPage .rp-pv-name { margin-top: .3em; font-weight: 600; }
                 #RecoPlusConfigPage .rp-pv-why { opacity: .65; margin-top: .15em; }
 

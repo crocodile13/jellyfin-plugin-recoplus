@@ -150,9 +150,7 @@
             var url = 'https://image.tmdb.org/t/p/w780' + backdrop;
             if (img.dataset && img.dataset.jePoster) { img.dataset.jePoster = url; } else { img.style.backgroundImage = 'url("' + url + '")'; }
         } else if (img) {
-            img.style.backgroundSize = 'contain';   // pas d'image de fond : l'affiche entière, sans la rogner
-            img.style.backgroundRepeat = 'no-repeat';
-            img.style.backgroundPosition = 'center';
+            img.classList.add('recoplus-whole');   // pas d'image de fond : l'affiche entière, sans la rogner
         }
         return card;
     }
@@ -239,7 +237,7 @@
         var sc = el('div', 'cardScalable');
         sc.appendChild(el('div', 'cardPadder cardPadder-overflowPortrait'));
         var img = el('div', 'cardImageContainer coveredImage cardContent');
-        img.style.cursor = 'pointer';
+        img.classList.add('recoplus-clickable');
         var p = poster(it.PosterPath);
         if (p) { img.style.backgroundImage = 'url("' + p + '")'; }
         img.title = reasonOf(it) || it.Name || '';
@@ -250,9 +248,8 @@
         var sub = (it.Year ? it.Year : '') + (it.Vote ? ' · ★ ' + Number(it.Vote).toFixed(1) : '') + (it.MediaType === 'tv' ? ' · ' + TX.series : '');
         box.appendChild(el('div', 'cardText cardTextCentered cardText-secondary', sub));
         if (d.canRequest) {
-            var b = el('button', 'raised emby-button', TX.request);
+            var b = el('button', 'raised emby-button recoplus-request', TX.request);
             b.type = 'button';
-            b.style.cssText = 'display:block;margin:.3em auto 0;padding:.3em .9em;font-size:.85em;';
             b.addEventListener('click', function (ev) { ev.stopPropagation(); request(b, it); });
             box.appendChild(b);
         }
@@ -346,9 +343,8 @@
             var head = el('div', 'sectionTitleContainer sectionTitleContainer-cards padded-left');
             head.appendChild(el('h2', 'sectionTitle sectionTitle-cards', d.title || TX.title));
             sec.appendChild(head);
-            var row = el('div', 'itemsContainer padded-left padded-right');
             // défilement horizontal sans barre visible (molette, glisser, clavier)
-            row.style.cssText = 'display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;';
+            var row = el('div', 'itemsContainer padded-left padded-right recoplus-scrollrow');
             cards.forEach(function (c) { row.appendChild(c); });
             sec.appendChild(row);
             var first = sections.firstElementChild;
@@ -473,7 +469,6 @@
         if (old) { old.remove(); }
         var line = el('div', 'recoplus-reason', why);   // texte du serveur, inséré en texte brut
         line.setAttribute('data-rp-for', id);
-        line.style.cssText = 'font-size:.9em;opacity:.6;margin:.25em 0 .4em;';
         name.insertAdjacentElement('afterend', line);
     }
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { flush(); } });
@@ -512,8 +507,17 @@
     window.__recoPlusCardId = cardId;
     window.__recoPlusFitShape = fitShape;
 
+    // une seule feuille pour tout ce que le script pose sur l'accueil et les fiches : de la mise en page, aucune couleur
+    // (celles du thème de Jellyfin s'appliquent) ; seule l'image d'une carte, une donnée, reste dans son attribut style
     var style = el('style');
-    style.textContent = '#' + ROW_ID + ' .itemsContainer::-webkit-scrollbar{display:none}';
+    style.textContent = [
+        '.recoplus-scrollrow{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}',
+        '.recoplus-scrollrow::-webkit-scrollbar{display:none}',
+        '.cardImageContainer.recoplus-whole{background-size:contain;background-repeat:no-repeat;background-position:center}',
+        '.recoplus-clickable{cursor:pointer}',
+        '.recoplus-request{display:block;margin:.3em auto 0;padding:.3em .9em;font-size:.85em}',
+        '.recoplus-reason{font-size:.9em;opacity:.6;margin:.25em 0 .4em}'
+    ].join('\n');
     (document.head || document.documentElement).appendChild(style);
 
     var scheduled = false;
