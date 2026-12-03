@@ -1445,6 +1445,49 @@ await test('boîtes : repliables par leur titre (un bouton), dépliées par déf
     assert.ok(!box2.classList.contains('rp-folded'));
 });
 
+await test('modifier plusieurs sections : choix, valeurs communes ou différentes, seul ce qu\'on touche est appliqué, jetons ajoutés et retirés', async () => {
+    const secs = PRESETS.map((x) => (x.Id === 'Tendances' ? { ...x, ExcludeGenres: ['Horreur'] } : x));
+    const { d, w, saved } = await open({ ...cfg, HomeSections: secs });
+    await wait(50);
+    assert.equal(d.getElementById('rp_s_PourToi_pick'), null, 'pas de case de choix hors du mode');
+    d.getElementById('rpBulk').click();
+    assert.equal(d.getElementById('rpBulk').getAttribute('aria-pressed'), 'true');
+    assert.ok(d.getElementById('rp_s_PourToi_pick'), 'une case de choix par carte');
+    // une seule cochée : l'éditeur attend
+    d.getElementById('rp_s_PourToi_pick').click();
+    assert.match(d.getElementById('rp_bulk_title').textContent, /au moins deux/);
+    // raccourci : les listes du moment
+    [...d.querySelectorAll('#rpBulkPick button')].find((b) => b.textContent === 'Listes du moment').click();
+    assert.match(d.getElementById('rp_bulk_title').textContent, /^Modifier 4 sections/);
+    assert.equal(d.getElementById('rp_s_bulk_Title'), null, 'le titre reste propre à chaque section');
+    // valeurs différentes : dites, sans en choisir une
+    assert.equal(d.getElementById('rp_s_bulk_MinTmdbRating').placeholder, 'valeurs différentes');
+    assert.equal(d.getElementById('rp_s_bulk_Content').value, '');
+    // jeton présent chez une seule : en pointillé ; ajouter et retirer
+    const chip = [...d.querySelectorAll('#rp_s_bulk_ExcludeGenres_chips .rp-chip')].find((x) => x.textContent.startsWith('Horreur'));
+    assert.ok(chip.classList.contains('rp-chip-partial'));
+    assert.match(chip.querySelector('span').title, /1 sections sur 4/);
+    typeToken(d, 'rp_s_bulk_ExcludeGenres', 'Animation');
+    removeChip(d, 'rp_s_bulk_ExcludeGenres', 'Horreur');
+    setv(d, d.getElementById('rp_s_bulk_Size'), '15', 'input');
+    [...d.querySelectorAll('#rpBulkHost button')].find((b) => b.textContent === 'Appliquer aux sections choisies').click();
+    await submit(d);
+    const got = Object.fromEntries(saved[0].HomeSections.map((x) => [x.Id, x]));
+    ['Tendances', 'Populaires', 'Sorties', 'AVenir'].forEach((id) => {
+        assert.equal(got[id].Size, 15, id);
+        assert.ok(got[id].ExcludeGenres.includes('Animation'), id);
+        assert.ok(!got[id].ExcludeGenres.includes('Horreur'), id);
+    });
+    assert.deepEqual([got.Tendances.MinTmdbRating, got.Populaires.MinTmdbRating, got.AVenir.MinTmdbRating], [6, 6.5, 0], 'pas touché : chacune garde la sienne');
+    assert.deepEqual([got.Tendances.Content, got.AVenir.Content], ['Mix', 'Seerr']);
+    assert.equal(got.PourToi.Size, 0, 'une section non choisie ne change pas');
+    // sortir du mode : plus de cases ni d'éditeur
+    d.getElementById('rpBulk').click();
+    assert.equal(d.getElementById('rp_s_PourToi_pick'), null);
+    assert.equal(d.getElementById('rpBulkHost').children.length, 0);
+    void w;
+});
+
 await test('cartes repliées : une ligne de résumé, dépliées par un bouton, retenues par le navigateur, jamais enregistrées', async () => {
     const { d, w, saved } = await open(cfg, { __url: 'http://localhost/web/' });
     await wait(50);

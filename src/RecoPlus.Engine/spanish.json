@@ -1332,5 +1332,22 @@
   "Fiches demandées à Seerr pour départager les candidats : seuls les titres détaillés peuvent être classés, c'est le réglage qui compte le plus. Plus = meilleur choix mais plus d'appels au premier calcul (ensuite en cache 14 jours).": "Fichas pedidas a Seerr para decidir entre los candidatos: solo los títulos con ficha pueden clasificarse, es el ajuste que más cuenta. Más = mejor elección pero más llamadas en el primer cálculo (después, en caché 14 días).",
   "Votes TMDb minimum d'un titre trouvé par l'exploration, quelle que soit sa source (écarte courts métrages, avant-premières, titres confidentiels) ; un titre pas encore sorti est toujours écarté. Les listes du moment ont leurs propres seuils, dans chaque section (onglet Accueil).": "Votos mínimos en TMDb de un título encontrado por la exploración, sea cual sea su fuente (descarta cortometrajes, preestrenos, títulos confidenciales); un título aún no estrenado siempre se descarta. Las listas del momento tienen sus propios umbrales, en cada sección (pestaña Inicio).",
   "Jusqu'où le calibrage s'éloigne du réglage actuel. Prudent : la plus courte étape qui fait presque aussi bien que la meilleure (sans preuve nette, on bouge moins) ; meilleure étape : gagne parfois un peu plus, mais suit plus souvent le hasard de l'historique.": "Hasta dónde se aleja la calibración del ajuste actual. Prudente: el paso más corto que lo hace casi tan bien como el mejor (sin prueba clara, se mueve menos); mejor paso: a veces gana un poco más, pero sigue más a menudo el azar del historial.",
-  "Appels de Reco+ à Seerr par seconde pendant un calcul, au plus. Trop haut, Seerr peut ne plus répondre aux utilisateurs pendant le calcul ; plus bas, le calcul est plus long (listes et fiches restent en cache).": "Llamadas de Reco+ a Seerr por segundo durante un cálculo, como máximo. Demasiado alto, Seerr puede dejar de responder a los usuarios durante el cálculo; más bajo, el cálculo es más largo (las listas y fichas siguen en caché)."
+  "Appels de Reco+ à Seerr par seconde pendant un calcul, au plus. Trop haut, Seerr peut ne plus répondre aux utilisateurs pendant le calcul ; plus bas, le calcul est plus long (listes et fiches restent en cache).": "Llamadas de Reco+ a Seerr por segundo durante un cálculo, como máximo. Demasiado alto, Seerr puede dejar de responder a los usuarios durante el cálculo; más bajo, el cálculo es más largo (las listas y fichas siguen en caché).",
+  "Modifier plusieurs sections": "Modificar varias secciones",
+  "Terminer la modification groupée": "Terminar la modificación conjunta",
+  "Choisir :": "Elegir:",
+  "Toutes": "Todas",
+  "Listes du moment": "Listas del momento",
+  "Classement": "Clasificación",
+  "Ancrées": "Ancladas",
+  "Aucune": "Ninguna",
+  "Choisir": "Elegir",
+  "Choisir pour modifier ensemble : {0}": "Elegir para modificar juntas: {0}",
+  "Cochez au moins deux sections pour les modifier ensemble.": "Marque al menos dos secciones para modificarlas juntas.",
+  "Modifier {0} sections : {1}": "Modificar {0} secciones: {1}",
+  "valeurs différentes": "valores distintos",
+  "différentes": "distintos",
+  "Appliquer aux sections choisies": "Aplicar a las secciones elegidas",
+  "Annuler": "Cancelar",
+  "{0} : {1} sections sur {2}": "{0}: {1} secciones de {2}"
 }
