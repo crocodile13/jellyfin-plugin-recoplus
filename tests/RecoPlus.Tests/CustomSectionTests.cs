@@ -248,6 +248,28 @@ public class CustomSectionConfigTests
         Assert.Equal(4, Jellyfin.Plugin.RecoPlus.Service.RecoService.FeedTargets(c, "ParceQue").Count);
         // sections par défaut : les rangées d'avant, dans leur ordre
         Assert.Equal(HomeRows.PresetIds, HomeSection.Presets().Select(x => x.Id));
+ 
+    }
+
+    [Fact]
+    public void TheBlankTemplateIsThePlainRankingWithEveryDefault()
+    {
+        // modèle vierge de « Ajouter une section » : le classement du compte, sans épinglés, ancrage ni filtre
+        var b = HomeSection.Blank();
+        Assert.Equal((SectionSource.Ranking, false, false, KindFilter.Both), (b.Source, b.Pins, b.Anchored, b.Kind));
+        Assert.Empty(b.Genres);
+        Assert.Empty(b.ExcludeGenres);
+        Assert.Equal((0, 0, 0d, 0), (b.Size, b.MinTitles, b.MinTmdbRating, b.RepeatPercent));
+        // aucune section par défaut n'est vierge : chacune change au moins un réglage
+        var blank = System.Text.Json.JsonSerializer.Serialize(b);
+        Assert.All(HomeSection.Presets(), p => Assert.NotEqual(blank, System.Text.Json.JsonSerializer.Serialize(Strip(p))));
+    }
+
+    private static HomeSection Strip(HomeSection p)
+    {
+        var c = p.Copy();
+        c.Id = string.Empty;
+        return c;
     }
 }
 

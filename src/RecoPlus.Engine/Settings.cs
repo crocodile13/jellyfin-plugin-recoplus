@@ -42,7 +42,7 @@ public enum WeightingScheme
 /// <summary>Façon de varier la liste.</summary>
 public enum DiversityMode
 {
-    /// <summary>Pénalité de redondance fixe (MMR), la même pour tous les comptes.</summary>
+    /// <summary>Force de la diversité fixe (MMR), la même pour tous les comptes.</summary>
     Fixed,
 
     /// <summary>
@@ -316,7 +316,7 @@ public sealed class EngineSettings
     /// <summary>Façon de varier la liste.</summary>
     public DiversityMode Diversity { get; set; } = DiversityMode.Personalized;
 
-    /// <summary>Pénalité de redondance (diversité fixe ; base de la diversité personnalisée).</summary>
+    /// <summary>Force de la diversité (MMR : diversité fixe ; base de la diversité personnalisée).</summary>
     public double Mmr { get; set; } = 0.3;
 
     /// <summary>Diversité calibrée : force de l'alignement sur la répartition des genres de l'historique (0..1).</summary>

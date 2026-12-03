@@ -587,6 +587,11 @@ public sealed class RecoController : ControllerBase
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult SectionPresets() => Ok(HomeSection.Presets());
 
+    /// <summary>Modèle vierge de « Ajouter une section » (<see cref="HomeSection.Blank"/>).</summary>
+    [HttpGet("Sections/Blank")]
+    [Authorize(Policy = Policies.RequiresElevation)]
+    public ActionResult SectionBlank() => Ok(HomeSection.Blank());
+
     /// <summary>Aperçu des 20 premiers titres d'un compte.</summary>
     [HttpGet("Preview")]
     [Authorize(Policy = Policies.RequiresElevation)]

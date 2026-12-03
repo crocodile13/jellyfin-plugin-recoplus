@@ -355,7 +355,7 @@ de la CI.
   (`ShouldSerialize…`) ; test qui relit un vrai XML de l'ancienne version (`SectionFeedTests`). Un nouveau réglage a pour
   défaut le comportement d'avant.
 - Onglet Accueil : « Ce que Reco+ remplit » (une petite carte par usage, ses réglages dessous), « Réglages communs à toutes
-  les sections » (filtres et exclus partout, essentiels ; diversité et sagas, taille, rangées au plus par titre, vus il y a
+  les sections » (filtres et exclus partout, basiques ; diversité et sagas, taille, rangées au plus par titre, vus il y a
   longtemps, épinglés, avancés), puis une carte par section
   (`#rpSections`, `renderSections`) dans l'ordre de priorité, **repliée par défaut** : en-tête sur une ligne (↑↓,
   interrupteur et titre, résumé `secChips` : source · sortes · contenu · ancrée, Dupliquer, Supprimer, bouton déplier
@@ -363,17 +363,20 @@ de la CI.
   ajoutée ou dupliquée s'ouvre dépliée) ; l'enregistrement lit le modèle `SECS`, pas le DOM : une carte repliée garde
   tout. Corps : groupes Source (ses réglages propres seulement quand ils existent, `SF[10]` : part des goûts et
   renouvellement sous une liste du moment, composition du haut de liste sous le classement), Films ou séries, Affichage,
-  Ordre, Filtres, Titres hors bibliothèque ; chaque réglage a son niveau (`SF[8]`) et sa raison s'il est sans effet
-  (`sfWhy`). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
+  Ordre, Filtres, Titres hors bibliothèque, chacun dans un cadre titré (`fieldset.rp-sgroup`) ; ses sous-ensembles dans
+  un cadre plus léger sous ses réglages (`SEC_SUB` : haut de liste, ancrage, années et note, seuils TMDb ; un filtre =
+  sa boîte, inclure et exclure côte à côte) ; chaque réglage a son niveau (`SF[8]`) et sa raison s'il est sans effet
+  (`sfWhy`) ; en bas d'une carte dépliée, « Plus de réglages au niveau avancé (n) ou expert (m) » et un lien pour les
+  afficher (`levelHints`). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
   section » depuis un modèle et « Remettre les sections par défaut » : `RecoPlus/Sections/Presets` (une seule source de
-  vérité, `HomeSection.Presets`). Les listes déroulantes des usages proposent les sections par leur titre.
+  vérité, `HomeSection.Presets`) ; modèle vierge en tête : `RecoPlus/Sections/Blank` (`HomeSection.Blank`). Les listes déroulantes des usages proposent les sections par leur titre.
 - Un `enum:` absent de la configuration reçue prend sa première option (sa valeur par défaut) : la mettre en premier.
 - Le formulaire est en `novalidate` : un champ grisé (désactivé, donc non validé) qui redevient actif, ou une valeur écrite
   par le calibrage hors du pas, bloquait l'enregistrement sans message (ticket #44). Le serveur borne chaque valeur ;
   `configpage.test.mjs` vérifie que chaque défaut respecte min / max / pas, et soumet le formulaire pour de vrai
   (`requestSubmit`, pas un événement `submit` qui contourne la validation).
 - Trois niveaux d'affichage (`data-level` sur onglets, panneaux, boîtes et sections ; sélecteur `#rpLevel`, retenu par
-  navigateur) : 1 essentiels (par défaut : ce qu'il faut pour que tout marche), 2 avancés (Moteur, Calibrage, listes du
+  navigateur) : 1 basiques (par défaut : ce qu'il faut pour que tout marche), 2 avancés (Moteur, Calibrage, listes du
   moment, mélange, tête de liste, sources de découverte), 3 experts (réglages fins du moteur, de l'exploration, statistiques
   du calibrage). Un réglage caché garde sa valeur et reste enregistré. Mode développeur à part (outils, pas réglages :
   Journal, export, chemin du calibrage, apport des sources ; case de la boîte « Diagnostic » de l'onglet État). Un nouveau réglage : choisir son niveau en se demandant
@@ -407,7 +410,8 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   charge) si une classe le fait déjà. Notre CSS ne fait que la mise en page (grilles, cartes, bulles d'aide) et reste
   préfixée `#RecoPlusConfigPage`, en CSS plat : pas d'imbrication native (jsdom, qui fait tourner les tests de la page,
   ne la lit pas et ignore alors toute la feuille) ; une seule requête `@media` par largeur, valeurs répétées en
-  variables `--rp-*`. Jamais le CSS d'un autre plugin : il change sans prévenir et peut être absent (seule
+  variables `--rp-*`. Exception justifiée : le libellé d'une case de Jellyfin a une hauteur fixe (une ligne) ; la page la
+  rend minimale pour un libellé sur plusieurs lignes. Jamais le CSS d'un autre plugin : il change sans prévenir et peut être absent (seule
   exception : les cartes de Jellyfin Enhanced, réutilisées entières quand il est là).
 - **Une forme par sorte de réglage** :
   - activer / couper : case à cocher (`emby-checkbox`), libellé positif (« Utiliser… », pas « Ne pas… ») ;
@@ -420,9 +424,12 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   - **un nombre qui compte ou mesure** (titres, jours, votes, minutes, note sur 10, année) : champ numérique, unité entre
     parenthèses dans le libellé, « 0 = automatique » dans l'aide s'il y a un mode automatique ;
   - texte libre (titre, adresse) : champ texte, valeur par défaut en filigrane ; secret : champ masqué + état « …1234 » ;
-  - plusieurs éléments connus à cocher (comptes) : grille de cases **triée par ordre alphabétique** (`localeCompare`
-    dans la langue de la page), nom trop long coupé par « … » et entier au survol (`title`) ;
-  - **plusieurs valeurs libres ou proposées** (genres, étiquettes, personnes, studios, pays, langues, bibliothèques) :
+  - un pays parmi ceux que connaît le serveur : liste déroulante (type `country`, défaut en premier, valeur inconnue
+    gardée et signalée) ;
+  - **plusieurs valeurs libres ou proposées** (genres, étiquettes, personnes, studios, pays, langues, bibliothèques,
+    comptes — affichés par leur nom, enregistrés par leur identifiant —, pays des comptes — type `countries`, notation
+    reçue gardée tant qu'on n'y touche pas —) : propositions **triées par ordre alphabétique** (`localeCompare` dans la
+    langue de la page) ;
     champ à jetons `tokenField` (un seul composant : une saisie qui cherche et ajoute, propositions de la bibliothèque
     par `<datalist>` triée, Entrée ou clic sur une proposition ajoute, × nommé « Retirer … » retire, Retour arrière dans le
     champ vide retire le dernier, texte laissé en quittant le champ ajouté, valeur inconnue gardée, doublon ignoré sans
@@ -435,13 +442,16 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   dessous d'un libellé (`.selectArrow { margin-top: 1.2em }`) ; dans une barre d'outils, `selectContainer-inline` avec
   son libellé à gauche. Jamais de libellé caché pour un champ visible.
 - **Structure** : onglet → boîte (`rp-box` : titre, au plus deux phrases d'explication, contenu) → groupe (intertitre)
-  → grille de réglages. Un groupe logique = **une seule grille** (pas deux grilles pour deux niveaux d'affichage : le
+  → grille de réglages. Chaque boîte se replie par son titre (bouton dans le `h3`, `aria-expanded`, `foldBoxes`) :
+  dépliée par défaut, repliage retenu par navigateur (`recoplus.boxes.folded`), jamais dans la configuration ; repliée,
+  ses réglages restent enregistrés. Une carte de section a la même logique, repliée par défaut (elles sont nombreuses).
+  Replier n'est pas un niveau : pas de menu « Réglages avancés » dépliant, le sélecteur de niveau s'en charge. Un groupe logique = **une seule grille** (pas deux grilles pour deux niveaux d'affichage : le
   niveau se met sur le réglage), colonnes régulières. Un réglage fin vit **sous ce qu'il règle** (facteur du moteur,
   source d'exploration, section d'accueil), en retrait, et se grise avec lui ; jamais dans une boîte à part.
 - **Aide au survol** : l'effet concret, les bornes, la valeur par défaut, ce qui le rend sans effet ; deux phrases au plus.
 - **Sans effet** : grisé et désactivé avec la raison ; masqué seulement quand il n'a aucun sens dans la forme choisie et
   réapparaît juste sous ce choix (voir « Page de configuration »).
-- **Niveaux** : essentiel, avancé, expert (sélecteur de la barre des onglets). Le mode développeur n'est pas un niveau :
+- **Niveaux** : basique, avancé, expert (sélecteur de la barre des onglets). Le mode développeur n'est pas un niveau :
   c'est une case de la boîte « Diagnostic » en bas de l'onglet État (journal, export, chemin du calibrage).
 - **Nombres** : virgule décimale et « 50 % » hors anglais ; dates et heures au format du navigateur.
 - **Accessibilité** : chaque contrôle a un nom accessible, chaque texte un contraste AA (audit axe du test d'intégration),
