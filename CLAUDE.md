@@ -369,7 +369,11 @@ de la CI.
   un cadre plus léger sous ses réglages (`SEC_SUB` : haut de liste, ancrage, années et note, seuils TMDb ; un filtre =
   sa boîte, inclure et exclure côte à côte) ; chaque réglage a son niveau (`SF[8]`) et sa raison s'il est sans effet
   (`sfWhy`) ; en bas d'une carte dépliée, « Plus de réglages au niveau avancé (n) ou expert (m) » et un lien pour les
-  afficher (`levelHints`). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
+  afficher (`levelHints`). « Modifier plusieurs sections » (`BULK`, `renderBulk`) : une case de choix par carte et des
+  raccourcis ; l'éditeur (`#rpBulkHost`, hors de `#rpSections`) construit son corps avec la même fonction que les cartes
+  (`secBody`) sur une section virtuelle (valeur commune, sinon « valeurs différentes ») ; seul ce qui est touché est
+  appliqué, au clic sur « Appliquer » ; jetons : ajoutés et retirés, jamais remplacés (pointillé : présent chez certaines) ;
+  titres jamais modifiés ensemble (`BULK_SKIP`). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
   section » depuis un modèle et « Remettre les sections par défaut » : `RecoPlus/Sections/Presets` (une seule source de
   vérité, `HomeSection.Presets`) ; modèle vierge en tête : `RecoPlus/Sections/Blank` (`HomeSection.Blank`). Les listes déroulantes des usages proposent les sections par leur titre.
 - Un `enum:` absent de la configuration reçue prend sa première option (sa valeur par défaut) : la mettre en premier.
