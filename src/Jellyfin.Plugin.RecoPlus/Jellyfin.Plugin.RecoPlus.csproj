@@ -27,6 +27,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Web/configPage.html" />
     <EmbeddedResource Include="Web/client.js" />
+    <EmbeddedResource Include="Web/ui.js" />
     <EmbeddedResource Include="Web/userPage.html" />
   </ItemGroup>
 </Project>

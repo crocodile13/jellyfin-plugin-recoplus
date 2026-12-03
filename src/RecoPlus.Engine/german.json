@@ -1349,5 +1349,7 @@
   "différentes": "unterschiedlich",
   "Appliquer aux sections choisies": "Auf die ausgewählten Abschnitte anwenden",
   "Annuler": "Abbrechen",
-  "{0} : {1} sections sur {2}": "{0}: {1} von {2} Abschnitten"
+  "{0} : {1} sections sur {2}": "{0}: {1} von {2} Abschnitten",
+  "Composants de la page illisibles : rechargez la page.": "Seitenkomponenten nicht lesbar: Laden Sie die Seite neu.",
+  "Mes pays": "Meine Länder"
 }

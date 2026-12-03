@@ -1,7 +1,7 @@
 // Tests du script client (mode étendu) dans un DOM simulé : node tests/client/client.test.mjs (jsdom requis).
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { test, wait, finish, repoText } from './harness.mjs';
+import { test, wait, finish, repoText, track } from './harness.mjs';
 
 const SCRIPT = repoText('src/Jellyfin.Plugin.RecoPlus/Web/client.js');
 
@@ -14,7 +14,7 @@ function ext(n) {
 // jeHttp : statut HTTP renvoyé par le proxy Seerr de Jellyfin Enhanced pour une fiche (200 par défaut)
 function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, shape = 'Portrait', jeHttp = {} }) {
     const dom = new JSDOM('<!doctype html><html><head></head><body><div id="indexPage"><div id="homeTab" class="tabContent" data-index="0"><div class="sections"></div></div></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true });
-    const w = dom.window;
+    const w = track(dom.window);
     const calls = { getJSON: 0, posts: [], je: [] };
     w.ApiClient = {
         getCurrentUserId: () => 'u1',
@@ -471,7 +471,7 @@ await test('fiche d\'un titre ouvert depuis une rangée Reco+ : une ligne discr�
     const dom = new JSDOM('<!doctype html><html><body><div id="indexPage"><div id="homeTab" class="tabContent" data-index="0"><div class="sections">'
         + '<div class="verticalSection RecoPlusPourToi section1"><div class="itemsContainer"><div class="card" data-id="' + id + '"><span>Kiki</span></div></div></div>'
         + '</div></div></div></body></html>', { url: 'http://localhost/web/#/home', runScripts: 'outside-only', pretendToBeVisual: true });
-    const w = dom.window;
+    const w = track(dom.window);
     w.ApiClient = {
         getCurrentUserId: () => 'u1',
         getUrl: (p) => '/' + p,

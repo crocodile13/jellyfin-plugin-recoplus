@@ -198,9 +198,20 @@ public sealed class RecoController : ControllerBase
     [HttpGet("client.js")]
     [AllowAnonymous]
     [Produces("application/javascript")]
-    public ActionResult ClientScript()
+    public ActionResult ClientScript() => EmbeddedScript("client.js");
+
+    /// <summary>
+    /// Composants communs à la page de configuration et à la page des utilisateurs (palette, champ à jetons) : du code
+    /// sans donnée, chargé par une balise script (sans en-tête d'authentification), comme <c>client.js</c>.
+    /// </summary>
+    [HttpGet("ui.js")]
+    [AllowAnonymous]
+    [Produces("application/javascript")]
+    public ActionResult UiScript() => EmbeddedScript("ui.js");
+
+    private ActionResult EmbeddedScript(string name)
     {
-        var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(typeof(Plugin).Namespace + ".Web.client.js");
+        var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(typeof(Plugin).Namespace + ".Web." + name);
         if (s is null)
         {
             return NotFound();
