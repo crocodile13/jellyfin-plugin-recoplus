@@ -889,6 +889,11 @@ await test('pays : plusieurs pays en jetons, un seul pays en liste déroulante ;
     await wait(50);
     // les codes reçus deviennent des jetons nommés ; « international » est proposé
     assert.equal(chipsOf(d, 'rp_c_Region').length, 2);
+    // vide, le champ dit ce que cela veut dire
+    const empty = await open({ ...cfg, Region: '' }, { '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
+    await wait(50);
+    assert.equal(empty.d.getElementById('rp_c_Region').placeholder, 'détecté pour chaque compte');
+    assert.equal(d.getElementById('rp_c_Region').placeholder, 'Rechercher ou saisir…', 'avec des pays : de quoi en ajouter');
     assert.ok([...d.querySelectorAll('#rp_c_Region_dl option')].some((o) => /^international/.test(o.value)));
     // un seul pays : liste déroulante, la valeur par défaut d'abord, puis les pays par nom ; une valeur inconnue enregistrée reste
     const fb = d.getElementById('rp_c_RegionFallback');

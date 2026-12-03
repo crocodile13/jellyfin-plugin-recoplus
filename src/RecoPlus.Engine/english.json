@@ -261,7 +261,6 @@
   "Hasard (% du haut de liste)": "Randomness (% of the top of the list)",
   "Hasard du jour": "Daily randomness",
   "Hasard du jour (titres hors bibliothèque)": "Daily randomness (titles outside the library)",
-  "Haut de liste (titres)": "Top of the list (titles)",
   "Heure de la journée": "Time of day",
   "Heures pour qu'une série compte pleinement": "Hours for a series to count fully",
   "Historique": "History",
@@ -1267,11 +1266,8 @@
   "Retirer {0}": "Remove {0}",
   "Remettre les réglages du moteur par défaut ? (l'actuel est gardé pour revenir en arrière ; les onglets Général et Accueil ne changent pas)": "Reset engine settings to defaults? (the current ones are kept to roll back; the General and Home tabs do not change)",
   "La section commence par les épinglés (réglages communs) puis montre la liste présentée telle quelle (avec sa composition du haut de liste, ci-dessous), comme « Pour toi ». Coupé : le classement continue, sans reprendre les titres des sections qui portent les épinglés.": "The section starts with the pinned titles (shared settings), then shows the presented list as is (with its top-of-list composition, below), like “For you”. Off: the ranking continues, without repeating the titles of the sections that carry the pinned ones.",
-  "Haut de liste : hasard du jour": "Top of list: daily randomness",
   "Part du haut de liste tirée au hasard parmi tout ce qui est proposable au compte (bibliothèques autorisées, non vus, filtres respectés), à des places elles aussi tirées. Le tirage change chaque jour et reste le même dans la journée. 0 = aucun hasard.": "Share of the top of the list drawn at random from everything that can be offered to the account (allowed libraries, unwatched, filters respected), at places that are drawn too. The draw changes every day and stays the same during the day. 0 = no randomness.",
-  "Haut de liste : films au minimum": "Top of list: minimum movies",
   "S'il en manque, les films les mieux classés remontent à la place des séries les moins bien classées. 0 = pas de minimum.": "If there are too few, the best-ranked movies move up in place of the lowest-ranked series. 0 = no minimum.",
-  "Haut de liste : séries au minimum": "Top of list: minimum series",
   "S'il en manque, les séries les mieux classées remontent à la place des films les moins bien classés. 0 = pas de minimum. Si films et séries dépassent ensemble le haut de liste, partage au prorata.": "If there are too few, the best-ranked series move up in place of the lowest-ranked movies. 0 = no minimum. If movies and series together exceed the top of the list, they are shared pro rata.",
   "Nombre de premiers titres auxquels s'appliquent le hasard et les minimums. 0 = automatique : la taille de la section, pour qu'ils portent exactement sur ce qu'elle montre.": "Number of first titles the randomness and the minimums apply to. 0 = automatic: the size of the section, so that they apply exactly to what it shows.",
   "Inclure (au moins un)": "Include (at least one)",
@@ -1333,5 +1329,8 @@
   "Seulement sans Home Screen Sections : les titres hors bibliothèque ont alors leur propre rangée, sous la première de l'accueil (si la section principale en reçoit : son contenu, onglet Accueil). Avec HSS, ils vont dans les rangées Reco+ et ce titre ne sert pas.": "Only without Home Screen Sections: titles outside the library then get their own row, below the first home row (if the main section receives some: its content, Home tab). With HSS, they go into the Reco+ rows and this title is unused.",
   "Valeurs par défaut = réglage retenu après évaluation. Le garde-fou (bonus de nouveauté, de popularité et de note réservés aux titres qui collent déjà aux goûts du compte) est toujours actif ; la nouveauté est plafonnée (×2 au plus). Pour ajuster sur vos données, préférez l'onglet Calibrage.": "Default values = settings kept after evaluation. The safeguard (freshness, popularity and rating bonuses reserved for titles that already match the account's tastes) is always active; freshness is capped (×2 at most). To tune on your data, prefer the Calibration tab.",
   "Avec Plugin Pages, chaque utilisateur a une page « Reco+ » dans son menu pour régler ce que vous lui ouvrez ici ; sans Plugin Pages, ces réglages restent ceux du serveur. Le pays d'un compte sert aux dates des sections « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de son pays et de sa langue (facteur « Origine du titre », onglet Moteur), sans écarter le reste.": "With Plugin Pages, each user has a “Reco+” page in their menu to set what you open to them here; without Plugin Pages, these settings stay the server's. An account's country is used for the dates of the “New releases” sections (released in theaters, on video or on TV in that country) and gives a little more room to titles from its country and in its language (“Title origin” factor, Engine tab), without leaving the rest out.",
-  "« Plus comme ceci » laissé à Jellyfin": "“More like this” left to Jellyfin"
+  "« Plus comme ceci » laissé à Jellyfin": "“More like this” left to Jellyfin",
+  "Films au minimum": "Minimum movies",
+  "Séries au minimum": "Minimum series",
+  "Titres concernés": "Titles covered"
 }
