@@ -886,7 +886,7 @@
                 var id = fid(f), type = f[2], wrap = el('div', { 'class': 'rp-field' }), inner;
                 if (type === 'factor') { return; }
                 if (type === 'tokens' || type === 'countries') {
-                    wrap.appendChild(tokenField({ id: id, label: t(f[1]), options: (function (k) { return function () { return globalOptions(k); }; })(f[0]),
+                    wrap.appendChild(tokenField({ id: id, label: t(f[1]), empty: type === 'countries' && f[9] ? dec(t(f[9])) : '', options: (function (k) { return function () { return globalOptions(k); }; })(f[0]),
                         onChange: function () { wrap.__touched = true; if (type === 'countries') { checkCountries(); applyWhen(); } } }));
                     if (f[3]) { wrap.appendChild(tip(f)); }
                     host.appendChild(wrap);
@@ -1138,7 +1138,7 @@
         // × sur un jeton le retire, Retour arrière dans le champ vide retire le dernier. Une valeur inconnue est gardée telle
         // quelle, un doublon (sans tenir compte de la casse) ignoré, l'ordre de saisie gardé. Le même composant sert à chaque
         // filtre de liste des sections et aux exclus partout.
-        // o : { id, label, values, options() → [{ value, label }], onChange(valeurs) }
+        // o : { id, label, values, options() → [{ value, label }], onChange(valeurs), empty : ce que veut dire le champ vide }
         function tokenField(o) {
             var values = (o.values || []).slice();
             var box = el('div', { 'class': 'rp-tokens inputContainer' });
@@ -1168,6 +1168,8 @@
                     chips.appendChild(li);
                 });
                 chips.classList.toggle('rp-hidden', !values.length);
+                // vide : ce que cela veut dire (charte : la valeur par défaut en filigrane), sinon de quoi en ajouter
+                inp.placeholder = !values.length && o.empty ? o.empty : t('Rechercher ou saisir…');
                 renderOptions();
             }
             function changed() { render(); if (o.onChange) { o.onChange(values.slice()); } }
@@ -1307,10 +1309,10 @@
         var SF = [
             ['Source', 'Source des titres', 'enum:Ranking=classement du compte,List=liste du moment (TMDb),New=nouveautés de la bibliothèque', 'Classement du compte : tous ses titres possibles, du plus au moins à son goût. Liste du moment : une liste TMDb lue via Seerr (en cache 6 heures), rangée selon ses goûts. Nouveautés : les titres arrivés dans la bibliothèque depuis peu.', 0, 0, 0, 'src', '1', 'classement du compte'],
             ['Pins', 'En tête : demandes arrivées et nouveautés suivies', 'bool', 'La section commence par les épinglés (réglages communs) puis montre la liste présentée telle quelle (avec sa composition du haut de liste, ci-dessous), comme « Pour toi ». Coupé : le classement continue, sans reprendre les titres des sections qui portent les épinglés.', 0, 0, 0, 'src', '2', 'coupé', 'Ranking'],
-            ['TopRandomPercent', 'Haut de liste : hasard du jour', 'pct', 'Part du haut de liste tirée au hasard parmi tout ce qui est proposable au compte (bibliothèques autorisées, non vus, filtres respectés), à des places elles aussi tirées. Le tirage change chaque jour et reste le même dans la journée. 0 = aucun hasard.', 5, 0, 50, 'src', '2', '0', 'Ranking'],
-            ['TopMinMovies', 'Haut de liste : films au minimum', 'int', 'S\'il en manque, les films les mieux classés remontent à la place des séries les moins bien classées. 0 = pas de minimum.', 1, 0, 100, 'src', '2', '0', 'Ranking'],
-            ['TopMinSeries', 'Haut de liste : séries au minimum', 'int', 'S\'il en manque, les séries les mieux classées remontent à la place des films les moins bien classés. 0 = pas de minimum. Si films et séries dépassent ensemble le haut de liste, partage au prorata.', 1, 0, 100, 'src', '2', '0', 'Ranking'],
-            ['TopWindow', 'Haut de liste (titres)', 'int', 'Nombre de premiers titres auxquels s\'appliquent le hasard et les minimums. 0 = automatique : la taille de la section, pour qu\'ils portent exactement sur ce qu\'elle montre.', 1, 0, 100, 'src', '3', '0 (automatique)', 'Ranking'],
+            ['TopRandomPercent', 'Hasard du jour', 'pct', 'Part du haut de liste tirée au hasard parmi tout ce qui est proposable au compte (bibliothèques autorisées, non vus, filtres respectés), à des places elles aussi tirées. Le tirage change chaque jour et reste le même dans la journée. 0 = aucun hasard.', 5, 0, 50, 'src', '2', '0', 'Ranking'],
+            ['TopMinMovies', 'Films au minimum', 'int', 'S\'il en manque, les films les mieux classés remontent à la place des séries les moins bien classées. 0 = pas de minimum.', 1, 0, 100, 'src', '2', '0', 'Ranking'],
+            ['TopMinSeries', 'Séries au minimum', 'int', 'S\'il en manque, les séries les mieux classées remontent à la place des films les moins bien classés. 0 = pas de minimum. Si films et séries dépassent ensemble le haut de liste, partage au prorata.', 1, 0, 100, 'src', '2', '0', 'Ranking'],
+            ['TopWindow', 'Titres concernés', 'int', 'Nombre de premiers titres auxquels s\'appliquent le hasard et les minimums. 0 = automatique : la taille de la section, pour qu\'ils portent exactement sur ce qu\'elle montre.', 1, 0, 100, 'src', '3', '0 (automatique)', 'Ranking'],
             ['List', 'Liste', 'enum:Tendances=Tendances,Populaires=Les plus populaires de tous les temps,Sorties=Nouvelles sorties,AVenir=À venir', 'Tendances : ce qui fait parler en ce moment. Les plus populaires de tous les temps : les titres les plus votés. Nouvelles sorties : sortis depuis peu dans le pays du compte. À venir : les prochaines sorties, à demander d\'avance.', 0, 0, 0, 'src', '1', 'Tendances', 'List'],
             ['Window', 'Période', 'enum:Week=tendances de la semaine,Day=tendances du jour', 'Semaine : plus stable, ce qui dure. Jour : ce qui buzze aujourd\'hui, change vite.', 0, 0, 0, 'src', '2', 'semaine', 'List:Tendances'],
             ['ReleasedDays', 'Sorties depuis (jours)', 'int', 'Films : sortis dans le pays du compte (salle, vidéo à la demande ou télévision) depuis ce nombre de jours ; sans date pour ce pays, la date de sortie TMDb. Séries : première diffusion depuis ce nombre de jours.', 1, 1, 365, 'src', '2', '60', 'List:Sorties'],

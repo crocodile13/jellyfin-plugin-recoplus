@@ -261,7 +261,6 @@
   "Hasard (% du haut de liste)": "Azar (% del principio de la lista)",
   "Hasard du jour": "Azar del día",
   "Hasard du jour (titres hors bibliothèque)": "Azar del día (títulos fuera de la biblioteca)",
-  "Haut de liste (titres)": "Principio de la lista (títulos)",
   "Heure de la journée": "Hora del día",
   "Heures pour qu'une série compte pleinement": "Horas para que una serie cuente del todo",
   "Historique": "Historial",
@@ -1267,11 +1266,8 @@
   "Retirer {0}": "Quitar {0}",
   "Remettre les réglages du moteur par défaut ? (l'actuel est gardé pour revenir en arrière ; les onglets Général et Accueil ne changent pas)": "¿Restablecer los ajustes del motor por defecto? (los actuales se guardan para poder volver atrás; las pestañas General e Inicio no cambian)",
   "La section commence par les épinglés (réglages communs) puis montre la liste présentée telle quelle (avec sa composition du haut de liste, ci-dessous), comme « Pour toi ». Coupé : le classement continue, sans reprendre les titres des sections qui portent les épinglés.": "La sección empieza por los títulos fijados (ajustes comunes) y luego muestra la lista presentada tal cual (con su composición del principio de la lista, abajo), como «Para ti». Desactivado: la clasificación continúa, sin repetir los títulos de las secciones que llevan los fijados.",
-  "Haut de liste : hasard du jour": "Principio de la lista: azar del día",
   "Part du haut de liste tirée au hasard parmi tout ce qui est proposable au compte (bibliothèques autorisées, non vus, filtres respectés), à des places elles aussi tirées. Le tirage change chaque jour et reste le même dans la journée. 0 = aucun hasard.": "Parte del principio de la lista elegida al azar entre todo lo que se puede proponer a la cuenta (bibliotecas permitidas, no vistos, filtros respetados), en posiciones también sorteadas. El sorteo cambia cada día y se mantiene durante el día. 0 = sin azar.",
-  "Haut de liste : films au minimum": "Principio de la lista: mínimo de películas",
   "S'il en manque, les films les mieux classés remontent à la place des séries les moins bien classées. 0 = pas de minimum.": "Si faltan, las películas mejor clasificadas suben en lugar de las series peor clasificadas. 0 = sin mínimo.",
-  "Haut de liste : séries au minimum": "Principio de la lista: mínimo de series",
   "S'il en manque, les séries les mieux classées remontent à la place des films les moins bien classés. 0 = pas de minimum. Si films et séries dépassent ensemble le haut de liste, partage au prorata.": "Si faltan, las series mejor clasificadas suben en lugar de las películas peor clasificadas. 0 = sin mínimo. Si películas y series juntas superan el principio de la lista, se reparte a prorrata.",
   "Nombre de premiers titres auxquels s'appliquent le hasard et les minimums. 0 = automatique : la taille de la section, pour qu'ils portent exactement sur ce qu'elle montre.": "Número de primeros títulos a los que se aplican el azar y los mínimos. 0 = automático: el tamaño de la sección, para que afecten exactamente a lo que muestra.",
   "Inclure (au moins un)": "Incluir (al menos uno)",
@@ -1333,5 +1329,8 @@
   "Seulement sans Home Screen Sections : les titres hors bibliothèque ont alors leur propre rangée, sous la première de l'accueil (si la section principale en reçoit : son contenu, onglet Accueil). Avec HSS, ils vont dans les rangées Reco+ et ce titre ne sert pas.": "Solo sin Home Screen Sections: los títulos fuera de la biblioteca tienen entonces su propia fila, debajo de la primera fila de inicio (si la sección principal recibe alguno: su contenido, pestaña Inicio). Con HSS, van a las filas de Reco+ y este título no se usa.",
   "Valeurs par défaut = réglage retenu après évaluation. Le garde-fou (bonus de nouveauté, de popularité et de note réservés aux titres qui collent déjà aux goûts du compte) est toujours actif ; la nouveauté est plafonnée (×2 au plus). Pour ajuster sur vos données, préférez l'onglet Calibrage.": "Valores por defecto = ajustes conservados tras la evaluación. La salvaguarda (bonificaciones de novedad, popularidad y valoración reservadas a los títulos que ya encajan con los gustos de la cuenta) siempre está activa; la novedad tiene un tope (×2 como máximo). Para ajustar con sus datos, use mejor la pestaña Calibración.",
   "Avec Plugin Pages, chaque utilisateur a une page « Reco+ » dans son menu pour régler ce que vous lui ouvrez ici ; sans Plugin Pages, ces réglages restent ceux du serveur. Le pays d'un compte sert aux dates des sections « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de son pays et de sa langue (facteur « Origine du titre », onglet Moteur), sans écarter le reste.": "Con Plugin Pages, cada usuario tiene una página «Reco+» en su menú para ajustar lo que usted le abra aquí; sin Plugin Pages, estos ajustes siguen siendo los del servidor. El país de una cuenta sirve para las fechas de las secciones «Estrenos recientes» (estrenado en cines, en vídeo o en televisión en ese país) y da un poco más de espacio a los títulos de su país y en su idioma (factor «Origen del título», pestaña Motor), sin descartar el resto.",
-  "« Plus comme ceci » laissé à Jellyfin": "«Más como esto» se deja a Jellyfin"
+  "« Plus comme ceci » laissé à Jellyfin": "«Más como esto» se deja a Jellyfin",
+  "Films au minimum": "Mínimo de películas",
+  "Séries au minimum": "Mínimo de series",
+  "Titres concernés": "Títulos afectados"
 }
