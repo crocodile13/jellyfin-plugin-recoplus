@@ -9,7 +9,8 @@ from collections import defaultdict
 
 
 def main(path: str) -> int:
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
     # un rapport Cobertura ne déclare aucune entité : refusé sinon, pour qu'un XML piégé (expansion d'entités) ne passe pas
     if "<!ENTITY" in text:
         print(f"{path}: entity declaration found, refused", file=sys.stderr)
