@@ -1,15 +1,15 @@
 <div id="RecoPlusUserPage" class="verticalSection">
     <style>
         #RecoPlusUserPage { max-width: 54em; }
-        #RecoPlusUserPage .rpu-help { opacity: .75; margin: .4em 0 0; }
-        #RecoPlusUserPage .rpu-why { opacity: .75; margin: .2em 0 0; font-size: .9em; }
+        /* textes d'aide : fieldDescription de Jellyfin (couleurs du thème) ; menus : emby-select, couleurs du thème pour la
+           liste ouverte aussi (jamais celles du système, qui détonnaient dans le thème sombre) ; ici, la mise en page seule */
         #RecoPlusUserPage .rpu-box { margin: 1.6em 0; }
+        #RecoPlusUserPage .rpu-box .fieldDescription { margin: .4em 0 0; }
         #RecoPlusUserPage .rpu-msg { margin-top: 1em; min-height: 1.4em; }
-        #RecoPlusUserPage select option { color: CanvasText; background-color: Canvas; }
     </style>
     <h2 class="sectionTitle" data-t="Reco+ : mes réglages">Reco+ : mes réglages</h2>
-    <p class="rpu-help" id="rpuIntro" data-t="Ce que vous réglez ici ne vaut que pour votre compte.">Ce que vous réglez ici ne vaut que pour votre compte.</p>
-    <p class="rpu-help" id="rpuClosed" hidden data-t="L'administrateur n'a ouvert aucun réglage aux utilisateurs.">L'administrateur n'a ouvert aucun réglage aux utilisateurs.</p>
+    <p class="fieldDescription" id="rpuIntro" data-t="Ce que vous réglez ici ne vaut que pour votre compte.">Ce que vous réglez ici ne vaut que pour votre compte.</p>
+    <p class="fieldDescription" id="rpuClosed" hidden data-t="L'administrateur n'a ouvert aucun réglage aux utilisateurs.">L'administrateur n'a ouvert aucun réglage aux utilisateurs.</p>
 
     <div class="rpu-box" id="rpuRegionBox" hidden>
         <div class="selectContainer">
@@ -20,8 +20,8 @@
             <label class="inputLabel" for="rpuCustom" data-t="Pays (codes séparés par des virgules, par exemple FR, BE, CH)">Pays (codes séparés par des virgules, par exemple FR, BE, CH)</label>
             <input is="emby-input" type="text" id="rpuCustom" maxlength="60" />
         </div>
-        <p class="rpu-why" id="rpuRegionWhy"></p>
-        <p class="rpu-help" data-t="Le pays où vous regardez : il sert aux dates de la rangée « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de votre pays et de votre langue, sans écarter le reste. International : les dates mondiales, aucun pays favorisé.">Le pays où vous regardez : il sert aux dates de la rangée « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de votre pays et de votre langue, sans écarter le reste. International : les dates mondiales, aucun pays favorisé.</p>
+        <p class="fieldDescription" id="rpuRegionWhy"></p>
+        <p class="fieldDescription" data-t="Le pays où vous regardez : il sert aux dates de la rangée « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de votre pays et de votre langue, sans écarter le reste. International : les dates mondiales, aucun pays favorisé.">Le pays où vous regardez : il sert aux dates de la rangée « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de votre pays et de votre langue, sans écarter le reste. International : les dates mondiales, aucun pays favorisé.</p>
     </div>
 
     <div class="rpu-box" id="rpuExtBox" hidden>
@@ -29,7 +29,7 @@
             <input is="emby-checkbox" type="checkbox" id="rpuExtended" />
             <span data-t="Me proposer aussi des titres absents de la bibliothèque">Me proposer aussi des titres absents de la bibliothèque</span>
         </label>
-        <p class="rpu-help" data-t="Des films et des séries que le serveur n'a pas encore, à demander d'un clic. Décoché : seulement la bibliothèque.">Des films et des séries que le serveur n'a pas encore, à demander d'un clic. Décoché : seulement la bibliothèque.</p>
+        <p class="fieldDescription" data-t="Des films et des séries que le serveur n'a pas encore, à demander d'un clic. Décoché : seulement la bibliothèque.">Des films et des séries que le serveur n'a pas encore, à demander d'un clic. Décoché : seulement la bibliothèque.</p>
     </div>
 
     <div id="rpuSaveBox" hidden>
