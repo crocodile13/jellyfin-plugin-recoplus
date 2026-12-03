@@ -7,6 +7,8 @@ name: Release
 # Runs only after CI succeeded on a push to main (every check: jsdom, latest Jellyfin build, parity...),
 # and only for the commit main is still at: a newer commit gets its own CI and release run.
 on:
+  # zizmor: ignore[dangerous-triggers] : seulement après une CI réussie sur un push vers main (condition du job), sur main ;
+  # aucun code d'une PR de fork n'est récupéré ni exécuté ici
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -25,7 +27,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1   # zizmor: ignore[artipacked] : ce job pousse un commit (identifiants nécessaires) et n'envoie aucun artifact
         with:
           ref: main
 
@@ -61,7 +63,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: steps.v.outputs.exists == 'false'
         with:
           dotnet-version: '10.0.x'

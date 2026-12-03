@@ -9,7 +9,12 @@ from collections import defaultdict
 
 
 def main(path: str) -> int:
-    root = ET.parse(path).getroot()
+    text = open(path, encoding="utf-8").read()
+    # un rapport Cobertura ne déclare aucune entité : refusé sinon, pour qu'un XML piégé (expansion d'entités) ne passe pas
+    if "<!ENTITY" in text:
+        print(f"{path}: entity declaration found, refused", file=sys.stderr)
+        return 1
+    root = ET.fromstring(text)  # nosemgrep: use-defused-xml-parse — contrôlé juste au-dessus
     files: dict = defaultdict(lambda: [0, 0])   # fichier → [couvertes, total]
     pkgs: dict = defaultdict(lambda: [0, 0])
     for pkg in root.iter("package"):
