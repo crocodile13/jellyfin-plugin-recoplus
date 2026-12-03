@@ -115,14 +115,12 @@ public sealed class HistoryStore : IDisposable
 
             try
             {
+                var d = JsonFile.Read<Dictionary<string, double>>(PathOnDisk, 64L * 1024 * 1024);
+                if (d is not null)
                 {
-                    var d = JsonFile.Read<Dictionary<string, double>>(PathOnDisk, 64L * 1024 * 1024);
-                    if (d is not null)
+                    foreach (var (k, v) in d)
                     {
-                        foreach (var (k, v) in d)
-                        {
-                            _first.TryAdd(k, v);
-                        }
+                        _first.TryAdd(k, v);
                     }
                 }
             }

@@ -317,21 +317,19 @@ public sealed class RecoService : IDisposable
 
             try
             {
+                var f = JsonFile.Read<RecsFile>(CachePath, 1024L * 1024 * 1024);
+                if (f?.Format == 1)
                 {
-                    var f = JsonFile.Read<RecsFile>(CachePath, 1024L * 1024 * 1024);
-                    if (f?.Format == 1)
+                    // listes écrites par une autre version : servies en attendant, mais tout est recalculé au démarrage
+                    // (nouvelle rangée, nouveaux filtres, réglages des comptes : sinon seulement à leur prochaine activité)
+                    CachedFromOlderVersion = f.PluginVersion != (typeof(RecoService).Assembly.GetName().Version?.ToString() ?? string.Empty);
+                    foreach (var (u, r) in f.Users)
                     {
-                        // listes écrites par une autre version : servies en attendant, mais tout est recalculé au démarrage
-                        // (nouvelle rangée, nouveaux filtres, réglages des comptes : sinon seulement à leur prochaine activité)
-                        CachedFromOlderVersion = f.PluginVersion != (typeof(RecoService).Assembly.GetName().Version?.ToString() ?? string.Empty);
-                        foreach (var (u, r) in f.Users)
-                        {
-                            _recs.TryAdd(u, r);
-                        }
-
-                        Status.UsersWithRecs = _recs.Count;
-                        _log.LogInformation("Reco+: {N} lists reloaded from the disk cache", _recs.Count);
+                        _recs.TryAdd(u, r);
                     }
+
+                    Status.UsersWithRecs = _recs.Count;
+                    _log.LogInformation("Reco+: {N} lists reloaded from the disk cache", _recs.Count);
                 }
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
