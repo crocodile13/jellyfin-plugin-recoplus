@@ -437,7 +437,11 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
     moins un) » et « Exclure », sous le nom du filtre (`SF[11]`, nom accessible = filtre + libellé) ; genres et étiquettes
     sont toujours deux filtres distincts.
 - **Libellés** : groupe nominal, majuscule au premier mot seulement, même vocabulaire partout (« goût minimal », « part
-  des goûts », « votes TMDb minimum », « note TMDb minimale », « renouvellement chaque jour », « titres lus par sorte »).
+  des goûts », « votes TMDb minimum », « note TMDb minimale », « note du public » — jamais « de la communauté » —,
+  « renouvellement chaque jour », « titres lus par sorte », « force de … »). **Section** = ce qui se règle (une carte de
+  l'onglet Accueil) ; **rangée** = ce que Home Screen Sections affiche (une section séparée en donne deux) : les aides de
+  la page parlent de sections, celles qui décrivent l'accueil vu par un compte (page des utilisateurs) de rangées. Un nom
+  qui ne dit pas l'effet (« pénalité de redondance ») se renomme.
   Chaque liste déroulante a un libellé **visible** au-dessus (`selectLabel`) : le style de Jellyfin place la flèche en
   dessous d'un libellé (`.selectArrow { margin-top: 1.2em }`) ; dans une barre d'outils, `selectContainer-inline` avec
   son libellé à gauche. Jamais de libellé caché pour un champ visible.
@@ -448,7 +452,18 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   Replier n'est pas un niveau : pas de menu « Réglages avancés » dépliant, le sélecteur de niveau s'en charge. Un groupe logique = **une seule grille** (pas deux grilles pour deux niveaux d'affichage : le
   niveau se met sur le réglage), colonnes régulières. Un réglage fin vit **sous ce qu'il règle** (facteur du moteur,
   source d'exploration, section d'accueil), en retrait, et se grise avec lui ; jamais dans une boîte à part.
-- **Aide au survol** : l'effet concret, les bornes, la valeur par défaut, ce qui le rend sans effet ; deux phrases au plus.
+- **Aide au survol** : l'effet concret d'abord, en une phrase ; ensuite seulement la valeur par défaut, les bornes, ce
+  qui le rend sans effet, et une phrase par option d'une liste. Le détail d'un calcul (formule, référence, mesure) va dans
+  le wiki, pas dans la bulle.
+- **Renvois** : un texte qui renvoie ailleurs nomme l'onglet et le titre exact (« onglet Général, « Ce qui est lu en plus
+  de l'historique » ») ou dit « juste dessous » ; un réglage déplacé ou renommé : chercher son ancien nom et son ancien
+  endroit dans toutes les aides, les raisons (`WHY`, `sfWhy`), les textes des boîtes, la page des utilisateurs et le wiki.
+- **Cartes de section** : un cadre titré par groupe (`fieldset`), un cadre plus léger par sous-ensemble et par filtre
+  (inclure et exclure côte à côte) ; en bas d'une carte dépliée, une ligne discrète dit combien de réglages les autres
+  niveaux ajoutent, avec un lien pour les afficher.
+- **Pas de chevauchement** : un libellé long passe à la ligne et sa ligne grandit (jamais de hauteur fixe) ; un réglage
+  fin sous un autre ne touche pas le trait du dessus ; vérifié sur les captures, à la largeur d'un écran courant et d'un
+  téléphone.
 - **Sans effet** : grisé et désactivé avec la raison ; masqué seulement quand il n'a aucun sens dans la forme choisie et
   réapparaît juste sous ce choix (voir « Page de configuration »).
 - **Niveaux** : basique, avancé, expert (sélecteur de la barre des onglets). Le mode développeur n'est pas un niveau :
