@@ -26,6 +26,8 @@ on:
         type: choice
         options: ['', 'catalog']
         default: ''
+  # zizmor: ignore[dangerous-triggers] : seulement après une publication, qui ne part que de main (release.yml) ; aucun
+  # code d'une PR de fork n'est récupéré ni exécuté ici
   workflow_run:
     workflows: ['Release']
     types: [completed]
@@ -49,15 +51,19 @@ jobs:
       upgrades: ${{ steps.m.outputs.upgrades }}
       latest: ${{ steps.m.outputs.latest }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: v
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           V=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
           HAVE=$(cat assets/screenshots/VERSION 2>/dev/null || true)
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event_name }}" = "workflow_run" ] && [ "${{ github.event.workflow_run.conclusion }}" = "success" ] && [ -n "$V" ] && [ "$V" != "$HAVE" ]; then
+          if [ "$EVENT" = "workflow_run" ] && [ "$RUN_CONCLUSION" = "success" ] && [ -n "$V" ] && [ "$V" != "$HAVE" ]; then
             echo "shots=true" >> "$GITHUB_OUTPUT"; echo "screenshots: $HAVE -> $V"
           else
             echo "shots=false" >> "$GITHUB_OUTPUT"
@@ -123,14 +129,18 @@ jobs:
     env:
       SIM_OUT: ${{ github.workspace }}/sim-out
       SIM_MEDIA: ${{ github.workspace }}/media
+      JF: ${{ matrix.jellyfin }}
+      PLUGINS: ${{ matrix.plugins }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -145,26 +155,26 @@ jobs:
           P=jf/config/plugins
           mkdir -p "$P" jf/cache media
           cp -r out/RecoPlus_* "$P/"
-          JV="${{ matrix.jellyfin }}.0"
+          JV="$JF.0"
           get() {   # dépôt, motif du fichier, dossier
             mkdir -p "$P/$3" dl
             gh release download -R "$1" -p "$2" -D dl --clobber
             unzip -q -o "dl/$2" -d "$P/$3"
           }
-          case "${{ matrix.plugins }}" in hss|full|eco|bench)
+          case "$PLUGINS" in hss|full|eco|bench)
             get IAmParadox27/jellyfin-plugin-file-transformation "Release-$JV.zip" FileTransformation
             get IAmParadox27/jellyfin-plugin-pages "Release-$JV.zip" PluginPages
             get IAmParadox27/jellyfin-plugin-home-sections "Release-$JV.zip" HomeScreenSections
           esac
-          if [ "${{ matrix.plugins }}" = full ] || [ "${{ matrix.plugins }}" = eco ] || [ "${{ matrix.plugins }}" = bench ] || [ "${{ matrix.plugins }}" = je ]; then
+          if [ "$PLUGINS" = full ] || [ "$PLUGINS" = eco ] || [ "$PLUGINS" = bench ] || [ "$PLUGINS" = je ]; then
             get n00bcodr/Jellyfin-Enhanced "Jellyfin.Plugin.JellyfinEnhanced_12.0.0.zip" JellyfinEnhanced
             V=$(gh release view -R jellyfin/jellyfin-plugin-playbackreporting --json assets -q '.assets[].name' | grep -E '^playback-reporting_.*\.zip$' | head -1)
             get jellyfin/jellyfin-plugin-playbackreporting "$V" PlaybackReporting
           fi
-          if [ "${{ matrix.plugins }}" = full ]; then
+          if [ "$PLUGINS" = full ]; then
             get IAmParadox27/jellyfin-plugin-media-bar "Release-$JV.zip" MediaBar   # ticket #50 : la configuration du rapporteur
           fi
-          if [ "${{ matrix.plugins }}" = eco ]; then
+          if [ "$PLUGINS" = eco ]; then
             # Media Bar Enhanced (CodeDevMLH) : son option « Personalized Recommendations » lit les routes que Reco+ remplace
             gh release download -R CodeDevMLH/jellyfin-plugin-media-bar-enhanced -p 'Jellyfin.Plugin.MediaBarEnhanced_*.zip' -D dl --clobber
             mkdir -p "$P/MediaBarEnhanced" && unzip -q -o dl/Jellyfin.Plugin.MediaBarEnhanced_*.zip -d "$P/MediaBarEnhanced"
@@ -176,7 +186,7 @@ jobs:
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
           SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # films aux métadonnées hostiles (pas dans le banc mesuré)
         run: |
-          IMG=jellyfin/jellyfin:${{ matrix.jellyfin }}
+          IMG="jellyfin/jellyfin:$JF"
           docker pull -q "$IMG"
           # un fichier vidéo minuscule, copié pour chaque film et chaque épisode
           docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$PWD/media:/m" "$IMG" -loglevel error \
@@ -188,11 +198,11 @@ jobs:
         run: |
           docker network create eco
           docker run -d --name jf --network eco -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" -v "$PWD/media:/media:ro" \
-            jellyfin/jellyfin:${{ matrix.jellyfin }}
+            "jellyfin/jellyfin:$JF"
           # récepteur de webhooks (notifications, redirections)
           mkdir -p hook && chmod 777 hook
           docker run -d --name hook --network eco -v "$PWD/tests/integration:/s:ro" -v "$PWD/hook:/out" python:3.12-slim python /s/hook.py
-          if [ "${{ matrix.plugins }}" = eco ] || [ "${{ matrix.plugins }}" = bench ] || [ "${{ matrix.plugins }}" = seerr ]; then
+          if [ "$PLUGINS" = eco ] || [ "$PLUGINS" = bench ] || [ "$PLUGINS" = seerr ]; then
             mkdir -p seerr && chmod 777 seerr
             docker run -d --name seerr --network eco -p 5055:5055 -e TZ=UTC -v "$PWD/seerr:/app/config" seerr/seerr:latest
             # Seerr malveillant : relaie le vrai Seerr et abîme ses réponses (mode choisi par le test)
@@ -234,7 +244,7 @@ jobs:
               | sed -E 's/((api_?key|token|password|pw)[=:" ]+)[^ ,"&]+/\1***/Ig' | tail -200 > "$SIM_OUT/seerr.log" || true
           fi
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: integration-${{ matrix.jellyfin }}-${{ matrix.plugins }}
@@ -256,14 +266,17 @@ jobs:
       SIM_OUT: ${{ github.workspace }}/sim-out
       SIM_MEDIA: ${{ github.workspace }}/media
       JF: ${{ needs.gate.outputs.newest }}
+      FROM: ${{ matrix.from }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -277,8 +290,8 @@ jobs:
           set -euo pipefail
           P=jf/config/plugins
           mkdir -p "$P" jf/cache media old dl
-          gh release download "v${{ matrix.from }}" -p "RecoPlus_${{ matrix.from }}.zip" -D dl --clobber
-          unzip -q -o "dl/RecoPlus_${{ matrix.from }}.zip" -d old
+          gh release download "v$FROM" -p "RecoPlus_$FROM.zip" -D dl --clobber
+          unzip -q -o "dl/RecoPlus_$FROM.zip" -d old
           cp -r old "$P/RecoPlus_old"
           get() {
             mkdir -p "$P/$3"
@@ -318,7 +331,7 @@ jobs:
             | sed -E 's/((api_?key|token|password|pw)[=:" ]+)[^ ,"&]+/\1***/Ig' > "$SIM_OUT/jellyfin.log" || true
           tail -60 "$SIM_OUT/jellyfin.log"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: upgrade-${{ matrix.from }}
@@ -334,11 +347,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # après une publication : main (le catalogue publié) ; lancé à la main : la branche choisie (son test du catalogue)
           ref: ${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install from the catalogue, then update
@@ -360,10 +374,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1   # zizmor: ignore[artipacked] : ce job pousse un commit (identifiants nécessaires) et n'envoie aucun artifact
         with:
           ref: main
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: integration-${{ needs.gate.outputs.newest }}-eco
           path: sim-out
