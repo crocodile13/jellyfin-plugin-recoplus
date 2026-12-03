@@ -251,14 +251,11 @@ public sealed class SeerrService
 
             try
             {
+                var fresh = (Data.JsonFile.Read<List<SeerrDetails>>(Path.Join(CacheDir, "fiches.json"), 256L * 1024 * 1024) ?? new())
+                    .Where(d => DateTime.UtcNow - d.FetchedAt < DetailsTtl);
+                foreach (var d in fresh)
                 {
-                    foreach (var d in Data.JsonFile.Read<List<SeerrDetails>>(Path.Join(CacheDir, "fiches.json"), 256L * 1024 * 1024) ?? new())
-                    {
-                        if (DateTime.UtcNow - d.FetchedAt < DetailsTtl)
-                        {
-                            _details[d.MediaType + ":" + d.TmdbId] = d;
-                        }
-                    }
+                    _details[d.MediaType + ":" + d.TmdbId] = d;
                 }
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
