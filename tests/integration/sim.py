@@ -2613,8 +2613,7 @@ def markdown(r) -> str:
         if k not in shown_keys:
             L.append(f"**{k}** : `{json.dumps(v, ensure_ascii=False)[:1500]}`  ")
     L.append("")
-    L.append("### Problèmes" if problems else "### Aucun problème détecté")
-    L += [f"- {p}" for p in problems]
+    L += problem_lines(problems)
     for name, a in r["accounts"].items():
         L += ["", f"### {name}", f"*Attendu : {a['attendu']}*", "", f"**Vu** : {', '.join(a['vu']) or '—'}", "",
               f"**Pour toi** : {', '.join(a['pour_toi'][:15])}", ""]
@@ -2786,11 +2785,23 @@ def run():
     (OUT / "report.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     md = markdown(r)
     (OUT / "report.md").write_text(md, encoding="utf-8")
+    return publish(md, problems)
+
+
+def problem_lines(found: list) -> list[str]:
+    """Fin d'un rapport : les problèmes, un par ligne, ou qu'il n'y en a aucun."""
+    return ["### Problèmes" if found else "### Aucun problème détecté"] + [f"- {p}" for p in found]
+
+
+def publish(md: str, found: list) -> int:
+    """Rapport d'un run (sim, mise à jour, catalogue) : résumé du job GitHub s'il existe, et journal ; 1 s'il y a un problème."""
+    if not md.endswith("\n"):
+        md += "\n"
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(md)
     log(md)
-    return 1 if problems else 0
+    return 1 if found else 0
 
 
 if __name__ == "__main__":

@@ -245,12 +245,8 @@ def main() -> int:
     report["problems"] = problems
     (sim.OUT / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     md = [f"## Mise à jour depuis Reco+ {FROM}", "", "```json", json.dumps({k: v for k, v in report.items() if k != "problems"}, ensure_ascii=False, indent=1)[:6000], "```",
-          "", "### Problèmes" if problems else "### Aucun problème détecté"] + [f"- {p}" for p in problems]
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-            f.write("\n".join(md) + "\n")
-    log("\n".join(md))
-    return 1 if problems else 0
+          ""] + sim.problem_lines(problems)
+    return sim.publish("\n".join(md), problems)
 
 
 if __name__ == "__main__":

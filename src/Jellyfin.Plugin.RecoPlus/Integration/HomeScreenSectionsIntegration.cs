@@ -301,11 +301,8 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     {
         try
         {
-            var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
-            var t = asm?.GetType("Jellyfin.Plugin.HomeScreenSections.Library.IHomeScreenManager");
-            var mgr = t is null ? null : sp.GetService(t);
-            var get = t?.GetMethod("GetUserSettings", new[] { typeof(Guid) });
-            var settings = mgr is null || get is null ? null : get.Invoke(mgr, new object[] { user });
+            var m = UserSettingsApi(HssAssembly(), sp);
+            var settings = m?.Get.Invoke(m.Value.Manager, new object[] { user });
             if (settings?.GetType().GetProperty("EnabledSections")?.GetValue(settings) is not System.Collections.IEnumerable list)
             {
                 return null;
@@ -356,12 +353,8 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         {
             try
             {
-                var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
-                var t = asm?.GetType("Jellyfin.Plugin.HomeScreenSections.Library.IHomeScreenManager");
-                var mgr = t is null ? null : _services.GetService(t);
-                var get = t?.GetMethod("GetUserSettings", new[] { typeof(Guid) });
-                var upd = t?.GetMethods().FirstOrDefault(m => m.Name == "UpdateUserSettings" && m.GetParameters().Length == 2);
-                if (mgr is null || get is null || upd is null || AdminConfig() is not { } a || OfferedPath is not { } path)
+                var asm = HssAssembly();
+                if (UserSettingsApi(asm, _services) is null || AdminConfig() is not { } a || OfferedPath is not { } path)
                 {
                     return 0;
                 }
@@ -373,32 +366,20 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                     .ToList();
                 var known = ReadOffered(path);
                 var alive = (Plugin.Instance?.Configuration.Sections() ?? new List<HomeSection>()).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-                var saved = SavedHssUsers();
-                int changed = 0;
                 bool dirty = false;
-                foreach (var u in _users.GetUsers().Where(u => saved.Contains(u.Id)))
+                int changed = EditSavedUsers(asm, (id, list) =>
                 {
-                    var settings = get.Invoke(mgr, new object[] { u.Id });
-                    if (settings?.GetType().GetProperty("EnabledSections")?.GetValue(settings) is not List<string> list)
-                    {
-                        continue;
-                    }
-
-                    var key = u.Id.ToString("N");
+                    var key = id.ToString("N");
                     var (add, offered) = OfferedRows.Apply(list, table, known.TryGetValue(key, out var k) ? k : null, Prefix, alive);
-                    if (add.Count > 0)
-                    {
-                        list.AddRange(add);
-                        upd.Invoke(mgr, new[] { u.Id, settings });
-                        changed++;
-                    }
-
+                    list.AddRange(add);
                     if (!known.TryGetValue(key, out var prev) || !prev.SetEquals(offered))
                     {
                         known[key] = offered;
                         dirty = true;
                     }
-                }
+
+                    return add.Count > 0;
+                });
 
                 // comptes disparus : oubliés
                 var users = _users.GetUsers().Select(u => u.Id.ToString("N")).ToHashSet(StringComparer.Ordinal);
@@ -428,8 +409,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         var res = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         try
         {
-            var fi = new System.IO.FileInfo(path);
-            if (fi.Exists && fi.Length is > 0 and < 1024 * 1024 && JsonSerializer.Deserialize<Dictionary<string, List<string>>>(System.IO.File.ReadAllText(path)) is { } d)
+            if (Data.JsonFile.Read<Dictionary<string, List<string>>>(path, 1024 * 1024) is { } d)
             {
                 foreach (var (u, rows) in d)
                 {
@@ -452,9 +432,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     {
         try
         {
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-            System.IO.File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(known.ToDictionary(kv => kv.Key, kv => kv.Value.OrderBy(x => x, StringComparer.Ordinal).ToList())));
-            System.IO.File.Move(path + ".tmp", path, true);
+            Data.JsonFile.Write(path, known.ToDictionary(kv => kv.Key, kv => kv.Value.OrderBy(x => x, StringComparer.Ordinal).ToList()));
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
@@ -466,15 +444,74 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     /// Comptes qui ont enregistré leur propre choix de sections dans Home Screen Sections (fichier
     /// <c>ModularHomeSettings.json</c>) ; les autres suivent le tableau de l'administrateur.
     /// </summary>
+    /// <summary>Assemblée de Home Screen Sections chargée dans Jellyfin, ou null.</summary>
+    private static Assembly? HssAssembly()
+        => AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
+
+    /// <summary>
+    /// Gestionnaire des réglages d'accueil de chaque compte (HSS), lu par réflexion : lui, sa lecture et son écriture ; null
+    /// si HSS est absent ou n'a pas la forme attendue.
+    /// </summary>
+    private static (object Manager, MethodInfo Get, MethodInfo Update)? UserSettingsApi(Assembly? asm, IServiceProvider sp)
+    {
+        var t = asm?.GetType("Jellyfin.Plugin.HomeScreenSections.Library.IHomeScreenManager");
+        var mgr = t is null ? null : sp.GetService(t);
+        var get = t?.GetMethod("GetUserSettings", new[] { typeof(Guid) });
+        var upd = t?.GetMethods().FirstOrDefault(m => m.Name == "UpdateUserSettings" && m.GetParameters().Length == 2);
+        return mgr is null || get is null || upd is null ? null : (mgr, get, upd);
+    }
+
+    /// <summary>
+    /// Modifie le choix des comptes qui ont enregistré le leur, et seulement eux : enregistrer un compte qui suit le
+    /// tableau de l'administrateur le figerait. <paramref name="edit"/> change la liste des sections cochées et dit si elle
+    /// a changé ; seuls ceux-là sont réenregistrés.
+    /// </summary>
+    /// <returns>Nombre de comptes modifiés (0 sans HSS de la forme attendue).</returns>
+    private int EditSavedUsers(Assembly? asm, Func<Guid, List<string>, bool> edit)
+    {
+        if (UserSettingsApi(asm, _services) is not { } api)
+        {
+            return 0;
+        }
+
+        var saved = SavedHssUsers();
+        int changed = 0;
+        foreach (var u in _users.GetUsers().Where(u => saved.Contains(u.Id)))
+        {
+            var settings = api.Get.Invoke(api.Manager, new object[] { u.Id });
+            if (settings?.GetType().GetProperty("EnabledSections")?.GetValue(settings) is List<string> list && edit(u.Id, list))
+            {
+                api.Update.Invoke(api.Manager, new[] { u.Id, settings });
+                changed++;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>Écrit le tableau des sections de l'administrateur (HSS) et l'enregistre.</summary>
+    private static void SaveTable((object Inst, MethodInfo? Save, object Conf, PropertyInfo Table, Type Row, PropertyInfo Id, PropertyInfo? Enabled) a, List<object> items)
+    {
+        var arr = Array.CreateInstance(a.Row, items.Count);
+        for (int i = 0; i < items.Count; i++)
+        {
+            arr.SetValue(items[i], i);
+        }
+
+        a.Table.SetValue(a.Conf, arr);
+        a.Save?.Invoke(a.Inst, null);
+    }
+
     private HashSet<Guid> SavedHssUsers()
     {
         var res = new HashSet<Guid>();
         var file = System.IO.Path.Join(_paths.PluginConfigurationsPath, "Jellyfin.Plugin.HomeScreenSections", "ModularHomeSettings.json");
         try
         {
-            if (System.IO.File.Exists(file))
+            // fichier d'un autre plugin : borné en taille avant lecture, comme toute entrée venue d'ailleurs
+            if (Data.JsonFile.ReadText(file, 16L * 1024 * 1024) is { } text)
             {
-                using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(file));
+                using var doc = JsonDocument.Parse(text);
                 foreach (var e in doc.RootElement.EnumerateArray())
                 {
                     if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("UserId", out var id) && id.ValueKind == JsonValueKind.String && Guid.TryParse(id.GetString(), out var g))
@@ -502,7 +539,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     /// <summary>Configuration de Home Screen Sections, lue par réflexion (vérifiée dans ses sources) ; null si absent ou d'une autre forme.</summary>
     private static (object Inst, MethodInfo? Save, object Conf, PropertyInfo Table, Type Row, PropertyInfo Id, PropertyInfo? Enabled)? AdminConfig()
     {
-        var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
+        var asm = HssAssembly();
         var pt = asm?.GetType("Jellyfin.Plugin.HomeScreenSections.HomeScreenSectionsPlugin");
         var inst = pt?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
         var conf = inst is null ? null : pt!.GetProperty("Configuration")?.GetValue(inst);
@@ -570,14 +607,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         }
 
         a.Enabled?.SetValue(a.Conf, true);
-        var arr = Array.CreateInstance(a.Row, items.Count);
-        for (int i = 0; i < items.Count; i++)
-        {
-            arr.SetValue(items[i], i);
-        }
-
-        a.Table.SetValue(a.Conf, arr);
-        a.Save?.Invoke(a.Inst, null);
+        SaveTable(a, items);
         return added;
     }
 
@@ -650,14 +680,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
 
             if (changed)
             {
-                var arr = Array.CreateInstance(a.Row, items.Count);
-                for (int i = 0; i < items.Count; i++)
-                {
-                    arr.SetValue(items[i], i);
-                }
-
-                a.Table.SetValue(a.Conf, arr);
-                a.Save?.Invoke(a.Inst, null);
+                SaveTable(a, items);
                 _log.LogInformation("Reco+: Home Screen Sections table updated for added or deleted sections");
             }
 
@@ -681,25 +704,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     /// <summary>Retire des sections du choix des comptes qui ont enregistré le leur (jamais ceux qui suivent le tableau).</summary>
     private void RemoveFromUsers(Func<string, bool> gone)
     {
-        var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(x => x.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
-        var t = asm?.GetType("Jellyfin.Plugin.HomeScreenSections.Library.IHomeScreenManager");
-        var mgr = t is null ? null : _services.GetService(t);
-        var get = t?.GetMethod("GetUserSettings", new[] { typeof(Guid) });
-        var upd = t?.GetMethods().FirstOrDefault(m => m.Name == "UpdateUserSettings" && m.GetParameters().Length == 2);
-        if (mgr is null || get is null || upd is null)
-        {
-            return;
-        }
-
-        var saved = SavedHssUsers();
-        foreach (var u in _users.GetUsers().Where(u => saved.Contains(u.Id)))
-        {
-            var settings = get.Invoke(mgr, new object[] { u.Id });
-            if (settings?.GetType().GetProperty("EnabledSections")?.GetValue(settings) is List<string> list && list.RemoveAll(x => gone(x)) > 0)
-            {
-                upd.Invoke(mgr, new[] { u.Id, settings });
-            }
-        }
+        EditSavedUsers(HssAssembly(), (_, list) => list.RemoveAll(x => gone(x)) > 0);
     }
 
     /// <summary>
@@ -774,11 +779,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     {
         try
         {
-            var t = asm.GetType("Jellyfin.Plugin.HomeScreenSections.Library.IHomeScreenManager");
-            var mgr = t is null ? null : _services.GetService(t);
-            var get = t?.GetMethod("GetUserSettings", new[] { typeof(Guid) });
-            var upd = t?.GetMethods().FirstOrDefault(m => m.Name == "UpdateUserSettings" && m.GetParameters().Length == 2);
-            if (mgr is null || get is null || upd is null)
+            if (UserSettingsApi(asm, _services) is null)
             {
                 return 0;
             }
@@ -791,28 +792,16 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             }
 
             // seulement les comptes qui ont leur propre choix : les enregistrer tous figerait ceux qui suivent le tableau
-            var saved = SavedHssUsers();
-            int changed = 0;
-            foreach (var u in _users.GetUsers().Where(u => saved.Contains(u.Id)))
+            int changed = EditSavedUsers(asm, (_, list) =>
             {
-                var settings = get.Invoke(mgr, new object[] { u.Id });
-                if (settings?.GetType().GetProperty("EnabledSections")?.GetValue(settings) is not List<string> list)
-                {
-                    continue;
-                }
-
                 bool any = false;
                 foreach (var b in bases)
                 {
                     any |= SplitLayout.Apply(list, Prefix, b, cfg.KindOf(b));
                 }
 
-                if (any)
-                {
-                    upd.Invoke(mgr, new[] { u.Id, settings });
-                    changed++;
-                }
-            }
+                return any;
+            });
 
             if (changed > 0)
             {
@@ -869,7 +858,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             return;
         }
 
-        var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
+        var asm = HssAssembly();
         if (asm is null)
         {
             State = "Home Screen Sections absent";

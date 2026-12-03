@@ -1,18 +1,10 @@
 // Tests du script client (mode étendu) dans un DOM simulé : node tests/client/client.test.mjs (jsdom requis).
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { test, wait, finish, repoText } from './harness.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const SCRIPT = readFileSync(join(here, '../../src/Jellyfin.Plugin.RecoPlus/Web/client.js'), 'utf8');
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let failures = 0;
+const SCRIPT = repoText('src/Jellyfin.Plugin.RecoPlus/Web/client.js');
 
-async function test(name, fn) {
-    try { await fn(); console.log('ok   ' + name); } catch (e) { failures++; console.log('ÉCHEC ' + name + '\n     ' + (e.stack || e)); }
-}
 
 function ext(n) {
     return Array.from({ length: n }, (_, i) => ({ MediaType: i % 3 === 2 ? 'tv' : 'movie', TmdbId: 1000 + i, Name: 'Ext ' + i, Year: 2020, PosterPath: '/p' + i + '.jpg', Vote: 7.1, Because: 'Aimé ' + i }));
@@ -506,5 +498,4 @@ await test('fiche d\'un titre ouvert depuis une rangée Reco+ : une ligne discr�
     assert.equal(w.document.querySelectorAll('.recoplus-reason').length, 0);
 });
 
-console.log(failures ? `\n${failures} test(s) en échec` : '\ntous les tests passent');
-process.exit(failures ? 1 : 0);
+finish();

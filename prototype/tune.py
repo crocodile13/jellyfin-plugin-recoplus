@@ -26,17 +26,21 @@ _e = cache[len(cache) // 2]
 print("écart max version matricielle / référence :", verify(ds, _e[3], _e[0], _e[4]))
 
 
+def refresh(ctx, P):
+    """Signaux, titres aimés et « vus ensemble » d'un cas recalculés pour les paramètres P (partagé avec listeval.py)."""
+    ctx.P = P
+    ctx.sig = {uu: {tid: EN.signal(x, ds.titles[tid].kind, ds.titles[tid].n_episodes, ctx.now, P)
+                    for tid, x in h.items()} for uu, h in ctx.hist.items()}
+    ctx.pos = {uu: {t for t, v in ss.items() if v > 0} for uu, ss in ctx.sig.items()}
+    ctx.cooc = EN.item_cooc(ctx.pos)
+
 def evaluate(W, P, feat=None):
     if feat and any(EN.FEAT_W[k] != v for k, v in feat.items()):
         EN.FEAT_W.update(feat)
         FAST.set_features()
     res = []
     for u, target, t0, ctx, cands in cache:
-        ctx.P = P
-        ctx.sig = {uu: {tid: EN.signal(x, ds.titles[tid].kind, ds.titles[tid].n_episodes, ctx.now, P)
-                        for tid, x in h.items()} for uu, h in ctx.hist.items()}
-        ctx.pos = {uu: {t for t, v in ss.items() if v > 0} for uu, ss in ctx.sig.items()}
-        ctx.cooc = EN.item_cooc(ctx.pos)
+        refresh(ctx, P)
         sc = FAST.scores(ctx, u, W)
         ci = [FAST.ix[c] for c in cands]
         tv = sc[FAST.ix[target]]

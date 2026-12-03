@@ -1,0 +1,34 @@
+{
+  "minTokens": 60,
+  "minLines": 6,
+  "format": [
+    "csharp",
+    "javascript",
+    "css",
+    "python",
+    "yaml",
+    "markup"
+  ],
+  "path": [
+    "src",
+    "tests",
+    "tools",
+    "prototype",
+    ".github"
+  ],
+  "ignore": [
+    "**/bin/**",
+    "**/obj/**",
+    "**/node_modules/**",
+    "**/*.json",
+    "**/*.md",
+    "**/nfo/**",
+    "tests/movielens/**",
+    "**/Legacy140.cs"
+  ],
+  "reporters": [
+    "console"
+  ],
+  "exitCode": 1,
+  "silent": false
+}

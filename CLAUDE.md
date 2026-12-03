@@ -98,7 +98,7 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     la raison de la proposition, `Reasons.For` côté moteur). Choix de Marien : la raison est discrète, sur la fiche
     seulement, jamais sur les cartes de l'accueil ; aucune raison plutôt qu'une raison vague ou fausse.
 - Fichiers dans le dossier de données du plugin : `recommandations.json`, `premiers-lancements.json`, `secrets.json`
-  (mode 600), titres montrés ; cache Seerr : `fiches.json`, `listes.json`. Tous écrits par fichier temporaire + renommage.
+  (mode 600), titres montrés ; cache Seerr : `fiches.json`, `listes.json`. Tous écrits par fichier temporaire + renommage (`JsonFile.Write`, sauf `secrets.json` créé en 600) et relus bornés en taille (`JsonFile.Read`).
 - `assets/` : `logo.svg` (en tête des README) et `logo.png` (même logo en 512 × 512, pour les sites qui refusent le
   SVG : aperçu social, forums, listes de plugins) ; `thumb.svg` est la source de `thumb.png` (image du plugin dans le
   catalogue et la liste des plugins installés) ; `screenshots/` est refait par le bot (voir Livraison).
@@ -131,7 +131,7 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   installation depuis `manifest.json` puis mise à jour par la tâche « Update Plugins ». Sur les PR qui touchent `src/`,
   chaque lundi, à la main ; aucun secret (mots de passe aléatoires, jetons et clés masqués).
 - CI (`.github/workflows/ci.yml`) : cohérence des versions, `golden.py`, `build.sh`, compilation contre les derniers paquets
-  Jellyfin 12, tests jsdom (Node 24), tests de reco-export (un `ResourceWarning` est une erreur). Publication
+  Jellyfin 12, code répété (jscpd), tests jsdom (Node 24), tests de reco-export (un `ResourceWarning` est une erreur). Publication
   (`release.yml`) : seulement après une CI réussie sur un push vers `main` (`workflow_run`), pour le commit où `main` est
   encore, si la version de `manifest.json` n'a pas encore de release ; un commit du bot remplit ensuite `sourceUrl`,
   `checksum`, `timestamp` (il ne relance pas la CI). Un commit sans nouvelle version ne publie rien.
@@ -142,6 +142,8 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
 ./build.sh                                                     # tests, compilation, paquet (SDK .NET 10)
 dotnet test tests/RecoPlus.Tests -c Release
 cd tests/client && npm install --no-save jsdom@24.1.3 && node client.test.mjs && node configpage.test.mjs && node userpage.test.mjs
+TEST_ONLY='^pays' node configpage.test.mjs                         # seulement les tests dont le nom correspond
+npx --yes jscpd@4.0.5 --config .jscpd.json                     # code répété (la CI échoue s'il y en a)
 cd prototype && python golden.py ../tests/RecoPlus.Tests/golden.json
 cd tools/reco-export && python test_reco_export.py
 ```
@@ -422,7 +424,9 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
     (0–1, affiché en %) ou `pct` (0–100). La valeur enregistrée reste celle reçue tant qu'on n'y touche pas (le curseur
     l'arrondirait à son pas) ; une valeur écrite par la page (préréglage) passe par `setValue` ;
   - **un nombre qui compte ou mesure** (titres, jours, votes, minutes, note sur 10, année) : champ numérique, unité entre
-    parenthèses dans le libellé, « 0 = automatique » dans l'aide s'il y a un mode automatique ;
+    parenthèses dans le libellé (« (jours) », « (sur 10) ») sauf si le libellé nomme déjà ce qu'il compte (« Titres par
+    rangée », « Pages lues par titre aimé »), « 0 = automatique » dans l'aide s'il y a un mode automatique ; un même
+    réglage à deux niveaux (commun et par section, ou un par usage) porte le même libellé ;
   - texte libre (titre, adresse) : champ texte, valeur par défaut en filigrane ; secret : champ masqué + état « …1234 » ;
   - un pays parmi ceux que connaît le serveur : liste déroulante (type `country`, défaut en premier, valeur inconnue
     gardée et signalée) ;
@@ -519,7 +523,15 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   idée écrite deux fois devient une fonction, une variable, une classe ou une règle partagée ; une valeur répétée (couleur,
   marge, seuil, liste) a un seul nom. Sans tomber dans l'abstraction gratuite : on factorise ce qui change ensemble, pas ce
   qui se ressemble par hasard. Avant d'écrire, chercher ce qui existe (`grep`) ; en relisant un fichier, retirer le code
-  mort (classes CSS, fonctions, réglages sans lecteur).
+  mort (classes CSS, fonctions, réglages sans lecteur). **Vérifié par la CI** : jscpd (`.jscpd.json`, tout le dépôt, tests
+  et workflows compris) échoue dès qu'un bloc est répété ; la réponse est de factoriser, jamais de relever le seuil. Seule
+  exception : une copie figée gardée exprès comme référence (`Legacy140.cs`, répartition de 1.4.0), ignorée nommément.
+  À lancer avant chaque livraison : `npx --yes jscpd@4.0.5 --config .jscpd.json`. Ce qui existe déjà et se réutilise :
+  fichiers JSON du plugin `Data/JsonFile` (écriture atomique, lecture bornée), registres par compte écrits en différé
+  `Data/PerUserFile<T>`, choix des comptes dans HSS `EditSavedUsers` / `UserSettingsApi` / `SaveTable`, contrôles de la
+  page `control()`, stockage du navigateur `stored` / `store` / `storedIds`, nombres saisis `numberOf`, rapport d'un run
+  d'intégration `sim.publish` / `sim.problem_lines`, tests jsdom `harness.mjs` (`test`, `wait`, `finish`, `repoText`),
+  configuration XML des tests `ConfigXml`.
 - Une seule source de vérité : sections (`PluginConfiguration.Sections()` / `Section(row)`, sections par défaut
   `HomeSection.Presets`, listes `HomeRows.ListRows`), titres (`HomeScreenSectionsIntegration.DisplayTitle` /
   `DefaultTitle`), réglages d'une rangée = ceux de sa section (`SourceOf` / `KindOf` / `RowSizeOf` / `RowOn`) ; aucun

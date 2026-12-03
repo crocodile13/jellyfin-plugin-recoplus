@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Xml.Serialization;
 using Jellyfin.Plugin.RecoPlus.Configuration;
 using Jellyfin.Plugin.RecoPlus.Integration;
 using Jellyfin.Plugin.RecoPlus.Service;
 using RecoPlus.Engine;
 using Xunit;
+using static RecoPlus.Tests.ConfigXml;
 
 namespace RecoPlus.Tests;
 
@@ -17,19 +16,6 @@ namespace RecoPlus.Tests;
 /// </summary>
 public class SectionFeedTests
 {
-    private static PluginConfiguration Read(string xml)
-    {
-        using var r = new StringReader(xml);
-        return (PluginConfiguration)new XmlSerializer(typeof(PluginConfiguration)).Deserialize(r)!;
-    }
-
-    private static string Write(PluginConfiguration c)
-    {
-        using var w = new StringWriter();
-        new XmlSerializer(typeof(PluginConfiguration)).Serialize(w, c);
-        return w.ToString();
-    }
-
     [Fact]
     public void AnOldConfigurationKeepsWhatItDidAfterTheUpdate()
     {

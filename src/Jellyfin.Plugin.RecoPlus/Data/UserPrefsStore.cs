@@ -219,9 +219,7 @@ public sealed partial class UserPrefsStore
 
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path + ".tmp", json);
-                File.Move(path + ".tmp", path, true);
+                JsonFile.Write(path, json);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -248,9 +246,7 @@ public sealed partial class UserPrefsStore
             _loaded = true;
             try
             {
-                var fi = new FileInfo(path);
-                if (fi.Exists && fi.Length is > 0 and < 4 * 1024 * 1024
-                    && JsonSerializer.Deserialize<Dictionary<string, Prefs>>(File.ReadAllText(path)) is { } d)
+                if (JsonFile.Read<Dictionary<string, Prefs>>(path, 4 * 1024 * 1024) is { } d)
                 {
                     foreach (var (u, p) in d)
                     {
