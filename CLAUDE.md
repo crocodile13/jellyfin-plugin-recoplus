@@ -93,6 +93,9 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   - Entrée « Reco+ » du menu du tableau de bord (`EnableInMainMenu`) : icône Material « style » de Jellyfin, telle
     quelle, comme dans le menu des utilisateurs (choix de Marien : ni le logo en couleur, qui détonnait, ni un logo
     monochrome tiré de l'original, qui n'est pas fait pour ça).
+  - `Web/ui.js` (servi par `RecoPlus/ui.js`, sans authentification comme `client.js` : du code sans donnée) : ce que
+    partagent la page de configuration et la page des utilisateurs — la palette `--rp-*` et le champ à jetons avec sa
+    feuille de style ; chaque page le charge avant de se construire (les tests jsdom l'évaluent d'abord).
   - `Web/configPage.html` (page de configuration) et `Web/client.js` (script de l'accueil : titres des rangées
     « Parce que … », titres montrés, titres hors bibliothèque ; sur la fiche d'un titre ouvert depuis une rangée Reco+,
     la raison de la proposition, `Reasons.For` côté moteur). Choix de Marien : la raison est discrète, sur la fiche
@@ -663,6 +666,9 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
 - `QueueIfNotRunning` ignore une demande quand la tâche tourne déjà : un « Recalculer maintenant » pendant un calcul
   complet était perdu (réglages ou Seerr pris au calcul suivant). `RecoWorker` garde la demande (`_dueAll`) tant que
   `FullRunActive`. Côté test, attendre un calcul **démarré après** la demande (`sim.recompute`).
+- Une fenêtre jsdom jamais fermée garde ses minuteries (journal relu toutes les 2 s) et sa mémoire : la série de la page
+  de configuration a fini par épuiser la mémoire de Node. Chaque fenêtre d'un test passe par `track(w)` (`harness.mjs`),
+  fermée à la fin du test (série 4 fois plus rapide).
 - jsdom n'exécute pas les scripts d'un fragment de `createContextualFragment` (un navigateur, si : Plugin Pages en dépend) :
   `userpage.test.mjs` les réinsère.
 - `index.html` réécrite (Reco+, Jellyfin Enhanced) sans `ETag` ni date : un navigateur gardait l'ancienne page, donc

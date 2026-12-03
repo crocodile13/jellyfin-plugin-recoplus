@@ -1,12 +1,13 @@
 // Tests de la page de configuration dans un DOM simulé : node tests/client/configpage.test.mjs (jsdom requis).
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { test, wait, finish, repoText } from './harness.mjs';
+import { test, wait, finish, repoText, track } from './harness.mjs';
 
 const HTML = repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage.html');
 // bloc <script> de la page et page sans code, lus par l'analyseur HTML de jsdom (qui n'exécute rien par défaut), jamais par
 // une expression régulière sur du HTML
 const PAGE_SCRIPT = new JSDOM(HTML).window.document.querySelector('script').textContent;
+const UI_SCRIPT = repoText('src/Jellyfin.Plugin.RecoPlus/Web/ui.js');
 function pageWithoutCode() {
     const d = new JSDOM(HTML);
     d.window.document.querySelectorAll('script, style').forEach((e) => e.remove());
@@ -25,7 +26,7 @@ const status = { version: '1.0.3.0', engine: { UsersWithRecs: 1 }, alerts: [], c
 async function open(cfg, extra) {
     // extra.__url : page avec une adresse, donc un stockage local (sans adresse, jsdom n'en donne pas : la page s'en passe)
     const dom = new JSDOM(HTML, { runScripts: 'outside-only', pretendToBeVisual: true, ...(extra && extra.__url ? { url: extra.__url } : {}) });
-    const w = dom.window;
+    const w = track(dom.window);
     // extra.__storage : stockage local déjà rempli (une page rechargée dans le même navigateur)
     Object.entries((extra && extra.__storage) || {}).forEach(([k, v]) => w.localStorage.setItem(k, v));
     const saved = [], calls = [];
@@ -44,8 +45,8 @@ async function open(cfg, extra) {
         updatePluginConfiguration: (id, c) => { saved.push(JSON.parse(JSON.stringify(c))); return Promise.resolve({}); },
     };
     w.confirm = () => true;
-    const script = PAGE_SCRIPT;
-    w.eval(script);
+    w.eval(UI_SCRIPT);   // ui.js, que la page charge d'abord (palette, champ à jetons)
+    w.eval(PAGE_SCRIPT);
     const page = w.document.querySelector('#RecoPlusConfigPage');
     page.dispatchEvent(new w.Event('pageshow'));
     await page.__rpReady;           // langue chargée, page construite
@@ -838,11 +839,13 @@ await test('calibrage : écarts en %, méthode sans changement signalée, applic
 });
 
 await test('charte CSS : aucune couleur en dur hors des variables --rp-* et des replis du thème, tout est préfixé', async () => {
-    const css = new JSDOM(HTML).window.document.querySelector('style').textContent.replace(/\/\*[\s\S]*?\*\//g, '');
+    // feuille de la page et feuille commune de ui.js (palette, champ à jetons), préfixée par l'une ou l'autre page
+    const css = (new JSDOM(HTML).window.document.querySelector('style').textContent + '\n' + new JSDOM('', { runScripts: 'outside-only' }).window.eval(UI_SCRIPT + ';window.RecoPlusUi.css'))
+        .replace(/\/\*[\s\S]*?\*\//g, '');
     const COLOR = /#[0-9a-fA-F]{3,8}\b|rgba?\(|\b(white|black)\b/;
     const bad = [];
     for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-        rule[1].split(',').map((x) => x.trim()).filter(Boolean).forEach((sel) => { if (!sel.startsWith('#RecoPlusConfigPage') && !sel.startsWith('@')) { bad.push('sélecteur non préfixé : ' + sel); } });
+        rule[1].split(',').map((x) => x.trim()).filter(Boolean).forEach((sel) => { if (!/^#RecoPlus(ConfigPage|UserPage)\b/.test(sel) && !sel.startsWith('@')) { bad.push('sélecteur non préfixé : ' + sel); } });
         for (const decl of rule[2].split(';')) {
             const [prop, ...rest] = decl.split(':');
             const value = rest.join(':').replace(/var\(--[\w-]+,\s*[^)]*\)/g, 'var()');   // repli d'une variable du thème : permis

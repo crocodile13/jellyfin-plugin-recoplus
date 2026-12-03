@@ -13,9 +13,15 @@ export const repoText = (path) => readFileSync(join(ROOT, path), 'utf8');
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// fenêtres jsdom ouvertes par le test en cours : fermées à sa fin (leurs minuteries s'arrêtent, la mémoire est rendue ;
+// sans cela, une longue série finit par épuiser la mémoire de Node)
+const opened = [];
+export function track(w) { opened.push(w); return w; }
+
 export async function test(name, fn) {
     if (only && !only.test(name)) { return; }
     try { await fn(); console.log('ok   ' + name); } catch (e) { failures++; console.log('ÉCHEC ' + name + '\n     ' + (e.stack || e)); }
+    opened.splice(0).forEach((w) => { try { w.close(); } catch { /* déjà fermée */ } });
 }
 
 // bilan et code de sortie : 1 dès qu'un test a échoué

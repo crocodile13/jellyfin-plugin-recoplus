@@ -1349,5 +1349,7 @@
   "différentes": "different",
   "Appliquer aux sections choisies": "Apply to the chosen sections",
   "Annuler": "Cancel",
-  "{0} : {1} sections sur {2}": "{0}: {1} sections out of {2}"
+  "{0} : {1} sections sur {2}": "{0}: {1} sections out of {2}",
+  "Composants de la page illisibles : rechargez la page.": "Page components could not be loaded: reload the page.",
+  "Mes pays": "My countries"
 }

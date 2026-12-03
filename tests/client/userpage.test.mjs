@@ -1,7 +1,7 @@
 // Tests de la page Reco+ de chaque utilisateur (Plugin Pages) dans un DOM simulé : node tests/client/userpage.test.mjs.
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { test, wait, finish, repoText } from './harness.mjs';
+import { test, wait, finish, repoText, track } from './harness.mjs';
 
 const HTML = repoText('src/Jellyfin.Plugin.RecoPlus/Web/userPage.html');
 
@@ -15,7 +15,7 @@ const ME = {
 // la page arrive comme Plugin Pages l'insère : un fragment dans la page de Jellyfin, ses scripts exécutés
 async function open(me, opts) {
     const dom = new JSDOM('<!doctype html><html lang="' + ((opts && opts.lang) || 'fr') + '"><body><div class="c"></div></body></html>', { runScripts: 'dangerously', pretendToBeVisual: true });
-    const w = dom.window;
+    const w = track(dom.window);
     const posts = [];
     w.ApiClient = {
         getUrl: (p, q) => '/' + p + (q ? '?' + new URLSearchParams(q) : ''),
@@ -27,6 +27,7 @@ async function open(me, opts) {
             return Promise.reject(new Error('inattendu : ' + u));
         },
     };
+    w.eval(repoText('src/Jellyfin.Plugin.RecoPlus/Web/ui.js'));   // ui.js, que la page charge (champ à jetons)
     const frag = w.document.createRange().createContextualFragment(HTML);
     w.document.querySelector('.c').append(frag);
     // un navigateur exécute les scripts d'un fragment de createContextualFragment à l'insertion ; jsdom non : on les réinsère
@@ -70,11 +71,17 @@ await test('pays : international et plusieurs pays (liste saisie, relue au charg
     const { d, posts } = await open({ ...ME, region: { ...ME.region, chosen: 'FR,BE', current: 'FR,BE' } });
     assert.equal(d.getElementById('rpuRegion').value, 'custom');
     assert.equal(d.getElementById('rpuCustomBox').hidden, false);
-    assert.equal(d.getElementById('rpuCustom').value, 'FR, BE');
-    d.getElementById('rpuCustom').value = ' fr, ch ';
+    // plusieurs pays : le champ à jetons commun, chaque pays par son nom
+    const chips = () => [...d.querySelectorAll('#rpuCustom_chips .rp-chip > span')].map((x) => x.textContent);
+    assert.equal(chips().length, 2);
+    assert.match(chips()[0], /\(FR\)$/);
+    const inp = d.getElementById('rpuCustom');
+    d.querySelector('#rpuCustom_chips .rp-chip:nth-child(2) .rp-chip-x').click();   // retire BE
+    inp.value = 'ca';
+    inp.dispatchEvent(new d.defaultView.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     d.getElementById('rpuSave').click();
     await wait(20);
-    assert.deepEqual(posts[0].body, { Region: 'fr, ch', Extended: null });
+    assert.deepEqual(posts[0].body, { Region: 'FR,CA', Extended: null });
     // international : la case de saisie disparaît, « * » est envoyé
     const sel = d.getElementById('rpuRegion');
     sel.value = '*';
