@@ -174,8 +174,9 @@
                 #RecoPlusConfigPage .rp-toggle:focus-visible { outline: 2px solid var(--rp-accent); }
                 /* boîte repliable : son titre est un bouton (flèche à droite, comme les cartes de section) ; repliée, seul le titre reste */
                 #RecoPlusConfigPage .rp-boxtoggle { display: flex; align-items: center; justify-content: space-between; gap: 1em; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-                #RecoPlusConfigPage .rp-boxtoggle::after { content: '▴'; color: var(--rp-mute); }
-                #RecoPlusConfigPage .rp-boxtoggle[aria-expanded="false"]::after { content: '▾'; }
+                /* flèche de repli : la même pour une boîte et une carte de section, tirée de l'état du bouton (aria-expanded) */
+                #RecoPlusConfigPage .rp-boxtoggle::after, #RecoPlusConfigPage .rp-toggle::after { content: '▴'; color: var(--rp-mute); }
+                #RecoPlusConfigPage .rp-boxtoggle[aria-expanded="false"]::after, #RecoPlusConfigPage .rp-toggle[aria-expanded="false"]::after { content: '▾'; }
                 #RecoPlusConfigPage .rp-boxtoggle:focus-visible { outline: 2px solid var(--rp-accent); }
                 #RecoPlusConfigPage .rp-box.rp-folded > :not(h3) { display: none !important; }
                 #RecoPlusConfigPage .rp-box.rp-folded > h3 { margin: 0; }
@@ -767,6 +768,63 @@
             page.querySelectorAll('[data-tpl-aria-label]').forEach(function (e) { e.setAttribute('aria-label', fillTpl(e.getAttribute('data-tpl-aria-label'))); });
         }
 
+        // un contrôle de réglage (case, liste, curseur, champ), construit au même endroit pour les réglages communs et les
+        // cartes de section : une forme par sorte de réglage (charte). La valeur, sa lecture et son écriture restent à
+        // l'appelant. Renvoie { box, input, out } (out : la valeur affichée d'un curseur).
+        // stockage de ce navigateur (niveau, mode développeur, cartes dépliées, boîtes repliées ; jamais la configuration) : il
+        // peut manquer ou refuser (navigation privée, données effacées), la page s'en passe alors pour cette visite
+        function stored(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+        function store(key, v) { try { window.localStorage.setItem(key, v); } catch (e) { /* pour cette page seulement */ } }
+        // liste d'identifiants retenue par ce navigateur : lue une fois, réécrite à chaque changement
+        function storedIds(key) {
+            var list;
+            try { list = JSON.parse(stored(key) || '[]'); } catch (e) { list = []; }
+            list = Array.isArray(list) ? list.filter(function (x) { return typeof x === 'string'; }) : [];
+            return {
+                has: function (id) { return list.indexOf(id) >= 0; },
+                set: function (id, on) { list = list.filter(function (x) { return x !== id; }); if (on) { list.push(id); } store(key, JSON.stringify(list)); }
+            };
+        }
+        // nombre saisi (virgule décimale acceptée) ; vide ou illisible : 0
+        function numberOf(text, type) {
+            var x = type === 'num' ? parseFloat(String(text).replace(',', '.')) : parseInt(text, 10);
+            return isNaN(x) ? 0 : x;
+        }
+        function control(f, id) {
+            var type = f[2], box, input, out = null;
+            if (type === 'bool') {
+                box = el('div', { 'class': 'checkboxContainer' });
+                var lab = el('label');
+                input = el('input', { type: 'checkbox', is: 'emby-checkbox', id: id });
+                lab.appendChild(input);
+                lab.appendChild(tpl(el('span'), t(f[1])));
+                box.appendChild(lab);
+            } else if (type.indexOf('enum:') === 0) {
+                box = el('div', { 'class': 'selectContainer' });
+                box.appendChild(tpl(el('label', { 'class': 'selectLabel', 'for': id }), t(f[1])));
+                input = el('select', { is: 'emby-select', id: id });
+                type.substring(5).split(',').forEach(function (o) { var kv = o.split('='); input.appendChild(el('option', { value: kv[0] }, t(kv[1]))); });
+                box.appendChild(input);
+            } else if (type === 'share' || type === 'pct') {
+                box = el('div', { 'class': 'inputContainer' });
+                box.classList.add('rp-slider');
+                var head = el('div', { 'class': 'rp-slider-head' });
+                head.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
+                out = el('output', { 'class': 'rp-slider-value', id: id + '_val', 'for': id });
+                head.appendChild(out);
+                box.appendChild(head);
+                input = el('input', { type: 'range', id: id, step: f[4], min: f[5], max: f[6] });
+                box.appendChild(input);
+            } else {
+                box = el('div', { 'class': 'inputContainer' });
+                box.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
+                var a = { is: 'emby-input', id: id, type: type === 'text' ? 'text' : 'number' };
+                if (type !== 'text') { a.step = f[4]; a.min = f[5]; a.max = f[6]; }
+                input = el('input', a);
+                box.appendChild(input);
+            }
+            return { box: box, input: input, out: out };
+        }
         function tip(f) {
             var def = f[9] ? dec(t(f[9])) : '';
             var text = t(f[3]) + (def ? ' ' + (f[2] === 'factor' ? tf('Valeur évaluée (×1) : {0}.', def) : tf('Par défaut : {0}.', def)) : '');
@@ -845,41 +903,19 @@
                     ends.appendChild(el('span', null, t('aventureuse')));
                     inner.appendChild(ends);
                 } else if (type === 'share' || type === 'pct') {
-                    inner = el('div', { 'class': 'inputContainer' });
-                    inner.classList.add('rp-slider');
-                    var head = el('div', { 'class': 'rp-slider-head' });
-                    head.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
-                    var out = el('output', { 'class': 'rp-slider-value', id: id + '_val', 'for': id });
-                    head.appendChild(out);
-                    inner.appendChild(head);
-                    var range = el('input', { type: 'range', id: id, step: f[4], min: f[5], max: f[6] });
-                    inner.appendChild(range);
+                    var cs = control(f, id);
+                    inner = cs.box;
                     // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit à son pas)
-                    range.addEventListener('input', (function (ff, w, o, r) { return function () { w.__touched = true; o.textContent = sliderText(ff, r.value); }; })(f, wrap, out, range));
-                } else if (type === 'bool') {
-                    inner = el('div', { 'class': 'checkboxContainer' });
-                    var lab = el('label');
-                    lab.appendChild(el('input', { type: 'checkbox', is: 'emby-checkbox', id: id }));
-                    lab.appendChild(tpl(el('span'), t(f[1])));
-                    inner.appendChild(lab);
+                    cs.input.addEventListener('input', (function (ff, w, o, r) { return function () { w.__touched = true; o.textContent = sliderText(ff, r.value); }; })(f, wrap, cs.out, cs.input));
                 } else if (type === 'country') {
                     // un pays parmi ceux que le serveur connaît (liste reçue avec l'état) ; vide = la valeur par défaut
                     inner = el('div', { 'class': 'selectContainer' });
                     inner.appendChild(tpl(el('label', { 'class': 'selectLabel', 'for': id }), t(f[1])));
                     inner.appendChild(el('select', { is: 'emby-select', id: id, 'data-default': dec(t(f[9])) }));
-                } else if (type.indexOf('enum:') === 0) {
-                    inner = el('div', { 'class': 'selectContainer' });
-                    inner.appendChild(tpl(el('label', { 'class': 'selectLabel', 'for': id }), t(f[1])));
-                    var sel = el('select', { is: 'emby-select', id: id });
-                    type.substring(5).split(',').forEach(function (o) { var kv = o.split('='); sel.appendChild(el('option', { value: kv[0] }, t(kv[1]))); });
-                    inner.appendChild(sel);
                 } else {
-                    inner = el('div', { 'class': 'inputContainer' });
-                    inner.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
-                    var a = { is: 'emby-input', id: id, type: type === 'text' ? 'text' : 'number' };
-                    if (type !== 'text') { a.step = f[4]; a.min = f[5]; a.max = f[6]; }
-                    else if (f[9]) { a.placeholder = dec(t(f[9])); }   // champ vide = valeur par défaut, montrée en filigrane
-                    inner.appendChild(el('input', a));
+                    var cg = control(f, id);
+                    inner = cg.box;
+                    if (type === 'text' && f[9]) { cg.input.placeholder = dec(t(f[9])); }   // champ vide = valeur par défaut, montrée en filigrane
                 }
                 wrap.appendChild(inner);
                 if (f[3]) { wrap.appendChild(tip(f)); }
@@ -908,7 +944,7 @@
             return holder.__touched ? e.closest('.rp-tokens').__get().join(',') : (holder.__orig || '');
         }
         function sw(name) { var f = fOf(name); return !!f && on(fid(f) + (f[2] === 'factor' ? '_on' : '')); }
-        function num(name) { var n = parseFloat(String(val(name) || '0').replace(',', '.')); return isNaN(n) ? 0 : n; }
+        function num(name) { return numberOf(val(name) || '0', 'num'); }
         function factorOff(name) { return sw(name) ? '' : tf('facteur « {0} » coupé (onglet Moteur)', t(fOf(name)[1])); }
         function srcOff(name) { return sw(name) ? '' : tf('source « {0} » coupée', t(fOf(name)[1])); }
         var EXT_GROUPS = ['ext', 'extmix', 'extsrc', 'xstart', 'xfilt', 'xalone'].concat(F.map(function (f) { return f[7]; }).filter(function (g) { return /^xs_/.test(g); }));
@@ -1249,8 +1285,7 @@
                 }
                 if (f[2] === 'bool') { dst[f[0]] = e.checked; }
                 else if (f[2].indexOf('enum:') === 0 && /^\d+$/.test(e.value)) { dst[f[0]] = parseInt(e.value, 10); }
-                else if (f[2] === 'int' || f[2] === 'slider') { var i = parseInt(e.value, 10); dst[f[0]] = isNaN(i) ? 0 : i; }
-                else if (f[2] === 'num') { var n = parseFloat(String(e.value).replace(',', '.')); dst[f[0]] = isNaN(n) ? 0 : n; }
+                else if (f[2] === 'int' || f[2] === 'slider' || f[2] === 'num') { dst[f[0]] = numberOf(e.value, f[2] === 'num' ? 'num' : 'int'); }
                 else { dst[f[0]] = String(e.value).trim(); }
             });
             sectionsRead(cfg);
@@ -1366,18 +1401,14 @@
             return out;
         }
         // cartes repliées par défaut ; dépliées : retenues par ce navigateur (jamais enregistrées dans la configuration)
-        var OPEN = (function () { try { var v = JSON.parse(window.localStorage.getItem('recoplus.sections.open') || '[]'); return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }) : []; } catch (e) { return []; } })();
+        var OPEN = storedIds('recoplus.sections.open');
         var REVEAL = null;
-        function secIsOpen(id) { return OPEN.indexOf(id) >= 0; }
-        function secSetOpen(id, on) {
-            OPEN = OPEN.filter(function (x) { return x !== id; });
-            if (on) { OPEN.push(id); }
-            try { window.localStorage.setItem('recoplus.sections.open', JSON.stringify(OPEN)); } catch (e) { /* navigation privée : pour cette page seulement */ }
-        }
+        function secIsOpen(id) { return OPEN.has(id); }
+        function secSetOpen(id, on) { OPEN.set(id, on); }
         function secReveal(id) { secSetOpen(id, true); REVEAL = id; }
         // boîtes : repliables par leur titre (bouton dans le h3, clavier compris), dépliées par défaut ; celles qu'on replie sont
         // retenues par ce navigateur (jamais dans la configuration). La boîte garde sa structure : seul son contenu est caché.
-        var FOLDED = (function () { try { var v = JSON.parse(window.localStorage.getItem('recoplus.boxes.folded') || '[]'); return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }) : []; } catch (e) { return []; } })();
+        var FOLDED = storedIds('recoplus.boxes.folded');
         function foldBoxes() {
             page.querySelectorAll('.rp-pane').forEach(function (pane) {
                 pane.querySelectorAll('.rp-box').forEach(function (box, i) {
@@ -1391,13 +1422,11 @@
                         box.classList.toggle('rp-folded', folded);
                         btn.setAttribute('aria-expanded', folded ? 'false' : 'true');
                     };
-                    set(FOLDED.indexOf(key) >= 0);
+                    set(FOLDED.has(key));
                     btn.addEventListener('click', function () {
                         var folded = !box.classList.contains('rp-folded');
                         set(folded);
-                        FOLDED = FOLDED.filter(function (x) { return x !== key; });
-                        if (folded) { FOLDED.push(key); }
-                        try { window.localStorage.setItem('recoplus.boxes.folded', JSON.stringify(FOLDED)); } catch (e) { /* navigation privée : pour cette page seulement */ }
+                        FOLDED.set(key, folded);
                     });
                 });
             });
@@ -1454,58 +1483,41 @@
             if (f[8] !== '1') { attrs['data-level'] = f[8]; }   // niveau d'affichage du réglage dans la carte
             var wrap = el('div', attrs);
             var changed = function (rebuild) { secChanged(c, rebuild); };
+            var ctl = type === 'tokens' ? null : control(f, id);
             if (type === 'bool') {
-                inner = el('div', { 'class': 'checkboxContainer' });
-                var lab = el('label');
-                var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: id });
+                inner = ctl.box;
+                var cb = ctl.input;
                 cb.checked = !!c[key];
                 cb.addEventListener('change', function () { c[key] = cb.checked; changed(SEC_REBUILD.indexOf(key) >= 0); });
-                lab.appendChild(cb);
-                lab.appendChild(el('span', {}, t(f[1])));
-                inner.appendChild(lab);
             } else if (type.indexOf('enum:') === 0) {
-                inner = el('div', { 'class': 'selectContainer' });
-                inner.appendChild(el('label', { 'class': 'selectLabel', 'for': id }, t(f[1])));
-                var sel = el('select', { is: 'emby-select', id: id });
-                type.substring(5).split(',').forEach(function (o) { var kv = o.split('='); sel.appendChild(el('option', { value: kv[0] }, t(kv[1]))); });
+                inner = ctl.box;
+                var sel = ctl.input;
                 sel.value = String(c[key]);
                 sel.addEventListener('change', function () { c[key] = sel.value; changed(SEC_REBUILD.indexOf(key) >= 0); });
-                inner.appendChild(sel);
             } else if (type === 'share' || type === 'pct') {
-                inner = el('div', { 'class': 'inputContainer' });
-                inner.classList.add('rp-slider');
-                var head = el('div', { 'class': 'rp-slider-head' });
-                head.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, t(f[1])));
-                var out = el('output', { 'class': 'rp-slider-value', id: id + '_val', 'for': id }, sliderText(f, c[key]));
-                head.appendChild(out);
-                inner.appendChild(head);
-                var range = el('input', { type: 'range', id: id, step: f[4], min: f[5], max: f[6] });
+                inner = ctl.box;
+                var out = ctl.out, range = ctl.input;
+                out.textContent = sliderText(f, c[key]);
                 range.value = String(c[key]);
                 // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit à son pas)
                 range.addEventListener('input', function () { c[key] = type === 'pct' ? Math.round(parseFloat(range.value)) : parseFloat(range.value); out.textContent = sliderText(f, range.value); changed(false); });
-                inner.appendChild(range);
             } else if (type === 'tokens') {
                 inner = tokenField({ id: id, label: t(f[1]), labelledBy: pairLabel, group: f[11] ? t(f[11]) : '', values: c[key] || [], options: function () { return secOptions(f); },
                     onChange: function (vs) { c[key] = vs; changed(false); } });
             } else {
-                inner = el('div', { 'class': 'inputContainer' });
-                inner.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, t(f[1])));
-                var a = { is: 'emby-input', id: id, type: type === 'text' ? 'text' : 'number' };
-                if (type === 'int' || type === 'num') { a.min = f[5]; a.max = f[6]; a.step = f[4]; }
-                if (key === 'Title') { a.placeholder = secDefaultTitle(c); }
+                inner = ctl.box;
+                var inp = ctl.input, ph = '';
+                if (key === 'Title') { ph = secDefaultTitle(c); }
                 var noneIfZero = key === 'YearMin' || key === 'YearMax' || key === 'MinRating' || key === 'Size';   // 0 = aucune / la taille commune : champ vide, dit en filigrane
-                if (noneIfZero) { a.placeholder = key === 'Size' ? t('taille commune') : t('aucune'); }
-                if (key === 'TitleMovies' || key === 'TitleSeries') { a.placeholder = c.Id === 'Suite' ? t(key === 'TitleMovies' ? 'Films pour toi' : 'Séries pour toi') : tf(key === 'TitleMovies' ? '{0} : films' : '{0} : séries', (c.Title || '').trim() || secDefaultTitle(c)); }
-                var inp = el('input', a);
+                if (noneIfZero) { ph = key === 'Size' ? t('taille commune') : t('aucune'); }
+                if (key === 'TitleMovies' || key === 'TitleSeries') { ph = c.Id === 'Suite' ? t(key === 'TitleMovies' ? 'Films pour toi' : 'Séries pour toi') : tf(key === 'TitleMovies' ? '{0} : films' : '{0} : séries', (c.Title || '').trim() || secDefaultTitle(c)); }
+                if (ph) { inp.placeholder = ph; }
                 inp.value = c[key] === undefined || c[key] === null || (noneIfZero && !c[key]) ? '' : String(c[key]);
                 inp.addEventListener('input', function () {
-                    if (type === 'int') { var i = parseInt(inp.value, 10); c[key] = isNaN(i) ? 0 : i; }
-                    else if (type === 'num') { var n = parseFloat(String(inp.value).replace(',', '.')); c[key] = isNaN(n) ? 0 : n; }
-                    else { c[key] = inp.value; }
+                    c[key] = type === 'int' || type === 'num' ? numberOf(inp.value, type) : inp.value;
                     // valeur retenue sans reconstruire la carte : le champ garde ce qui est en train d'être tapé
                     changed(false);
                 });
-                inner.appendChild(inp);
             }
             wrap.appendChild(inner);
             if (f[3]) { wrap.appendChild(tip(f)); }
@@ -1578,12 +1590,11 @@
                 // déplier / replier : un bouton (clavier compris), état retenu par ce navigateur, jamais dans la configuration
                 var body = el('div', { 'class': 'rp-section-body', id: 'rp_s_' + c.Id + '_body' });
                 var tog = el('button', { type: 'button', 'class': 'rp-toggle', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': body.id,
-                    'aria-label': tf('Réglages de la section : {0}', secTitle(c)) }, open ? '▴' : '▾');
+                    'aria-label': tf('Réglages de la section : {0}', secTitle(c)) });
                 tog.addEventListener('click', function () {
                     var now = tog.getAttribute('aria-expanded') !== 'true';
                     secSetOpen(c.Id, now);
                     tog.setAttribute('aria-expanded', now ? 'true' : 'false');
-                    tog.textContent = now ? '▴' : '▾';
                     body.hidden = !now;
                 });
                 head.appendChild(tog);
@@ -1900,9 +1911,9 @@
 
         // trois niveaux : de base (visible), avancé (onglets Moteur et Calibrage, boîtes « avancées »), expert (réglages fins dans leur boîte),
         // développeur (journal, export et réglages statistiques du calibrage, détails de diagnostic) ; réglage de ce navigateur
-        function devStored() { try { return window.localStorage.getItem('recoplus.dev') === '1'; } catch (e) { return false; } }
+        function devStored() { return stored('recoplus.dev') === '1'; }
         function setDev(on) {
-            try { window.localStorage.setItem('recoplus.dev', on ? '1' : '0'); } catch (e) { /* navigation privée : pour cette page seulement */ }
+            store('recoplus.dev', on ? '1' : '0');
             page.classList.toggle('rp-devmode', on);
             $('#rpDev').checked = on;
             var cur = page.querySelector('.rp-tab.on');
@@ -1912,7 +1923,7 @@
         setDev(devStored());
 
         // niveaux d'affichage : basique (1), avancé (2), expert (3) ; un réglage caché garde sa valeur et reste enregistré
-        function levelStored() { try { var v = window.localStorage.getItem('recoplus.level'); return /^[123]$/.test(v || '') ? v : '1'; } catch (e) { return '1'; } }
+        function levelStored() { var v = stored('recoplus.level'); return /^[123]$/.test(v || '') ? v : '1'; }
         // « Plus de réglages au niveau avancé (n) ou expert (m) » au bas de chaque carte de section, et de quoi les afficher
         function levelHints() {
             var lvl = +($('#rpLevel') ? $('#rpLevel').value : 1) || 1;
@@ -1930,7 +1941,7 @@
             });
         }
         function setLevel(v) {
-            try { window.localStorage.setItem('recoplus.level', v); } catch (e) { /* navigation privée : pour cette page seulement */ }
+            store('recoplus.level', v);
             ['1', '2', '3'].forEach(function (n) { page.classList.toggle('rp-lvl-' + n, n === v); });
             $('#rpLevel').value = v;
             var cur = page.querySelector('.rp-tab.on');
@@ -2131,9 +2142,7 @@
             // réglages du calibrage : enregistrés dès qu'ils changent (seulement eux : le reste du formulaire n'est pas touché)
             function calibValue(f) {
                 var e = $('#' + fid(f));
-                if (f[2] === 'int') { var i = parseInt(e.value, 10); return isNaN(i) ? 0 : i; }
-                if (f[2] === 'num') { var n = parseFloat(String(e.value).replace(',', '.')); return isNaN(n) ? 0 : n; }
-                return e.value;
+                return f[2] === 'int' || f[2] === 'num' ? numberOf(e.value, f[2]) : e.value;
             }
             page.querySelectorAll('[data-fields="calib"] input, [data-fields="calib"] select').forEach(function (e) {
                 e.addEventListener('change', function () {

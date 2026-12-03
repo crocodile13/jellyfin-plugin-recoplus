@@ -317,9 +317,8 @@ public sealed class RecoService : IDisposable
 
             try
             {
-                if (File.Exists(CachePath))
                 {
-                    var f = JsonSerializer.Deserialize<RecsFile>(File.ReadAllText(CachePath));
+                    var f = JsonFile.Read<RecsFile>(CachePath, 1024L * 1024 * 1024);
                     if (f?.Format == 1)
                     {
                         // listes écrites par une autre version : servies en attendant, mais tout est recalculé au démarrage
@@ -378,9 +377,7 @@ public sealed class RecoService : IDisposable
                 PluginVersion = typeof(RecoService).Assembly.GetName().Version?.ToString() ?? string.Empty,
                 Users = new Dictionary<string, UserRecs>(_recs, StringComparer.Ordinal),
             };
-            Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
-            File.WriteAllText(CachePath + ".tmp", JsonSerializer.Serialize(f));
-            File.Move(CachePath + ".tmp", CachePath, true);
+            JsonFile.Write(CachePath, f);
             _notifier.Clear(CacheAlert);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

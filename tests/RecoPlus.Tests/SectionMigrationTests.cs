@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Xml.Serialization;
 using Jellyfin.Plugin.RecoPlus.Configuration;
 using Jellyfin.Plugin.RecoPlus.Integration;
 using Jellyfin.Plugin.RecoPlus.Service;
 using RecoPlus.Engine;
 using Xunit;
+using static RecoPlus.Tests.ConfigXml;
 
 namespace RecoPlus.Tests;
 
@@ -17,19 +17,6 @@ namespace RecoPlus.Tests;
 /// </summary>
 public class SectionMigrationTests
 {
-    private static PluginConfiguration Read(string xml)
-    {
-        using var r = new StringReader(xml);
-        return (PluginConfiguration)new XmlSerializer(typeof(PluginConfiguration)).Deserialize(r)!;
-    }
-
-    private static string Write(PluginConfiguration c)
-    {
-        using var w = new StringWriter();
-        new XmlSerializer(typeof(PluginConfiguration)).Serialize(w, c);
-        return w.ToString();
-    }
-
     /// <summary>Configuration écrite par Reco+ 1.4.0 dans un vrai Jellyfin (test d'intégration « upgrade », réglages retouchés).</summary>
     private static string Xml140 => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "config-1.4.0.xml"));
 

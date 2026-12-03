@@ -1,13 +1,9 @@
 // Tests de la page de configuration dans un DOM simulé : node tests/client/configpage.test.mjs (jsdom requis).
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { test, wait, finish, repoText } from './harness.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, '../..');
-const HTML = readFileSync(join(root, 'src/Jellyfin.Plugin.RecoPlus/Web/configPage.html'), 'utf8');
+const HTML = repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage.html');
 // bloc <script> de la page et page sans code, lus par l'analyseur HTML de jsdom (qui n'exécute rien par défaut), jamais par
 // une expression régulière sur du HTML
 const PAGE_SCRIPT = new JSDOM(HTML).window.document.querySelector('script').textContent;
@@ -16,17 +12,12 @@ function pageWithoutCode() {
     d.window.document.querySelectorAll('script, style').forEach((e) => e.remove());
     return d;
 }
-const csProps = (file) => new Set([...readFileSync(join(root, file), 'utf8').matchAll(/public\s+[\w<>?.,\s]+?\s+(\w+)\s*\{\s*get;\s*set;/g)].map((m) => m[1]));
+const csProps = (file) => new Set([...repoText(file).matchAll(/public\s+[\w<>?.,\s]+?\s+(\w+)\s*\{\s*get;\s*set;/g)].map((m) => m[1]));
 const PROPS = {
     c: csProps('src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs'),
     e: csProps('src/RecoPlus.Engine/Settings.cs'),
     l: csProps('src/RecoPlus.Engine/ListPolicy.cs'),
 };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let failures = 0;
-async function test(name, fn) {
-    try { await fn(); console.log('ok   ' + name); } catch (e) { failures++; console.log('ÉCHEC ' + name + '\n     ' + (e.stack || e)); }
-}
 
 const users = [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'alice', ready: true }, { id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', name: 'bob', ready: false }];
 const status = { version: '1.0.3.0', engine: { UsersWithRecs: 1 }, alerts: [], checks: [], disabled: {}, hss: 'ok', secrets: { seerrApiKey: 'non défini', webhookUrl: 'non défini', webhookToken: 'non défini' }, calibration: {}, canRollback: false, users };
@@ -323,7 +314,7 @@ const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c
 const submit = async (d) => { d.getElementById('rpForm').requestSubmit(); await wait(50); };
 
 await test('sections par défaut : celles du serveur (identifiants historiques, dans l\'ordre), mêmes réglages que la page connaît', async () => {
-    const homeRows = readFileSync(join(root, 'src/RecoPlus.Engine/HomeRows.cs'), 'utf8');
+    const homeRows = repoText('src/RecoPlus.Engine/HomeRows.cs');
     assert.match(homeRows, /PresetIds = \{ PourToi, Tendances, Populaires, Sorties, AVenir, Nouveautes, ParceQue \+ 1, ParceQue \+ 2, ParceQue \+ 3, Suite \}/);
     assert.deepEqual(PRESETS.map((x) => x.Id), ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue1', 'ParceQue2', 'ParceQue3', 'Suite']);
     const props = csProps('src/RecoPlus.Engine/Sections.cs');
@@ -932,7 +923,7 @@ await test('état : la tuile des rangées d\'accueil dit leur nombre, la liste e
     assert.equal(tile.querySelector('b').getAttribute('title'), hss);
 });
 
-const EN = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/english.json'), 'utf8'));
+const EN = JSON.parse(repoText('src/RecoPlus.Engine/english.json'));
 
 // textes français de la page : nœuds texte et attributs du HTML, champs F, littéraux t('…') / tf('…'), tables de libellés
 // réglages d'une section (tableau SF du script) : clé, libellé, type, aide, groupe, niveau, défaut affiché
@@ -965,7 +956,7 @@ function pageTexts() {
 }
 
 await test('par défaut, chaque section mélange bibliothèque et Seerr (À venir : hors bibliothèque), serveur et page d\'accord', async () => {
-    const cs = readFileSync(join(root, 'src/RecoPlus.Engine/Sections.cs'), 'utf8');
+    const cs = repoText('src/RecoPlus.Engine/Sections.cs');
     assert.match(cs, /var s = new HomeSection \{ Id = id, Content = RowSource\.Mix \};/);
     assert.match(cs, /case HomeRows\.AVenir:[\s\S]{0,120}s\.Content = RowSource\.Seerr;/);
     assert.deepEqual(PRESETS.filter((x) => x.Content !== 'Mix').map((x) => x.Id), ['AVenir']);
@@ -973,7 +964,7 @@ await test('par défaut, chaque section mélange bibliothèque et Seerr (À veni
 });
 
 await test('calibrage : méthode par défaut = modèle de choix appris (rapide), pas automatique', async () => {
-    const cs = readFileSync(join(root, 'src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs'), 'utf8');
+    const cs = repoText('src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs');
     assert.match(cs, /CalibrationMethod CalibrationMethod \{ get; set; \} = CalibrationMethod\.ChoiceModel;/);
     const c = JSON.parse(JSON.stringify(cfg)); delete c.CalibrationMethod;
     const { d } = await open(c);
@@ -1050,7 +1041,7 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
 });
 
 await test('langue : page en allemand (dictionnaire complété par l\'anglais côté serveur), virgule décimale, rien en français', async () => {
-    const DE = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/german.json'), 'utf8'));
+    const DE = JSON.parse(repoText('src/RecoPlus.Engine/german.json'));
     const dict = { ...EN, ...DE };
     const st = { ...status, secrets: { seerrApiKey: 'nicht gesetzt', webhookUrl: 'nicht gesetzt', webhookToken: 'nicht gesetzt' } };
     const { d, calls } = await open({ ...cfg, Language: 'German' }, { '/RecoPlus/I18n': { lang: 'de', dict }, '/RecoPlus/Status': st });
@@ -1154,7 +1145,7 @@ await test('chaque valeur par défaut d\'un champ numérique respecte ses bornes
     const F = (0, eval)(HTML.match(/var F = (\[[\s\S]*?\n\s*\]);/)[1]);
     const defaults = {};
     for (const file of ['src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs', 'src/RecoPlus.Engine/Settings.cs', 'src/RecoPlus.Engine/ListPolicy.cs']) {
-        for (const m of readFileSync(join(root, file), 'utf8').matchAll(/public\s+(?:int|double)\??\s+(\w+)\s*\{\s*get;\s*set;\s*\}(?:\s*=\s*([^;]+);)?/g)) {
+        for (const m of repoText(file).matchAll(/public\s+(?:int|double)\??\s+(\w+)\s*\{\s*get;\s*set;\s*\}(?:\s*=\s*([^;]+);)?/g)) {
             defaults[m[1]] = m[2] === undefined ? 0 : Number(m[2].replace(/_/g, ''));
         }
     }
@@ -1522,5 +1513,4 @@ await test('libellés des cartes clairs hors contexte : taille, minimum, 0 = auc
     assert.ok(sec(d, 'PourToi', 'Genres').closest('.rp-tokenzone').querySelector('.rp-chips'));
 });
 
-console.log(failures ? `\n${failures} test(s) en échec` : '\ntous les tests passent');
-process.exit(failures ? 1 : 0);
+finish();

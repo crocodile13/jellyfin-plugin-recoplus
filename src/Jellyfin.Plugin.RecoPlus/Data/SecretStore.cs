@@ -178,9 +178,7 @@ public sealed class SecretStore
 
         try
         {
-            _cache = File.Exists(PathOnDisk)
-                ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(PathOnDisk)) ?? new()
-                : new();
+            _cache = JsonFile.Read<Dictionary<string, string>>(PathOnDisk, 1024 * 1024) ?? new();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {

@@ -15,7 +15,7 @@ import sys
 import time
 
 import sim
-from sim import call, log
+from sim import call
 
 MANIFEST = os.environ.get("MANIFEST_URL", "https://raw.githubusercontent.com/crocodile13/jellyfin-plugin-recoplus/main/manifest.json")
 problems: list[str] = []
@@ -104,13 +104,8 @@ def main() -> int:
 
 def finish(out) -> int:
     out["problems"] = problems
-    md = ["## Installation par le catalogue", "", "```json", json.dumps(out, ensure_ascii=False, indent=1), "```", "",
-          "### Problèmes" if problems else "### Aucun problème détecté"] + [f"- {x}" for x in problems]
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-            f.write("\n".join(md) + "\n")
-    log("\n".join(md))
-    return 1 if problems else 0
+    md = ["## Installation par le catalogue", "", "```json", json.dumps(out, ensure_ascii=False, indent=1), "```", ""] + sim.problem_lines(problems)
+    return sim.publish("\n".join(md), problems)
 
 
 if __name__ == "__main__":

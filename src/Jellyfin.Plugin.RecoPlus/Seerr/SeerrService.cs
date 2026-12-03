@@ -251,10 +251,8 @@ public sealed class SeerrService
 
             try
             {
-                var f = Path.Join(CacheDir, "fiches.json");
-                if (File.Exists(f))
                 {
-                    foreach (var d in JsonSerializer.Deserialize<List<SeerrDetails>>(File.ReadAllText(f)) ?? new())
+                    foreach (var d in Data.JsonFile.Read<List<SeerrDetails>>(Path.Join(CacheDir, "fiches.json"), 256L * 1024 * 1024) ?? new())
                     {
                         if (DateTime.UtcNow - d.FetchedAt < DetailsTtl)
                         {
@@ -271,9 +269,7 @@ public sealed class SeerrService
             // listes TMDb : gardées entre deux démarrages (sinon toute l'exploration est relue après un redémarrage)
             try
             {
-                var f = new FileInfo(Path.Join(CacheDir, "listes.json"));
-                if (f.Exists && f.Length < 256L * 1024 * 1024
-                    && JsonSerializer.Deserialize<ListCacheFile>(File.ReadAllText(f.FullName)) is { } lc)
+                if (Data.JsonFile.Read<ListCacheFile>(Path.Join(CacheDir, "listes.json"), 256L * 1024 * 1024) is { } lc)
                 {
                     var now = DateTime.UtcNow;
                     foreach (var (k, l) in lc.Related)
@@ -354,15 +350,13 @@ public sealed class SeerrService
         {
             try
             {
-                Directory.CreateDirectory(CacheDir);
                 var lf = Path.Join(CacheDir, "listes.json");
                 var file = new ListCacheFile
                 {
                     Related = _related.ToDictionary(kv => kv.Key, kv => new CachedList { At = kv.Value.At, Items = kv.Value.Items }, StringComparer.Ordinal),
                     Lists = _lists.ToDictionary(kv => kv.Key, kv => new CachedList { At = kv.Value.At, Items = kv.Value.Items }, StringComparer.Ordinal),
                 };
-                File.WriteAllText(lf + ".tmp", JsonSerializer.Serialize(file));
-                File.Move(lf + ".tmp", lf, true);
+                JsonFile.Write(lf, file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -378,10 +372,7 @@ public sealed class SeerrService
 
         try
         {
-            Directory.CreateDirectory(CacheDir);
-            var f = Path.Join(CacheDir, "fiches.json");
-            File.WriteAllText(f + ".tmp", JsonSerializer.Serialize(_details.Values.ToList()));
-            File.Move(f + ".tmp", f, true);
+            JsonFile.Write(Path.Join(CacheDir, "fiches.json"), _details.Values.ToList());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

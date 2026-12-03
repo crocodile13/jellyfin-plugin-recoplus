@@ -1,18 +1,9 @@
 // Tests de la page Reco+ de chaque utilisateur (Plugin Pages) dans un DOM simulé : node tests/client/userpage.test.mjs.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { test, wait, finish, repoText } from './harness.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, '../..');
-const HTML = readFileSync(join(root, 'src/Jellyfin.Plugin.RecoPlus/Web/userPage.html'), 'utf8');
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let failures = 0;
-async function test(name, fn) {
-    try { await fn(); console.log('ok   ' + name); } catch (e) { failures++; console.log('ÉCHEC ' + name + '\n     ' + (e.stack || e)); }
-}
+const HTML = repoText('src/Jellyfin.Plugin.RecoPlus/Web/userPage.html');
 
 const ME = {
     open: true,
@@ -109,7 +100,7 @@ await test('sans Seerr ou sans le droit : la case des titres hors bibliothèque 
 });
 
 await test('en anglais : textes traduits par le dictionnaire du serveur', async () => {
-    const EN = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/english.json'), 'utf8'));
+    const EN = JSON.parse(repoText('src/RecoPlus.Engine/english.json'));
     const { d } = await open(ME, { lang: 'en', i18n: { lang: 'en', dict: EN } });
     assert.equal(d.querySelector('h2').textContent, 'Reco+: my settings');
     assert.match(d.getElementById('rpuRegionWhy').textContent, /^Automatic: .*browser time zone/);
@@ -124,7 +115,7 @@ await test('langue : chaque texte de la page a sa traduction anglaise, allemande
     assert.ok(texts.size > 15, 'textes trouvés : ' + texts.size);
     const ph = (s) => [...s.matchAll(/\{\d+\}/g)].map((m) => m[0]).sort().join();
     for (const f of ['english', 'german', 'spanish']) {
-        const dict = JSON.parse(readFileSync(join(root, 'src/RecoPlus.Engine/' + f + '.json'), 'utf8'));
+        const dict = JSON.parse(repoText('src/RecoPlus.Engine/' + f + '.json'));
         const missing = [...texts].filter((s) => !dict[s] || ph(dict[s]) !== ph(s));
         assert.deepEqual(missing, [], f);
     }
@@ -136,5 +127,4 @@ await test('aucun texte venu du serveur n\'est inséré comme du HTML', async ()
     assert.doesNotMatch(HTML, /innerHTML|insertAdjacentHTML|document\.write/);
 });
 
-if (failures) { console.log(failures + ' test(s) en échec'); process.exit(1); }
-console.log('tous les tests passent');
+finish();

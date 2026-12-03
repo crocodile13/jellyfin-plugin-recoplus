@@ -72,10 +72,7 @@ public sealed class HistoryStore : IDisposable
         Prune(_first, MaxEntries);
         try
         {
-            var tmp = PathOnDisk + ".tmp";
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PathOnDisk)!);
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new Dictionary<string, double>(_first)));
-            File.Move(tmp, PathOnDisk, true);
+            JsonFile.Write(PathOnDisk, new Dictionary<string, double>(_first));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -118,9 +115,8 @@ public sealed class HistoryStore : IDisposable
 
             try
             {
-                if (File.Exists(PathOnDisk))
                 {
-                    var d = JsonSerializer.Deserialize<Dictionary<string, double>>(File.ReadAllText(PathOnDisk));
+                    var d = JsonFile.Read<Dictionary<string, double>>(PathOnDisk, 64L * 1024 * 1024);
                     if (d is not null)
                     {
                         foreach (var (k, v) in d)
