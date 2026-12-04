@@ -46,9 +46,12 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     principale ; liste : la plus tôt des pays), `EnoughVotes` (seuil de votes qui monte sur 30 jours : relevé TMDb, un
     film de moins d'un mois a 9 votes en médiane ; une série n'en demande que le quart : `SeriesVoteShare` 0,25, TMDb
     compte environ quatre fois moins de votes pour les séries), `ConfidentRating` (note bayésienne, 10 votes à 6,8). Les
-    votes minimum ne sont plus envoyés à TMDb : filtrés après lecture. Seuils par défaut tirés du relevé (1.2.1) :
-    tendances 300 votes et note 6, plus populaires de tous les temps 1 000 et 6,5, nouvelles sorties 100 et 6,5 ; à venir :
-    ni votes ni note (pas encore sortis), seulement la popularité. Anciens défauts migrés (`ListThresholdsVersion`).
+    votes minimum ne sont plus envoyés à TMDb : filtrés après lecture. Seuils par défaut tirés des relevés (1.2.1, puis
+    décembre 2026 pour 1.5.1) : tendances popularité 25 et note 6 sans minimum de votes (les votes écartaient les sorties de
+    1 à 3 mois et laissaient passer celles de la veille : 6 titres du box-office sur 11 contre 9, et du bruit), plus
+    populaires de tous les temps 1 000 et 6,5, nouvelles sorties 100 et 6,5 (et popularité 10) ; à venir : ni votes ni note,
+    popularité 5. Un titre pas encore sorti n'entre que dans une section « À venir » (`PassesTmdb`). Anciens défauts migrés
+    (`ListThresholdsVersion`, `MigrateListThresholds`).
   - `Origin.cs` : origine du titre (« l:fr » langue originale, « c:france » pays de production) ; familiarité du compte
     = ses titres aimés de cette origine + `OriginPrior` titres fictifs pour chaque origine de son pays (`Dataset.HomeOrigins`,
     aucune en international) ; ingrédient du goût `WOrigin` = écart à la moyenne des candidats. **Choix de Marien :

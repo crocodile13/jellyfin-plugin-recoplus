@@ -494,7 +494,9 @@ public sealed class HomeSection
                 s.Pins = true;
                 break;
             case HomeRows.Tendances:
-                ListPreset(s, id, 0.6, 0.3, 0, 300, 6, 0.3);
+                // relevé TMDb du 3 décembre 2026 : la popularité trie bien mieux que les votes (9 titres du box-office
+                // sur 11 au lieu de 6, aucun titre sans public) ; les votes rejetaient les sorties de 1 à 3 mois
+                ListPreset(s, id, 0.6, 0.3, 25, 0, 6, 0.3);
                 break;
             case HomeRows.Populaires:
                 ListPreset(s, id, 0.6, 0.6, 0, 1000, 6.5, 0.3);
@@ -504,7 +506,8 @@ public sealed class HomeSection
                 s.LibraryThresholds = true;
                 break;
             case HomeRows.AVenir:
-                ListPreset(s, id, 0.8, 0.3, 10, 0, 0, 0.5);
+                // à 10, seulement 12 films et 2 séries sur 400 à venir ; à 5 : 25 et 9, toujours les plus attendus
+                ListPreset(s, id, 0.8, 0.3, 5, 0, 0, 0.5);
                 s.Content = RowSource.Seerr;
                 break;
             case HomeRows.Nouveautes:

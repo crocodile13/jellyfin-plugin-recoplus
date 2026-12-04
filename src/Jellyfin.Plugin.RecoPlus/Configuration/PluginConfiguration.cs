@@ -204,6 +204,35 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     public int ListThresholdsVersion { get; set; }
 
     /// <summary>
+    /// 1.5.1 : seuils de Tendances et d'À venir restés aux valeurs par défaut d'avant, mal réglées (relevé TMDb de décembre
+    /// 2026 : les votes rejetaient les sorties de 1 à 3 mois et laissaient passer celles de la veille ; À venir ne gardait
+    /// que 12 films et 2 séries) : les nouvelles. Une section réglée à la main garde ses valeurs. Une fois.
+    /// </summary>
+    /// <returns>La configuration a changé.</returns>
+    public bool MigrateListThresholds()
+    {
+        if (ListThresholdsVersion >= 2)
+        {
+            return false;
+        }
+
+        foreach (var s in HomeSections.Where(s => s.Source == SectionSource.List))
+        {
+            if (s.List == HomeRows.Tendances && (s.MinVotesMovies, s.MinVotesSeries, s.MinPopularity, s.MinTmdbRating) == (300, 75, 0, 6))
+            {
+                (s.MinVotesMovies, s.MinVotesSeries, s.MinPopularity) = (0, 0, 25);
+            }
+            else if (s.List == HomeRows.AVenir && (s.MinVotesMovies, s.MinVotesSeries, s.MinPopularity, s.MinTmdbRating) == (0, 0, 10, 0))
+            {
+                s.MinPopularity = 5;
+            }
+        }
+
+        ListThresholdsVersion = 2;
+        return true;
+    }
+
+    /// <summary>
     /// Sections de l'accueil, dans l'ordre de priorité (la première prend ses titres d'abord). Les rangées d'avant 1.5.0 en
     /// sont les sections par défaut, avec leurs identifiants (<see cref="HomeSection.Presets"/>).
     /// </summary>
