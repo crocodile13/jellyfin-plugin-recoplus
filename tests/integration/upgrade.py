@@ -53,6 +53,9 @@ MIGRATED |= {"HssSectionTitle", "RowRepeatPercent", "RowMoviesTitle", "RowSeries
 # composition du haut de liste (onglet Listes avant 1.5.0) : retouchée avant, elle passe dans chaque section du classement
 TOP_TWEAKS = {"RandomPercent": 10, "MinSeries": 3}
 MIGRATED_PATHS = {"Lists.Window", "Lists.RandomPercent", "Lists.MinMovies", "Lists.MinSeries"}
+# 1.5.1 : seuils de Tendances et d'À venir restés aux anciens défauts → ceux du relevé TMDb de décembre 2026 (MigrateListThresholds)
+MIGRATED_PATHS |= {"HomeSections.Tendances.MinVotesMovies", "HomeSections.Tendances.MinVotesSeries", "HomeSections.Tendances.MinPopularity",
+                   "HomeSections.AVenir.MinPopularity"}
 # où chaque réglage retouché par l'ancienne version doit se retrouver après la conversion en sections
 IN_SECTIONS = {"HssSectionTitle": ("PourToi", "Title"), "RowNewTitle": ("Nouveautes", "Title"), "RowNewDays": ("Nouveautes", "NewDays"),
                "KindNouveautes": ("Nouveautes", "Kind"), "TitleNouveautesFilms": ("Nouveautes", "TitleMovies")}
@@ -85,6 +88,7 @@ def had(cfg: dict, path: str) -> bool:
     """La configuration a ce chemin (« Engine.WTaste »)."""
     cur = cfg
     for k in path.split("."):
+        cur = sim.by_id(cur) or cur   # une liste de sections : par identifiant, comme sim.config_diff
         if not isinstance(cur, dict) or k not in cur:
             return False
         cur = cur[k]
