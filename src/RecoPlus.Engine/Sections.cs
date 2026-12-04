@@ -453,7 +453,9 @@ public sealed class HomeSection
 
     /// <summary>
     /// Seuils TMDb d'un titre (votes selon l'âge et la sorte, note fiable) ; un titre sans votes connus ne passe pas un
-    /// minimum de votes. La popularité n'est connue que dans une liste du moment (lue avec elle).
+    /// minimum de votes. Un titre pas encore sorti n'entre que dans une section de la liste « À venir » (seuils dont il est
+    /// alors dispensé) : sans votes ni note, il passait les seuils de Tendances et des autres listes (une sortie de 2027 en
+    /// tête des tendances, 1.5.1). La popularité n'est connue que dans une liste du moment (lue avec elle).
     /// </summary>
     /// <param name="series">Le titre est une série.</param>
     /// <param name="votes">Votes TMDb.</param>
@@ -462,6 +464,11 @@ public sealed class HomeSection
     /// <param name="confident">Note fiable à comparer : celle des sorties récentes (listes) ou celle de l'exploration.</param>
     public bool PassesTmdb(bool series, int? votes, double? rating, double? ageDays, Func<double, int, double> confident)
     {
+        if (ageDays < 0 && !(Source == SectionSource.List && List == HomeRows.AVenir))
+        {
+            return false;
+        }
+
         int min = series ? MinVotesSeries : MinVotesMovies;
         if (min > 0 && !Releases.EnoughVotes(votes ?? 0, ageDays, min))
         {
@@ -487,7 +494,9 @@ public sealed class HomeSection
                 s.Pins = true;
                 break;
             case HomeRows.Tendances:
-                ListPreset(s, id, 0.6, 0.3, 0, 300, 6, 0.3);
+                // relevé TMDb du 3 décembre 2026 : la popularité trie bien mieux que les votes (9 titres du box-office
+                // sur 11 au lieu de 6, aucun titre sans public) ; les votes rejetaient les sorties de 1 à 3 mois
+                ListPreset(s, id, 0.6, 0.3, 25, 0, 6, 0.3);
                 break;
             case HomeRows.Populaires:
                 ListPreset(s, id, 0.6, 0.6, 0, 1000, 6.5, 0.3);
@@ -496,8 +505,9 @@ public sealed class HomeSection
                 ListPreset(s, id, 0.3, 0.3, 10, 100, 6.5, 0.1);
                 s.LibraryThresholds = true;
                 break;
+            // à venir : popularité 5 (à 10, seulement 12 films et 2 séries sur 400 à venir ; à 5 : 25 et 9, toujours les plus attendus)
             case HomeRows.AVenir:
-                ListPreset(s, id, 0.8, 0.3, 10, 0, 0, 0.5);
+                ListPreset(s, id, 0.8, 0.3, 5, 0, 0, 0.5);
                 s.Content = RowSource.Seerr;
                 break;
             case HomeRows.Nouveautes:

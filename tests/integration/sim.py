@@ -1182,8 +1182,20 @@ def restart_check(A, B, C):
     return out
 
 
+def by_id(x):
+    """Liste d'objets à identifiant (sections) en dictionnaire par identifiant, sinon None."""
+    if isinstance(x, list) and x and all(isinstance(e, dict) and "Id" in e for e in x):
+        return {e["Id"]: e for e in x}
+    return None
+
+
 def config_diff(a, b, path="") -> list:
-    """Valeurs différentes entre deux configurations (clés absentes d'un côté comprises), chemin par chemin."""
+    """Valeurs différentes entre deux configurations (clés absentes d'un côté comprises), chemin par chemin ; une liste
+    de sections se compare section par section (« HomeSections.Tendances.MinPopularity »), et son ordre à part."""
+    ia, ib = by_id(a), by_id(b)
+    if ia is not None and ib is not None:
+        order = [] if list(ia) == list(ib) else [f"{path}.(ordre) : {list(ia)!r} → {list(ib)!r}"]
+        return order + config_diff(ia, ib, path)
     if isinstance(a, dict) and isinstance(b, dict):
         res = []
         for k in sorted(set(a) | set(b)):

@@ -239,7 +239,7 @@ public class CustomSectionConfigTests
         again.Id = "Perso" + c.NextCustomId++;
         c.HomeSections.Add(again);
         Assert.Equal("Tendances", Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.DisplayTitle(c, again.Id, null, "fr"));
-        Assert.Equal((SectionSource.List, HomeRows.Tendances, 300, 75), (c.Section(again.Id)!.Source, c.Section(again.Id)!.List, c.Section(again.Id)!.MinVotesMovies, c.Section(again.Id)!.MinVotesSeries));
+        Assert.Equal((SectionSource.List, HomeRows.Tendances, 25.0, 0), (c.Section(again.Id)!.Source, c.Section(again.Id)!.List, c.Section(again.Id)!.MinPopularity, c.Section(again.Id)!.MinVotesMovies));
         // une section « Parce que » dupliquée : une section ancrée de plus, avec son propre titre aimé
         var dup = c.Section("ParceQue1")!.Copy();
         dup.Id = "Perso" + c.NextCustomId++;
@@ -249,6 +249,38 @@ public class CustomSectionConfigTests
         // sections par défaut : les rangées d'avant, dans leur ordre
         Assert.Equal(HomeRows.PresetIds, HomeSection.Presets().Select(x => x.Id));
  
+    }
+
+    [Fact]
+    public void OldTrendingAndUpcomingDefaultsMoveToTheMeasuredOnesButHandSetValuesStay()
+    {
+        var c = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration { SectionsVersion = 1, ListThresholdsVersion = 1, HomeSections = HomeSection.Presets() };
+        var trend = c.HomeSections.Single(x => x.Id == HomeRows.Tendances);
+        (trend.MinVotesMovies, trend.MinVotesSeries, trend.MinPopularity) = (300, 75, 0);   // valeurs par défaut d'avant 1.5.1
+        c.HomeSections.Single(x => x.Id == HomeRows.AVenir).MinPopularity = 10;
+        var custom = HomeSection.Preset(HomeRows.Tendances);
+        (custom.Id, custom.MinVotesMovies, custom.MinVotesSeries, custom.MinPopularity) = ("Perso1", 500, 75, 0);   // réglée à la main
+        c.HomeSections.Add(custom);
+        Assert.True(c.MigrateListThresholds());
+        Assert.Equal((0, 0, 25.0), (trend.MinVotesMovies, trend.MinVotesSeries, trend.MinPopularity));
+        Assert.Equal(5.0, c.HomeSections.Single(x => x.Id == HomeRows.AVenir).MinPopularity);
+        Assert.Equal((500, 0.0), (custom.MinVotesMovies, custom.MinPopularity));
+        Assert.False(c.MigrateListThresholds(), "une seule fois");
+    }
+
+    [Fact]
+    public void ATitleNotYetReleasedOnlyEntersAnUpcomingSection()
+    {
+        // une sortie de 2027 sans vote ni note passait les seuils de Tendances (note neutre, votes dispensés) : 1.5.1
+        static double Neutral(double rating, int votes) => Releases.ConfidentRating(rating, votes);
+        foreach (var id in new[] { HomeRows.Tendances, HomeRows.Populaires, HomeRows.Sorties, HomeRows.PourToi })
+        {
+            Assert.False(HomeSection.Preset(id).PassesTmdb(false, 0, null, -150, Neutral), id);
+        }
+
+        Assert.True(HomeSection.Preset(HomeRows.AVenir).PassesTmdb(false, 0, null, -150, Neutral));
+        // sorti depuis peu : les votes demandés suivent l'âge, comme avant
+        Assert.True(HomeSection.Preset(HomeRows.Tendances).PassesTmdb(false, 40, 7.5, 3, Neutral));
     }
 
     [Fact]
