@@ -1408,5 +1408,17 @@
   "{0}, réglages {1}": "{0}, settings {1}",
   "Comptes : {0}. Recul : {1} j. Réglages : leur détail est dans l'export.": "Accounts: {0}. Span: {1} d. Settings: their details are in the export.",
   "Mesurer mon activité sur l'accueil": "Measure my home activity",
-  "L'administrateur note ce que tu vois, ouvres et demandes dans les rangées Reco+, pour améliorer les réglages ; rien ne quitte le serveur. Décoché : rien n'est noté pour ton compte.": "The administrator records what you see, open and request in the Reco+ rows, to improve the settings; nothing leaves the server. Unticked: nothing is recorded for your account."
+  "L'administrateur note ce que tu vois, ouvres et demandes dans les rangées Reco+, pour améliorer les réglages ; rien ne quitte le serveur. Décoché : rien n'est noté pour ton compte.": "The administrator records what you see, open and request in the Reco+ rows, to improve the settings; nothing leaves the server. Unticked: nothing is recorded for your account.",
+  "Classement de la liste": "List ranking",
+  "ordre de TMDb filtré par les seuils": "TMDb order filtered by the thresholds",
+  "public et note mêlés (rangs relatifs)": "audience and rating blended (relative ranks)",
+  "Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.": "TMDb order: the list as TMDb gives it, minus what fails the thresholds. Audience and rating blended: each title ranked against the other titles read (popularity and reliable rating), the best share kept, with no fixed threshold. Then, in both cases, the account's tastes according to the share of tastes.",
+  "Part de la note face au public": "Share of the rating against the audience",
+  "Dans le classement « public et note mêlés » : 0 = le public seul (popularité TMDb), 1 = la note fiable seule. Par défaut : 40 %.": "In the “audience and rating blended” ranking: 0 = the audience only (TMDb popularity), 1 = the reliable rating only. Default: 40%.",
+  "40 %": "40%",
+  "70 %": "70%",
+  "Part gardée": "Share kept",
+  "Dans le classement « public et note mêlés » : la part des titres lus gardée, les mieux classés d'abord. De 10 % à 100 % ; par défaut : 70 %.": "In the “audience and rating blended” ranking: the share of the titles read that is kept, best ranked first. From 10% to 100%; default: 70%.",
+  "à venir : ni note ni votes, classé par l'attente (popularité)": "upcoming: no rating nor votes, ranked by anticipation (popularity)",
+  "classement : ordre de TMDb": "ranking: TMDb order"
 }
