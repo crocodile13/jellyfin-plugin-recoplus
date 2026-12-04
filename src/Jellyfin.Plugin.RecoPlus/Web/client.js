@@ -211,6 +211,7 @@
 
     function request(btn, it) {
         var a = api();
+        note('request', btn.closest ? btn.closest('.card') : null);
         btn.disabled = true;
         btn.textContent = '…';
         a.ajax({
@@ -370,7 +371,23 @@
 
     // ---- affichages (vu à l'écran / ouvert)
 
-    var track = { on: false, day: '', sent: {}, shown: [], opened: [], timers: new WeakMap(), io: null };
+    // on : titres montrés (facteur du moteur) ; kinds : sortes notées pour la mesure de l'activité (vide : coupée, le défaut)
+    var track = { on: false, kinds: [], day: '', sent: {}, shown: [], opened: [], events: [], timers: new WeakMap(), io: null };
+
+    // activité de l'accueil : la rangée, la place dans la rangée et si le titre est hors bibliothèque ; le serveur date
+    // l'événement et y joint les réglages de la section
+    function note(kind, card) {
+        if (track.kinds.indexOf(kind) < 0 || !card) { return; }
+        var sec = recoSection(card), id = cardId(card);
+        if (!sec || !id) { return; }
+        var row = sec.id === ROW_ID ? 'Extended' : '';
+        for (var i = 0; !row && i < sec.classList.length; i++) {
+            var c = sec.classList[i];
+            if (c.indexOf(SECTION_PREFIX) === 0 && c.length > SECTION_PREFIX.length) { row = c.slice(SECTION_PREFIX.length); }
+        }
+        var pos = Array.prototype.indexOf.call(sec.querySelectorAll('.card'), card) + 1;
+        if (row && pos > 0) { track.events.push({ Kind: kind, Item: id, Row: row, Pos: pos, Ext: card.classList.contains('recoplus-ext') }); }
+    }
 
     function today() { return new Date().toISOString().slice(0, 10); }
 
@@ -396,13 +413,14 @@
         if (track.day !== d) { track.day = d; track.sent = {}; }
         if (track.sent[id]) { return; }
         track.sent[id] = true;
-        track.shown.push(id);
+        if (track.on) { track.shown.push(id); }
+        note('shown', card);
     }
 
     function flush() {
         var a = api();
-        if (!a || !track.on || (!track.shown.length && !track.opened.length)) { return; }
-        var body = { Shown: track.shown.splice(0, 100), Opened: track.opened.splice(0, 100) };
+        if (!a || (!track.shown.length && !track.opened.length && !track.events.length)) { return; }
+        var body = { Shown: track.shown.splice(0, 100), Opened: track.opened.splice(0, 100), Events: track.events.splice(0, 200) };
         a.ajax({ type: 'POST', url: a.getUrl('RecoPlus/Impressions'), data: JSON.stringify(body), contentType: 'application/json' })
             .then(null, function () { /* perdu : sans importance */ });
     }
@@ -426,7 +444,7 @@
     }
 
     function watchCards() {
-        if (!track.on) { return; }
+        if (!track.on && !track.kinds.length) { return; }
         var io = observer();
         if (!io) { return; }
         var cards = document.querySelectorAll('.verticalSection[class*="' + SECTION_PREFIX + '"] .card, #' + ROW_ID + ' .card');
@@ -443,7 +461,9 @@
         var id = cardId(card);
         if (!id) { return; }
         remember(id);
-        if (track.on) { track.opened.push(id); flush(); }
+        if (track.on) { track.opened.push(id); }
+        note('open', card);
+        flush();
     }, true);
 
     // ---- pourquoi ce titre (fiche du titre ouvert depuis une rangée Reco+)
@@ -487,6 +507,7 @@
             detailsReason(d);
             renameRows(d);
             track.on = !!d.track;
+            track.kinds = Array.isArray(d.activity) ? d.activity : [];
             watchCards();
             if (!d.enabled || !d.items || !d.items.length) { return; }
             if (d.hss) {

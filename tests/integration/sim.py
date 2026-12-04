@@ -1432,7 +1432,8 @@ ADMIN_ROUTES = [("GET", "/RecoPlus/Status"), ("GET", "/RecoPlus/Genres"), ("GET"
                 ("GET", "/RecoPlus/Logs"), ("POST", "/RecoPlus/Recompute"), ("POST", "/RecoPlus/HomeSections/Setup"), ("POST", "/RecoPlus/Checks"),
                 ("POST", "/RecoPlus/Secret"), ("POST", "/RecoPlus/TestSeerr"), ("POST", "/RecoPlus/TestWebhook"), ("POST", "/RecoPlus/Calibration/Start"),
                 ("GET", "/RecoPlus/Calibration/Data"), ("GET", "/RecoPlus/Calibration/Export"), ("POST", "/RecoPlus/Calibration/Cancel"),
-                ("POST", "/RecoPlus/Calibration/Apply"), ("POST", "/RecoPlus/Calibration/Rollback"), ("POST", "/RecoPlus/Engine/Reset")]
+                ("POST", "/RecoPlus/Calibration/Apply"), ("POST", "/RecoPlus/Calibration/Rollback"), ("POST", "/RecoPlus/Engine/Reset"),
+                ("GET", "/RecoPlus/Activity/Export"), ("POST", "/RecoPlus/Activity/Erase")]
 USER_ROUTES = [("GET", "/RecoPlus/Extended"), ("POST", "/RecoPlus/Impressions"), ("POST", "/RecoPlus/Request"), ("POST", "/RecoPlus/Client"),
                ("GET", "/RecoPlus/Me"), ("POST", "/RecoPlus/Me"), ("GET", "/RecoPlus/UserPage"), ("GET", "/RecoPlus/I18n")]
 
@@ -1883,6 +1884,50 @@ def playback_reporting_check(lib, users):
     out = {"état": st, "lancés": [x["Name"] for x in films]}
     if not m or int(m.group(1)) == 0:
         problems.append(f"Playback Reporting : lectures non lues par Reco+ ({st})")
+    return out
+
+
+def home_activity_check(users):
+    """Mesure de l'activité de l'accueil (coupée par défaut) : coupée, rien n'est noté ; active, une carte vue et une
+    ouverte envoyées par un compte arrivent au tableau de l'onglet État après un calcul, l'export est pseudonymisé
+    (aucun identifiant de compte), l'effacement de tous les comptes vide tout ; enfin la mesure est recoupée."""
+    pid = plugin_id("Reco+")
+    name = "cinephile" if "cinephile" in users else next(iter(PERSONAS))
+    uid, tok = users[name], as_user(name)
+    item = next(iter(call("GET", "/RecoPlus/Preview", query={"userId": uid, "lang": "fr"}).get("items") or []), None)
+    ids = [i["Id"] for i in call("GET", "/Items", query={"userId": uid, "recursive": "true", "includeItemTypes": "Movie", "limit": 1}).get("Items", [])]
+    events = [{"Kind": "shown", "Item": ids[0], "Row": "PourToi", "Pos": 1}, {"Kind": "open", "Item": ids[0], "Row": "PourToi", "Pos": 1}]
+    out = {"titre": bool(item)}
+
+    def export():
+        return call("GET", "/RecoPlus/Activity/Export")
+
+    call("POST", "/RecoPlus/Impressions", {"Shown": [], "Opened": [], "Events": events}, token=tok)
+    out["coupée : comptes exportés"] = len(export().get("accounts") or {})
+    if out["coupée : comptes exportés"]:
+        problems.append("activité de l'accueil : notée alors que la mesure est coupée (défaut)")
+    cfg = call("GET", f"/Plugins/{pid}/Configuration")
+    cfg["TrackActivity"] = True
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    try:
+        call("POST", "/RecoPlus/Impressions", {"Shown": [], "Opened": [], "Events": events}, token=tok)
+        recompute()
+        summary = call("GET", "/RecoPlus/Status", query={"lang": "fr"}).get("engine", {}).get("Activity") or {}
+        out["tableau"] = summary.get("All")
+        if (summary.get("All") or {}).get("Opened", 0) < 1 or (summary.get("All") or {}).get("Shown", 0) < 1:
+            problems.append(f"activité de l'accueil : carte vue et ouverte absentes du tableau {summary.get('All')}")
+        ex = json.dumps(export())
+        out["export pseudonymisé"] = uid.replace("-", "") not in ex and uid not in ex and '"u01"' in ex
+        if not out["export pseudonymisé"]:
+            problems.append("activité de l'accueil : l'export n'est pas pseudonymisé (identifiant de compte présent, ou pas de « u01 »)")
+        call("POST", "/RecoPlus/Activity/Erase", {"All": True, "Kinds": ["activity"]})
+        out["après effacement : comptes exportés"] = len(export().get("accounts") or {})
+        if out["après effacement : comptes exportés"]:
+            problems.append("activité de l'accueil : des données restent après « tous les comptes »")
+    finally:
+        cfg = call("GET", f"/Plugins/{pid}/Configuration")
+        cfg["TrackActivity"] = False
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
     return out
 
 
@@ -2762,6 +2807,7 @@ def run():
             ("notifications", webhook_check, bool(os.environ.get("SIM_HOOK"))),
             ("calibrage", calibration_check, bool(os.environ.get("SIM_CALIBRATION"))),
             ("reco-export", reco_export_check, bool(os.environ.get("SIM_CALIBRATION"))),
+            ("activité de l'accueil", lambda: home_activity_check(users), True),
             ("plugin coupé, compte ignoré, compte supprimé", lambda: plugin_off_check(users), True),
             ("Seerr arrêté", lambda: seerr_outage_check(users), "seerr" in EXPECT and "hss" not in EXPECT),
             ("entrées hostiles sur l'API", lambda: api_fuzz_check(users), True),

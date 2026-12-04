@@ -46,6 +46,9 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         services.AddSingleton(sp => new RecoLedger(
             () => Plugin.Instance is null ? null : System.IO.Path.Join(Plugin.Instance.DataFolderPath, "propositions.json"),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RecoLedger>>()));
+        services.AddSingleton(sp => new ActivityStore(
+            () => Plugin.Instance is null ? null : System.IO.Path.Join(Plugin.Instance.DataFolderPath, "activite.json"),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ActivityStore>>()));
         services.AddSingleton<SeerrService>();
         services.AddSingleton<RecoService>();
         services.AddSingleton<CalibrationService>();

@@ -1491,6 +1491,37 @@ await test('modifier plusieurs sections : choix, valeurs communes ou différente
     void w;
 });
 
+await test('activité de l\'accueil : coupée par défaut (réglages grisés), effacement de comptes choisis, tableau de l\'onglet État', async () => {
+    const erased = [];
+    const activity = { All: { Shown: 40, Opened: 6, Requested: 1, Started: 3, Finished: 1, OpenRate: 0.15 }, BySection: { Tendances: { Shown: 40, Opened: 6, Requested: 1, Started: 3, Finished: 1, OpenRate: 0.15 } },
+        ByPosition: { '1-5': { Shown: 20, Opened: 5, Requested: 1, Started: 3, Finished: 1, OpenRate: 0.25 } }, BySettings: { 'Tendances · 1a2b3c4d': { Shown: 40, Opened: 6, Requested: 1, Started: 3, Finished: 1, OpenRate: 0.15 } }, Accounts: 2, Days: 12 };
+    const { d, saved } = await open(cfg, {
+        '/RecoPlus/Status': { ...status, engine: { ...status.engine, Activity: activity } },
+        '/RecoPlus/Activity/Erase': (o) => { erased.push(JSON.parse(o.data)); return { erased: 1, message: 'Effacé : 1 ensemble(s) de données.' }; },
+    });
+    await wait(50);
+    // coupée par défaut : ses réglages grisés avec la raison
+    assert.equal(d.getElementById('rp_c_TrackActivity').checked, false);
+    assert.ok(d.getElementById('rp_c_ActivityDays').closest('.rp-field').classList.contains('rp-off'));
+    assert.match(d.getElementById('rp_c_ActivityDays').closest('.rp-field').textContent, /mesure de l'activité coupée/);
+    // effacement : un compte choisi par son nom, deux sortes de données
+    typeToken(d, 'rpEraseAccounts', 'alice');
+    d.getElementById('rpEraseImpressions').checked = true;
+    d.getElementById('rpErase').click();
+    await wait(30);
+    assert.deepEqual(erased, [{ All: false, Accounts: [users[0].id], Kinds: ['activity', 'impressions'] }]);
+    assert.equal(d.getElementById('rpActivityState').textContent, 'Effacé : 1 ensemble(s) de données.');
+    // tableau : toutes sections, la section par son titre, une tranche de places, un jeu de réglages
+    const cells = [...d.querySelectorAll('#rpActivity tr')].map((r) => [...r.children].map((c) => c.textContent));
+    assert.deepEqual(cells[1], ['Toutes sections', '40', '6', '15,0 %', '1', '3', '1']);
+    assert.equal(cells[2][0], 'Tendances');
+    assert.ok(cells.some((r) => r[0] === 'Places 1-5'));
+    assert.ok(cells.some((r) => r[0] === 'Tendances, réglages 1a2b3c4d'));
+    // enregistrer sans rien toucher : la mesure reste coupée
+    await submit(d);
+    assert.equal(saved[0].TrackActivity, false);
+});
+
 await test('cartes repliées : une ligne de résumé, dépliées par un bouton, retenues par le navigateur, jamais enregistrées', async () => {
     const { d, w, saved } = await open(cfg, { __url: 'http://localhost/web/' });
     await wait(50);

@@ -320,7 +320,26 @@ await test('affichages : carte visible au moins 1 s dans une rangée Reco+, une 
     await wait(20);
     const posts = p.calls.posts.filter((o) => o.url === '/RecoPlus/Impressions');
     assert.equal(posts.length, 1);
-    assert.deepEqual(JSON.parse(posts[0].data), { Shown: ['a'.repeat(31) + '0'], Opened: ['a'.repeat(31) + '2'] });
+    assert.deepEqual(JSON.parse(posts[0].data), { Shown: ['a'.repeat(31) + '0'], Opened: ['a'.repeat(31) + '2'], Events: [] }, 'mesure de l\'activité coupée : aucun événement');
+});
+
+await test('activité de l\'accueil (mesure active) : la rangée, la place et la sorte de chaque carte vue ou ouverte, sans les titres montrés si ceux-ci sont coupés', async () => {
+    const IO = ioStub();
+    const p = page({ hssCards: 3, data: { ...base, homeRow: false, layouts: {}, track: false, activity: ['open', 'shown'] }, io: IO });
+    await wait(700);
+    const cards = Array.from(p.sections.querySelectorAll('.RecoPlusPourToi .card'));
+    assert.equal(IO.watched().length, 3, 'observées pour la mesure, même titres montrés coupés');
+    IO.show(cards[1]);
+    await wait(1100);
+    cards[2].dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
+    await wait(20);
+    const body = JSON.parse(p.calls.posts.filter((o) => o.url === '/RecoPlus/Impressions')[0].data);
+    assert.deepEqual(body.Shown, []);
+    assert.deepEqual(body.Opened, []);
+    assert.deepEqual(body.Events, [
+        { Kind: 'shown', Item: 'a'.repeat(31) + '1', Row: 'PourToi', Pos: 2, Ext: false },
+        { Kind: 'open', Item: 'a'.repeat(31) + '2', Row: 'PourToi', Pos: 3, Ext: false },
+    ]);
 });
 
 await test('affichages coupés : rien n\'est observé ni envoyé', async () => {

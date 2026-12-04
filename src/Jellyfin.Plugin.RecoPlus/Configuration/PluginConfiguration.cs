@@ -296,6 +296,64 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool TrackImpressions { get; set; } = true;
 
+    /// <summary>
+    /// Mesure de l'activité de l'accueil (cartes vues, ouvertes, demandées, par section, avec les réglages du moment), pour
+    /// retravailler les réglages ; coupée par défaut. La couper n'efface rien (bouton d'effacement à part).
+    /// </summary>
+    public bool TrackActivity { get; set; }
+
+    /// <summary>Activité : noter les cartes vues.</summary>
+    public bool ActivityShown { get; set; } = true;
+
+    /// <summary>Activité : noter les cartes ouvertes.</summary>
+    public bool ActivityOpens { get; set; } = true;
+
+    /// <summary>Activité : noter les demandes faites par le bouton de Reco+.</summary>
+    public bool ActivityRequests { get; set; } = true;
+
+    /// <summary>Activité : garder le compte et le titre de chaque événement (sinon des totaux seulement, sans lectures recoupées).</summary>
+    public bool ActivityPerAccount { get; set; } = true;
+
+    /// <summary>Activité : jours gardés.</summary>
+    public int ActivityDays { get; set; } = 90;
+
+    /// <summary>Activité : événements gardés au plus par compte.</summary>
+    public int ActivityMaxEvents { get; set; } = 20000;
+
+    /// <summary>Activité : une ouverture compte « commencé » si la lecture suit dans ce nombre de jours.</summary>
+    public int ActivityStartDays { get; set; } = 7;
+
+    /// <summary>Activité : … et « fini » si le titre est vu en entier dans ce nombre de jours.</summary>
+    public int ActivityFinishDays { get; set; } = 30;
+
+    /// <summary>Activité : seulement ces comptes (identifiants ; vide = tous ceux qui ne sont pas ignorés).</summary>
+    public List<string> ActivityAccounts { get; set; } = new();
+
+    /// <summary>Activité : seulement ces sections (identifiants ; vide = toutes).</summary>
+    public List<string> ActivitySections { get; set; } = new();
+
+    /// <summary>Page de l'utilisateur : il peut refuser que son activité soit mesurée.</summary>
+    public bool UserCanSetActivity { get; set; } = true;
+
+    /// <summary>Sortes d'événements notées (vide : mesure coupée).</summary>
+    public HashSet<string> ActivityKinds() => !TrackActivity ? new HashSet<string>()
+        : new[] { (ActivityShown, HomeActivity.Shown), (ActivityOpens, HomeActivity.Open), (ActivityRequests, HomeActivity.Request) }.Where(x => x.Item1).Select(x => x.Item2).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>Jours gardés, bornés.</summary>
+    public int ActivityKeepDays() => Math.Clamp(ActivityDays, 7, 730);
+
+    /// <summary>Événements par compte, bornés.</summary>
+    public int ActivityMaxPerAccount() => Math.Clamp(ActivityMaxEvents, 1000, 200000);
+
+    /// <summary>Le compte est mesuré : mesure active, compte ni ignoré ni hors de la liste choisie, et il n'a pas refusé.</summary>
+    public bool ActivityFor(string userKey, bool refused)
+        => TrackActivity && !ExcludedUsers.Any(x => string.Equals(x.Replace("-", string.Empty), userKey, StringComparison.OrdinalIgnoreCase))
+           && (ActivityAccounts.Count == 0 || ActivityAccounts.Any(x => string.Equals(x.Replace("-", string.Empty), userKey, StringComparison.OrdinalIgnoreCase)))
+           && !(UserCanSetActivity && refused);
+
+    /// <summary>Section mesurée (vide : toutes).</summary>
+    public bool ActivitySection(string sectionId) => ActivitySections.Count == 0 || ActivitySections.Contains(sectionId, StringComparer.Ordinal);
+
     /// <summary>Fuseau horaire des visionnages (identifiant IANA, ex. Europe/Paris) ; vide = celui du serveur.</summary>
     public string TimeZone { get; set; } = string.Empty;
 
