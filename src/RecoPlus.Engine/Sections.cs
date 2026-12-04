@@ -453,7 +453,9 @@ public sealed class HomeSection
 
     /// <summary>
     /// Seuils TMDb d'un titre (votes selon l'âge et la sorte, note fiable) ; un titre sans votes connus ne passe pas un
-    /// minimum de votes. La popularité n'est connue que dans une liste du moment (lue avec elle).
+    /// minimum de votes. Un titre pas encore sorti n'entre que dans une section de la liste « À venir » (seuils dont il est
+    /// alors dispensé) : sans votes ni note, il passait les seuils de Tendances et des autres listes (une sortie de 2027 en
+    /// tête des tendances, 1.5.1). La popularité n'est connue que dans une liste du moment (lue avec elle).
     /// </summary>
     /// <param name="series">Le titre est une série.</param>
     /// <param name="votes">Votes TMDb.</param>
@@ -462,6 +464,11 @@ public sealed class HomeSection
     /// <param name="confident">Note fiable à comparer : celle des sorties récentes (listes) ou celle de l'exploration.</param>
     public bool PassesTmdb(bool series, int? votes, double? rating, double? ageDays, Func<double, int, double> confident)
     {
+        if (ageDays < 0 && !(Source == SectionSource.List && List == HomeRows.AVenir))
+        {
+            return false;
+        }
+
         int min = series ? MinVotesSeries : MinVotesMovies;
         if (min > 0 && !Releases.EnoughVotes(votes ?? 0, ageDays, min))
         {
