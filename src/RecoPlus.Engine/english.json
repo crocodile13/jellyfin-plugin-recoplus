@@ -1352,5 +1352,17 @@
   "{0} : {1} sections sur {2}": "{0}: {1} sections out of {2}",
   "Composants de la page illisibles : rechargez la page.": "Page components could not be loaded: reload the page.",
   "Mes pays": "My countries",
-  "0 (Tendances : 25 ; À venir : 5)": "0 (Trending: 25; Upcoming: 5)"
+  "0 (Tendances : 25 ; À venir : 5)": "0 (Trending: 25; Upcoming: 5)",
+  "Classement de la liste": "List ranking",
+  "ordre de TMDb filtré par les seuils": "TMDb order filtered by the thresholds",
+  "public et note mêlés (rangs relatifs)": "audience and rating blended (relative ranks)",
+  "Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.": "TMDb order: the list as TMDb gives it, minus what fails the thresholds. Audience and rating blended: each title ranked against the other titles read (popularity and reliable rating), the best share kept, with no fixed threshold. Then, in both cases, the account's tastes according to the share of tastes.",
+  "Part de la note face au public": "Share of the rating against the audience",
+  "Dans le classement « public et note mêlés » : 0 = le public seul (popularité TMDb), 1 = la note fiable seule. Par défaut : 40 %.": "In the “audience and rating blended” ranking: 0 = the audience only (TMDb popularity), 1 = the reliable rating only. Default: 40%.",
+  "40 %": "40%",
+  "70 %": "70%",
+  "Part gardée": "Share kept",
+  "Dans le classement « public et note mêlés » : la part des titres lus gardée, les mieux classés d'abord. De 10 % à 100 % ; par défaut : 70 %.": "In the “audience and rating blended” ranking: the share of the titles read that is kept, best ranked first. From 10% to 100%; default: 70%.",
+  "à venir : ni note ni votes, classé par l'attente (popularité)": "upcoming: no rating nor votes, ranked by anticipation (popularity)",
+  "classement : ordre de TMDb": "ranking: TMDb order"
 }

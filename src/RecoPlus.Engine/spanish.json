@@ -1352,5 +1352,17 @@
   "{0} : {1} sections sur {2}": "{0}: {1} secciones de {2}",
   "Composants de la page illisibles : rechargez la page.": "Componentes de la página ilegibles: recargue la página.",
   "Mes pays": "Mis países",
-  "0 (Tendances : 25 ; À venir : 5)": "0 (Tendencias: 25; Próximamente: 5)"
+  "0 (Tendances : 25 ; À venir : 5)": "0 (Tendencias: 25; Próximamente: 5)",
+  "Classement de la liste": "Clasificación de la lista",
+  "ordre de TMDb filtré par les seuils": "orden de TMDb filtrado por los umbrales",
+  "public et note mêlés (rangs relatifs)": "público y nota mezclados (rangos relativos)",
+  "Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.": "Orden de TMDb: la lista tal como la da TMDb, menos lo que no pasa los umbrales. Público y nota mezclados: cada título clasificado respecto a los demás títulos leídos (popularidad y nota fiable), se conserva la mejor parte, sin umbral fijo. Después, en ambos casos, los gustos de la cuenta según la parte de los gustos.",
+  "Part de la note face au public": "Parte de la nota frente al público",
+  "Dans le classement « public et note mêlés » : 0 = le public seul (popularité TMDb), 1 = la note fiable seule. Par défaut : 40 %.": "En la clasificación «público y nota mezclados»: 0 = solo el público (popularidad de TMDb), 1 = solo la nota fiable. Por defecto: 40 %.",
+  "40 %": "40 %",
+  "70 %": "70 %",
+  "Part gardée": "Parte conservada",
+  "Dans le classement « public et note mêlés » : la part des titres lus gardée, les mieux classés d'abord. De 10 % à 100 % ; par défaut : 70 %.": "En la clasificación «público y nota mezclados»: la parte de los títulos leídos que se conserva, los mejor clasificados primero. Del 10 % al 100 %; por defecto: 70 %.",
+  "à venir : ni note ni votes, classé par l'attente (popularité)": "próximamente: ni nota ni votos, clasificado por la expectación (popularidad)",
+  "classement : ordre de TMDb": "clasificación: orden de TMDb"
 }

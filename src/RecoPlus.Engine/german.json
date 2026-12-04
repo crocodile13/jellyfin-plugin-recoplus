@@ -1352,5 +1352,17 @@
   "{0} : {1} sections sur {2}": "{0}: {1} von {2} Abschnitten",
   "Composants de la page illisibles : rechargez la page.": "Seitenkomponenten nicht lesbar: Laden Sie die Seite neu.",
   "Mes pays": "Meine Länder",
-  "0 (Tendances : 25 ; À venir : 5)": "0 (Trends: 25; Demnächst: 5)"
+  "0 (Tendances : 25 ; À venir : 5)": "0 (Trends: 25; Demnächst: 5)",
+  "Classement de la liste": "Rangfolge der Liste",
+  "ordre de TMDb filtré par les seuils": "TMDb-Reihenfolge, nach Schwellen gefiltert",
+  "public et note mêlés (rangs relatifs)": "Publikum und Bewertung gemischt (relative Ränge)",
+  "Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.": "TMDb-Reihenfolge: die Liste, wie TMDb sie liefert, ohne was die Schwellen nicht besteht. Publikum und Bewertung gemischt: jeder Titel im Vergleich zu den anderen gelesenen Titeln eingestuft (Beliebtheit und verlässliche Bewertung), der beste Anteil behalten, ohne feste Schwelle. Danach in beiden Fällen der Geschmack des Kontos gemäß dem Geschmacksanteil.",
+  "Part de la note face au public": "Anteil der Bewertung gegenüber dem Publikum",
+  "Dans le classement « public et note mêlés » : 0 = le public seul (popularité TMDb), 1 = la note fiable seule. Par défaut : 40 %.": "In der Rangfolge „Publikum und Bewertung gemischt“: 0 = nur das Publikum (TMDb-Beliebtheit), 1 = nur die verlässliche Bewertung. Standard: 40 %.",
+  "40 %": "40 %",
+  "70 %": "70 %",
+  "Part gardée": "Behaltener Anteil",
+  "Dans le classement « public et note mêlés » : la part des titres lus gardée, les mieux classés d'abord. De 10 % à 100 % ; par défaut : 70 %.": "In der Rangfolge „Publikum und Bewertung gemischt“: der behaltene Anteil der gelesenen Titel, die am besten eingestuften zuerst. Von 10 % bis 100 %; Standard: 70 %.",
+  "à venir : ni note ni votes, classé par l'attente (popularité)": "demnächst: weder Bewertung noch Stimmen, nach Erwartung eingestuft (Beliebtheit)",
+  "classement : ordre de TMDb": "Rangfolge: TMDb-Reihenfolge"
 }

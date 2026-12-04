@@ -59,6 +59,10 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     (`offline.run(w=…, home=…)`, comptes tous français) : 0,3 avec 5 titres fictifs fait baisser la part des goûts
     (0,63 → 0,58) et hit@10 ; d'où 0,1 et 2 (`OriginPrior`) : part des goûts inchangée, compte francophile bien
     mieux servi. À revoir sur de vrais historiques.
+  - `ListRank.cs` : rang de liste (`ListRanking.Blend`, réglage de chaque section de liste ; défaut `Tmdb`, l'ordre de
+    TMDb filtré par les seuils, en attendant la mesure sur un second relevé) : rangs centiles du public (popularité) et de la
+    qualité (note fiable) dans la liste lue, mêlés selon `QualityShare`, la meilleure part gardée (`KeepShare`) ; à venir :
+    toujours la popularité. Idée de Marien (« les x meilleurs mêlés aux x plus regardés plutôt que des seuils »).
   - `Trending.cs` : listes TMDb du moment (intensité 1/√(1 + place), ordre tendance × goût), `KindFilter` (films,
     séries, les deux, séparées), `SplitLayout` (accueil HSS d'un compte quand une rangée est séparée ou réunie).
   - `ListPolicy.cs` (`ListOptions` : filtres communs à tout — genres et étiquettes exclus partout, note et année

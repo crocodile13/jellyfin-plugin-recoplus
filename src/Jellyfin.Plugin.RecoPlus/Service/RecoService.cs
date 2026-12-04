@@ -1797,7 +1797,7 @@ public sealed class RecoService : IDisposable
 
             string key = string.Join('|', hs.List, hs.Window, hs.ListCount, hs.Rotation.ToString("R", CultureInfo.InvariantCulture), releases ? hs.ReleasedDays : 0,
                 th.MinPopularity.ToString("R", CultureInfo.InvariantCulture), th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating.ToString("R", CultureInfo.InvariantCulture),
-                th.LibraryThresholds, external);
+                th.LibraryThresholds, external, hs.Ranking, hs.QualityShare.ToString("R", CultureInfo.InvariantCulture), hs.KeepShare.ToString("R", CultureInfo.InvariantCulture));
             if (memo.TryGetValue(key, out var done))
             {
                 return done;
@@ -1840,7 +1840,12 @@ public sealed class RecoService : IDisposable
                     found.AddRange(items.Where(r => r.MediaType == type && !r.Adult && Counts(r)));
                 }
 
-                var ranked = upcoming ? found.Select((r, i) => (r, i)).OrderByDescending(x => x.r.Popularity).ThenBy(x => x.i).Select(x => x.r) : found;
+                // rangs relatifs (réglage de la section) : public et note mêlés, la meilleure part gardée ; à venir n'a ni note
+                // ni votes : la popularité seule (l'attente) le classe dans les deux cas
+                var ranked = upcoming ? found.Select((r, i) => (r, i)).OrderByDescending(x => x.r.Popularity).ThenBy(x => x.i).Select(x => x.r)
+                    : hs.Ranking == ListRanking.Blend
+                        ? ListRank.Order(found.Select(r => new ListRank.Item(r.Popularity, r.Vote, r.VoteCount)).ToList(), hs.QualityShare, hs.KeepShare, Releases.ConfidentRating).Select(i => found[i])
+                        : found;
                 int keep = releases ? want : upcoming ? count : want;
                 if (releases)
                 {
