@@ -71,8 +71,8 @@ const BASE = {
 };
 const list = (id, taste, rot, pop, votes, rating, floor, more) => ({ Id: id, Source: 'List', List: id, TasteShare: taste, Rotation: rot, MinPopularity: pop, MinVotesMovies: votes,
     MinVotesSeries: Math.round(votes / 4), MinTmdbRating: rating, TasteFloor: floor, ...more });
-const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 0, 300, 6, 0.3), list('Populaires', 0.6, 0.6, 0, 1000, 6.5, 0.3),
-    list('Sorties', 0.3, 0.3, 10, 100, 6.5, 0.1, { LibraryThresholds: true }), list('AVenir', 0.8, 0.3, 10, 0, 0, 0.5, { Content: 'Seerr' }),
+const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 25, 0, 6, 0.3), list('Populaires', 0.6, 0.6, 0, 1000, 6.5, 0.3),
+    list('Sorties', 0.3, 0.3, 10, 100, 6.5, 0.1, { LibraryThresholds: true }), list('AVenir', 0.8, 0.3, 5, 0, 0, 0.5, { Content: 'Seerr' }),
     { Id: 'Nouveautes', Source: 'New', NewTopPercent: 25, MinTitles: 4 }, ...[1, 2, 3].map((i) => ({ Id: 'ParceQue' + i, Anchored: true, MinTitles: 6 })), { Id: 'Suite', Kind: 'Split' }]
     .map((x) => ({ ...JSON.parse(JSON.stringify(BASE)), ...x }));
 

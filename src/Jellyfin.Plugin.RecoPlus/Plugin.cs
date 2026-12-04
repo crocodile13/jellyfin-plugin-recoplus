@@ -98,6 +98,9 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         // qu'elles reprennent) ; identifiants valides et uniques, numéro suivant jamais réutilisé
         changed |= c.RepairSections();
 
+        // 1.5.1 : seuils de Tendances et d'À venir restés aux anciennes valeurs par défaut : les nouvelles
+        changed |= c.MigrateListThresholds();
+
         // haut de liste resté égal à la taille des rangées (avant 1.0.40) : automatique, il la suit désormais
         if (c.Lists is { } lists && lists.Window == c.RowSize)
         {
