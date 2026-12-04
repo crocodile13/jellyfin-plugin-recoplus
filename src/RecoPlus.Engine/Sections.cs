@@ -505,8 +505,8 @@ public sealed class HomeSection
                 ListPreset(s, id, 0.3, 0.3, 10, 100, 6.5, 0.1);
                 s.LibraryThresholds = true;
                 break;
+            // à venir : popularité 5 (à 10, seulement 12 films et 2 séries sur 400 à venir ; à 5 : 25 et 9, toujours les plus attendus)
             case HomeRows.AVenir:
-                // à 10, seulement 12 films et 2 séries sur 400 à venir ; à 5 : 25 et 9, toujours les plus attendus
                 ListPreset(s, id, 0.8, 0.3, 5, 0, 0, 0.5);
                 s.Content = RowSource.Seerr;
                 break;
