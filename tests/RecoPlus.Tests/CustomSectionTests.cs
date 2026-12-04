@@ -252,6 +252,21 @@ public class CustomSectionConfigTests
     }
 
     [Fact]
+    public void ATitleNotYetReleasedOnlyEntersAnUpcomingSection()
+    {
+        // une sortie de 2027 sans vote ni note passait les seuils de Tendances (note neutre, votes dispensés) : 1.5.1
+        static double Neutral(double rating, int votes) => Releases.ConfidentRating(rating, votes);
+        foreach (var id in new[] { HomeRows.Tendances, HomeRows.Populaires, HomeRows.Sorties, HomeRows.PourToi })
+        {
+            Assert.False(HomeSection.Preset(id).PassesTmdb(false, 0, null, -150, Neutral), id);
+        }
+
+        Assert.True(HomeSection.Preset(HomeRows.AVenir).PassesTmdb(false, 0, null, -150, Neutral));
+        // sorti depuis peu : les votes demandés suivent l'âge, comme avant
+        Assert.True(HomeSection.Preset(HomeRows.Tendances).PassesTmdb(false, 40, 7.5, 3, Neutral));
+    }
+
+    [Fact]
     public void TheBlankTemplateIsThePlainRankingWithEveryDefault()
     {
         // modèle vierge de « Ajouter une section » : le classement du compte, sans épinglés, ancrage ni filtre
