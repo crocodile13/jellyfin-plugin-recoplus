@@ -46,6 +46,19 @@ public enum TrendWindow
     Day
 }
 
+/// <summary>Classement d'une liste du moment avant les goûts du compte.</summary>
+public enum ListRanking
+{
+    /// <summary>L'ordre de TMDb, filtré par les seuils de la section (défaut : comportement d'avant 1.7.0).</summary>
+    Tmdb,
+
+    /// <summary>
+    /// Rangs relatifs dans la liste lue : public (popularité TMDb) et qualité (note fiable) mêlés selon la part de la note,
+    /// la meilleure part gardée (<see cref="ListRank"/>) ; aucun seuil fixe nécessaire.
+    /// </summary>
+    Blend
+}
+
 /// <summary>Mélange des titres hors bibliothèque dans une section au contenu « mélange ».</summary>
 public enum MixMode
 {
@@ -88,6 +101,15 @@ public sealed class HomeSection
 
     /// <summary>Liste du moment : titres lus par sorte (films, séries), dans l'ordre de TMDb.</summary>
     public int ListCount { get; set; } = 40;
+
+    /// <summary>Liste du moment : ordre de TMDb, ou rangs relatifs du public et de la note (<see cref="ListRanking"/>).</summary>
+    public ListRanking Ranking { get; set; }
+
+    /// <summary>Rangs relatifs : part de la note fiable face au public (popularité TMDb) dans le rang de liste.</summary>
+    public double QualityShare { get; set; } = 0.4;
+
+    /// <summary>Rangs relatifs : part de la liste lue gardée, les mieux classés d'abord.</summary>
+    public double KeepShare { get; set; } = 0.7;
 
     /// <summary>Nouvelles sorties : sorties depuis ce nombre de jours (films : dans le pays du compte).</summary>
     public int ReleasedDays { get; set; } = 60;
@@ -281,6 +303,9 @@ public sealed class HomeSection
         Pins = Pins,
         List = HomeRows.ListRows.Contains(List, StringComparer.Ordinal) ? List : HomeRows.Tendances,
         Window = Enum.IsDefined(Window) ? Window : TrendWindow.Week,
+        Ranking = Enum.IsDefined(Ranking) ? Ranking : ListRanking.Tmdb,
+        QualityShare = Unit(QualityShare),
+        KeepShare = Math.Clamp(double.IsFinite(KeepShare) ? KeepShare : 0.7, 0.1, 1),
         ListCount = Math.Clamp(ListCount, 5, 100),
         ReleasedDays = Math.Clamp(ReleasedDays, 1, 365),
         LibraryThresholds = LibraryThresholds,
