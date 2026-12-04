@@ -1280,7 +1280,7 @@
         // section sont gardées telles quelles. Modèles et sections par défaut : envoyés par le serveur (RecoPlus/Sections/Presets).
         var SECS = [], SAVED_KIND = {}, NEXT = 1, facets = null, PRESETS = [], BLANK = null;
         var SEC_ENUMS = { Source: ['Ranking', 'New', 'List'], Kind: ['Both', 'Movies', 'Series', 'Split'], Content: ['Local', 'Seerr', 'Mix'],
-            OrderBy: ['Taste', 'Added', 'Released', 'Rating', 'Random'], Window: ['Week', 'Day'], MixMode: ['Interleave', 'Score'] };
+            OrderBy: ['Taste', 'Added', 'Released', 'Rating', 'Random'], Window: ['Week', 'Day'], MixMode: ['Interleave', 'Score'], Ranking: ['Tmdb', 'Blend'] };
         var SEC_LISTS = ['Genres', 'ExcludeGenres', 'People', 'ExcludePeople', 'Studios', 'ExcludeStudios', 'Tags', 'ExcludeTags', 'Countries', 'ExcludeCountries', 'Languages', 'ExcludeLanguages', 'Libraries', 'ExcludeLibraries'];
         var LIST_NAMES = { Tendances: 'Tendances', Populaires: 'Les plus populaires de tous les temps', Sorties: 'Nouvelles sorties', AVenir: 'À venir' };
         // réglages d'une section : [clé, libellé, type, aide, pas, min, max, groupe, niveau, défaut affiché, condition, filtre]
@@ -1299,6 +1299,9 @@
             ['ReleasedDays', 'Sorties depuis (jours)', 'int', 'Films : sortis dans le pays du compte (salle, vidéo à la demande ou télévision) depuis ce nombre de jours ; sans date pour ce pays, la date de sortie TMDb. Séries : première diffusion depuis ce nombre de jours.', 1, 1, 365, 'src', '2', '60', 'List:Sorties'],
             ['TasteShare', 'Part des goûts', 'share', '0 = l\'ordre de TMDb (le même pour tous) ; 1 = les goûts du compte seuls, parmi les titres de la liste.', 0.05, 0, 1, 'src', '2', '60 %', 'List'],
             ['Rotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe.', 0.05, 0, 1, 'src', '2', '0 %', 'List'],
+            ['Ranking', 'Classement de la liste', 'enum:Tmdb=ordre de TMDb filtré par les seuils,Blend=public et note mêlés (rangs relatifs)', 'Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.', 0, 0, 0, 'src', '2', 'ordre de TMDb filtré par les seuils', 'List'],
+            ['QualityShare', 'Part de la note face au public', 'share', 'Dans le classement « public et note mêlés » : 0 = le public seul (popularité TMDb), 1 = la note fiable seule. Par défaut : 40 %.', 0.05, 0, 1, 'src', '3', '40 %', 'List'],
+            ['KeepShare', 'Part gardée', 'share', 'Dans le classement « public et note mêlés » : la part des titres lus gardée, les mieux classés d\'abord. De 10 % à 100 % ; par défaut : 70 %.', 0.05, 0.1, 1, 'src', '3', '70 %', 'List'],
             ['ListCount', 'Titres lus par sorte', 'int', 'Les N premiers de la liste TMDb, pour les films et pour les séries (plus avec le renouvellement : le tirage du jour s\'y fait).', 5, 5, 100, 'src', '2', '40', 'List'],
             ['LibraryThresholds', 'Seuils TMDb aussi pour la bibliothèque', 'bool', 'Les votes, la note et la popularité TMDb minimum (titres hors bibliothèque, plus bas) écartent aussi les titres de la bibliothèque : la rangée garde ce que le public attend vraiment (nouvelles sorties par défaut).', 0, 0, 0, 'src', '3', 'coupé (nouvelles sorties : activé)', 'List'],
             ['NewDays', 'Arrivées depuis (jours)', 'int', 'Seuls les titres ajoutés à la bibliothèque depuis ce nombre de jours.', 1, 1, 3650, 'src', '1', '30', 'New'],
@@ -1432,6 +1435,8 @@
             var list = c.Source === 'List';
             switch (k) {
                 case 'Pins': return c.Anchored ? t('section ancrée : autour d\'un titre aimé') : '';
+                case 'Ranking': return c.List === 'AVenir' ? t('à venir : ni note ni votes, classé par l\'attente (popularité)') : '';
+                case 'QualityShare': case 'KeepShare': return c.List === 'AVenir' ? t('à venir : ni note ni votes, classé par l\'attente (popularité)') : c.Ranking !== 'Blend' ? t('classement : ordre de TMDb') : '';
                 case 'TasteShare': case 'Rotation': return c.Anchored ? t('section ancrée : part de la ressemblance') : c.OrderBy !== 'Taste' ? t('autre ordre choisi') : '';
                 case 'OrderBy': return c.Anchored ? t('section ancrée : la ressemblance et les goûts font l\'ordre') : '';
                 case 'TopRandomPercent': case 'TopMinMovies': case 'TopMinSeries': case 'TopWindow':
