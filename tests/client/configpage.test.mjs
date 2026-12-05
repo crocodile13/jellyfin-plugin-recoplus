@@ -63,7 +63,7 @@ function fieldsOf(html) {
 // classement avec ses valeurs par défaut, puis ce que chaque section préréglée change
 const BASE = {
     Id: '', Enabled: true, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
-    NewTopPercent: 100, NewReleasedDays: 365, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
+    NewTopPercent: 100, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
     Countries: [], Languages: [], Libraries: [], ExcludePeople: [], ExcludeStudios: [], ExcludeTags: [], ExcludeCountries: [], ExcludeLanguages: [],
     ExcludeLibraries: [], TopWindow: 0, TopRandomPercent: 0, TopMinMovies: 0, TopMinSeries: 0, YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,
     TasteFloor: 0, OrderBy: 'Taste', TasteShare: 0.6, Rotation: 0, Anchored: false, SimilarityShare: 0.7, Content: 'Mix', MixMode: 'Interleave', MixEvery: 3,
@@ -1520,6 +1520,23 @@ await test('activité de l\'accueil : coupée par défaut (réglages grisés), e
     // enregistrer sans rien toucher : la mesure reste coupée
     await submit(d);
     assert.equal(saved[0].TrackActivity, false);
+});
+
+await test('classement d\'une liste : ordre de TMDb par défaut (part de la note et part gardée grisées), public et note mêlés les rallume ; à venir : sans objet', async () => {
+    const { d, w, saved } = await open(cfg);
+    await wait(50);
+    const field = (id, k) => sec(d, id, k).closest('.rp-field');
+    assert.equal(sec(d, 'Tendances', 'Ranking').value, 'Tmdb');
+    assert.ok(field('Tendances', 'KeepShare').classList.contains('rp-off'));
+    assert.match(field('Tendances', 'KeepShare').textContent, /classement : ordre de TMDb/);
+    setv(d, sec(d, 'Tendances', 'Ranking'), 'Blend');
+    assert.ok(!field('Tendances', 'KeepShare').classList.contains('rp-off'));
+    assert.ok(!field('Tendances', 'QualityShare').classList.contains('rp-off'));
+    assert.ok(field('AVenir', 'Ranking').classList.contains('rp-off'), 'à venir : ni note ni votes');
+    await submit(d);
+    const got = saved[0].HomeSections.find((x) => x.Id === 'Tendances');
+    assert.deepEqual([got.Ranking, got.QualityShare, got.KeepShare], ['Blend', 0.4, 0.7]);
+    void w;
 });
 
 await test('cartes repliées : une ligne de résumé, dépliées par un bouton, retenues par le navigateur, jamais enregistrées', async () => {
