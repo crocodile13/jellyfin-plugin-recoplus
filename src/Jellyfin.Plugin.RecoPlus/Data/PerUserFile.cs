@@ -56,7 +56,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
         EnsureLoaded();
         lock (Lock)
         {
-            var gone = ByUser.Keys.Where(u => !users.Contains(u)).ToList();
+            var gone = ByUser.Keys.Where(u => !users.Contains(u) && !Reserved(u)).ToList();
             foreach (var u in gone)
             {
                 ByUser.Remove(u);
@@ -75,6 +75,43 @@ public abstract class PerUserFile<TEntry> : IDisposable
         {
             Dirty |= ByUser.Remove(userKey);
         }
+    }
+
+    /// <summary>Oublie tous les comptes (effacement demandé par l'administrateur) ; écrit tout de suite.</summary>
+    /// <returns>Nombre de comptes oubliés.</returns>
+    public int ForgetAll()
+    {
+        EnsureLoaded();
+        int n;
+        lock (Lock)
+        {
+            n = ByUser.Count;
+            ByUser.Clear();
+            Dirty = true;
+        }
+
+        Flush();
+        return n;
+    }
+
+    /// <summary>Oublie les comptes donnés (effacement demandé par l'administrateur) ; écrit tout de suite.</summary>
+    /// <returns>Nombre de comptes qui avaient des données.</returns>
+    public int ForgetUsers(IEnumerable<string> userKeys)
+    {
+        EnsureLoaded();
+        int n = 0;
+        lock (Lock)
+        {
+            foreach (var u in userKeys)
+            {
+                n += ByUser.Remove(u) ? 1 : 0;
+            }
+
+            Dirty |= n > 0;
+        }
+
+        Flush();
+        return n;
     }
 
     /// <summary>Écrit sur disque si nécessaire (atomique).</summary>
@@ -135,6 +172,9 @@ public abstract class PerUserFile<TEntry> : IDisposable
             Flush();
         }
     }
+
+    /// <summary>Clé qui n'est pas celle d'un compte (jamais oubliée par <see cref="Retain"/>).</summary>
+    protected virtual bool Reserved(string key) => false;
 
     /// <summary>Entrée relue du fichier acceptable : un fichier modifié à la main ne fait rien passer d'invalide.</summary>
     protected abstract bool Keep(string key, TEntry entry);

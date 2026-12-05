@@ -92,6 +92,18 @@ await test('pays : international et plusieurs pays (liste saisie, relue au charg
     assert.deepEqual(posts[1].body, { Region: '*', Extended: null });
 });
 
+await test('activité de l\'accueil : la case n\'apparaît que si l\'administrateur la mesure et laisse le choix ; décochée, le refus est envoyé', async () => {
+    const off = await open(ME);
+    assert.equal(off.d.getElementById('rpuActBox').hidden, true, 'mesure coupée (défaut) : rien à choisir');
+    const { d, posts } = await open({ ...ME, activity: { canSet: true, mine: true } });
+    assert.equal(d.getElementById('rpuActBox').hidden, false);
+    assert.equal(d.getElementById('rpuActivity').checked, true);
+    d.getElementById('rpuActivity').checked = false;
+    d.getElementById('rpuSave').click();
+    await wait(20);
+    assert.equal(posts[0].body.Activity, false);
+});
+
 await test('réglages fermés : seulement le message, rien à enregistrer', async () => {
     const { d } = await open({ ...ME, open: false, region: { ...ME.region, canSet: false }, extended: { ...ME.extended, canSet: false } });
     assert.equal(d.getElementById('rpuClosed').hidden, false);

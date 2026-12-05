@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Mime;
 using System.Reflection;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.RecoPlus.Data;
@@ -54,6 +55,22 @@ public sealed class ImpressionsBody
     public List<string>? Shown { get; set; }
 
     public List<string>? Opened { get; set; }
+
+    /// <summary>Activité de l'accueil (seulement quand l'administrateur la mesure) : vu, ouvert, demandé, avec la rangée et la place.</summary>
+    public List<HomeActivity.Event>? Events { get; set; }
+}
+
+/// <summary>Effacement de données par compte, demandé par l'administrateur.</summary>
+public sealed class EraseBody
+{
+    /// <summary>Comptes (identifiants) ; ignoré si <see cref="All"/>.</summary>
+    public List<string>? Accounts { get; set; }
+
+    /// <summary>Tous les comptes.</summary>
+    public bool All { get; set; }
+
+    /// <summary>Sortes de données : « activity », « impressions », « ledger ».</summary>
+    public List<string>? Kinds { get; set; }
 }
 
 /// <summary>Indices du pays signalés par le navigateur du compte connecté (script de l'accueil).</summary>
@@ -75,6 +92,9 @@ public sealed class MeBody
 
     /// <summary>Titres hors bibliothèque ; null = comme le serveur.</summary>
     public bool? Extended { get; set; }
+
+    /// <summary>Activité de l'accueil mesurée ; faux = le compte refuse ; null = comme le serveur.</summary>
+    public bool? Activity { get; set; }
 }
 
 /// <summary>Écriture d'un secret (jamais relu par l'API).</summary>
@@ -135,11 +155,18 @@ public sealed class RecoController : ControllerBase
     private readonly ImpressionStore _impressions;
     private readonly IApplicationPaths _paths;
     private readonly UserPrefsStore _prefs;
+    private readonly ActivityStore _activity;
+    private readonly RecoLedger _ledger;
+    private readonly Microsoft.Extensions.Logging.ILogger<RecoController> _log;
 
     public RecoController(RecoService reco, SeerrService seerr, SecretStore secrets, Notifier notifier, CalibrationService calib, IUserManager users,
-        System.Net.Http.IHttpClientFactory httpFactory, ImpressionStore impressions, IApplicationPaths paths, UserPrefsStore prefs)
+        System.Net.Http.IHttpClientFactory httpFactory, ImpressionStore impressions, IApplicationPaths paths, UserPrefsStore prefs, ActivityStore activity, RecoLedger ledger,
+        Microsoft.Extensions.Logging.ILogger<RecoController> log)
     {
+        _log = log;
         _prefs = prefs;
+        _activity = activity;
+        _ledger = ledger;
         _paths = paths;
         _impressions = impressions;
         _httpFactory = httpFactory;
@@ -249,6 +276,9 @@ public sealed class RecoController : ControllerBase
             rowTitles = cfg.Enabled ? rowTitles : new Dictionary<string, string>(),
             // affichages comptés seulement si le compte reçoit des recommandations Reco+
             track = cfg.Enabled && cfg.TrackImpressions && (cfg.Engine?.WImpression ?? 0) > 0 && r is not null,
+            // activité de l'accueil (mesure coupée par défaut) : les sortes notées pour ce compte, vide sinon
+            activity = cfg.Enabled && r is not null && cfg.ActivityFor(me.Value.ToString("N"), _prefs.For(me.Value.ToString("N")).Activity is false)
+                ? cfg.ActivityKinds().OrderBy(x => x, StringComparer.Ordinal).ToList() : new List<string>(),
             enabled = on,
             // sans Home Screen Sections : rangée à part si la section principale (« Pour toi ») reçoit des titres hors bibliothèque
             homeRow = on && cfg.MainSection() is { Content: not RowSource.Local } && CompatibilityGuard.Allowed(Feature.ClientScript),
@@ -298,17 +328,33 @@ public sealed class RecoController : ControllerBase
             return Unauthorized();
         }
 
-        if (!cfg.Enabled || !cfg.TrackImpressions || RecoService.IsExcluded(me.Value))
+        if (!cfg.Enabled || RecoService.IsExcluded(me.Value))
         {
             return NoContent();
         }
 
-        if ((body.Shown?.Count ?? 0) > 500 || (body.Opened?.Count ?? 0) > 500)
+        if ((body.Shown?.Count ?? 0) > 500 || (body.Opened?.Count ?? 0) > 500 || (body.Events?.Count ?? 0) > ActivityStore.MaxPerCall)
         {
             return BadRequest(Msg("trop de titres"));
         }
 
-        _impressions.Record(me.Value.ToString("N"), body.Shown, body.Opened, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
+        var key = me.Value.ToString("N");
+        double now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        if (cfg.TrackImpressions)
+        {
+            _impressions.Record(key, body.Shown, body.Opened, now);
+        }
+
+        // activité : seulement les sortes notées, les sections mesurées, un compte mesuré ; le compte vient du jeton de session
+        var kinds = cfg.ActivityKinds();
+        if (body.Events is { Count: > 0 } ev && kinds.Count > 0 && cfg.ActivityFor(key, _prefs.For(key).Activity is false))
+        {
+            _activity.Record(cfg.ActivityPerAccount ? key : HomeActivity.Anonymous,
+                ev.Where(e => e is not null && kinds.Contains(e.Kind)),
+                row => (row == "Extended" ? cfg.MainSection()?.Id ?? string.Empty : HomeRows.SectionOf(row)) is var id && cfg.ActivitySection(id) ? cfg.Section(id) : null,
+                cfg.ActivityPerAccount, cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);
+        }
+
         return NoContent();
     }
 
@@ -393,10 +439,6 @@ public sealed class RecoController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Page Reco+ de l'utilisateur ouverte : réglages qu'il peut changer, et ce qui s'applique à lui aujourd'hui.</summary>
-    private bool UserPageOpen(Configuration.PluginConfiguration cfg)
-        => cfg.Enabled && RecoService.UserPageOffers(cfg) is var o && (o.Region || o.Extended);
-
     /// <summary>
     /// Réglages du compte connecté (sa page Reco+) : ceux que l'administrateur lui ouvre, leur valeur, et le pays retenu
     /// avec les indices qui l'ont désigné.
@@ -422,7 +464,7 @@ public sealed class RecoController : ControllerBase
         var p = _prefs.For(key);
         var guess = _reco.RegionOf(u, cfg);
         var auto = _reco.RegionOf(u, cfg, withChoice: false);
-        bool open = UserPageOpen(cfg) && !RecoService.IsExcluded(me.Value);
+        bool open = RecoService.UserPageOpen(cfg) && !RecoService.IsExcluded(me.Value);
         return Ok(new
         {
             open,
@@ -443,6 +485,11 @@ public sealed class RecoController : ControllerBase
                 server = cfg.ExtendedEnabled && _seerr.Configured,
                 mine = cfg.UserCanSetExtended ? p.Extended : null,
             },
+            activity = new
+            {
+                canSet = open && RecoService.UserPageOffers(cfg).Activity,
+                mine = p.Activity is not false,
+            },
             countries = Regions.Countries,
         });
     }
@@ -460,7 +507,7 @@ public sealed class RecoController : ControllerBase
             return Unauthorized();
         }
 
-        if (!UserPageOpen(cfg) || RecoService.IsExcluded(me.Value))
+        if (!RecoService.UserPageOpen(cfg) || RecoService.IsExcluded(me.Value))
         {
             return StatusCode(StatusCodes.Status403Forbidden, Msg("réglages fermés par l'administrateur"));
         }
@@ -468,6 +515,11 @@ public sealed class RecoController : ControllerBase
         if (!_prefs.Set(me.Value.ToString("N"), body.Region, body.Extended, cfg.UserCanSetRegion, cfg.UserCanSetExtended))
         {
             return BadRequest(Msg("pays inconnu"));
+        }
+
+        if (RecoService.UserPageOffers(cfg).Activity)
+        {
+            _prefs.SetActivity(me.Value.ToString("N"), body.Activity);
         }
 
         RecoWorker.Instance?.ScheduleUser(me.Value);
@@ -518,6 +570,7 @@ public sealed class RecoController : ControllerBase
                 TmdbLists = L(e.TmdbLists),
                 e.TmdbListCounts,
                 e.Measure,
+                e.Activity,
                 e.ExternalTitles,
                 e.Running,
             },
@@ -838,6 +891,53 @@ public sealed class RecoController : ControllerBase
         ms.Position = 0;
         Response.Headers.CacheControl = "no-store";
         return File(ms, "application/json", "reco-calibration-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".json");
+    }
+
+    /// <summary>
+    /// Activité de l'accueil pseudonymisée (comptes u01, u02… dans un ordre sans rapport avec les noms), avec les réglages
+    /// de chaque section par empreinte, pour l'analyser hors du serveur.
+    /// </summary>
+    [HttpGet("Activity/Export")]
+    [Authorize(Policy = Policies.RequiresElevation)]
+    public ActionResult ExportActivity()
+    {
+        var events = _activity.Snapshot();
+        var names = events.Keys.Where(k => k != HomeActivity.Anonymous).OrderBy(k => k, StringComparer.Ordinal)
+            .Select((k, i) => (k, n: "u" + (i + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture))).ToDictionary(x => x.k, x => x.n, StringComparer.Ordinal);
+        var body = new
+        {
+            format = 1,
+            exported = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            settings = _activity.Settings().ToDictionary(kv => kv.Key, kv => new { section = kv.Value.Section, first = kv.Value.First, settings = JsonDocument.Parse(kv.Value.Json).RootElement }, StringComparer.Ordinal),
+            accounts = events.ToDictionary(kv => names.GetValueOrDefault(kv.Key, "totals"), kv => kv.Value, StringComparer.Ordinal),
+        };
+        Response.Headers.CacheControl = "no-store";
+        return File(JsonSerializer.SerializeToUtf8Bytes(body), "application/json", "reco-activity-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".json");
+    }
+
+    /// <summary>
+    /// Efface des données gardées par compte (activité de l'accueil, titres montrés, registre des propositions) pour les
+    /// comptes donnés ou pour tous ; tout de suite sur disque. L'historique de Jellyfin n'est jamais touché.
+    /// </summary>
+    [HttpPost("Activity/Erase")]
+    [MaxBody(UserBodyLimit)]
+    [Authorize(Policy = Policies.RequiresElevation)]
+    public ActionResult EraseData([FromBody] EraseBody body)
+    {
+        var kinds = (body.Kinds ?? new List<string>()).ToHashSet(StringComparer.Ordinal);
+        var users = (body.Accounts ?? new List<string>()).Select(a => Guid.TryParse(a, out var g) ? g.ToString("N") : null).OfType<string>().Distinct().ToList();
+        if (kinds.Count == 0 || (!body.All && users.Count == 0))
+        {
+            return BadRequest(Msg("rien à effacer"));
+        }
+
+        // totaux sans compte (mode « totaux seulement ») : effacés seulement avec « tous les comptes »
+        int n = 0;
+        n += kinds.Contains("activity") ? (body.All ? _activity.ForgetAll() : _activity.ForgetUsers(users)) : 0;
+        n += kinds.Contains("impressions") ? (body.All ? _impressions.ForgetAll() : _impressions.ForgetUsers(users)) : 0;
+        n += kinds.Contains("ledger") ? (body.All ? _ledger.ForgetAll() : _ledger.ForgetUsers(users)) : 0;
+        Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_log, "Reco+: personal data erased on the administrator's request ({Kinds}, {Accounts})", string.Join(", ", kinds.OrderBy(x => x, StringComparer.Ordinal)), body.All ? "all accounts" : users.Count + " account(s)");
+        return Ok(new { erased = n, message = L(Texts.Pack("Effacé : {0} ensemble(s) de données.", n)) });
     }
 
     /// <summary>Interrompt le calibrage.</summary>

@@ -45,6 +45,9 @@ public sealed partial class UserPrefsStore
         /// <summary>Titres hors bibliothèque pour ce compte ; null = comme le serveur.</summary>
         public bool? Extended { get; set; }
 
+        /// <summary>Activité de l'accueil : faux = le compte refuse d'être mesuré ; null = comme le serveur.</summary>
+        public bool? Activity { get; set; }
+
         /// <summary>Fuseau horaire IANA du navigateur (seulement un fuseau connu, rattaché à un pays).</summary>
         public string? BrowserZone { get; set; }
 
@@ -55,7 +58,7 @@ public sealed partial class UserPrefsStore
         public string? UiLanguage { get; set; }
 
         /// <summary>Copie (rien de partagé avec le magasin).</summary>
-        public Prefs Clone() => new() { Region = Region, Extended = Extended, BrowserZone = BrowserZone, BrowserLanguages = BrowserLanguages?.ToList(), UiLanguage = UiLanguage };
+        public Prefs Clone() => new() { Region = Region, Extended = Extended, Activity = Activity, BrowserZone = BrowserZone, BrowserLanguages = BrowserLanguages?.ToList(), UiLanguage = UiLanguage };
     }
 
     [GeneratedRegex("^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,3}$", RegexOptions.CultureInvariant)]
@@ -113,6 +116,14 @@ public sealed partial class UserPrefsStore
             return !same;
         });
     }
+
+    /// <summary>Le compte refuse (faux) ou accepte (null) que son activité de l'accueil soit mesurée.</summary>
+    public void SetActivity(string userKey, bool? activity) => Change(userKey, p =>
+    {
+        var before = p.Activity;
+        p.Activity = activity is false ? false : null;
+        return before != p.Activity;
+    });
 
     /// <summary>
     /// Réglages choisis par le compte connecté dans sa page ; seuls ceux que l'administrateur lui ouvre sont écrits
@@ -183,7 +194,7 @@ public sealed partial class UserPrefsStore
             }
 
             changed = edit(p);
-            if (p.Region is null && p.Extended is null && p.BrowserZone is null && p.BrowserLanguages is null && p.UiLanguage is null)
+            if (p.Region is null && p.Extended is null && p.Activity is null && p.BrowserZone is null && p.BrowserLanguages is null && p.UiLanguage is null)
             {
                 changed |= _byUser.Remove(userKey);
             }
@@ -261,6 +272,7 @@ public sealed partial class UserPrefsStore
                         {
                             Region = Regions.NormalizeSpec(p.Region),
                             Extended = p.Extended,
+                            Activity = p.Activity is false ? false : null,
                             BrowserZone = CleanZone(p.BrowserZone),
                             BrowserLanguages = langs is { Count: > 0 } ? langs : null,
                             UiLanguage = CleanLanguage(p.UiLanguage),

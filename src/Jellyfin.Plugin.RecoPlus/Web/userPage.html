@@ -30,6 +30,14 @@
         <p class="fieldDescription" data-t="Des films et des séries que le serveur n'a pas encore, à demander d'un clic. Décoché : seulement la bibliothèque.">Des films et des séries que le serveur n'a pas encore, à demander d'un clic. Décoché : seulement la bibliothèque.</p>
     </div>
 
+    <div class="rpu-box" id="rpuActBox" hidden>
+        <label class="checkboxContainer">
+            <input is="emby-checkbox" type="checkbox" id="rpuActivity" />
+            <span data-t="Mesurer mon activité sur l'accueil">Mesurer mon activité sur l'accueil</span>
+        </label>
+        <p class="fieldDescription" data-t="L'administrateur note ce que tu vois, ouvres et demandes dans les rangées Reco+, pour améliorer les réglages ; rien ne quitte le serveur. Décoché : rien n'est noté pour ton compte.">L'administrateur note ce que tu vois, ouvres et demandes dans les rangées Reco+, pour améliorer les réglages ; rien ne quitte le serveur. Décoché : rien n'est noté pour ton compte.</p>
+    </div>
+
     <div id="rpuSaveBox" hidden>
         <button is="emby-button" type="button" id="rpuSave" class="raised button-submit block emby-button"><span data-t="Enregistrer">Enregistrer</span></button>
         <p class="rpu-msg" id="rpuMsg" role="status"></p>
@@ -71,11 +79,14 @@
                     : trf('Automatique : rien ne permet de le détecter, {0} par défaut.', specName(r.auto));
             }
             function render(me) {
-                $('rpuClosed').hidden = !!me.open && (me.region.canSet || me.extended.canSet);
+                var act = me.activity || { canSet: false, mine: true };
+                $('rpuClosed').hidden = !!me.open && (me.region.canSet || me.extended.canSet || act.canSet);
                 $('rpuIntro').hidden = !$('rpuClosed').hidden;
                 $('rpuRegionBox').hidden = !me.region.canSet;
                 $('rpuExtBox').hidden = !me.extended.canSet;
-                $('rpuSaveBox').hidden = !(me.region.canSet || me.extended.canSet);
+                $('rpuActBox').hidden = !act.canSet;
+                $('rpuActivity').checked = act.mine !== false;
+                $('rpuSaveBox').hidden = !(me.region.canSet || me.extended.canSet || act.canSet);
                 var sel = $('rpuRegion');
                 sel.textContent = '';
                 var auto = document.createElement('option');
@@ -119,7 +130,8 @@
             $('rpuSave').addEventListener('click', function () {
                 var v = $('rpuRegion').value;
                 var tokens = $('rpuCustom') && $('rpuCustom').closest('.rp-tokens');
-                var body = { Region: (v === 'custom' ? (tokens ? tokens.__get().join(',') : '') : v) || null, Extended: $('rpuExtended').checked ? null : false };
+                var body = { Region: (v === 'custom' ? (tokens ? tokens.__get().join(',') : '') : v) || null, Extended: $('rpuExtended').checked ? null : false,
+                    Activity: $('rpuActBox').hidden ? undefined : ($('rpuActivity').checked ? null : false) };   // non proposé : pas envoyé
                 a.ajax({ type: 'POST', url: a.getUrl('RecoPlus/Me', { lang: uiLang }), data: JSON.stringify(body), contentType: 'application/json', dataType: 'json' })
                     .then(function (r) { $('rpuMsg').textContent = (r && r.message) || ''; return load(); },
                         function () { $('rpuMsg').textContent = tr('Enregistrement impossible.'); });
