@@ -50,7 +50,7 @@ public sealed class PluginPagesIntegration : BackgroundService
     /// moins un réglage aux utilisateurs.
     /// </summary>
     public static bool IsEnabled(string id)
-        => Plugin.Instance?.Configuration is { Enabled: true } c && RecoService.UserPageOffers(c) is var o && (o.Region || o.Extended);
+        => Plugin.Instance?.Configuration is { } c && RecoService.UserPageOpen(c);
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

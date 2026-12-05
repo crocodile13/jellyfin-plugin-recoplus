@@ -66,6 +66,9 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     section ; la composition d'avant 1.5.0 n'y est plus écrite), `Exploration.cs` (mode étendu :
     sources, bruit du jour, note fiable ; `Top` compte les pistes par œuvre, une saga = une œuvre ; `SharesGenre` filtre
     les filmographies ; `IsThemeKeyword` écarte les mots-clés de fabrication, `IsReEdit` les remontages), `SimilarityIndex.cs` (produits scalaires précalculés), `Cpu.cs` (fils).
+  - `HomeActivity.cs` : mesure de l'activité de l'accueil (coupée par défaut) : événements (vu, ouvert, demandé ; rangée,
+    place, empreinte des réglages de la section), `Summarize` (par section, tranche de places et jeu de réglages ; lectures
+    recoupées : ouvert puis commencé ou fini dans N jours, un titre crédité une fois).
   - `Calibrator.cs` / `ChoiceModel.cs` / `NeuralNet.cs` : calibrage (voir plus bas). `Settings.cs` : `EngineSettings`
     (+ `Sanitized()`, bornes de chaque réglage).
   - `Texts.cs` + `english.json`, `german.json`, `spanish.json` : textes de l'interface (voir Conventions).
@@ -84,8 +87,16 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   - `Data/` : lecture de l'historique (Jellyfin, Playback Reporting, Jellyfin Enhanced), premiers lancements, titres
     montrés, secrets, journal (`LogTail`), export du jeu de calibrage (`CalibrationExport`).
   - `Api/RecoController.cs` : `RecoPlus/…` ; tout ce qui touche à la configuration exige les droits d'administration.
-    Côté utilisateur (session seulement, identité du jeton) : `Extended`, `Impressions`, `Request`, `Client` (fuseau et
-    langues du navigateur), `Me` (lire / écrire ses réglages, seulement ceux que l'administrateur ouvre), `UserPage`.
+    Côté utilisateur (session seulement, identité du jeton) : `Extended` (dont `activity` : sortes notées pour ce compte),
+    `Impressions` (titres montrés et, si la mesure est active, `Events` de l'activité, datés par le serveur), `Request`,
+    `Client` (fuseau et langues du navigateur), `Me` (lire / écrire ses réglages, seulement ceux que l'administrateur
+    ouvre ; refus d'être mesuré), `UserPage`. Administration : `Activity/Export` (pseudonymisé, réglages par empreinte),
+    `Activity/Erase` (comptes choisis ou tous ; activité, titres montrés, registre des propositions ; tout de suite).
+  - Mesure de l'activité (`Data/ActivityStore.cs`, `activite.json`, base `PerUserFile`) : coupée par défaut, déconseillée
+    sur un petit foyer ; sortes notées, détail par compte ou totaux seulement (`*`), durée et nombre bornés, comptes et
+    sections suivis, refus par l'utilisateur (`UserCanSetActivity`) ; réglages de chaque section gardés une fois par
+    empreinte (clé réservée `~settings`, jamais oubliée par `Retain`). Résumé au calcul complet (`EngineStatus.Activity`),
+    tableau dans l'onglet État. Plan suivant (mémoire « home activity tracking ») : expériences sur les réglages.
   - Page de chaque utilisateur : `Integration/PluginPagesIntegration.cs` (déclarée à Plugin Pages par réflexion,
     `PluginInterface.RegisterPage(JObject)`, `IsEnabled(string)` appelé à chaque menu), `Web/userPage.html` (fragment HTML
     que Plugin Pages charge avec la session et insère : scripts exécutés, rien d'inséré comme HTML), `Data/UserPrefsStore.cs`
@@ -104,7 +115,7 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     la raison de la proposition, `Reasons.For` côté moteur). Choix de Marien : la raison est discrète, sur la fiche
     seulement, jamais sur les cartes de l'accueil ; aucune raison plutôt qu'une raison vague ou fausse.
 - Fichiers dans le dossier de données du plugin : `recommandations.json`, `premiers-lancements.json`, `secrets.json`
-  (mode 600), titres montrés ; cache Seerr : `fiches.json`, `listes.json`. Tous écrits par fichier temporaire + renommage (`JsonFile.Write`, sauf `secrets.json` créé en 600) et relus bornés en taille (`JsonFile.Read`).
+  (mode 600), titres montrés, activité de l'accueil (`activite.json`, seulement si mesurée) ; cache Seerr : `fiches.json`, `listes.json`. Tous écrits par fichier temporaire + renommage (`JsonFile.Write`, sauf `secrets.json` créé en 600) et relus bornés en taille (`JsonFile.Read`).
 - `assets/` : `logo.svg` (en tête des README) et `logo.png` (même logo en 512 × 512, pour les sites qui refusent le
   SVG : aperçu social, forums, listes de plugins) ; `thumb.svg` est la source de `thumb.png` (image du plugin dans le
   catalogue et la liste des plugins installés) ; `screenshots/` est refait par le bot (voir Livraison).

@@ -235,6 +235,11 @@
                     <p class="mute">Ce que les comptes font des titres de la bibliothèque proposés dans leurs rangées : commencés dans les 7 jours qui suivent la première proposition, vus en entier dans les 30 jours. Un titre proposé depuis moins longtemps n'est pas encore compté. Rien n'est demandé aux comptes : l'historique de lecture suffit.</p>
                     <div id="rpMeasure"></div>
                 </div>
+                <div class="rp-box" id="rpActivitySummaryBox">
+                    <h3>Activité de l'accueil</h3>
+                    <p class="mute">Ce que les comptes mesurés voient, ouvrent et demandent dans chaque section (onglet Général, « Mesure de l'activité de l'accueil »), et ce qu'ils commencent ou finissent ensuite. Par jeu de réglages : la même section avant et après un changement.</p>
+                    <div id="rpActivity"></div>
+                </div>
                 <div class="rp-row">
                     <button is="emby-button" type="button" class="raised" id="rpRecompute"><span>Recalculer maintenant</span></button>
                     <button is="emby-button" type="button" class="raised" id="rpRecheck"><span>Revérifier la compatibilité</span></button>
@@ -257,6 +262,26 @@
                     <div class="rp-box"><h3>Comptes ignorés</h3><p>Ces comptes n'ont pas de recommandations Reco+ (Jellyfin leur répond normalement) et leur historique ne compte pas pour le foyer : compte invité, de test, d'un enfant…</p><div class="rp-grid" data-fields="users"></div></div>
                     <div class="rp-box"><h3>Langue</h3><div class="rp-grid" data-fields="lang"></div></div>
                     <div class="rp-box"><h3>Page des utilisateurs et pays</h3><p>Avec Plugin Pages, chaque utilisateur a une page « Reco+ » dans son menu pour régler ce que vous lui ouvrez ici ; sans Plugin Pages, ces réglages restent ceux du serveur. Le pays d'un compte sert aux dates des sections « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de son pays et de sa langue (facteur « Origine du titre », onglet Moteur), sans écarter le reste.</p><div class="rp-grid" data-fields="userpage"></div></div>
+                    <div class="rp-box" data-level="2" id="rpActivityBox"><h3>Mesure de l'activité de l'accueil</h3>
+                        <p>Ce que chaque compte voit, ouvre et demande dans les sections Reco+, avec les réglages du moment, pour retravailler les réglages (tableau dans l'onglet État, export). Coupée par défaut, déconseillée sur un petit foyer : avec peu de comptes, les chiffres restent longtemps trop maigres pour conclure.</p>
+                        <div class="rp-grid" data-fields="activity"></div>
+                        <h4 class="rp-h4">Effacer des données</h4>
+                        <p class="rp-sub">Efface, tout de suite, ce que Reco+ garde sur les comptes choisis. L'historique de Jellyfin n'est jamais touché.</p>
+                        <div class="rp-grid">
+                            <div class="rp-field" id="rpEraseAccountsBox"></div>
+                            <div class="rp-field"><div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpEraseAll"><span>Tous les comptes</span></label></div></div>
+                        </div>
+                        <div class="rp-row">
+                            <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpEraseActivity" checked><span>Activité de l'accueil</span></label></div>
+                            <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpEraseImpressions"><span>Titres montrés sans être ouverts</span></label></div>
+                            <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpEraseLedger"><span>Registre des propositions (bilan de l'onglet État)</span></label></div>
+                        </div>
+                        <div class="rp-row">
+                            <button is="emby-button" type="button" class="raised" id="rpErase"><span>Effacer</span></button>
+                            <button is="emby-button" type="button" class="raised" id="rpActivityExport"><span>Exporter l'activité (pseudonymisée)</span></button>
+                            <span class="mute" id="rpActivityState" role="status"></span>
+                        </div>
+                    </div>
                     <div class="rp-box" data-level="3"><h3>Fonctionnement</h3><p>« Plus comme ceci », recalculs, fuseau horaire, performances.</p><div class="rp-grid" data-fields="genadv"></div></div>
                 </div>
 
@@ -518,6 +543,19 @@
                 ['title', 'placeholder', 'aria-label', 'data-tpl'].forEach(function (a) { var v = e.getAttribute(a); if (v && t(v) !== v) { e.setAttribute(a, t(v)); } });
             });
         }
+        // export : téléchargé avec le jeton de la session (un simple lien n'en aurait pas)
+        function download(path, name, b, st) {
+            b.disabled = true;
+            st.textContent = t('préparation…');
+            ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('RecoPlus/' + path), dataType: 'text' }).then(function (text) {
+                var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+                var a = el('a', { href: url, download: name + '-' + new Date().toISOString().slice(0, 10) + '.json' });
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+                st.textContent = tf('téléchargé ({0} Ko)', Math.round(text.length / 1024));
+                b.disabled = false;
+            }, function () { st.textContent = t('échec de l\'export'); b.disabled = false; });
+        }
         // composants communs à la page des utilisateurs (palette, champ à jetons) : ui.js, chargé une fois
         function loadUi() {
             if (window.RecoPlusUi) { return Promise.resolve(); }
@@ -559,6 +597,18 @@
             ['ExcludedUsers', 'Comptes', 'tokens', 'Tapez un nom de compte pour le chercher, Entrée pour l\'ajouter ; × le retire. Le compte est retenu par son identifiant : le renommer ne change rien.', 0, 0, 0, 'users', 'c', 'aucun'],
             ['UserPageEnabled', 'Page « Reco+ » des utilisateurs', 'bool', 'Avec Plugin Pages installé : une page « Reco+ » dans le menu de chaque utilisateur, pour les réglages ci-dessous. Coupée : chacun suit les réglages du serveur.', 0, 0, 0, 'userpage', 'c', 'activée'],
             ['UserCanSetRegion', 'Chacun peut choisir son pays', 'bool', 'Dans sa page, un utilisateur peut fixer son pays au lieu de le laisser détecter.', 0, 0, 0, 'userpage', 'c', 'activé'],
+            ['TrackActivity', 'Mesurer l\'activité de l\'accueil', 'bool', 'Note les cartes vues, ouvertes et demandées dans les sections Reco+ (interface web), avec les réglages de la section à ce moment. Rien ne quitte le serveur ; couper la mesure n\'efface rien (bouton plus bas).', 0, 0, 0, 'activity', 'c', 'coupée'],
+            ['ActivityShown', 'Cartes vues', 'bool', 'Une carte restée à l\'écran au moins une seconde, une fois par jour et par titre.', 0, 0, 0, 'activity', 'c', 'activé'],
+            ['ActivityOpens', 'Cartes ouvertes', 'bool', 'Un clic sur une carte d\'une section Reco+.', 0, 0, 0, 'activity', 'c', 'activé'],
+            ['ActivityRequests', 'Demandes (bouton de Reco+)', 'bool', 'Une demande faite par le bouton « Demander » de Reco+ ; celles faites avec les cartes de Jellyfin Enhanced ne sont pas vues.', 0, 0, 0, 'activity', 'c', 'activé'],
+            ['ActivityPerAccount', 'Garder le compte et le titre', 'bool', 'Coupé : des totaux seulement (par section, place et réglages), sans compte ni titre ; les lectures qui suivent ne peuvent alors pas être recoupées.', 0, 0, 0, 'activity', 'c', 'activé'],
+            ['ActivityDays', 'Durée gardée (jours)', 'int', 'Au-delà, un événement est oublié. De 7 à 730.', 1, 7, 730, 'activity', 'c', '90'],
+            ['ActivityMaxEvents', 'Événements gardés par compte', 'int', 'Au-delà, les plus anciens sont oubliés. De 1 000 à 200 000.', 1000, 1000, 200000, 'activity', 'c', '20 000'],
+            ['ActivityStartDays', 'Ouvert puis commencé sous (jours)', 'int', 'Une ouverture compte « commencé » si la lecture suit dans ce délai.', 1, 1, 60, 'activity', 'c', '7'],
+            ['ActivityFinishDays', 'Ouvert puis fini sous (jours)', 'int', '… et « fini » si le titre est vu en entier dans ce délai.', 1, 1, 180, 'activity', 'c', '30'],
+            ['ActivityAccounts', 'Comptes mesurés', 'tokens', 'Vide = tous ceux qui ne sont pas ignorés.', 0, 0, 0, 'activity', 'c', 'tous'],
+            ['ActivitySections', 'Sections mesurées', 'tokens', 'Vide = toutes.', 0, 0, 0, 'activity', 'c', 'toutes'],
+            ['UserCanSetActivity', 'Chacun peut refuser d\'être mesuré', 'bool', 'Dans sa page, un utilisateur peut refuser que son activité de l\'accueil soit mesurée.', 0, 0, 0, 'userpage', 'c', 'activé'],
             ['UserCanSetExtended', 'Chacun peut couper les titres hors bibliothèque', 'bool', 'Dans sa page, un utilisateur peut ne recevoir que des titres de la bibliothèque (mode étendu coupé pour lui seul).', 0, 0, 0, 'userpage', 'c', 'activé'],
             ['Region', 'Pays des comptes', 'countries', 'Pays de chaque compte, pour les dates des nouvelles sorties et la préférence d\'origine des titres. Vide = détecté pour chaque compte (navigateur, langues, interface), sans rien envoyer au dehors ; un ou plusieurs pays : pour tous, sauf ceux qui choisissent les leurs ; « international » : aucun pays favorisé.', 0, 0, 0, 'userpage', 'c', 'détecté pour chaque compte'],
             ['RegionFallback', 'Pays si rien ne permet de le détecter', 'country', 'Pays d\'un compte dont on ne sait rien (jamais connecté par le navigateur, aucune langue préférée). Vide = le pays des métadonnées de Jellyfin.', 0, 0, 0, 'userpage', 'c', 'celui des métadonnées de Jellyfin'],
@@ -1031,6 +1081,9 @@
             UserCanSetRegion: function () { return !sw('UserPageEnabled') ? t('page des utilisateurs coupée') : NO_RELEASES(); },
             Region: function () { return NO_RELEASES(); },
             RegionFallback: function () { return NO_RELEASES() || (specOk(val('Region')) ? t('pays fixé pour tous les comptes') : ''); },
+            ActivityStartDays: function () { return sw('ActivityPerAccount') ? '' : t('totaux seulement : pas de lectures recoupées'); },
+            ActivityFinishDays: function () { return sw('ActivityPerAccount') ? '' : t('totaux seulement : pas de lectures recoupées'); },
+            UserCanSetActivity: function () { return !sw('UserPageEnabled') ? t('page des utilisateurs coupée') : sw('TrackActivity') ? '' : t('mesure de l\'activité coupée'); },
             UserCanSetExtended: function () { return !sw('UserPageEnabled') ? t('page des utilisateurs coupée') : !G.seerr || !G.ext ? t('pas de titres hors bibliothèque (Seerr et mode étendu)') : ''; },
             CalibrationInnerFolds: function () { return v('rpCalMethod') === 'Coordinate' ? t('pas de régularisation à choisir avec la recherche par curseurs') : ''; }
         };
@@ -1042,6 +1095,7 @@
             var ext = EXT_GROUPS.indexOf(f[7]) >= 0;
             if ((ext || NEEDS_SEERR.indexOf(name) >= 0) && !G.seerr) { return t('Seerr non utilisé (onglet Seerr)'); }
             if (ext && name !== 'ExtendedEnabled' && !G.ext) { return t('mode étendu coupé (onglet Mode étendu)'); }
+            if (f[7] === 'activity' && name !== 'TrackActivity' && !sw('TrackActivity')) { return t('mesure de l\'activité coupée'); }
             var fx = /^fx_(.+)$/.exec(f[7]);
             if (fx && factorOff(fx[1])) { return factorOff(fx[1]); }
             return WHY[name] ? WHY[name]() : '';
@@ -1129,7 +1183,8 @@
         function tokenField(o) { return window.RecoPlusUi.tokenField(o, { t: t, tf: tf, locale: LOCALE }); }
         // propositions des exclus partout : genres et étiquettes de la bibliothèque
         function globalOptions(k) {
-            if (k === 'ExcludedUsers') { return users.map(function (u) { return { value: String(u.id).replace(/-/g, ''), label: u.name }; }); }
+            if (k === 'ActivitySections') { return SECS.map(function (c) { return { value: c.Id, label: secTitle(c) }; }); }
+            if (k === 'ExcludedUsers' || k === 'ActivityAccounts') { return users.map(function (u) { return { value: String(u.id).replace(/-/g, ''), label: u.name }; }); }
             if (k === 'Region') { return [{ value: '*', label: t('international (aucun pays favorisé)') }].concat(countryOptions()); }
             // genres : tous ceux de la bibliothèque (RecoPlus/Genres) et les plus fréquents (RecoPlus/Facets), sans doublon
             var list = k === 'ExcludedTags' ? (facets && facets.tags) || [] : ((facets && facets.genres) || []).concat(genres);
@@ -1143,7 +1198,7 @@
                 var e = $('#' + fid(f)), v = src(cfg, f)[f[0]];
                 if (f[2] === 'tokens') {
                     var list = Array.isArray(v) ? v : [];
-                    if (f[0] === 'ExcludedUsers') { list = list.map(function (x) { return String(x).replace(/-/g, ''); }); }
+                    if (f[0] === 'ExcludedUsers' || f[0] === 'ActivityAccounts') { list = list.map(function (x) { return String(x).replace(/-/g, ''); }); }
                     e.closest('.rp-tokens').__set(list);
                     return;
                 }
@@ -1836,6 +1891,22 @@
                 + ' ' + tf('Recul : {0} j. Entre parenthèses : titres comptés.', dec(String(m.Days || 0).replace('.', ',')))));
         }
 
+        // activité de l'accueil : par section, par tranche de places et par jeu de réglages (empreinte)
+        function renderActivity(a) {
+            var box = $('#rpActivity'); box.innerHTML = '';
+            if (!a || !a.All) { box.appendChild(el('p', { 'class': 'mute' }, t('Aucune activité mesurée (mesure coupée, ou rien encore depuis qu\'elle est active).'))); return; }
+            function rate(r) { return r === null || r === undefined ? '—' : pct(r); }
+            var tb = el('table', { 'class': 'rp-table' });
+            var rows = [[t('Groupe'), t('Vues'), t('Ouvertes'), t('Taux d\'ouverture'), t('Demandes'), t('Commencés'), t('Finis')]];
+            function line(name, c) { rows.push([name, String(c.Shown), String(c.Opened), rate(c.OpenRate), String(c.Requested), String(c.Started), String(c.Finished)]); }
+            line(t('Toutes sections'), a.All);
+            Object.keys(a.BySection || {}).forEach(function (k) { var sc = SECS.filter(function (x) { return x.Id === k; })[0]; line(sc ? secTitle(sc) : k, a.BySection[k]); });
+            ['1-5', '6-10', '11-20', '21+'].forEach(function (k) { if ((a.ByPosition || {})[k]) { line(tf('Places {0}', k), a.ByPosition[k]); } });
+            Object.keys(a.BySettings || {}).forEach(function (k) { var p = k.split(' · '), sc = SECS.filter(function (x) { return x.Id === p[0]; })[0]; line(tf('{0}, réglages {1}', sc ? secTitle(sc) : p[0], p[1] || '—'), a.BySettings[k]); });
+            rows.forEach(function (row, i) { var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); tb.appendChild(tr); });
+            box.appendChild(tb);
+            box.appendChild(el('p', { 'class': 'mute' }, tf('Comptes : {0}. Recul : {1} j. Réglages : leur détail est dans l\'export.', a.Accounts, dec(String(a.Days || 0).replace('.', ',')))));
+        }
         function renderStatus(s) {
             lastStatus = s;
             if (Array.isArray(s.countries)) { COUNTRIES = s.countries; fillCountrySelects(); refreshTokens(); checkCountries(); applyWhen(); }
@@ -1862,6 +1933,7 @@
             k.appendChild(kpi(t('Page des utilisateurs'), s.userPage || '—'));
             if (e.LastError) { var d = el('div', { 'class': 'rp-alert' }); d.appendChild(el('b', {}, t('Dernière erreur de calcul'))); d.appendChild(el('span', {}, e.LastError)); al.appendChild(d); }
             renderMeasure(e.Measure);
+            renderActivity(e.Activity);
             var ct = $('#rpChecks'); ct.innerHTML = '';
             var mbe = (s.checks || []).filter(function (c) { return /Media Bar/.test(c.check); })[0];
             $('#rpReplaceState').textContent = mbe ? tf('Media Bar Enhanced : {0}.', mbe.detail) : '';
@@ -2103,7 +2175,30 @@
         page.querySelector('.rp-tab[data-tab="journal"]').addEventListener('click', logPoll);
 
         // événements des champs construits par build()
+        // effacer des données par compte (ou de tous) ; exporter l'activité
+        function wireActivity() {
+            var accounts = tokenField({ id: 'rpEraseAccounts', label: t('Comptes'), empty: t('aucun'),
+                options: function () { return globalOptions('ExcludedUsers'); } });
+            $('#rpEraseAccountsBox').appendChild(accounts);
+            var all = $('#rpEraseAll');
+            all.addEventListener('change', function () { $('#rpEraseAccounts').disabled = all.checked; });
+            $('#rpErase').addEventListener('click', function () {
+                var kinds = [['rpEraseActivity', 'activity'], ['rpEraseImpressions', 'impressions'], ['rpEraseLedger', 'ledger']]
+                    .filter(function (x) { return $('#' + x[0]).checked; }).map(function (x) { return x[1]; });
+                var ids = accounts.__get(), st = $('#rpActivityState');
+                if (!kinds.length || (!all.checked && !ids.length)) { st.textContent = t('Choisissez des comptes et au moins une sorte de données.'); return; }
+                var who = all.checked ? t('tous les comptes') : tf('{0} compte(s)', ids.length);
+                if (!window.confirm(tf('Effacer ces données pour {0} ? C\'est définitif.', who))) { return; }
+                api('POST', 'Activity/Erase', { All: all.checked, Accounts: ids, Kinds: kinds }).then(function (r) {
+                    st.textContent = (r && r.message) || '';
+                    accounts.__set([]);
+                    refresh();
+                }, function () { st.textContent = t('Effacement impossible.'); });
+            });
+            $('#rpActivityExport').addEventListener('click', function () { download('Activity/Export', 'reco-activity', $('#rpActivityExport'), $('#rpActivityState')); });
+        }
         function wire() {
+            wireActivity();
             // sections : une nouvelle à partir d'un modèle (à la fin, donc la moins prioritaire), ou celles par défaut
             $('#rpSectionAdd').addEventListener('click', secAdd);
             $('#rpBulk').addEventListener('click', function () { bulkMode(!BULK); });
@@ -2202,20 +2297,7 @@
                     }).then(function () { st.textContent = t('enregistré'); }, function () { st.textContent = t('échec de l\'enregistrement'); });
                 });
             });
-            // export : téléchargé avec le jeton de la session (un simple lien n'en aurait pas)
-            $('#rpCalExport').addEventListener('click', function () {
-                var st = $('#rpCalExportState'), b = $('#rpCalExport');
-                b.disabled = true;
-                st.textContent = t('préparation…');
-                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('RecoPlus/Calibration/Export'), dataType: 'text' }).then(function (text) {
-                    var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-                    var a = el('a', { href: url, download: 'reco-calibration-' + new Date().toISOString().slice(0, 10) + '.json' });
-                    document.body.appendChild(a); a.click(); a.remove();
-                    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-                    st.textContent = tf('téléchargé ({0} Ko)', Math.round(text.length / 1024));
-                    b.disabled = false;
-                }, function () { st.textContent = t('échec de l\'export'); b.disabled = false; });
-            });
+            $('#rpCalExport').addEventListener('click', function () { download('Calibration/Export', 'reco-calibration', $('#rpCalExport'), $('#rpCalExportState')); });
             $('#rpCalCancel').addEventListener('click', function () { api('POST', 'Calibration/Cancel').then(refresh, refresh); });
             $('#rpCalApply').addEventListener('click', function () {
                 var msg = $('#rpCalApply').__recommended

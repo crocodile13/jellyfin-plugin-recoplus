@@ -59,6 +59,9 @@ public sealed class EngineStatus
     /// <summary>Mesure de l'effet des propositions (null avant le premier calcul).</summary>
     public Measurement.Report? Measure { get; set; }
 
+    /// <summary>Activité de l'accueil résumée (null sans données ; mesure coupée par défaut).</summary>
+    public HomeActivity.Summary? Activity { get; set; }
+
     public bool Running { get; set; }
 }
 
@@ -82,6 +85,7 @@ public sealed class RecoService : IDisposable
     private readonly JellyfinEnhancedReader _je;
     private readonly ImpressionStore _impressions;
     private readonly RecoLedger _ledger;
+    private readonly ActivityStore _activity;
     private readonly UserPrefsStore _prefs;
     private readonly IServiceProvider _services;
     private readonly Notifier _notifier;
@@ -111,9 +115,10 @@ public sealed class RecoService : IDisposable
 
     public RecoService(LibraryIndex index, UserHistory history, UserDataReader userData, PlaybackReportingReader pr, SeerrService seerr,
         JellyfinEnhancedReader je, ImpressionStore impressions, RecoLedger ledger, IUserManager users, ILocalizationManager loc, ILogger<RecoService> log, IServiceProvider services,
-        Notifier notifier, UserPrefsStore prefs)
+        Notifier notifier, UserPrefsStore prefs, ActivityStore activity)
     {
         _prefs = prefs;
+        _activity = activity;
         _services = services;
         _notifier = notifier;
         _je = je;
@@ -149,10 +154,17 @@ public sealed class RecoService : IDisposable
 
     /// <summary>
     /// Réglages que la page de l'utilisateur propose vraiment : le pays sert aux nouvelles sorties (Seerr) et à l'origine des
-    /// titres (facteur du moteur, sans Seerr aussi), les titres hors bibliothèque au mode étendu (Seerr) ; rien sans page.
+    /// titres (facteur du moteur, sans Seerr aussi), les titres hors bibliothèque au mode étendu (Seerr), le refus d'être
+    /// mesuré à la mesure de l'activité de l'accueil ; rien sans page.
     /// </summary>
-    public static (bool Region, bool Extended) UserPageOffers(Configuration.PluginConfiguration cfg)
-        => UserPageAvailable(cfg) ? (cfg.UserCanSetRegion && CountryMatters(cfg), cfg.UserCanSetExtended && cfg.ExtendedEnabled && cfg.SeerrEnabled) : (false, false);
+    public static (bool Region, bool Extended, bool Activity) UserPageOffers(Configuration.PluginConfiguration cfg)
+        => UserPageAvailable(cfg)
+            ? (cfg.UserCanSetRegion && CountryMatters(cfg), cfg.UserCanSetExtended && cfg.ExtendedEnabled && cfg.SeerrEnabled, cfg.UserCanSetActivity && cfg.TrackActivity)
+            : (false, false, false);
+
+    /// <summary>La page de l'utilisateur a au moins un réglage à proposer (plugin actif, page disponible).</summary>
+    public static bool UserPageOpen(Configuration.PluginConfiguration cfg)
+        => cfg.Enabled && UserPageOffers(cfg) is var o && (o.Region || o.Extended || o.Activity);
 
     /// <summary>Le pays d'un compte sert à quelque chose : nouvelles sorties (Seerr) ou origine des titres (facteur actif).</summary>
     public static bool CountryMatters(Configuration.PluginConfiguration cfg)
@@ -568,6 +580,11 @@ public sealed class RecoService : IDisposable
             if (_impressions.Retain(existing) > 0)
             {
                 _impressions.Flush();
+            }
+
+            if (_activity.Retain(existing) > 0)
+            {
+                _activity.Flush();
             }
 
             _prefs.Retain(existing);
@@ -1037,6 +1054,12 @@ public sealed class RecoService : IDisposable
 
         Status.UsersWithRecs = _recs.Count;
         Status.Measure = Measurement.Compute(_ledger.Snapshot(), hist, titles, now);
+        // activité de l'accueil : oubliée au-delà de la durée gardée, puis résumée (lectures recoupées avec l'historique)
+        _activity.Expire(cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);
+        var activity = _activity.Snapshot();
+        Status.Activity = activity.Values.Any(l => l.Count > 0)
+            ? HomeActivity.Summarize(activity, hist, titles, now, Math.Clamp(cfg.ActivityStartDays, 1, 60), Math.Clamp(cfg.ActivityFinishDays, 1, 180))
+            : null;
         if (only is null)
         {
             Interlocked.Exchange(ref _dirty, 0);
