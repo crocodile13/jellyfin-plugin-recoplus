@@ -669,6 +669,10 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
 - Une recherche qui garde un index par valeur essayée épuise la mémoire : tout cache par réglage doit être borné.
 - Un test jsdom qui dépend d'une minuterie (journal toutes les 2 s) devient instable si la page ralentit : garder
   les recalculs de la page bon marché (éléments mis en cache, rien à refaire quand rien ne change).
+- Le dépôt n'accepte que les fusions par rebase (ni squash ni commit de fusion), et le force-push m'est refusé : une
+  branche de PR en retard sur `main` ne se met **jamais** à jour en y fusionnant `main` (le commit de fusion empêche le
+  rebase, #117 et #119). La remettre à jour par `git rebase origin/main` en local, puis la pousser sous un nouveau nom
+  et remplacer la PR (fermée avec la raison) ; un commit « en cours » se regroupe (`merge --squash`) avant.
 - `pkill -f motif` tue aussi le shell dont la ligne de commande contient le motif (`pgrep -f` + `kill <pid>`).
 - `UpdateUserSettings` de HSS appelé pour tous les comptes : ceux qui suivaient le tableau ont été figés. Seulement
   les comptes présents dans `ModularHomeSettings.json`.
