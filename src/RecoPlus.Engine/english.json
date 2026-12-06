@@ -1237,7 +1237,7 @@
   "Votes TMDb minimum : séries": "Minimum TMDb votes: series",
   "Même règle pour une série. TMDb compte environ quatre fois moins de votes pour les séries que pour les films. 0 = aucun minimum.": "Same rule for a series. TMDb counts about four times fewer votes for series than for movies. 0 = no minimum.",
   "0 (Tendances : 75)": "0 (Trending: 75)",
-  "Note fiable : avec peu de votes, ramenée vers la moyenne plutôt que crue. 0 = aucun minimum.": "Reliable rating: with few votes, pulled toward the average rather than believed. 0 = no minimum.",
+  "Un titre moins bien noté n'est pas proposé. Note fiable : avec peu de votes, elle est ramenée vers 6,8 (la note habituelle d'une sortie récente) plutôt que crue, si bien qu'un titre tout neuf passe un seuil de 6 et qu'un titre mal noté par beaucoup de monde ne le passe pas. 0 = aucun minimum.": "A title rated lower is not offered. Reliable rating: with few votes, it is pulled towards 6.8 (the usual rating of a recent release) rather than trusted, so a brand-new title passes a threshold of 6 and a title rated poorly by many people does not. 0 = no minimum.",
   "Indice de popularité de TMDb (activité récente : vues des fiches, votes, listes de suivi). 0 = aucun minimum.": "TMDb popularity index (recent activity: page views, votes, watchlists). 0 = no minimum.",
   "Un titre hors bibliothèque doit être au moins aussi bien classé, pour ce compte, que cette part de sa bibliothèque : 0 = aucun minimum, 0,5 = mieux que la moitié de ses titres.": "A title outside the library must rank, for this account, at least as well as this share of its library: 0 = no minimum, 0.5 = better than half its titles.",
   "seulement pour une liste du moment": "only for a current list",
