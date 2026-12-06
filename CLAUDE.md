@@ -55,7 +55,14 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     1 à 3 mois et laissaient passer celles de la veille : 6 titres du box-office sur 11 contre 9, et du bruit), plus
     populaires de tous les temps 1 000 et 6,5, nouvelles sorties 100 et 6,5 (et popularité 10) ; à venir : ni votes ni note,
     popularité 5. Un titre pas encore sorti n'entre que dans une section « À venir » (`PassesTmdb`). Anciens défauts migrés
-    (`ListThresholdsVersion`, `MigrateListThresholds`).
+    (`ListThresholdsVersion`, `MigrateListThresholds`). 1.7.0, d'après les listes du 6 décembre 2026 confrontées aux vrais
+    classements (box-office, tops 10 des plateformes, IMDb) : note minimale abaissée d'au plus 0,5 pour un titre de moins de
+    30 jours (`MinRatingFor`, `RatingGrace`, comme `EnoughVotes`) ; Tendances : une série dont la saison en cours a commencé
+    il y a plus de 60 jours recule, place comptée double, sans être retirée (`SeriesSeasonDays`, `SeasonFresh`, `Demote` ;
+    fiche Seerr format 4 : `SeasonStart`) ; Populaires : 80 titres par sorte et une lecture « animation et familial » ;
+    Nouvelles sorties : une lecture dans la langue des pays des comptes (`LocalLanguages`, `original` de
+    `SeerrClient.ListAsync`) ; lectures en plus fusionnées par `Exploration.Merge` (un titre de chacune pour deux de la
+    liste générale). Seerr ne prend pas de pays pour la découverte (`region` = réglage du compte Seerr ou du serveur).
   - `Origin.cs` : origine du titre (« l:fr » langue originale, « c:france » pays de production) ; familiarité du compte
     = ses titres aimés de cette origine + `OriginPrior` titres fictifs pour chaque origine de son pays (`Dataset.HomeOrigins`,
     aucune en international) ; ingrédient du goût `WOrigin` = écart à la moyenne des candidats. **Choix de Marien :

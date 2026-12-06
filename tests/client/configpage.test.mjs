@@ -63,7 +63,7 @@ function fieldsOf(html) {
 // classement avec ses valeurs par défaut, puis ce que chaque section préréglée change
 const BASE = {
     Id: '', Enabled: true, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
-    NewTopPercent: 100, DiversityPercent: 100, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
+    NewTopPercent: 100, DiversityPercent: 100, SeriesSeasonDays: 0, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
     Countries: [], Languages: [], Libraries: [], ExcludePeople: [], ExcludeStudios: [], ExcludeTags: [], ExcludeCountries: [], ExcludeLanguages: [],
     ExcludeLibraries: [], TopWindow: 0, TopRandomPercent: 0, TopMinMovies: 0, TopMinSeries: 0, YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,
     TasteFloor: 0, OrderBy: 'Taste', TasteShare: 0.6, Rotation: 0, Anchored: false, SimilarityShare: 0.7, Content: 'Mix', MixMode: 'Interleave', MixEvery: 3,
@@ -71,7 +71,7 @@ const BASE = {
 };
 const list = (id, taste, rot, pop, votes, rating, floor, more) => ({ Id: id, Source: 'List', List: id, TasteShare: taste, Rotation: rot, MinPopularity: pop, MinVotesMovies: votes,
     MinVotesSeries: Math.round(votes / 4), MinTmdbRating: rating, TasteFloor: floor, ...more });
-const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 25, 0, 6, 0.3), list('Populaires', 0.6, 0.6, 0, 1000, 6.5, 0.3),
+const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 25, 0, 6, 0.3, { SeriesSeasonDays: 60 }), list('Populaires', 0.6, 0.6, 0, 1000, 6.5, 0.3, { ListCount: 80 }),
     list('Meilleurs', 0.4, 0.5, 0, 5000, 8, 0.2),
     list('Sorties', 0.3, 0.3, 10, 100, 6.5, 0.1, { LibraryThresholds: true }), list('AVenir', 0.8, 0.3, 5, 0, 0, 0.5, { Content: 'Seerr' }),
     { Id: 'Nouveautes', Source: 'New', NewTopPercent: 25, MinTitles: 4 }, ...[1, 2, 3].map((i) => ({ Id: 'ParceQue' + i, Anchored: true, MinTitles: 6 })), { Id: 'Suite', Kind: 'Split' }]

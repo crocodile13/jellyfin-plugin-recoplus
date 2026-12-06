@@ -151,6 +151,11 @@ public class SeerrTests
         Assert.Equal("/api/v1/discover/movies?page=1&language=all&sortBy=popularity.desc", path);
         await cl.ListAsync("trending", "mediaType=tv&timeWindow=week", "tv", "fr", 1, CancellationToken.None);
         Assert.Equal("/api/v1/discover/trending?page=1&language=fr&mediaType=tv&timeWindow=week", path);
+        // lecture en plus des nouvelles sorties : la langue originale demandée (celle du pays des comptes), seulement un code
+        await cl.ListAsync("movies", "sortBy=popularity.desc", "movie", "en", 1, CancellationToken.None, original: "fr");
+        Assert.Equal("/api/v1/discover/movies?page=1&language=fr&sortBy=popularity.desc", path);
+        await cl.ListAsync("movies", "sortBy=popularity.desc", "movie", "en", 1, CancellationToken.None, original: "fr&x=1");
+        Assert.Equal("/api/v1/discover/movies?page=1&language=all&sortBy=popularity.desc", path);
     }
 
     [Fact]

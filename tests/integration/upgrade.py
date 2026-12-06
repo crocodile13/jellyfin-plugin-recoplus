@@ -56,6 +56,8 @@ MIGRATED_PATHS = {"Lists.Window", "Lists.RandomPercent", "Lists.MinMovies", "Lis
 # 1.5.1 : seuils de Tendances et d'À venir restés aux anciens défauts → ceux du relevé TMDb de décembre 2026 (MigrateListThresholds)
 MIGRATED_PATHS |= {"HomeSections.Tendances.MinVotesMovies", "HomeSections.Tendances.MinVotesSeries", "HomeSections.Tendances.MinPopularity",
                    "HomeSections.AVenir.MinPopularity"}
+# 1.7.0 : 80 titres lus pour les plus populaires de tous les temps (relevé du 6 décembre 2026 comparé aux vrais classements)
+MIGRATED_PATHS |= {"HomeSections.Populaires.ListCount"}
 # où chaque réglage retouché par l'ancienne version doit se retrouver après la conversion en sections
 IN_SECTIONS = {"HssSectionTitle": ("PourToi", "Title"), "RowNewTitle": ("Nouveautes", "Title"), "RowNewDays": ("Nouveautes", "NewDays"),
                "KindNouveautes": ("Nouveautes", "Kind"), "TitleNouveautesFilms": ("Nouveautes", "TitleMovies")}
