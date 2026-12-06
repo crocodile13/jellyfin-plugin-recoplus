@@ -645,7 +645,7 @@
   "Séries pour toi": "Series for you",
   "TF-IDF": "TF-IDF",
   "TF-IDF : une caractéristique rare (un réalisateur) pèse plus qu'une courante (« Drame »). BM25 : variante qui atténue les titres très décrits.": "TF-IDF: a rare feature (a director) weighs more than a common one (“Drama”). BM25: variant that dampens heavily described titles.",
-  "Taille de la liste par compte": "List size per account",
+  "Titres de la bibliothèque classés par compte": "Library titles ranked per account",
   "Taille et reprises des rangées": "Row size and repeats",
   "Tendance TMDb dans la popularité": "TMDb trend in popularity",
   "Tendances": "Trending",
@@ -684,7 +684,7 @@
   "Titres montrés sans être ouverts": "Titles shown without being opened",
   "Titres notés (avis, pouce), en favori, en liste de suivi ou demandés, mais pas lus sur ce serveur. Coupé par défaut : une note ou un favori, c'est un titre déjà vu ; une liste de suivi, c'est déjà une liste. Ces marques comptent toujours pour les goûts.": "Rated titles (review, thumbs), favorites, watchlisted or requested, but not played on this server. Off by default: a rating or a favorite means a title already seen; a watchlist is already a list. These marks always count for tastes.",
   "Titres par rangée": "Titles per row",
-  "Titres proposés": "Suggested titles",
+  "Titres hors bibliothèque trouvés par compte": "Titles outside the library found per account",
   "Titres très bien notés mais avec peu de votes TMDb, que les listes des mieux notés ne montrent jamais : tous genres et genres préférés.": "Very well-rated titles with few TMDb votes, which top-rated lists never show: all genres and favorite genres.",
   "Toujours : journal d'activité de Jellyfin et bannière rouge sur cette page. En plus, si configuré : webhook. URL et jeton sont des secrets (un sujet ntfy en est un), stockés à part.": "Always: Jellyfin activity log and red banner on this page. In addition, if configured: webhook. URL and token are secrets (an ntfy topic is one), stored separately.",
   "Tous les niveaux": "All levels",
@@ -1420,5 +1420,6 @@
   "Part gardée": "Share kept",
   "Dans le classement « public et note mêlés » : la part des titres lus gardée, les mieux classés d'abord. De 10 % à 100 % ; par défaut : 70 %.": "In the “audience and rating blended” ranking: the share of the titles read that is kept, best ranked first. From 10% to 100%; default: 70%.",
   "à venir : ni note ni votes, classé par l'attente (popularité)": "upcoming: no rating nor votes, ranked by anticipation (popularity)",
-  "classement : ordre de TMDb": "ranking: TMDb order"
+  "classement : ordre de TMDb": "ranking: TMDb order",
+  "hors bibliothèque seulement": "outside the library only"
 }
