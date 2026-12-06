@@ -633,7 +633,7 @@ public sealed class RecoService : IDisposable
 
         // listes TMDb du moment (tendances, populaires, à venir) : rangées dédiées, et tendances dans la popularité
         var (lists, trendScore) = cl is not null
-            ? await TmdbListsAsync(cl, lib, titles, colls, cfg, ct).ConfigureAwait(false)
+            ? await TmdbListsAsync(cl, lib, titles, colls, cfg, LocalLanguages(users, cfg), ct).ConfigureAwait(false)
             : (new Dictionary<string, TmdbList>(StringComparer.Ordinal), new Dictionary<string, double>(StringComparer.Ordinal));
         if (cl is null)
         {
@@ -1799,8 +1799,18 @@ public sealed class RecoService : IDisposable
     /// si la section en reçoit (mode étendu). Renvoie aussi les tendances qui entrent dans la popularité
     /// (<c>Dataset.Trending</c>) : celles de la première section de tendances, sinon celles de la semaine aux réglages par défaut.
     /// </summary>
+    /// <summary>
+    /// Langues des pays des comptes (ISO 639-1, les trois plus partagées) : lues en plus pour les nouvelles sorties, dont la
+    /// liste générale (triée par popularité mondiale) rate le cinéma de chaque pays (relevé du 6 décembre 2026 : aucun des
+    /// films français du box-office de la semaine). Aucune en mode international.
+    /// </summary>
+    private List<string> LocalLanguages(IEnumerable<Jellyfin.Database.Implementations.Entities.User> users, Configuration.PluginConfiguration cfg)
+        => HomeOriginsOf(users, cfg).Values.SelectMany(o => o.Where(x => x.StartsWith("l:", StringComparison.Ordinal)).Select(x => x[2..]).Distinct(StringComparer.Ordinal))
+            .Where(l => l.Length == 2).GroupBy(l => l, StringComparer.Ordinal).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.Key).Take(3).ToList();
+
     private async Task<(Dictionary<string, TmdbList> Lists, Dictionary<string, double> Trend)> TmdbListsAsync(SeerrClient cl, LibrarySnapshot lib, Dictionary<string, Title> titles,
-        Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, CancellationToken ct)
+        Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, IReadOnlyList<string> localLanguages, CancellationToken ct)
     {
         var res = new Dictionary<string, TmdbList>(StringComparer.Ordinal);
         var memo = new Dictionary<string, (TmdbList List, int Raw)>(StringComparer.Ordinal);
@@ -1849,7 +1859,7 @@ public sealed class RecoService : IDisposable
 
             string key = string.Join('|', hs.List, hs.Window, hs.ListCount, hs.Rotation.ToString("R", CultureInfo.InvariantCulture), releases ? hs.ReleasedDays : 0,
                 th.MinPopularity.ToString("R", CultureInfo.InvariantCulture), th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating.ToString("R", CultureInfo.InvariantCulture),
-                th.LibraryThresholds, external, hs.Ranking, hs.QualityShare.ToString("R", CultureInfo.InvariantCulture), hs.KeepShare.ToString("R", CultureInfo.InvariantCulture));
+                th.LibraryThresholds, external, hs.SeriesSeasonDays, releases ? string.Join(',', localLanguages) : string.Empty, hs.Ranking, hs.QualityShare.ToString("R", CultureInfo.InvariantCulture), hs.KeepShare.ToString("R", CultureInfo.InvariantCulture));
             if (memo.TryGetValue(key, out var done))
             {
                 return done;
@@ -1883,17 +1893,60 @@ public sealed class RecoService : IDisposable
                 double nowUnix = Unix(DateTime.UtcNow);
                 bool Counts(SeerrResult r) => (!th.LibraryThresholds && lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
                     || (r.Popularity >= th.MinPopularity && th.PassesTmdb(r.MediaType == "tv", r.VoteCount, r.Vote, Releases.AgeDays(r.Date, nowUnix), Releases.ConfidentRating));
-                var found = new List<SeerrResult>();
-                for (int p = 1; p <= 2 * ((want + 19) / 20) && found.Count < want; p++)
+                // une lecture : les titres qui comptent, jusqu'à `need`, en lisant au plus deux fois plus de pages
+                async Task<List<SeerrResult>> Read(string q, int need, string? original = null)
                 {
-                    var items = await _seerr.ListAsync(cl, list, query, type, p, ct).ConfigureAwait(false);
-                    if (items.Count == 0)
+                    var res = new List<SeerrResult>();
+                    for (int p = 1; p <= 2 * ((need + 19) / 20) && res.Count < need; p++)
                     {
-                        break;
+                        var items = await _seerr.ListAsync(cl, list, q, type, p, ct, original).ConfigureAwait(false);
+                        if (items.Count == 0)
+                        {
+                            break;
+                        }
+
+                        raw += items.Count;
+                        res.AddRange(items.Where(r => r.MediaType == type && !r.Adult && Counts(r)));
                     }
 
-                    raw += items.Count;
-                    found.AddRange(items.Where(r => r.MediaType == type && !r.Adult && Counts(r)));
+                    return res;
+                }
+
+                var found = await Read(query, want).ConfigureAwait(false);
+                // lectures en plus, fusionnées à raison d'un titre de chacune pour deux de la liste générale (fusion équilibrée
+                // de l'exploration) : les plus populaires de tous les temps, l'animation et le familial (même tri ; relevé du
+                // 6 décembre 2026 : ni La Reine des neiges, ni Le Roi lion, ni Toy Story parmi les 40 plus votés) ; les
+                // nouvelles sorties, celles dans la langue des pays des comptes (le cinéma de chaque pays)
+                var extra = new List<(string Name, List<SeerrResult> Items)>();
+                if (hs.List == HomeRows.Populaires)
+                {
+                    extra.Add(("family", await Read(query + "&genre=" + (type == "movie" ? "16|10751" : "16|10762|10751"), (want + 1) / 2).ConfigureAwait(false)));
+                }
+                else if (releases)
+                {
+                    foreach (var l in localLanguages)
+                    {
+                        extra.Add(("l:" + l, await Read(query, (want + 1) / 2, l).ConfigureAwait(false)));
+                    }
+                }
+
+                if (extra.Count > 0)
+                {
+                    static string K(SeerrResult r) => r.MediaType + ":" + r.TmdbId;
+                    var byKey = found.Concat(extra.SelectMany(e => e.Items)).GroupBy(K).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+                    found = Exploration.Merge(new[] { new Exploration.Source("all", found.Select(K).ToList(), 2) }
+                        .Concat(extra.Select(e => new Exploration.Source(e.Name, e.Items.Select(K).ToList(), 1))).ToList(), want + (extra.Count * want / 2))
+                        .Select(m => byKey[m.Key]).ToList();
+                }
+
+                // séries sans saison récente (réglage de la section) : elles reculent, sans être retirées ; début de la saison
+                // en cours lu dans la fiche (en cache) ; fiche illisible : pas de recul
+                if (type == "tv" && hs.SeriesSeasonDays > 0 && found.Count > 0)
+                {
+                    var seasons = await Task.WhenAll(found.Select(r => _seerr.DetailsAsync(cl, "tv", r.TmdbId, ct))).ConfigureAwait(false);
+                    var stale = found.Where((r, i) => seasons[i] is { } d && !Releases.SeasonFresh(d.SeasonStart, nowUnix, hs.SeriesSeasonDays))
+                        .Select(r => r.TmdbId).ToHashSet();
+                    found = Releases.Demote(found, r => stale.Contains(r.TmdbId));
                 }
 
                 // rangs relatifs (réglage de la section) : public et note mêlés, la meilleure part gardée ; à venir n'a ni note

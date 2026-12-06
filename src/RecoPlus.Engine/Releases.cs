@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace RecoPlus.Engine;
 
@@ -60,6 +61,34 @@ public static class Releases
     /// </summary>
     public static bool EnoughVotes(int votes, double? ageDays, int minVotes, double rampDays = 30)
         => minVotes <= 0 || votes >= minVotes * (ageDays is double a ? Math.Clamp(a / rampDays, 0, 1) : 1);
+
+    /// <summary>
+    /// Note minimale d'un titre selon son âge : un titre tout juste sorti peut avoir jusqu'à <see cref="RatingGrace"/> de
+    /// moins, l'écart se réduisant jusqu'à <paramref name="rampDays"/> jours (comme les votes, <see cref="EnoughVotes(int, double?, int, double)"/>) :
+    /// ses premières notes sont souvent sévères (relevé du 6 décembre 2026 : Trinity, n° 1 des tendances séries, 5,8 sur 52
+    /// votes le cinquième jour, écarté par un seuil de 6). Sans date : la note complète ; 0 = aucun minimum.
+    /// </summary>
+    public static double MinRatingFor(double minRating, double? ageDays, double rampDays = 30)
+        => minRating <= 0 ? 0 : minRating - (ageDays is double a ? RatingGrace * (1 - Math.Clamp(a / rampDays, 0, 1)) : 0);
+
+    /// <summary>Écart de note accordé à un titre le jour de sa sortie (<see cref="MinRatingFor"/>).</summary>
+    public const double RatingGrace = 0.5;
+
+    /// <summary>
+    /// Saison d'actualité : la saison en cours d'une série a commencé depuis au plus <paramref name="days"/> jours (date
+    /// aaaa-mm-jj ; illisible : non). Une série diffusée chaque semaine depuis des années (Les Simpson, One Piece) n'est pas
+    /// une tendance pour autant ; une nouvelle série ou une nouvelle saison l'est (relevé du 6 décembre 2026 : 12 des 25
+    /// premières tendances séries de TMDb sur aucun classement réel, presque toutes de ce genre).
+    /// </summary>
+    public static bool SeasonFresh(string? seasonStart, double now, int days)
+        => Parse(seasonStart) is double s && s <= now && now - s <= Math.Max(1, days) * Core.Day;
+
+    /// <summary>
+    /// Ordre d'une liste où certains titres reculent : la place d'un titre « en retrait » compte double (tri stable) ;
+    /// il reste dans la liste, plus bas, derrière ceux qui le suivaient de près (à place égale, celui qui ne recule pas d'abord).
+    /// </summary>
+    public static List<T> Demote<T>(IReadOnlyList<T> items, Func<T, bool> back)
+        => items.Select((x, i) => (x, Back: back(x), Key: back(x) ? (2 * i) + 1 : i)).OrderBy(p => p.Key).ThenBy(p => p.Back).Select(p => p.x).ToList();
 
     /// <summary>
     /// Part du minimum de votes demandée à une série : TMDb compte environ quatre fois moins de votes pour les séries que

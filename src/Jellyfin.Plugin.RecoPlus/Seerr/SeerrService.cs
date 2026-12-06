@@ -567,13 +567,13 @@ public sealed class SeerrService
             DiscoverTtl, c => cl.DiscoverAsync(mediaType, query, page, c), ct);
 
     /// <summary>Une page d'une liste TMDb (tendances, populaires, à venir) ; cache 6 heures, partagé entre les comptes.</summary>
-    public Task<List<SeerrResult>> ListAsync(SeerrClient cl, string list, string query, string defaultType, int page, CancellationToken ct)
+    public Task<List<SeerrResult>> ListAsync(SeerrClient cl, string list, string query, string defaultType, int page, CancellationToken ct, string? original = null)
     {
         var lang = Plugin.Instance?.Configuration.TmdbLanguage() ?? "en";
-        // découverte : toutes les langues d'origine (SeerrClient.ListAsync) ; clé distincte de l'ancienne, filtrée par la
-        // langue du serveur, pour ne pas la reprendre du cache sur disque
-        var key = list is "movies" or "tv" ? "Lall:" : "L:";
-        return CachedListAsync(key + list + "?" + query + ":" + page + ":" + lang, ListTtl, c => cl.ListAsync(list, query, defaultType, lang, page, c), ct);
+        // découverte : toutes les langues d'origine (SeerrClient.ListAsync), ou celle demandée ; clé distincte de l'ancienne,
+        // filtrée par la langue du serveur, pour ne pas la reprendre du cache sur disque
+        var key = list is "movies" or "tv" ? "L" + (original ?? "all") + ":" : "L:";
+        return CachedListAsync(key + list + "?" + query + ":" + page + ":" + lang, ListTtl, c => cl.ListAsync(list, query, defaultType, lang, page, c, original), ct);
     }
 
     /// <summary>Films d'une saga TMDb (cache 7 jours).</summary>

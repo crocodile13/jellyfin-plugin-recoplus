@@ -114,6 +114,12 @@ public sealed class HomeSection
     /// <summary>Nouvelles sorties : sorties depuis ce nombre de jours (films : dans le pays du compte).</summary>
     public int ReleasedDays { get; set; } = 60;
 
+    /// <summary>
+    /// Liste du moment : une série dont la saison en cours a commencé depuis plus de ce nombre de jours recule dans la
+    /// liste (<see cref="Releases.SeasonFresh"/>, <see cref="Releases.Demote{T}"/>), sans en être retirée ; 0 = aucun recul.
+    /// </summary>
+    public int SeriesSeasonDays { get; set; }
+
     /// <summary>Liste du moment : ses seuils TMDb (popularité, votes, note) valent aussi pour les titres de la bibliothèque.</summary>
     public bool LibraryThresholds { get; set; }
 
@@ -314,6 +320,7 @@ public sealed class HomeSection
         KeepShare = Math.Clamp(double.IsFinite(KeepShare) ? KeepShare : 0.7, 0.1, 1),
         ListCount = Math.Clamp(ListCount, 5, 100),
         ReleasedDays = Math.Clamp(ReleasedDays, 1, 365),
+        SeriesSeasonDays = Math.Clamp(SeriesSeasonDays, 0, 365),
         LibraryThresholds = LibraryThresholds,
         NewDays = Math.Clamp(NewDays, 1, 3650),
         NewTopPercent = Math.Clamp(NewTopPercent, 1, 100),
@@ -507,7 +514,7 @@ public sealed class HomeSection
             return false;
         }
 
-        return MinTmdbRating <= 0 || confident(rating ?? 0, votes ?? 0) >= MinTmdbRating;
+        return MinTmdbRating <= 0 || confident(rating ?? 0, votes ?? 0) >= Releases.MinRatingFor(MinTmdbRating, ageDays);
     }
 
     /// <summary>Votes minimum d'une série tirés de ceux d'un film (règle d'avant 1.5.0, cachée : le quart, arrondi).</summary>
@@ -529,9 +536,15 @@ public sealed class HomeSection
                 // relevé TMDb du 3 décembre 2026 : la popularité trie bien mieux que les votes (9 titres du box-office
                 // sur 11 au lieu de 6, aucun titre sans public) ; les votes rejetaient les sorties de 1 à 3 mois
                 ListPreset(s, id, 0.6, 0.3, 25, 0, 6, 0.3);
+                // relevé du 6 décembre 2026 : la moitié des tendances séries sont des séries anciennes toujours consultées
+                // (Les Simpson, One Piece…), sur aucun classement réel : elles reculent derrière les saisons de moins de 60 jours
+                s.SeriesSeasonDays = 60;
                 break;
+            // 80 par sorte (relevé du 6 décembre 2026 : les 40 premiers sont presque tous vus par un grand spectateur, et
+            // le classement s'arrête aux années 2008-2019 ; plus loin entrent les titres plus anciens et familiaux)
             case HomeRows.Populaires:
                 ListPreset(s, id, 0.6, 0.6, 0, 1000, 6.5, 0.3);
+                s.ListCount = 80;
                 break;
             // les mieux notés de tous les temps : très sélectifs (5 000 votes pour un film, le quart pour une série, note 8),
             // renouvelés chaque jour dans ce réservoir, un peu orientés par les goûts ; films et séries ensemble

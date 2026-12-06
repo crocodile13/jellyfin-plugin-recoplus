@@ -270,6 +270,59 @@ public class CustomSectionConfigTests
     }
 
     [Fact]
+    public void CurrentListsOf160GetActiveSeriesAndADeeperPopularReadOnce()
+    {
+        // 1.7.0 : sections de 1.6.0 (version 2) ; Tendances et Populaires aux défauts d'avant, une copie réglée à la main
+        var c = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration { SectionsVersion = 1, ListThresholdsVersion = 2, HomeSections = HomeSection.Presets() };
+        var trend = c.HomeSections.Single(x => x.Id == HomeRows.Tendances);
+        var pop = c.HomeSections.Single(x => x.Id == HomeRows.Populaires);
+        (trend.SeriesSeasonDays, pop.ListCount) = (0, 40);
+        var mine = HomeSection.Preset(HomeRows.Populaires);
+        (mine.Id, mine.ListCount) = ("Perso1", 25);
+        c.HomeSections.Add(mine);
+        Assert.True(c.MigrateListThresholds());
+        Assert.Equal((60, 80, 25), (trend.SeriesSeasonDays, pop.ListCount, mine.ListCount));
+        Assert.Equal(6.0, trend.MinTmdbRating);   // les seuils de 1.5.1 ne sont pas repassés
+        Assert.False(c.MigrateListThresholds(), "une seule fois");
+        // nouvelle installation : les mêmes valeurs d'emblée
+        Assert.Equal((60, 80, 0), (HomeSection.Preset(HomeRows.Tendances).SeriesSeasonDays, HomeSection.Preset(HomeRows.Populaires).ListCount, HomeSection.Preset(HomeRows.Sorties).SeriesSeasonDays));
+    }
+
+    [Fact]
+    public void ASeriesWithoutARecentSeasonMovesDownButStaysInTheList()
+    {
+        double now = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        Assert.True(Releases.SeasonFresh("2026-11-20", now, 60));     // nouvelle saison
+        Assert.True(Releases.SeasonFresh("2026-10-10", now, 60));     // sortie d'un bloc il y a huit semaines
+        Assert.False(Releases.SeasonFresh("2026-09-28", now, 60));    // 38ᵉ saison commencée fin septembre, diffusée chaque semaine
+        Assert.False(Releases.SeasonFresh("2026-12-20", now, 60));    // pas encore commencée
+        Assert.False(Releases.SeasonFresh(null, now, 60));
+        Assert.False(Releases.SeasonFresh("pas une date", now, 60));
+        // la place d'un titre qui recule compte double : il reste dans la liste, derrière ceux qui le suivaient de près
+        var order = Releases.Demote(new[] { "ancienne", "a", "b", "c", "d" }, x => x == "ancienne");
+        Assert.Equal(new[] { "a", "ancienne", "b", "c", "d" }, order);
+        var two = Releases.Demote(new[] { "a", "b", "vieille", "c", "d", "e", "f" }, x => x == "vieille");
+        Assert.Equal(new[] { "a", "b", "c", "d", "e", "vieille", "f" }, two);   // 3ᵉ place → 6ᵉ
+        Assert.Equal(7, two.Count);
+    }
+
+    [Fact]
+    public void ANewTitleGetsUpToHalfAPointOfRatingGraceFadingOverThirtyDays()
+    {
+        Assert.Equal(5.5, Releases.MinRatingFor(6, 0), 9);
+        Assert.Equal(5.75, Releases.MinRatingFor(6, 15), 9);
+        Assert.Equal(6.0, Releases.MinRatingFor(6, 30), 9);
+        Assert.Equal(6.0, Releases.MinRatingFor(6, 400), 9);
+        Assert.Equal(6.0, Releases.MinRatingFor(6, null), 9);   // sans date : la note complète
+        Assert.Equal(0.0, Releases.MinRatingFor(0, 0), 9);      // aucun minimum
+        // Trinity (relevé du 6 décembre 2026) : 5,8 sur 52 votes le cinquième jour, note fiable ≈ 5,96 : écartée avant,
+        // gardée maintenant ; à 40 jours, le même titre ne passerait pas
+        var trend = HomeSection.Preset(HomeRows.Tendances).Sanitized();
+        Assert.True(trend.PassesTmdb(true, 52, 5.8, 5, Releases.ConfidentRating));
+        Assert.False(trend.PassesTmdb(true, 52, 5.8, 40, Releases.ConfidentRating));
+    }
+
+    [Fact]
     public void ATitleNotYetReleasedOnlyEntersAnUpcomingSection()
     {
         // une sortie de 2027 sans vote ni note passait les seuils de Tendances (note neutre, votes dispensés) : 1.5.1

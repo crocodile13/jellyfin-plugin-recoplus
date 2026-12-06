@@ -55,13 +55,13 @@ public sealed record SeerrRef(int Id, string Name);
 public sealed class SeerrDetails
 {
     /// <summary>Version du format de fiche : une fiche d'un format plus ancien est relue.</summary>
-    public const int CurrentFormat = 3;
+    public const int CurrentFormat = 4;
 
     /// <summary>
-    /// Format minimal accepté en cache : 3 pour un film (durée, 1.0.29 : courts métrages écartés), 2 pour une série
-    /// (rien de nouveau, pas la peine de la relire).
+    /// Format minimal accepté en cache : 3 pour un film (durée, 1.0.29 : courts métrages écartés), 4 pour une série
+    /// (1.7.0 : début de la saison en cours, pour les listes du moment).
     /// </summary>
-    public static int MinFormat(string mediaType) => mediaType == "movie" ? 3 : 2;
+    public static int MinFormat(string mediaType) => mediaType == "movie" ? 3 : 4;
 
     /// <summary>Format de cette fiche (0 : écrite par une version antérieure à 1.0.15).</summary>
     public int Format { get; init; }
@@ -123,6 +123,8 @@ public sealed class SeerrDetails
 
     /// <summary>Date de sortie ou de première diffusion (aaaa-mm-jj).</summary>
     public string? ReleaseDate { get; init; }
+    /// <summary>Série : début de la saison en cours, la plus récente déjà commencée (aaaa-mm-jj ; hors épisodes spéciaux), sinon null.</summary>
+    public string? SeasonStart { get; init; }
 
     /// <summary>Langue originale (ISO 639-1).</summary>
     public string? OriginalLanguage { get; init; }
@@ -217,6 +219,10 @@ public sealed class SeerrClient
     }
 
     private static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
+
+    // date aaaa-mm-jj en tête d'une valeur, sinon null
+    private static string? Day(string s) => s.Length >= 10 && DateTime.TryParseExact(s[..10], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.None, out _) ? s[..10] : null;
 
     private static int Int(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
 
@@ -370,13 +376,14 @@ public sealed class SeerrClient
     /// Une page d'une liste TMDb de Seerr : « trending » (tendances, <paramref name="query"/> = mediaType et timeWindow),
     /// « movies » / « tv » (populaires : découverte triée par popularité), « movies/upcoming » / « tv/upcoming » (à venir).
     /// </summary>
-    public async Task<List<SeerrResult>> ListAsync(string list, string query, string defaultType, string language, int page, CancellationToken ct)
+    /// <param name="original">Découverte seulement : langue originale demandée (ISO 639-1), au lieu de toutes.</param>
+    public async Task<List<SeerrResult>> ListAsync(string list, string query, string defaultType, string language, int page, CancellationToken ct, string? original = null)
     {
         // découverte (« movies », « tv ») : Seerr lit `language` comme la langue ORIGINALE des titres (la langue d'affichage
         // est celle de son compte) ; « all » lève aussi son réglage « langue de découverte ». Avec la langue du serveur, les
         // populaires d'un serveur français n'étaient que des séries françaises (Oggy, Miraculous…). Seerr v3.5.2,
         // server/routes/discover.ts : `originalLanguage: query.language`.
-        var lang = list is "movies" or "tv" ? "all" : language;
+        var lang = list is "movies" or "tv" ? (original is { Length: 2 } o && o.All(char.IsAsciiLetterLower) ? o : "all") : language;
         var j = await Get($"api/v1/discover/{list}?page={Math.Clamp(page, 1, 20)}&language={Uri.EscapeDataString(lang)}" + (query.Length > 0 ? "&" + query : string.Empty), ct).ConfigureAwait(false);
         return MapResults(Arr(j, "results"), defaultType);
     }
@@ -485,6 +492,9 @@ public sealed class SeerrClient
             LocalReleases = local,
             VoteCount = d.TryGetProperty("voteCount", out var vc) && vc.ValueKind == JsonValueKind.Number && vc.TryGetInt32(out var vcn) ? vcn : null,
             ReleaseDate = date.Length >= 10 ? date[..10] : null,
+            SeasonStart = movie ? null : Arr(d, "seasons").Where(x => Int(x, "seasonNumber") > 0).Select(x => Day(Str(x, "airDate")))
+                .Where(x => x is not null && string.CompareOrdinal(x, DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)) <= 0)
+                .Max(StringComparer.Ordinal),
             Runtime = movie && Int(d, "runtime") is > 0 and var rt ? rt : null,
             OriginalLanguage = Str(d, "originalLanguage") is { Length: > 0 } ol ? ol : null,
             Countries = Arr(d, "productionCountries").Select(c => Str(c, "name")).Where(n => n.Length > 0).ToList(),

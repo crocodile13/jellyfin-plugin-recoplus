@@ -211,13 +211,29 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <returns>La configuration a changé.</returns>
     public bool MigrateListThresholds()
     {
-        if (ListThresholdsVersion >= 2)
+        if (ListThresholdsVersion >= 3)
         {
             return false;
         }
 
         foreach (var s in HomeSections.Where(s => s.Source == SectionSource.List))
         {
+            // 1.7.0 (relevé du 6 décembre 2026, comparé aux vrais classements) : dans les tendances, les séries sans saison
+            // récente reculent ; 80 titres lus pour les plus populaires de tous les temps ; une valeur réglée à la main reste
+            if (s.List == HomeRows.Tendances && s.SeriesSeasonDays == 0)
+            {
+                s.SeriesSeasonDays = 60;
+            }
+            else if (s.List == HomeRows.Populaires && s.ListCount == 40)
+            {
+                s.ListCount = 80;
+            }
+
+            if (ListThresholdsVersion >= 2)
+            {
+                continue;
+            }
+
             if (s.List == HomeRows.Tendances && (s.MinVotesMovies, s.MinVotesSeries, s.MinPopularity, s.MinTmdbRating) == (300, 75, 0, 6))
             {
                 (s.MinVotesMovies, s.MinVotesSeries, s.MinPopularity) = (0, 0, 25);
@@ -228,7 +244,7 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
             }
         }
 
-        ListThresholdsVersion = 2;
+        ListThresholdsVersion = 3;
         return true;
     }
 
