@@ -80,7 +80,7 @@ public class TrendingTests
     [Fact]
     public void DefaultSectionsFollowTheAllocationOrderOfBeforeAndListSectionsNeedSeerr()
     {
-        Assert.Equal(new[] { "PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite" }, HomeRows.PresetIds);
+        Assert.Equal(new[] { "PourToi", "Tendances", "Populaires", "Meilleurs", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite" }, HomeRows.PresetIds);
         var c = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration();
         Assert.Equal(new[] { "PourToi", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Films", "Series" },
             Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.Sections(c, "fr").Select(x => x.Row));

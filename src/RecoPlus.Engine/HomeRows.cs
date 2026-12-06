@@ -107,7 +107,7 @@ public static class HomeRows
 {
     /// <summary>Identifiants des sections préréglées (suffixes des sections Home Screen Sections).</summary>
     public const string PourToi = "PourToi", Films = "Films", Series = "Series", Nouveautes = "Nouveautes", ParceQue = "ParceQue", Tendances = "Tendances",
-        Populaires = "Populaires", Sorties = "Sorties", AVenir = "AVenir";
+        Populaires = "Populaires", Meilleurs = "Meilleurs", Sorties = "Sorties", AVenir = "AVenir";
 
     /// <summary>
     /// Suite du classement après les autres rangées. Séparée par défaut, ses deux moitiés gardent leurs identifiants
@@ -116,10 +116,10 @@ public static class HomeRows
     public const string Suite = "Suite";
 
     /// <summary>Listes TMDb du moment qu'une section peut lire.</summary>
-    public static readonly string[] ListRows = { Tendances, Populaires, Sorties, AVenir };
+    public static readonly string[] ListRows = { Tendances, Populaires, Meilleurs, Sorties, AVenir };
 
     /// <summary>Sections créées par défaut, dans leur ordre de priorité (identifiants historiques, gardés pour Home Screen Sections).</summary>
-    public static readonly string[] PresetIds = { PourToi, Tendances, Populaires, Sorties, AVenir, Nouveautes, ParceQue + 1, ParceQue + 2, ParceQue + 3, Suite };
+    public static readonly string[] PresetIds = { PourToi, Tendances, Populaires, Meilleurs, Sorties, AVenir, Nouveautes, ParceQue + 1, ParceQue + 2, ParceQue + 3, Suite };
 
     /// <summary>Suffixes des deux rangées d'une rangée séparée (films, séries).</summary>
     public const string MoviesSuffix = "Films", SeriesSuffix = "Series";

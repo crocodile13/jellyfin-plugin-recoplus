@@ -1664,6 +1664,7 @@ public sealed class RecoService : IDisposable
         {
             HomeRows.Tendances => hs.Window == TrendWindow.Day ? "En tendance aujourd'hui" : "En tendance cette semaine",
             HomeRows.Populaires => "Parmi les plus populaires de tous les temps",
+            HomeRows.Meilleurs => "Parmi les mieux notés de tous les temps",
             HomeRows.Sorties => "Sortie récente",
             _ => "Bientôt à l'affiche",
         },
@@ -1864,6 +1865,10 @@ public sealed class RecoService : IDisposable
                     HomeRows.Tendances => ("trending", "mediaType=" + type + "&timeWindow=" + (hs.Window == TrendWindow.Day ? "day" : "week")),
                     // les plus populaires de tous les temps : les plus votés sur TMDb (la popularité du moment doublait les tendances)
                     HomeRows.Populaires => (type == "movie" ? "movies" : "tv", "sortBy=vote_count.desc"),
+                    // les mieux notés de tous les temps : triés par note, avec le minimum de votes de la section envoyé à TMDb
+                    // (sinon la note de titres à trois votes) ; 50 au moins, même réglé à 0
+                    HomeRows.Meilleurs => (type == "movie" ? "movies" : "tv", "sortBy=vote_average.desc&voteCountGte="
+                        + Math.Max(50, type == "movie" ? th.MinVotesMovies : th.MinVotesSeries).ToString(CultureInfo.InvariantCulture)),
                     HomeRows.Sorties => (type == "movie" ? "movies" : "tv", ReleasesQuery(type, hs.ReleasedDays, DateTime.UtcNow.Date)),
                     _ => (type == "movie" ? "movies/upcoming" : "tv/upcoming", string.Empty),
                 };

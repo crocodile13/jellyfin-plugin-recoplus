@@ -232,6 +232,41 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
         return true;
     }
 
+    /// <summary>Sections par défaut ajoutées après 1.5.0 déjà traitées (migration, une seule fois chacune ; 0 = aucune).</summary>
+    public int PresetsVersion { get; set; }
+
+    /// <summary>
+    /// Sections par défaut nouvelles (1.7.0 : « Les mieux notés de tous les temps ») : ajoutées une fois, après « Les plus
+    /// populaires de tous les temps » (sinon à la fin), actives sur une nouvelle installation, coupées sinon (la mise à jour
+    /// garde l'accueil ; l'administrateur l'allume s'il la veut, et elle entre alors dans Home Screen Sections comme une
+    /// section nouvelle). Supprimée ensuite, elle ne revient pas.
+    /// </summary>
+    /// <param name="fresh">Nouvelle installation (aucune configuration enregistrée).</param>
+    /// <returns>La configuration a changé.</returns>
+    public bool AddNewPresets(bool fresh)
+    {
+        bool migrated = MigrateSections();   // rangées d'avant 1.5.0 converties d'abord (sinon elles remplaceraient l'ajout)
+        if (PresetsVersion >= 1)
+        {
+            return migrated;
+        }
+
+        if (!HomeSections.Any(s => s.Id == HomeRows.Meilleurs))
+        {
+            var best = HomeSection.Preset(HomeRows.Meilleurs);
+            best.Enabled = fresh;
+            int after = HomeSections.FindIndex(s => s.Id == HomeRows.Populaires);
+            HomeSections.Insert(after >= 0 ? after + 1 : HomeSections.Count, best);
+            if (!fresh)
+            {
+                SectionsOffered.Remove(HomeRows.Meilleurs);
+            }
+        }
+
+        PresetsVersion = 1;
+        return true;
+    }
+
     /// <summary>
     /// Sections de l'accueil, dans l'ordre de priorité (la première prend ses titres d'abord). Les rangées d'avant 1.5.0 en
     /// sont les sections par défaut, avec leurs identifiants (<see cref="HomeSection.Presets"/>).

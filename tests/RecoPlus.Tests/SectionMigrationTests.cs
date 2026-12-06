@@ -27,7 +27,7 @@ public class SectionMigrationTests
         Assert.Equal(0, c.SectionsVersion);
         Assert.True(c.MigrateSections());
         Assert.False(c.MigrateSections(), "une seule fois");
-        Assert.Equal(HomeRows.PresetIds, c.Sections().Select(s => s.Id));
+        Assert.Equal(HomeRows.PresetIds.Where(id => id != HomeRows.Meilleurs), c.Sections().Select(s => s.Id));
         // ce que l'administrateur avait réglé (titres, sortes, jours, taille des rangées) est dans les sections
         Assert.Equal("Rien que pour toi", c.Section(HomeRows.PourToi)!.Title);
         Assert.True(c.Section(HomeRows.PourToi)!.Pins);
@@ -48,6 +48,13 @@ public class SectionMigrationTests
         Assert.True(c.HomeArrivedFirst && c.SuggestionsArrivedFirst && c.MovieRecsArrivedFirst);
         // les rangées déclarées avant comptent comme déjà proposées au tableau de Home Screen Sections : rien n'y est ajouté
         Assert.Equal(HomeRows.PresetIds.OrderBy(x => x, StringComparer.Ordinal), c.SectionsOffered.OrderBy(x => x, StringComparer.Ordinal));
+        // 1.7.0 : « Les mieux notés de tous les temps » ajoutée coupée après « Les plus populaires » (l'accueil ne change pas),
+        // et pas comptée comme proposée à Home Screen Sections (allumée, elle y entre comme une section nouvelle) ; une fois
+        Assert.True(c.AddNewPresets(fresh: false));
+        Assert.False(c.AddNewPresets(fresh: false));
+        Assert.Equal(HomeRows.PresetIds, c.Sections().Select(s => s.Id));
+        Assert.False(c.Section(HomeRows.Meilleurs)!.Enabled);
+        Assert.DoesNotContain(HomeRows.Meilleurs, c.SectionsOffered);
         // plus rien de l'ancienne forme n'est écrit ; relue, la configuration garde ses sections
         var xml = Write(c);
         foreach (var old in new[] { "<ShowPourToi", "<KindNouveautes", "<RowNewTitle", "<HssSectionTitle", "<TrendingMinVotes", "<CustomSections", "<SectionOrder", "<ExtendedMixMode", "<RequestArrivedWhere" })
@@ -163,8 +170,17 @@ public class SectionMigrationTests
     public void ANewInstallGetsTheDefaultSections()
     {
         var c = new PluginConfiguration();
-        Assert.Equal(HomeRows.PresetIds, c.Sections().Select(s => s.Id));
+        Assert.Equal(HomeRows.PresetIds.Where(id => id != HomeRows.Meilleurs), c.Sections().Select(s => s.Id));
         Assert.Equal(1, c.SectionsVersion);
+        // nouvelle installation : les sections par défaut ajoutées depuis 1.5.0 sont actives
+        Assert.True(c.AddNewPresets(fresh: true));
+        Assert.Equal(HomeRows.PresetIds, c.Sections().Select(s => s.Id));
+        Assert.True(c.Section(HomeRows.Meilleurs)!.Enabled);
+        // supprimée ensuite, elle ne revient pas
+        c.HomeSections.RemoveAll(s => s.Id == HomeRows.Meilleurs);
+        Assert.False(c.AddNewPresets(fresh: true));
+        Assert.DoesNotContain(c.Sections(), s => s.Id == HomeRows.Meilleurs);
+        c.HomeSections = HomeSection.Presets();   // chaque section par défaut a les valeurs de son modèle
         Assert.All(c.Sections(), s => Assert.Equal(System.Text.Json.JsonSerializer.Serialize(HomeSection.Preset(s.Id).Sanitized()), System.Text.Json.JsonSerializer.Serialize(s)));
     }
 

@@ -18,7 +18,8 @@ public class RowSwitchTests
     private static PluginConfiguration Cfg(Action<PluginConfiguration>? set = null)
     {
         var c = new PluginConfiguration { SeerrEnabled = true };
-        set?.Invoke(c);
+        set?.Invoke(c);                 // anciens réglages d'abord : la conversion en sections les lit
+        c.AddNewPresets(fresh: true);   // nouvelle installation : toutes les sections par défaut
         return c;
     }
 

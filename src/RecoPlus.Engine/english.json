@@ -1190,7 +1190,7 @@
   "Classement du compte : tous ses titres possibles, du plus au moins à son goût. Liste du moment : une liste TMDb lue via Seerr (en cache 6 heures), rangée selon ses goûts. Nouveautés : les titres arrivés dans la bibliothèque depuis peu.": "Account ranking: all its possible titles, from most to least to its taste. Current list: a TMDb list read through Seerr (cached 6 hours), ordered by its taste. New arrivals: titles recently added to the library.",
   "liste du moment (TMDb)": "current list (TMDb)",
   "En tête : demandes arrivées et nouveautés suivies": "On top: arrived requests and followed news",
-  "Tendances : ce qui fait parler en ce moment. Les plus populaires de tous les temps : les titres les plus votés. Nouvelles sorties : sortis depuis peu dans le pays du compte. À venir : les prochaines sorties, à demander d'avance.": "Trending: what people are talking about now. Most popular of all time: the most voted titles. New releases: recently released in the account's country. Upcoming: the next releases, to request in advance.",
+  "Tendances : ce qui fait parler en ce moment. Les plus populaires de tous les temps : les titres les plus votés. Les mieux notés de tous les temps : les mieux notés parmi ceux qui ont beaucoup de votes (votes TMDb minimum de la section). Nouvelles sorties : sortis depuis peu dans le pays du compte. À venir : les prochaines sorties, à demander d'avance.": "Trending: what people are talking about now. Most popular of all time: the most voted titles. The best rated of all time: the best rated among titles with many votes (the section's TMDb votes minimum). New releases: recently released in the account's country. Upcoming: the next releases, to request in advance.",
   "Les N premiers de la liste TMDb, pour les films et pour les séries (plus avec le renouvellement : le tirage du jour s'y fait).": "The first N of the TMDb list, for movies and for series (more with renewal: the daily draw is made from them).",
   "Seuils TMDb aussi pour la bibliothèque": "TMDb thresholds for the library too",
   "Les votes, la note et la popularité TMDb minimum (titres hors bibliothèque, plus bas) écartent aussi les titres de la bibliothèque : la rangée garde ce que le public attend vraiment (nouvelles sorties par défaut).": "The minimum TMDb votes, rating and popularity (titles outside the library, below) also exclude library titles: the row keeps what the public really awaits (new releases by default).",
@@ -1442,5 +1442,7 @@
   "diversité appliquée à la liste du compte (réglages communs)": "diversity applied to the account's list (common settings)",
   "diversité coupée (réglages communs)": "diversity off (common settings)",
   "liste du moment : ordre tendance et goût": "current list: trend and taste order",
-  "section à épinglés : la liste du compte telle quelle": "section with pinned titles: the account's list as is"
+  "section à épinglés : la liste du compte telle quelle": "section with pinned titles: the account's list as is",
+  "Les mieux notés de tous les temps": "Best rated of all time",
+  "Parmi les mieux notés de tous les temps": "Among the best rated of all time"
 }

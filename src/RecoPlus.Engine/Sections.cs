@@ -533,6 +533,11 @@ public sealed class HomeSection
             case HomeRows.Populaires:
                 ListPreset(s, id, 0.6, 0.6, 0, 1000, 6.5, 0.3);
                 break;
+            // les mieux notés de tous les temps : très sélectifs (5 000 votes pour un film, le quart pour une série, note 8),
+            // renouvelés chaque jour dans ce réservoir, un peu orientés par les goûts ; films et séries ensemble
+            case HomeRows.Meilleurs:
+                ListPreset(s, id, 0.4, 0.5, 0, 5000, 8, 0.2);
+                break;
             case HomeRows.Sorties:
                 ListPreset(s, id, 0.3, 0.3, 10, 100, 6.5, 0.1);
                 s.LibraryThresholds = true;
