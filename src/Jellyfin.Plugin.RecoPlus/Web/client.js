@@ -7,8 +7,9 @@
    Titres hors bibliothèque (mode étendu) :
    - Home Screen Sections présent : chaque rangée Reco+ qui en reçoit (réglage par rangée : Seerr seul ou mélange) est
      recomposée selon le serveur, qui a décidé de la place de chaque titre ; la rangée garde sa taille.
-   - Jellyfin Enhanced présent et relié à Seerr : cartes, fiche et bouton « Demander » de Jellyfin Enhanced, avec l'état
-     Seerr du moment (un titre demandé ou arrivé entre-temps n'est plus proposé).
+   - Cartes Reco+ tout de suite (le serveur a tout ce qu'il faut) ; Jellyfin Enhanced présent et relié à Seerr : chacune
+     est remplacée à sa place, dès que sa fiche arrive, par celle de Jellyfin Enhanced (fiche, bouton « Demander », état
+     Seerr du moment : un titre demandé ou arrivé entre-temps quitte la rangée). Fiches gardées 10 minutes.
    - Sinon : cartes Reco+ (demande via /RecoPlus/Request), et sans HSS une rangée à part, sous la première.
    Tout le texte est inséré en textContent (aucun HTML venant du serveur). */
 (function () {
@@ -24,6 +25,8 @@
     var SEEN_MS = 1000;
     var FLUSH_MS = 15000;
     var JE_WAIT_MS = 6000;
+    var JE_DETAILS_MS = 10 * 60 * 1000;   // fiches Jellyfin Enhanced gardées pour la session (retour à l'accueil sans attente)
+    var JE_PARALLEL = 8;
     var TTL = 5 * 60 * 1000;
     var cache = { at: 0, user: null, data: null, pending: null };
 
@@ -163,38 +166,59 @@
             .then(function () { return false; }, function (e) { return !!e && e.status === 403; });
     }
 
-    // Cartes Jellyfin Enhanced ; un titre dont il ne peut pas lire la fiche garde une carte Reco+, sauf s'il est refusé au compte
-    function jeCards(d, items, shape) {
-        var j = je();
-        return j.jellyseerrAPI.checkUserStatus().then(function (st) {
-            if (!st || !st.active) { return null; }
-            return pool(items, 4, function (it) {
-                var f = it.MediaType === 'tv' ? j.jellyseerrAPI.fetchTvShowDetails : j.jellyseerrAPI.fetchMovieDetails;
-                return f(it.TmdbId);
-            }).then(function (all) {
-                var refused = {};
-                var checks = all.map(function (det, i) {
-                    return det ? null : jeRefused(items[i]).then(function (r) { refused[i] = r; });
+    // fiche Jellyfin Enhanced d'un titre, gardée JE_DETAILS_MS (null : illisible, redemandée la fois suivante)
+    var jeDetails = {};
+    function jeFetch(j, it) {
+        var k = keyOf(it), hit = jeDetails[k];
+        if (hit && Date.now() - hit.at < JE_DETAILS_MS) { return Promise.resolve(hit.det); }
+        var f = it.MediaType === 'tv' ? j.jellyseerrAPI.fetchTvShowDetails : j.jellyseerrAPI.fetchMovieDetails;
+        return Promise.resolve(f(it.TmdbId)).then(function (det) {
+            if (det) { jeDetails[k] = { at: Date.now(), det: det }; }
+            return det;
+        });
+    }
+
+    // Remplace chaque carte Reco+ de `cards` (déjà affichées) par celle de Jellyfin Enhanced, à sa place, dès que sa fiche
+    // arrive ; un titre demandé ou disponible entre-temps, ou refusé au compte, quitte la rangée (gone) ; une fiche
+    // illisible garde la carte Reco+. Sans Jellyfin Enhanced prêt à temps : rien (les cartes Reco+ restent).
+    function upgradeCards(d, cards, shape, gone) {
+        var own = cards.filter(function (c) { return c.classList.contains('recoplus-own') && c.__rpItem; });
+        if (!own.length) { return Promise.resolve(); }
+        var wait = typeof window.__recoPlusJeWaitMs === 'number' ? window.__recoPlusJeWaitMs : JE_WAIT_MS;
+        return jeWait(wait).then(function (ok) {
+            if (!ok) { return; }
+            var j = je();
+            return Promise.resolve(j.jellyseerrAPI.checkUserStatus()).then(function (st) {
+                if (!st || !st.active) { return; }
+                return pool(own, JE_PARALLEL, function (c) {
+                    var it = c.__rpItem;
+                    return jeFetch(j, it).then(null, function () { return null; }).then(function (det) {
+                        if (!c.isConnected) { return; }
+                        if (!det) {
+                            return jeRefused(it).then(function (refused) {
+                                if (refused) { drop(c); return; }
+                                c.classList.remove('recoplus-own');
+                                c.classList.add('recoplus-jemiss');
+                            });
+                        }
+                        if (!stillProposable(det)) { drop(c); return; }
+                        var jc = j.jellyseerrUI.createJellyseerrCard(Object.assign({}, det, { mediaType: it.MediaType }), !!st.active, !!st.userFound);
+                        if (!jc) { c.classList.remove('recoplus-own'); c.classList.add('recoplus-jemiss'); return; }
+                        jc.classList.add(EXT);
+                        jc.setAttribute('data-rp-id', c.getAttribute('data-rp-id'));
+                        jc.__rpAfter = it.After;
+                        jc.__rpItem = it;
+                        if (reasonOf(it)) { jc.title = reasonOf(it); }
+                        fitShape(jc, shape, det.backdropPath || it.BackdropPath);
+                        if (c.parentNode) { c.parentNode.replaceChild(jc, c); }
+                    });
                 });
-                return Promise.all(checks).then(function () { return { all: all, refused: refused }; });
-            }).then(function (res) {
-                var all = res.all;
-                var cards = [];
-                all.forEach(function (det, i) {
-                    if (!det) { if (!res.refused[i]) { cards.push(missCard(d, items[i], shape)); } return; }
-                    if (!stillProposable(det)) { return; }
-                    var item = Object.assign({}, det, { mediaType: items[i].MediaType });
-                    var c = j.jellyseerrUI.createJellyseerrCard(item, !!st.active, !!st.userFound);
-                    if (!c) { cards.push(missCard(d, items[i], shape)); return; }
-                    c.classList.add(EXT);
-                    c.setAttribute('data-rp-id', 'tmdb:' + (items[i].MediaType === 'tv' ? 'tv' : 'movie') + ':' + items[i].TmdbId);
-                    c.__rpAfter = items[i].After;
-                    if (reasonOf(items[i])) { c.title = reasonOf(items[i]); }
-                    cards.push(fitShape(c, shape, det.backdropPath || items[i].BackdropPath));
-                });
-                return cards;
             });
         });
+        function drop(c) {
+            if (c.parentNode) { c.parentNode.removeChild(c); }
+            if (gone) { gone(c); }
+        }
     }
 
     // ---- cartes Reco+ (sans Jellyfin Enhanced)
@@ -234,6 +258,7 @@
         var c = el('div', 'card overflowPortraitCard card-hoverable ' + EXT + ' recoplus-own');
         c.setAttribute('data-rp-id', 'tmdb:' + (it.MediaType === 'tv' ? 'tv' : 'movie') + ':' + it.TmdbId);
         c.__rpAfter = it.After;
+        c.__rpItem = it;
         var box = el('div', 'cardBox cardBox-bottompadded');
         var sc = el('div', 'cardScalable');
         sc.appendChild(el('div', 'cardPadder cardPadder-overflowPortrait'));
@@ -258,23 +283,9 @@
         return fitShape(c, shape, it.BackdropPath);
     }
 
-    // Carte Reco+ au milieu des cartes Jellyfin Enhanced : pas une carte « de secours » à remplacer quand il arrive
-    function missCard(d, it, shape) {
-        var c = ownCard(d, it, shape);
-        c.classList.remove('recoplus-own');
-        c.classList.add('recoplus-jemiss');
-        return c;
-    }
-
+    // cartes Reco+ de ces titres, tout de suite (remplacées ensuite par celles de Jellyfin Enhanced, upgradeCards)
     function buildCards(d, shape, subset) {
-        var items = (subset || d.items || []).slice();
-        if (!items.length) { return Promise.resolve([]); }
-        var fallback = function () { return items.map(function (it) { return ownCard(d, it, shape); }); };
-        var wait = typeof window.__recoPlusJeWaitMs === 'number' ? window.__recoPlusJeWaitMs : JE_WAIT_MS;
-        return jeWait(wait).then(function (ok) {
-            if (!ok) { return fallback(); }
-            return jeCards(d, items, shape).then(function (c) { return c || fallback(); }, fallback);
-        });
+        return (subset || d.items || []).map(function (it) { return ownCard(d, it, shape); });
     }
 
     // ---- rangées Home Screen Sections avec titres hors bibliothèque
@@ -298,59 +309,74 @@
 
     function mix(container, d, layout, size) {
         var isCard = function (c) { return c.classList.contains('card') && !c.classList.contains(EXT); };
-        // cartes Reco+ de secours alors que Jellyfin Enhanced est maintenant prêt : on refait la rangée avec les siennes
-        if (!container.__recoPlusBusy && container.querySelector('.recoplus-own') && jeReady() && !container.__recoPlusUpgraded) {
-            container.__recoPlusUpgraded = true;
-            Array.prototype.forEach.call(container.querySelectorAll('.' + EXT), function (c) { c.remove(); });
-            (container.__recoPlusLib || []).forEach(function (l) { container.appendChild(l); });
-            container.__recoPlusDoneFor = null;
+        var shape = shapeOf(container);
+        // un titre qui quitte la rangée (demandé entre-temps, refusé au compte) : la carte de la bibliothèque suivante prend
+        // sa place, si la rangée en garde ; une rangée qui n'a plus aucune carte retrouve celles de la bibliothèque
+        var refill = function () {
+            if (!container.isConnected) { return; }
+            var n = (container.__recoPlusSpare || []).shift();
+            if (n) { container.appendChild(n); }
+            if (!container.querySelector('.card')) { (container.__recoPlusRemoved || []).forEach(function (l) { container.appendChild(l); }); }
+        };
+        var upgrade = function (cards) {
+            container.__recoPlusUpgrading = true;
+            upgradeCards(d, cards, shape, refill).then(null, function () { /* cartes Reco+ gardées */ }).then(function () {
+                container.__recoPlusUpgrading = false;
+                // Jellyfin Enhanced pas prêt à temps : une seule autre tentative quand il le sera (check, à la prochaine
+                // mise à jour de la page ou dans 10 s)
+                container.__recoPlusJeTried = jeReady();
+                if (!container.__recoPlusJeTried && container.querySelector('.recoplus-own')) { setTimeout(check, 10000); }
+            });
+        };
+        // rangée déjà composée dont des cartes Reco+ attendent encore Jellyfin Enhanced, maintenant prêt
+        if (container.__recoPlusDoneFor && !container.__recoPlusUpgrading && !container.__recoPlusJeTried && jeReady()
+            && container.querySelector('.recoplus-own')) {
+            upgrade(Array.prototype.slice.call(container.querySelectorAll('.recoplus-own')));
+            return;
         }
         var first = Array.prototype.find.call(container.children, isCard);
         // rangée sans titre de la bibliothèque : Home Screen Sections la crée masquée ; elle vit de ses titres hors bibliothèque
         var marker = first || EMPTY_ROW;
         if (!first && !layout.some(function (t) { return !!t; })) { return; }
         // déjà traitée pour ce rendu de HSS (même si aucun titre n'a trouvé sa place) : rien à refaire
-        if (container.__recoPlusBusy || container.__recoPlusDoneFor === marker || container.querySelector('.' + EXT)) { return; }
+        if (container.__recoPlusDoneFor === marker || container.querySelector('.' + EXT)) { return; }
         var wanted = {};
         layout.forEach(function (t) { if (t) { wanted[t] = true; } });
-        var items = (d.items || []).filter(function (it) { return wanted[keyOf(it)]; });
-        container.__recoPlusBusy = true;
-        buildCards(d, shapeOf(container), items).then(function (ext) {
-            container.__recoPlusBusy = false;
-            if (!container.isConnected || container.querySelector('.' + EXT)) { return; }
-            var lib = Array.prototype.filter.call(container.children, isCard);
-            container.__recoPlusDoneFor = lib[0] || EMPTY_ROW;
-            container.__recoPlusLib = lib;
-            if (!ext.length) { return; }
-            // cartes de secours : on repasse plus tard, au cas où Jellyfin Enhanced finirait de charger
-            if (ext[0].classList.contains('recoplus-own') && !container.__recoPlusUpgraded) { setTimeout(check, 10000); }
-            var byKey = {};
-            ext.forEach(function (c) { byKey[(c.getAttribute('data-rp-id') || '').replace(/^tmdb:/, '')] = c; });
-            var seq = compose(lib, layout, byKey, size || d.rowSize || lib.length);
-            lib.forEach(function (l) { if (seq.indexOf(l) < 0) { l.remove(); } });   // sortis de la rangée
-            seq.forEach(function (n) { container.appendChild(n); });
-            var section = container.closest('.verticalSection');
-            if (section && seq.length) { section.classList.remove('hide'); }
-        }, function () { container.__recoPlusBusy = false; });
+        var ext = buildCards(d, shape, (d.items || []).filter(function (it) { return wanted[keyOf(it)]; }));
+        var lib = Array.prototype.filter.call(container.children, isCard);
+        container.__recoPlusDoneFor = lib[0] || EMPTY_ROW;
+        container.__recoPlusJeTried = false;
+        if (!ext.length) { return; }
+        var byKey = {};
+        ext.forEach(function (c) { byKey[(c.getAttribute('data-rp-id') || '').replace(/^tmdb:/, '')] = c; });
+        var seq = compose(lib, layout, byKey, size || d.rowSize || lib.length);
+        var spare = lib.filter(function (l) { return seq.indexOf(l) < 0; });
+        spare.forEach(function (l) { l.remove(); });   // sortis de la rangée (gardés pour combler une place libérée)
+        container.__recoPlusSpare = layout.some(function (t) { return !t; }) ? spare.slice() : [];
+        container.__recoPlusRemoved = spare;
+        seq.forEach(function (n) { container.appendChild(n); });
+        var section = container.closest('.verticalSection');
+        if (section && seq.length) { section.classList.remove('hide'); }
+        upgrade(ext.filter(function (c) { return seq.indexOf(c) >= 0; }));
     }
 
     // ---- rangée à part (sans Home Screen Sections)
 
     function standalone(sections, d) {
-        buildCards(d, 'Portrait').then(function (cards) {
-            if (!cards.length || document.getElementById(ROW_ID)) { return; }
-            var sec = el('div', 'verticalSection');
-            sec.id = ROW_ID;
-            var head = el('div', 'sectionTitleContainer sectionTitleContainer-cards padded-left');
-            head.appendChild(el('h2', 'sectionTitle sectionTitle-cards', d.title || TX.title));
-            sec.appendChild(head);
-            // défilement horizontal sans barre visible (molette, glisser, clavier)
-            var row = el('div', 'itemsContainer padded-left padded-right recoplus-scrollrow');
-            cards.forEach(function (c) { row.appendChild(c); });
-            sec.appendChild(row);
-            var first = sections.firstElementChild;
-            if (first && first.nextSibling) { sections.insertBefore(sec, first.nextSibling); } else { sections.appendChild(sec); }
-        });
+        var cards = buildCards(d, 'Portrait');
+        if (!cards.length || document.getElementById(ROW_ID)) { return; }
+        var sec = el('div', 'verticalSection');
+        sec.id = ROW_ID;
+        var head = el('div', 'sectionTitleContainer sectionTitleContainer-cards padded-left');
+        head.appendChild(el('h2', 'sectionTitle sectionTitle-cards', d.title || TX.title));
+        sec.appendChild(head);
+        // défilement horizontal sans barre visible (molette, glisser, clavier)
+        var row = el('div', 'itemsContainer padded-left padded-right recoplus-scrollrow');
+        cards.forEach(function (c) { row.appendChild(c); });
+        sec.appendChild(row);
+        var first = sections.firstElementChild;
+        if (first && first.nextSibling) { sections.insertBefore(sec, first.nextSibling); } else { sections.appendChild(sec); }
+        upgradeCards(d, cards, 'Portrait', null).then(null, function () { /* cartes Reco+ gardées */ });
     }
 
     function homeSections() {
@@ -547,5 +573,9 @@
         scheduled = true;
         setTimeout(function () { scheduled = false; check(); }, 400);
     }).observe(document.documentElement, { childList: true, subtree: true });
+    // dès le chargement du script : la liste du compte et le module Seerr de Jellyfin Enhanced sont demandés tout de suite,
+    // sans attendre le premier affichage de l'accueil
+    load();
+    jeLoad();
     setTimeout(check, 0); // accueil déjà affiché au chargement du script
 })();

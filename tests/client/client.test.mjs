@@ -159,9 +159,11 @@ await test('rien à montrer : la rangée n\'est plus retraitée à chaque change
     p.sections.appendChild(p.w.document.createElement('div'));
     await wait(700);
     assert.equal(p.w.JellyfinEnhanced.jellyseerrAPI.fetched, n, 'fiches non relues');
-    p.fill(4); // nouveau rendu HSS → nouvel essai
+    p.fill(4); // nouveau rendu HSS → recomposée, avec les fiches gardées (pas redemandées pendant 10 minutes)
     await wait(700);
-    assert.ok(p.w.JellyfinEnhanced.jellyseerrAPI.fetched > n);
+    assert.equal(p.w.JellyfinEnhanced.jellyseerrAPI.fetched, n, 'fiches gardées');
+    assert.equal(p.sections.querySelectorAll('.recoplus-ext').length, 0);
+    assert.equal(p.row().length, 4, 'bibliothèque intacte');
 });
 
 await test('demandes arrivées en tête : jamais précédées d\'un titre hors bibliothèque', async () => {
@@ -210,6 +212,30 @@ await test('rangée sans aucun titre de la bibliothèque (À venir, tendance dé
     assert.ok(avenir.querySelector('.recoplus-ext').className.includes('overflowBackdropCard'), 'forme des autres rangées Reco+');
     assert.deepEqual(p.rowOf('RecoPlusTendances'), [], 'rien à placer : intacte');
     assert.equal(sorties.classList.contains('hide'), true, 'rien à montrer : reste masquée');
+});
+
+await test('cartes tout de suite : celles de Reco+ d\'abord, puis chacune remplacée à sa place par Jellyfin Enhanced dès que sa fiche arrive', async () => {
+    // fiches qui arrivent dans le désordre et lentement (la seconde avant la première)
+    let release = {};
+    const slow = (w) => {
+        const j = jeStub()(w);
+        j.jellyseerrAPI.fetchMovieDetails = (id) => new Promise((res) => { release[id] = () => res({ id, title: 'M' + id, backdropPath: '/b' + id + '.jpg' }); });
+        return j;
+    };
+    const p = page({ hssCards: 6, data: { ...base, items: ext(2), layouts: pour(['', 'movie:1000', '', 'movie:1001', '', '']) }, je: slow });
+    await wait(500);
+    assert.deepEqual(p.row(), ['L', 'E:1000', 'L', 'E:1001', 'L', 'L'], 'rangée complète avant toute fiche');
+    assert.equal(p.sections.querySelectorAll('.recoplus-own').length, 2, 'cartes Reco+ en attendant');
+    release[1001]();
+    await wait(50);
+    const own = p.sections.querySelectorAll('.RecoPlusPourToi .recoplus-own');
+    assert.equal(own.length, 1);
+    assert.equal(own[0].getAttribute('data-rp-id'), 'tmdb:movie:1000', 'la seconde remplacée seule, à sa place');
+    assert.ok(p.sections.querySelector('[data-rp-id="tmdb:movie:1001"]').classList.contains('jellyseerr-card'));
+    release[1000]();
+    await wait(50);
+    assert.deepEqual(p.row(), ['L', 'E:1000', 'L', 'E:1001', 'L', 'L'], 'même ordre après remplacement');
+    assert.equal(p.sections.querySelectorAll('.recoplus-own').length, 0);
 });
 
 await test('Seerr seul sans aucun titre montrable : la rangée garde la bibliothèque', async () => {
