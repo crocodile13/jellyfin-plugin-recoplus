@@ -328,6 +328,22 @@ public sealed class EngineSettings
     /// <summary>Règle de saga active.</summary>
     public bool Saga { get; set; } = true;
 
+    /// <summary>
+    /// Diversité appliquée dans chaque section, après ses filtres et à sa force (<see cref="HomeSection.DiversityPercent"/>),
+    /// plutôt qu'une seule fois sur la liste du compte : une section filtrée n'écarte plus un titre pour sa ressemblance avec
+    /// des titres qu'elle ne montrera jamais.
+    /// </summary>
+    public bool SectionDiversity { get; set; }
+
+    /// <summary>Réglages d'une section dont la diversité a la force relative <paramref name="factor"/>.</summary>
+    public EngineSettings WithDiversity(double factor)
+    {
+        var c = Clone();
+        c.Mmr = Mmr * factor;
+        c.CalibrationStrength = Math.Clamp(CalibrationStrength * factor, 0, 1);
+        return c;
+    }
+
     /// <summary>Copie indépendante.</summary>
     public EngineSettings Clone() => (EngineSettings)MemberwiseClone();
 

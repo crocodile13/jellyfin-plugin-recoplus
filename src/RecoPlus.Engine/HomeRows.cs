@@ -31,6 +31,12 @@ public sealed class RowOptions
     /// <summary>Sections actives, dans l'ordre de priorité : chacune prend ses titres parmi ceux que les précédentes ont laissés.</summary>
     public List<SectionSpec> Sections { get; set; } = new();
 
+    /// <summary>
+    /// Diversité appliquée dans chaque section, après ses filtres (null = seulement celle de la liste du compte, comme avant
+    /// 1.7.0) : (titres libres de la section, force relative, nombre à classer) → ces titres classés avec la diversité.
+    /// </summary>
+    public Func<IReadOnlyList<string>, double, int, List<string>>? Diversify { get; set; }
+
     /// <summary>Section d'une rangée de base, ou null.</summary>
     public SectionSpec? Section(string baseRow) => Sections.FirstOrDefault(s => s.Id == baseRow);
 
@@ -412,6 +418,31 @@ public static class HomeRows
             _ => pool.ToList(),
         };
 
+        // diversité dans la section (réglage commun) : ses titres encore libres, après ses filtres, classés avec la diversité à
+        // sa force ; ceux déjà pris ou interdits suivent dans leur ordre. Seulement là où le goût fait l'ordre et où la section
+        // n'a pas sa propre liste présentée (composition du haut de liste) : ni une liste du moment (ordre tendance × goût),
+        // ni une section ancrée (la ressemblance au titre aimé est voulue). Mémorisé par sorte : Emit lit deux fois.
+        var diverse = new Dictionary<(string, KindFilter), List<string>>();
+        IEnumerable<string> Diverse(SectionSpec s, KindFilter k, IEnumerable<string> src)
+        {
+            if (o.Diversify is null || s.OrderBy != SectionOrderBy.Taste || s.Anchored || s.Source == SectionSource.List || s.Ordered is not null)
+            {
+                return src;
+            }
+
+            if (!diverse.TryGetValue((s.Id, k), out var res))
+            {
+                var all = src.ToList();
+                var free = all.Where(id => !used.Contains(id) && !forbid.Contains(id)).ToList();
+                int n = Math.Clamp((s.Size > 0 ? s.Size : o.Size) * 2, 10, 120);
+                var head = free.Count == 0 ? new List<string>() : o.Diversify(free, s.Diversity, Math.Min(n, free.Count));
+                var inHead = new HashSet<string>(head, StringComparer.Ordinal);
+                diverse[(s.Id, k)] = res = head.Concat(all.Where(id => !inHead.Contains(id))).ToList();
+            }
+
+            return res;
+        }
+
         // une section donne une rangée, ou deux (films, séries) si elle est séparée ; src(sorte) = ses titres possibles ; au
         // moins MinTitles titres libres, sinon la rangée reste vide (donc masquée), sans rien réserver
         void Emit(SectionSpec s, string? anchor, Func<KindFilter, IEnumerable<string>> src, bool always = false)
@@ -467,7 +498,7 @@ public static class HomeRows
 
             // nouveautés : un volet arrivé récemment n'est pas remplacé par un ancien (il n'est pas une nouveauté)
             Func<KindFilter, Func<string, bool>?> substitute = k => s.Source == SectionSource.New ? null : id => Kind(k, id) && Accepted(s, id);
-            Emit(s, null, k => Sagaed(list.Where(id => Kind(k, id)), substitute(k)));
+            Emit(s, null, k => Sagaed(Diverse(s, k, list.Where(id => Kind(k, id))), substitute(k)));
             forbid = Array.Empty<string>();
         }
 

@@ -2385,6 +2385,63 @@ def boldness_experiment():
     return out
 
 
+def section_diversity_experiment(lib, users):
+    """Banc : accueil de chaque compte avec la diversité sur la liste du compte, puis dans chaque section (réglage commun),
+    plus deux sections filtrées par genre ajoutées pour l'occasion ; par rangée hors « Pour toi » et listes du moment :
+    part dans les goûts du compte, univers différents parmi les 10 premiers, titres gardés de côté trouvés sur l'accueil.
+    Les sections ajoutées sont retirées et le réglage remis à la fin."""
+    import bench
+    pid = plugin_id("Reco+")
+    base = call("GET", f"/Plugins/{pid}/Configuration")
+    def known(t):
+        try:
+            return find(lib, t)["Name"]
+        except KeyError:
+            return None   # titre d'un univers absent de la bibliothèque du banc
+    uni = {n_: us for t, us in bench.universe_of().items() if (n_ := known(t))}
+    extra = [{"Id": f"Perso{900 + i}", "Enabled": True, "Source": "Ranking", "Genres": [g], "Title": f"Genre {g}", "Content": "Local"}
+             for i, g in enumerate(("Drama", "Animation"))]
+    clean = lambda x: re.sub(r"^📌 ", "", x).removesuffix(" (série)")
+    out = {}
+    for label, on in (("liste du compte", False), ("chaque section", True)):
+        cfg = json.loads(json.dumps(base))
+        cfg.setdefault("Engine", {})["SectionDiversity"] = on
+        cfg["HomeSections"] = cfg["HomeSections"] + extra
+        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+        recompute()
+        rows_stats, held_found, samples = {}, [], {}
+        for name, p in PERSONAS.items():
+            if name not in users:
+                continue
+            mine = {u for u, w in (p.get("univers") or {}).items() if w >= .15}
+            rows = call("GET", "/RecoPlus/Preview", query={"userId": users[name], "lang": "fr"}).get("rows") or {}
+            held = {find(lib, t)["Name"] for t, _, _ in p.get("holdout") or []}
+            home = [clean(x) for r_, xs in rows.items() for x in xs]
+            held_found.append(sum(1 for h in held if h in home) / len(held) if held else None)
+            for row, xs in rows.items():
+                if row.startswith("PourToi") or any(row.startswith(l) for l in ("Tendances", "Populaires", "Sorties", "AVenir")):
+                    continue
+                top = [clean(x) for x in xs[:10]]
+                if not top or not mine:
+                    continue
+                st = rows_stats.setdefault(row, {"gouts": [], "univers": []})
+                st["gouts"].append(sum(1 for t in top if uni.get(t, set()) & mine) / len(top))
+                st["univers"].append(len(set().union(*(uni.get(t, set()) for t in top))))
+                if name in list(PERSONAS)[:3]:
+                    samples.setdefault(name, {})[row] = top
+        avg = lambda v: round(sum(v) / len(v), 3) if v else None
+        out[label] = {
+            "rangees": {r_: {"dans_les_gouts": avg(v["gouts"]), "univers_top10": avg(v["univers"]), "comptes": len(v["gouts"])} for r_, v in sorted(rows_stats.items())},
+            "gardes_sur_l_accueil": avg([x for x in held_found if x is not None]),
+            "exemples": samples,
+        }
+        log(f"diversité ({label}) : gardés sur l'accueil {out[label]['gardes_sur_l_accueil']}, "
+            + ", ".join(f"{r_} {v['dans_les_gouts']}/{v['univers_top10']}" for r_, v in out[label]["rangees"].items()))
+    call("POST", f"/Plugins/{pid}/Configuration", base)
+    recompute()
+    return out
+
+
 def index_check():
     """index.html servie par Jellyfin : balise du script Reco+, et revérifiée à chaque chargement (ticket #50)."""
     with urllib.request.urlopen(BASE + "/web/index.html", timeout=30) as r:
@@ -2767,6 +2824,11 @@ def run():
             r["tmdb"] = tmdb_stats.collect(OUT / "tmdb-stats.json")
         except Exception as e:
             problems.append(f"relevé TMDb : {e}")
+    if os.environ.get("SIM_BENCH") and os.environ.get("SIM_SECTION_DIVERSITY"):
+        try:
+            r["diversité par section"] = section_diversity_experiment(lib, users)
+        except Exception as e:
+            problems.append(f"expérience de diversité par section : {e}")
     if "seerr" in EXPECT and os.environ.get("SIM_BOLDNESS"):
         try:
             r["audace"] = boldness_experiment()

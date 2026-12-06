@@ -63,7 +63,7 @@ function fieldsOf(html) {
 // classement avec ses valeurs par défaut, puis ce que chaque section préréglée change
 const BASE = {
     Id: '', Enabled: true, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
-    NewTopPercent: 100, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
+    NewTopPercent: 100, DiversityPercent: 100, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
     Countries: [], Languages: [], Libraries: [], ExcludePeople: [], ExcludeStudios: [], ExcludeTags: [], ExcludeCountries: [], ExcludeLanguages: [],
     ExcludeLibraries: [], TopWindow: 0, TopRandomPercent: 0, TopMinMovies: 0, TopMinSeries: 0, YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,
     TasteFloor: 0, OrderBy: 'Taste', TasteShare: 0.6, Rotation: 0, Anchored: false, SimilarityShare: 0.7, Content: 'Mix', MixMode: 'Interleave', MixEvery: 3,
@@ -1526,6 +1526,28 @@ await test('activité de l\'accueil : coupée par défaut (réglages grisés), e
     // enregistrer sans rien toucher : la mesure reste coupée
     await submit(d);
     assert.equal(saved[0].TrackActivity, false);
+});
+
+await test('diversité dans chaque section : coupée par défaut (force de chaque section grisée), rallumée par le réglage commun, sauf là où le goût ne fait pas l\'ordre', async () => {
+    const { d, w, saved } = await open(cfg);
+    await wait(50);
+    const field = (id) => sec(d, id, 'DiversityPercent').closest('.rp-field');
+    const common = d.getElementById('rp_e_SectionDiversity');
+    assert.equal(common.checked, false);
+    assert.ok(field('Suite').classList.contains('rp-off'));
+    assert.match(field('Suite').textContent, /diversité appliquée à la liste du compte/);
+    common.click();
+    await wait(20);
+    assert.ok(!field('Suite').classList.contains('rp-off'), 'suite du classement : sa propre diversité');
+    assert.match(field('Tendances').textContent, /liste du moment/);
+    assert.match(field('ParceQue1').textContent, /section ancrée/);
+    assert.match(field('PourToi').textContent, /épinglés/);
+    setv(d, sec(d, 'Suite', 'DiversityPercent'), '150', 'input');
+    await submit(d);
+    assert.equal(saved[0].Engine.SectionDiversity, true);
+    assert.equal(saved[0].HomeSections.find((x) => x.Id === 'Suite').DiversityPercent, 150);
+    assert.equal(saved[0].HomeSections.find((x) => x.Id === 'Tendances').DiversityPercent ?? 100, 100, 'pas touchée : 100 % (ou absente, défaut du serveur)');
+    void w;
 });
 
 await test('films ou séries : une section d\'une seule sorte grise les minimums et les votes de l\'autre, et les rallume', async () => {
