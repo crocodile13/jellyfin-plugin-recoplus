@@ -645,7 +645,7 @@
   "Séries pour toi": "Series para ti",
   "TF-IDF": "TF-IDF",
   "TF-IDF : une caractéristique rare (un réalisateur) pèse plus qu'une courante (« Drame »). BM25 : variante qui atténue les titres très décrits.": "TF-IDF: un rasgo poco frecuente (un director) pesa más que uno común («Drama»). BM25: variante que atenúa los títulos muy descritos.",
-  "Taille de la liste par compte": "Tamaño de la lista por cuenta",
+  "Titres de la bibliothèque classés par compte": "Títulos de la biblioteca clasificados por cuenta",
   "Taille et reprises des rangées": "Tamaño y repeticiones de las filas",
   "Tendance TMDb dans la popularité": "Tendencia de TMDb en la popularidad",
   "Tendances": "Tendencias",
@@ -684,7 +684,7 @@
   "Titres montrés sans être ouverts": "Títulos mostrados sin abrirse",
   "Titres notés (avis, pouce), en favori, en liste de suivi ou demandés, mais pas lus sur ce serveur. Coupé par défaut : une note ou un favori, c'est un titre déjà vu ; une liste de suivi, c'est déjà une liste. Ces marques comptent toujours pour les goûts.": "Títulos valorados (opinión, pulgar), favoritos, en lista de seguimiento o solicitados, pero no reproducidos en este servidor. Desactivado por defecto: una valoración o un favorito indica un título ya visto; una lista de seguimiento ya es una lista. Estas marcas siempre cuentan para los gustos.",
   "Titres par rangée": "Títulos por fila",
-  "Titres proposés": "Títulos propuestos",
+  "Titres hors bibliothèque trouvés par compte": "Títulos fuera de la biblioteca encontrados por cuenta",
   "Titres très bien notés mais avec peu de votes TMDb, que les listes des mieux notés ne montrent jamais : tous genres et genres préférés.": "Títulos muy bien valorados con pocos votos en TMDb, que las listas de los mejor valorados nunca muestran: todos los géneros y géneros favoritos.",
   "Toujours : journal d'activité de Jellyfin et bannière rouge sur cette page. En plus, si configuré : webhook. URL et jeton sont des secrets (un sujet ntfy en est un), stockés à part.": "Siempre: registro de actividad de Jellyfin y banner rojo en esta página. Además, si está configurado: webhook. La URL y el token son secretos (un tema de ntfy lo es), guardados aparte.",
   "Tous les niveaux": "Todos los niveles",
@@ -1420,5 +1420,6 @@
   "Part gardée": "Parte conservada",
   "Dans le classement « public et note mêlés » : la part des titres lus gardée, les mieux classés d'abord. De 10 % à 100 % ; par défaut : 70 %.": "En la clasificación «público y nota mezclados»: la parte de los títulos leídos que se conserva, los mejor clasificados primero. Del 10 % al 100 %; por defecto: 70 %.",
   "à venir : ni note ni votes, classé par l'attente (popularité)": "próximamente: ni nota ni votos, clasificado por la expectación (popularidad)",
-  "classement : ordre de TMDb": "clasificación: orden de TMDb"
+  "classement : ordre de TMDb": "clasificación: orden de TMDb",
+  "hors bibliothèque seulement": "solo fuera de la biblioteca"
 }

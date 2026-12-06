@@ -1522,6 +1522,24 @@ await test('activité de l\'accueil : coupée par défaut (réglages grisés), e
     assert.equal(saved[0].TrackActivity, false);
 });
 
+await test('films ou séries : une section d\'une seule sorte grise les minimums et les votes de l\'autre, et les rallume', async () => {
+    const { d, w } = await open(cfg);
+    await wait(50);
+    const off = (k) => sec(d, 'PourToi', k).closest('.rp-field').classList.contains('rp-off');
+    const offT = (k) => sec(d, 'Tendances', k).closest('.rp-field').classList.contains('rp-off');
+    assert.ok(!off('TopMinMovies') && !off('TopMinSeries'));
+    setv(d, sec(d, 'PourToi', 'Kind'), 'Movies');
+    assert.ok(off('TopMinSeries') && !off('TopMinMovies'));
+    assert.match(sec(d, 'PourToi', 'TopMinSeries').closest('.rp-field').textContent, /films seulement/);
+    setv(d, sec(d, 'PourToi', 'Kind'), 'Series');
+    assert.ok(off('TopMinMovies') && !off('TopMinSeries'));
+    setv(d, sec(d, 'PourToi', 'Kind'), 'Both');
+    assert.ok(!off('TopMinMovies') && !off('TopMinSeries'));
+    setv(d, sec(d, 'Tendances', 'Kind'), 'Movies');
+    assert.ok(offT('MinVotesSeries') && !offT('MinVotesMovies'));
+    void w;
+});
+
 await test('classement d\'une liste : ordre de TMDb par défaut (part de la note et part gardée grisées), public et note mêlés les rallume ; à venir : sans objet', async () => {
     const { d, w, saved } = await open(cfg);
     await wait(50);
