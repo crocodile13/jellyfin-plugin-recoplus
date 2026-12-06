@@ -12,12 +12,7 @@ namespace RecoPlus.Tests;
 /// </summary>
 public class SectionDiversityTests
 {
-    private static (HomeRows.Result R, List<string> Ordered, Context Ctx) Run(RowOptions o)
-    {
-        var (ctx, vec, cands, sc) = HomeRowsTests.Setup();
-        var ordered = cands.OrderByDescending(c => sc[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
-        return (HomeRows.Allocate(ctx, vec, "u", ordered.Take(30).ToList(), ordered, sc, o), ordered, ctx);
-    }
+    private static (HomeRows.Result R, List<string> Ordered, Context Ctx) Run(RowOptions o) => CustomSectionTests.Run(o);
 
     private static SectionSpec Animation(Context ctx, SectionOrderBy order = SectionOrderBy.Taste, bool anchored = false, double diversity = 1)
     {
