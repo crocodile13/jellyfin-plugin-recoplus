@@ -15,7 +15,8 @@ import sys
 import time
 
 import sim
-from sim import call
+
+call = sim.call
 
 MANIFEST = os.environ.get("MANIFEST_URL", "https://raw.githubusercontent.com/crocodile13/jellyfin-plugin-recoplus/main/manifest.json")
 problems: list[str] = []
