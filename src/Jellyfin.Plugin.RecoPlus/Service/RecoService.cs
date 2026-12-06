@@ -849,6 +849,7 @@ public sealed class RecoService : IDisposable
 
                     // sections de ce compte : titres de leur liste du moment dans son ordre (tendance et goût), filtres
                     var ro = rowOpts.Clone();
+                    ro.Diversify = SectionDiversify(uc, vec, sc, s, key, simIdx);
                     var candSet = cands.ToHashSet(StringComparer.Ordinal);
                     // un titre vu il y a très longtemps peut revenir dans les listes (réglage, coupé par défaut) : regardé
                     // jusqu'au bout, jamais abandonné ni masqué, dernière lecture assez ancienne
@@ -881,6 +882,7 @@ public sealed class RecoService : IDisposable
                     {
                         var fo = FeedOptions(cfg, fs);
                         fo.Revivable = ro.Revivable;
+                        fo.Diversify = ro.Diversify;
                         fo.Saga = ro.Saga;          // règle de saga du réglage, comme sur l'accueil
                         fo.SagaMax = ro.SagaMax;
                         fo.Sections = Complete(fo, true);
@@ -1134,8 +1136,33 @@ public sealed class RecoService : IDisposable
         RepeatShare = h.RepeatPercent / 100.0,
         Anchored = h.Anchored,
         SimilarityShare = h.SimilarityShare,
+        Diversity = h.DiversityPercent / 100.0,
         Seed = seed,
     };
+
+    /// <summary>
+    /// Diversité dans chaque section (réglage commun « Diversité dans chaque section ») : le classement du moteur sur les
+    /// titres libres de la section, à sa force relative (réglages d'une force gardés, un compte à la fois) ; null = coupée.
+    /// </summary>
+    internal static Func<IReadOnlyList<string>, double, int, List<string>>? SectionDiversify(Context ctx, IReadOnlyDictionary<string, SparseVector> vec,
+        IReadOnlyDictionary<string, double> sc, EngineSettings s, string user, SimilarityIndex sim)
+    {
+        if (!s.SectionDiversity)
+        {
+            return null;
+        }
+
+        var byForce = new Dictionary<double, EngineSettings>();
+        return (ids, factor, n) =>
+        {
+            if (!byForce.TryGetValue(factor, out var w))
+            {
+                byForce[factor] = w = s.WithDiversity(factor);
+            }
+
+            return Recommender.Rank(ctx, vec, ids, sc, n, w, user, sim);
+        };
+    }
 
     /// <summary>
     /// Rangées d'accueil à remplir pour un compte : ses sections actives dans l'ordre de priorité, celles que Home Screen

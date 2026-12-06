@@ -221,6 +221,12 @@ public sealed class HomeSection
     /// <summary>Renouvellement du jour d'une liste du moment (0 = ordre fixe ; <see cref="Trending.Daily"/>).</summary>
     public double Rotation { get; set; }
 
+    /// <summary>
+    /// Force de la diversité dans la section, en pourcentage de celle des réglages communs (100 = la même, 0 = ordre pur des
+    /// goûts) ; seulement avec la diversité appliquée dans chaque section (<see cref="RowOptions.Diversify"/>).
+    /// </summary>
+    public int DiversityPercent { get; set; } = 100;
+
     // ---- composition du haut de liste (source « classement du compte », dans l'ordre du classement)
 
     /// <summary>Haut de liste concerné par le hasard et les minimums (0 = automatique : la taille de la section).</summary>
@@ -356,6 +362,7 @@ public sealed class HomeSection
         Size = Math.Clamp(Size, 0, 60),
         MinTitles = Math.Clamp(MinTitles, 0, 60),
         RepeatPercent = Math.Clamp(RepeatPercent, 0, 100),
+        DiversityPercent = Math.Clamp(DiversityPercent, 0, 300),
     };
 
     /// <summary>Copie (listes comprises), pour un modèle ou une section dupliquée.</summary>
@@ -601,6 +608,9 @@ public sealed class SectionSpec
 
     /// <summary>Ordre des titres.</summary>
     public SectionOrderBy OrderBy { get; init; }
+
+    /// <summary>Force de la diversité dans la section, relative à celle des réglages communs (1 = la même).</summary>
+    public double Diversity { get; init; } = 1;
 
     /// <summary>Titres de la section (0 = la taille des rangées).</summary>
     public int Size { get; init; }

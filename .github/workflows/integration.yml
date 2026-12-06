@@ -228,6 +228,7 @@ jobs:
           # calibrage de bout en bout et reco-export : variante complète sur la plus récente, et le banc
           SIM_CALIBRATION: ${{ ((matrix.plugins == 'full' && matrix.jellyfin == needs.gate.outputs.newest) || matrix.plugins == 'bench') && '1' || '' }}
           SIM_BOLDNESS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && '1' || '' }}   # branches sim-* : audace prudente / aventureuse
+          SIM_SECTION_DIVERSITY: ${{ github.event_name == 'push' && matrix.plugins == 'bench' && '1' || '' }}   # branches sim-* : diversité sur la liste du compte / dans chaque section
           SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # branches sim-* et après une publication : captures README / wiki
           SIM_TMDB_STATS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # branches sim-* : relevé TMDb (tmdb-stats.json)
         run: cd tests/integration && python sim.py run
