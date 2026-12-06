@@ -77,7 +77,8 @@ public class CustomSectionTests
         Assert.False(new HomeSection { Languages = new() { "fr" } }.Sanitized().Accepts(bare, libs));
     }
 
-    private static (HomeRows.Result R, List<string> Ordered, Context Ctx) Run(RowOptions o)
+    /// <summary>Accueil du jeu de test (classement par goût), partagé avec les tests de la diversité par section.</summary>
+    internal static (HomeRows.Result R, List<string> Ordered, Context Ctx) Run(RowOptions o)
     {
         var (ctx, vec, cands, sc) = HomeRowsTests.Setup();
         var ordered = cands.OrderByDescending(c => sc[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
