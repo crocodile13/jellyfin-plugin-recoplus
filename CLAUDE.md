@@ -31,7 +31,10 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     `DoPins` (classement avec épinglés : la liste présentée telle quelle), `DoPlain` (source, filtres, ordre, règle de
     saga ; une section du classement sans filtre continue celles à épinglés sans reprendre leurs titres), `DoAnchored`
     (titres aimés pris dans l'ordre de priorité, curseur partagé, une saga au plus) ; minimum de titres, reprises par
-    section ; rappel `fit`), placement des titres hors bibliothèque (`PlaceRow`, `FitRow`, `FreePlaces`, `CapPlaces`,
+    section ; rappel `fit` ; diversité dans chaque section, `RowOptions.Diversify` : réglage commun
+    `EngineSettings.SectionDiversity`, force `HomeSection.DiversityPercent`, sur les titres libres d'une section rangée par le
+    goût, ni ancrée ni liste du moment ni à sa propre composition ; coupée par défaut : banc du 6 décembre 2026, écarts
+    petits et dans les deux sens, `SIM_SECTION_DIVERSITY` sur une branche `sim-*`), placement des titres hors bibliothèque (`PlaceRow`, `FitRow`, `FreePlaces`, `CapPlaces`,
     `ForcePlaces`), `RowSource`, `MixOptions.Of`. `PresetIds` : sections par défaut ; `SectionOf` : section d'une rangée
     (« ParceQue2Films » → « ParceQue2 », « Films » → « Suite »).
   - `Regions.cs` : pays d'un compte (dates des nouvelles sorties, préférence de départ de l'origine des titres) : notation
