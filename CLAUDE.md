@@ -556,6 +556,9 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   placé dans les métadonnées s'y exécute (trouvé par la bibliothèque piégée du test, 2026-11-30 ; signalement au projet : à la main de Marien). Le test
   attribue un script exécuté sur l'accueil en rechargeant sans ses scripts.
 - Jellyfin Enhanced : cartes et fiche Seerr réutilisées s'il est présent et relié à Seerr ; sinon cartes Reco+. Depuis
+  1.7.0, les cartes Reco+ s'affichent tout de suite (le serveur envoie tout) et chacune est remplacée à sa place dès que sa
+  fiche Jellyfin Enhanced arrive (`upgradeCards`, 8 à la fois, fiches gardées 10 minutes) : avant, la rangée attendait
+  toutes les fiches (quelques secondes). Un titre sorti entre-temps laisse sa place à la carte de bibliothèque suivante. Depuis
   12.17, son module Seerr n'est chargé que sur ses pages : `client.js` le demande par son chargeur public
   (`JE.loader.ensure(['seerr-api', 'seerr'])`, une fois). Le test d'intégration le vérifie dans un vrai navigateur.
 

@@ -82,11 +82,12 @@ def own_request(url: str, server_id: str, user_id: str, token: str, name: str, p
 
 
 def _stable(page, timeout=45):
-    """Attend que le nombre de sections et de cartes hors bibliothèque ne bouge plus (accueil fini de se composer)."""
+    """Attend que le nombre de sections et de cartes hors bibliothèque ne bouge plus (accueil fini de se composer), ni celui
+    des cartes Reco+ encore en attente de leur remplacement par Jellyfin Enhanced (affichées tout de suite depuis 1.7.0)."""
     last, same, end = None, 0, time.time() + timeout
     while time.time() < end:
         cur = page.evaluate(SECTIONS_JS)
-        key = (cur["sections"], cur["reco"], cur["ext"])
+        key = (cur["sections"], cur["reco"], cur["ext"], cur["own"])
         same = same + 1 if key == last else 0
         last = key
         if same >= 4 and cur["sections"] > 0:
