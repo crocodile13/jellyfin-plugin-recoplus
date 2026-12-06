@@ -252,6 +252,8 @@ await test('sans Home Screen Sections : une seule rangée à part, sous la premi
     assert.equal(p.sections.children[1].id, 'recoplus-extended-row');
     assert.equal(rows[0].querySelectorAll('.recoplus-ext').length, 8);
     assert.ok(rows[0].querySelector('.itemsContainer').classList.contains('recoplus-scrollrow'));
+    // Jellyfin met en pause chaque .itemsContainer en quittant l'onglet Accueil (homeSections.pause)
+    assert.doesNotThrow(() => rows[0].querySelector('.itemsContainer').pause());
     // la feuille du script : défilement sans barre, aucune couleur (celles du thème de Jellyfin)
     const sheet = [...p.w.document.querySelectorAll('style')].map((x) => x.textContent).join('\n');
     assert.match(sheet, /\.recoplus-scrollrow\{[^}]*scrollbar-width:none/);

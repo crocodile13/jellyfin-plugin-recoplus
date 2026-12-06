@@ -346,6 +346,9 @@
             sec.appendChild(head);
             // défilement horizontal sans barre visible (molette, glisser, clavier)
             var row = el('div', 'itemsContainer padded-left padded-right recoplus-scrollrow');
+            // en quittant l'onglet Accueil, Jellyfin appelle pause() sur chaque .itemsContainer (homeSections.pause) :
+            // une div simple n'en a pas, d'où « t.value.pause is not a function »
+            row.pause = function () {};
             cards.forEach(function (c) { row.appendChild(c); });
             sec.appendChild(row);
             var first = sections.firstElementChild;
