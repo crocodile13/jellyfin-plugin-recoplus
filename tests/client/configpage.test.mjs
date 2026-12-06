@@ -1456,6 +1456,11 @@ await test('modifier plusieurs sections : choix, valeurs communes ou différente
     d.getElementById('rpBulk').click();
     assert.equal(d.getElementById('rpBulk').getAttribute('aria-pressed'), 'true');
     assert.ok(d.getElementById('rp_s_PourToi_pick'), 'une case de choix par carte');
+    // en mode de choix, une carte n'est qu'une ligne à cocher : son titre (nom de la case) et son résumé, sans ses outils
+    const pickLabel = d.getElementById('rp_s_PourToi_pick').closest('label');
+    assert.equal(pickLabel.querySelector('.rp-section-name').textContent, d.querySelector('#rpSections [data-id="PourToi"] .rp-section-name').textContent);
+    assert.ok(d.querySelector('#rpSections [data-id="PourToi"] .rp-section-chips .rp-badge'));
+    assert.equal(d.querySelectorAll('#rpSections .rp-move, #rpSections .rp-toggle, #rpSections button.raised, #rpSections [id$="_Enabled"]').length, 0);
     // une seule cochée : l'éditeur attend
     d.getElementById('rp_s_PourToi_pick').click();
     assert.match(d.getElementById('rp_bulk_title').textContent, /au moins deux/);
@@ -1488,6 +1493,7 @@ await test('modifier plusieurs sections : choix, valeurs communes ou différente
     d.getElementById('rpBulk').click();
     assert.equal(d.getElementById('rp_s_PourToi_pick'), null);
     assert.equal(d.getElementById('rpBulkHost').children.length, 0);
+    assert.ok(d.querySelector('#rpSections [data-id="PourToi"] .rp-toggle'), 'les outils de la carte reviennent');
     void w;
 });
 

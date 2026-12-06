@@ -140,7 +140,8 @@
                 #RecoPlusConfigPage .rp-section.rp-cs-off > :not(.rp-section-head) { opacity: .5; }
                 #RecoPlusConfigPage .rp-section-head { gap: .6em; }
                 #RecoPlusConfigPage .rp-section-name { font-weight: 600; }
-                #RecoPlusConfigPage .rp-badge { font-size: .8em; padding: .1em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); white-space: nowrap; }
+                #RecoPlusConfigPage .rp-badge { font-size: .8em; padding: .1em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); max-width: 100%; overflow-wrap: anywhere; }
+                #RecoPlusConfigPage .rp-section.rp-picked { border-color: var(--rp-accent); }
                 #RecoPlusConfigPage .rp-section-head { flex-wrap: nowrap; }
                 #RecoPlusConfigPage .rp-section-head .emby-button, #RecoPlusConfigPage .rp-section-head button.raised { margin: 0; flex: none; }
                 #RecoPlusConfigPage .rp-section-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .25em; }
@@ -262,6 +263,7 @@
                     <div class="rp-box"><h3>Comptes ignorés</h3><p>Ces comptes n'ont pas de recommandations Reco+ (Jellyfin leur répond normalement) et leur historique ne compte pas pour le foyer : compte invité, de test, d'un enfant…</p><div class="rp-grid" data-fields="users"></div></div>
                     <div class="rp-box"><h3>Langue</h3><div class="rp-grid" data-fields="lang"></div></div>
                     <div class="rp-box"><h3>Page des utilisateurs et pays</h3><p>Avec Plugin Pages, chaque utilisateur a une page « Reco+ » dans son menu pour régler ce que vous lui ouvrez ici ; sans Plugin Pages, ces réglages restent ceux du serveur. Le pays d'un compte sert aux dates des sections « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de son pays et de sa langue (facteur « Origine du titre », onglet Moteur), sans écarter le reste.</p><div class="rp-grid" data-fields="userpage"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Détection du pays des comptes</h3><p>Quand le pays d'un compte n'est ni choisi ni fixé, chaque indice vote pour un pays avec son poids et le plus fort l'emporte. Couper un indice l'ignore ; plus fort, il pèse davantage face aux autres.</p><div class="rp-grid" data-fields="regionw"></div></div>
                     <div class="rp-box" data-level="2" id="rpActivityBox"><h3>Mesure de l'activité de l'accueil</h3>
                         <p>Ce que chaque compte voit, ouvre et demande dans les sections Reco+, avec les réglages du moment, pour retravailler les réglages (tableau dans l'onglet État, export). Coupée par défaut, déconseillée sur un petit foyer : avec peu de comptes, les chiffres restent longtemps trop maigres pour conclure.</p>
                         <div class="rp-grid" data-fields="activity"></div>
@@ -612,6 +614,13 @@
             ['UserCanSetExtended', 'Chacun peut couper les titres hors bibliothèque', 'bool', 'Dans sa page, un utilisateur peut ne recevoir que des titres de la bibliothèque (mode étendu coupé pour lui seul).', 0, 0, 0, 'userpage', 'c', 'activé'],
             ['Region', 'Pays des comptes', 'countries', 'Pays de chaque compte, pour les dates des nouvelles sorties et la préférence d\'origine des titres. Vide = détecté pour chaque compte sans rien envoyer au dehors (fuseau horaire et langues de son navigateur, langue de son interface Jellyfin, langues de ses sous-titres et de son audio, à défaut le serveur) ; un ou plusieurs pays : pour tous, sauf ceux qui choisissent les leurs ; « international » : aucun pays favorisé.', 0, 0, 0, 'userpage', 'c', 'détecté pour chaque compte'],
             ['RegionFallback', 'Pays si rien ne permet de le détecter', 'country', 'Pays d\'un compte dont on ne sait rien (jamais connecté par le navigateur, aucune langue préférée). Vide = le pays des métadonnées de Jellyfin.', 0, 0, 0, 'userpage', 'c', 'celui des métadonnées de Jellyfin'],
+            ['RegionTimeZoneWeight', 'Fuseau horaire du navigateur', 'factor', 'Le fuseau horaire signalé par le navigateur du compte désigne un pays (« Europe/Brussels » : la Belgique) : c\'est l\'indice le plus sûr. Coupé : ignoré.', 0, 0, 3, 'regionw', 'c', '3', 3],
+            ['RegionBrowserWeight', 'Langue du navigateur', 'factor', 'La langue du navigateur avec un pays (« fr-BE ») vote pour ce pays ; sans pays (« fr »), moitié moins, pour le pays où elle est la plus parlée ; les langues suivantes du navigateur comptent moitié. Coupé : ignorée.', 0, 0, 3, 'regionw', 'c', '2', 2],
+            ['RegionInterfaceWeight', 'Langue de l\'interface Jellyfin du compte', 'factor', 'La langue que le compte a choisie dans Jellyfin, comptée comme celle du navigateur (avec un pays : ce poids ; sans : moitié). Coupé : ignorée.', 0, 0, 3, 'regionw', 'c', '2', 2],
+            ['RegionSubtitlesWeight', 'Langue des sous-titres', 'factor', 'La langue de sous-titres préférée du compte, souvent celle de tous les jours. Coupé : ignorée.', 0, 0, 3, 'regionw', 'c', '1', 1],
+            ['RegionAudioWeight', 'Langue audio', 'factor', 'La langue audio préférée du compte ; plus faible, car beaucoup regardent en version originale. Coupé : ignorée.', 0, 0, 3, 'regionw', 'c', '0,5', 0.5],
+            ['RegionServerWeight', 'Réglages du serveur', 'factor', 'Pays et langue des métadonnées et fuseau horaire du serveur : ils valent pour tous les comptes, d\'où un poids faible. Coupé : ignorés.', 0, 0, 3, 'regionw', 'c', '0,5', 0.5],
+            ['RegionLanguageCap', 'Plafond des langues d\'un même pays', 'num', 'Total au plus des indices de langue (navigateur, interface, sous-titres, audio, serveur) qui désignent un même pays : ils disent souvent la même chose et ne l\'emportent pas, additionnés, sur le fuseau horaire. 0 = les langues ne comptent pas.', 0.5, 0, 10, 'regionw', 'c', '2,5'],
             ['UseJellyfinEnhanced', 'Masquages et avis de Jellyfin Enhanced', 'bool', 'Lit, sans rien modifier, les titres masqués partout (« pas intéressé ») et les avis notés de chaque compte. Sans Jellyfin Enhanced : rien n\'est lu.', 0, 0, 0, 'sources', 'c', 'activé'],
             ['UseSeerrVotes', 'Nombre de votes TMDb (via Seerr)', 'bool', 'Lit le nombre de votes derrière chaque note, pour ne pas croire une note fondée sur une poignée de votes. Les fiches manquantes sont récupérées progressivement (150 par calcul complet, mises en cache 14 jours).', 0, 0, 0, 'sources', 'c', 'activé'],
             ['TrackImpressions', 'Titres montrés sans être ouverts', 'bool', 'Le script de l\'accueil note les cartes d\'une rangée Reco+ restées au moins une seconde à l\'écran du compte connecté (onglet au premier plan), une fois par jour, et celles qu\'il ouvre. Rien n\'est compté pour une page jamais affichée, un calcul ou un autre compte. Sert au facteur « Montré sans être ouvert » (onglet Moteur).', 0, 0, 0, 'sources', 'c', 'activé'],
@@ -1087,6 +1096,10 @@
             UserCanSetExtended: function () { return !sw('UserPageEnabled') ? t('page des utilisateurs coupée') : !G.seerr || !G.ext ? t('pas de titres hors bibliothèque (Seerr et mode étendu)') : ''; },
             CalibrationInnerFolds: function () { return v('rpCalMethod') === 'Coordinate' ? t('pas de régularisation à choisir avec la recherche par curseurs') : ''; }
         };
+        // poids de la détection du pays : sans effet si le pays ne sert à rien ou s'il est fixé pour tous
+        ['RegionTimeZoneWeight', 'RegionBrowserWeight', 'RegionInterfaceWeight', 'RegionSubtitlesWeight', 'RegionAudioWeight', 'RegionServerWeight', 'RegionLanguageCap'].forEach(function (k) {
+            WHY[k] = function () { return NO_RELEASES() || (specOk(val('Region')) ? t('pays fixé pour tous les comptes') : ''); };
+        });
         var G = {};
         function reason(f) {
             var name = f[0];
@@ -1698,6 +1711,8 @@
             row.appendChild(cancel);
             box.appendChild(row);
         }
+        // résumé de l'en-tête d'une carte ; en mode de choix, sans son interrupteur, une section coupée le dit
+        function headChips(c) { return secChips(c).concat(BULK && c.Enabled === false ? [t('coupée')] : []); }
         function renderSections() {
             var host = $('#rpSections');
             if (!host) { return; }
@@ -1708,6 +1723,26 @@
                 var card = el('div', { 'class': 'rp-section' + (c.Enabled !== false ? '' : ' rp-cs-off'), 'data-id': c.Id });
                 var head = el('div', { 'class': 'rp-section-head' });
                 var open = secIsOpen(c.Id);
+                var chips = el('span', { 'class': 'rp-section-chips' });
+                headChips(c).forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); });
+                // modification groupée : chaque carte n'est plus qu'une ligne à cocher (son titre et son résumé), sans les
+                // outils de la carte (ordre, interrupteur, dupliquer, supprimer, déplier), qui reviennent à la fin du mode
+                if (BULK) {
+                    var pick = el('label', { 'class': 'checkboxContainer' });
+                    var pcb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: 'rp_s_' + c.Id + '_pick' });
+                    pcb.checked = BULK.ids.indexOf(c.Id) >= 0;
+                    pcb.addEventListener('change', function () { bulkPick([c.Id], pcb.checked); });
+                    pick.appendChild(pcb);
+                    pick.appendChild(el('span', { 'class': 'rp-section-name' }, secTitle(c)));
+                    var pt = el('div', { 'class': 'rp-section-title' });
+                    pt.appendChild(pick);
+                    pt.appendChild(chips);
+                    head.appendChild(pt);
+                    card.classList.toggle('rp-picked', pcb.checked);
+                    card.appendChild(head);
+                    host.appendChild(card);
+                    return;
+                }
                 [[-1, '↑', 'Monter'], [1, '↓', 'Descendre']].forEach(function (m) {
                     var b = el('button', { type: 'button', 'class': 'rp-move', 'data-move': String(m[0]), 'aria-label': tf('{0} : {1}', t(m[2]), secTitle(c)) }, m[1]);
                     b.disabled = i + m[0] < 0 || i + m[0] >= SECS.length;
@@ -1723,20 +1758,8 @@
                 // titre puis résumé dessous, dans un même bloc qui prend la place libre de l'en-tête
                 var title = el('div', { 'class': 'rp-section-title' });
                 title.appendChild(on);
-                var chips = el('span', { 'class': 'rp-section-chips' });
-                secChips(c).forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); });
                 title.appendChild(chips);
                 head.appendChild(title);
-                if (BULK) {
-                    var pick = el('label', { 'class': 'checkboxContainer' });
-                    pick.classList.add('rp-pick');
-                    var pcb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: 'rp_s_' + c.Id + '_pick', 'aria-label': tf('Choisir pour modifier ensemble : {0}', secTitle(c)) });
-                    pcb.checked = BULK.ids.indexOf(c.Id) >= 0;
-                    pcb.addEventListener('change', function () { bulkPick([c.Id], pcb.checked); });
-                    pick.appendChild(pcb);
-                    pick.appendChild(el('span', {}, t('Choisir')));
-                    head.insertBefore(pick, head.firstChild);
-                }
                 var dup = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); dup.appendChild(el('span', {}, t('Dupliquer')));
                 dup.addEventListener('click', function () {
                     var cp = copy(c);
@@ -1800,11 +1823,12 @@
                 var name = card.querySelector('.rp-section-name');
                 if (name) { name.textContent = secTitle(c); }
                 var chips = card.querySelector('.rp-section-chips');
-                if (chips) { var cs = secChips(c); if (Array.prototype.map.call(chips.children, function (x) { return x.textContent; }).join('|') !== cs.join('|')) { chips.innerHTML = ''; cs.forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); }); } }
+                if (chips) { var cs = headChips(c); if (Array.prototype.map.call(chips.children, function (x) { return x.textContent; }).join('|') !== cs.join('|')) { chips.innerHTML = ''; cs.forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); }); } }
                 var msgs = [];
                 if (!G.enabled) { msgs.push(t('plugin coupé (onglet Général)')); }
                 if (c.Source === 'List' && !G.seerr) { msgs.push(t('Seerr non utilisé (onglet Seerr) : rangée absente de l\'accueil')); }
                 var n = card.querySelector('.rp-section-why');
+                if (!n) { return; }
                 n.textContent = msgs.length ? tf('Sans effet : {0}.', msgs.join(' ; ')) : '';
                 n.classList.toggle('rp-hidden', !msgs.length);
             });
