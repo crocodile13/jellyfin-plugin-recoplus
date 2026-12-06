@@ -22,6 +22,31 @@ public sealed record RegionGuess(IReadOnlyList<string> Countries, bool Internati
 }
 
 /// <summary>
+/// Poids de chaque indice du pays d'un compte (réglables, niveau expert ; 0 = indice ignoré). Une langue sans pays
+/// (« fr » plutôt que « fr-FR ») compte moitié ; les langues suivantes du navigateur aussi.
+/// </summary>
+/// <param name="TimeZone">Fuseau horaire du navigateur : désigne un pays.</param>
+/// <param name="Browser">Langue du navigateur avec un pays.</param>
+/// <param name="Interface">Langue de l'interface Jellyfin du compte avec un pays.</param>
+/// <param name="Subtitles">Langue des sous-titres préférée.</param>
+/// <param name="Audio">Langue audio préférée (beaucoup regardent en VO).</param>
+/// <param name="Server">Pays, langue et fuseau du serveur (valent pour tous les comptes).</param>
+/// <param name="LanguageCap">Plafond, par pays, des indices tirés d'une langue.</param>
+public sealed record RegionWeights(double TimeZone = 3, double Browser = 2, double Interface = 2, double Subtitles = 1, double Audio = 0.5, double Server = 0.5, double LanguageCap = 2.5)
+{
+    /// <summary>Poids par défaut.</summary>
+    public static RegionWeights Default { get; } = new();
+
+    /// <summary>Chaque poids ramené entre 0 et 10 (valeur non finie : celle par défaut).</summary>
+    public RegionWeights Sanitized()
+    {
+        static double B(double v, double d) => double.IsFinite(v) ? Math.Clamp(v, 0, 10) : d;
+        var d = Default;
+        return new(B(TimeZone, d.TimeZone), B(Browser, d.Browser), B(Interface, d.Interface), B(Subtitles, d.Subtitles), B(Audio, d.Audio), B(Server, d.Server), B(LanguageCap, d.LanguageCap));
+    }
+}
+
+/// <summary>
 /// Pays d'un compte (« région ») : celui où il regarde, pour les dates de sortie (sorti en salle, en vidéo ou à la
 /// télévision dans ce pays). Jamais le pays de production d'un titre. Détection sans rien envoyer au dehors : fuseau
 /// horaire et langues du navigateur (signalés par le script de l'accueil), langues audio et sous-titres préférées du compte,
@@ -31,21 +56,11 @@ public sealed record RegionGuess(IReadOnlyList<string> Countries, bool Internati
 /// </summary>
 public static class Regions
 {
-    /// <summary>Poids des indices : un fuseau horaire désigne un pays, une langue souvent plusieurs.</summary>
-    public const double TimeZoneWeight = 3, BrowserRegionWeight = 2, LanguageWeight = 1, ServerWeight = 0.5;
-
-    /// <summary>
-    /// Langue audio préférée : moitié du poids d'une langue. Beaucoup regardent en VO (audio japonais pour un fan d'anime,
-    /// anglais en VOSTFR) : la langue des sous-titres dit mieux la langue de tous les jours.
-    /// </summary>
-    public const double AudioWeight = 0.5;
-
-    /// <summary>
-    /// Plafond, par pays, de tous les indices tirés d'une langue (navigateur, audio, sous-titres, langue du serveur) : ils
-    /// disent souvent la même chose (« français ») et ne doivent pas l'emporter, additionnés, sur le fuseau horaire, qui
-    /// désigne le pays (un Belge au navigateur en fr-FR, audio et sous-titres français, reste en Belgique).
-    /// </summary>
-    public const double LanguageCap = 2.5;
+    // Poids par défaut (RegionWeights) : un fuseau horaire désigne un pays, une langue souvent plusieurs. Audio : moitié du
+    // poids d'une langue, beaucoup regardent en VO (audio japonais pour un fan d'anime, anglais en VOSTFR) ; la langue des
+    // sous-titres dit mieux la langue de tous les jours. Plafond des langues d'un pays (navigateur, interface, audio,
+    // sous-titres, langue du serveur) : elles disent souvent la même chose (« français ») et ne doivent pas l'emporter,
+    // additionnées, sur le fuseau horaire (un Belge au navigateur en fr-FR, audio et sous-titres français, reste en Belgique).
 
     private static readonly HashSet<string> LanguageSources = new(StringComparer.Ordinal) { "ui", "browser", "audio", "subtitles", "serverlang" };
 
@@ -257,8 +272,9 @@ public static class Regions
     /// Pays d'un compte : celui choisi (par le compte ou l'administrateur) s'il y en a un, sinon le plus désigné par les
     /// indices (à égalité, l'ordre des indices), sinon <paramref name="fallback"/>.
     /// </summary>
-    public static RegionGuess Detect(string? chosen, IEnumerable<RegionClue> clues, string fallback)
+    public static RegionGuess Detect(string? chosen, IEnumerable<RegionClue> clues, string fallback, RegionWeights? weights = null)
     {
+        double cap = (weights ?? RegionWeights.Default).LanguageCap;
         var list = clues.Where(c => Clean(c.Country) is not null && c.Weight > 0).ToList();
         if (ParseSpec(chosen) is { } fixedSpec)
         {
@@ -266,7 +282,7 @@ public static class Regions
         }
 
         var best = list.Select((c, i) => (C: Clean(c.Country)!, c.Weight, Lang: LanguageSources.Contains(c.Source), i)).GroupBy(x => x.C)
-            .Select(g => (Country: g.Key, W: g.Where(x => !x.Lang).Sum(x => x.Weight) + Math.Min(LanguageCap, g.Where(x => x.Lang).Sum(x => x.Weight)),
+            .Select(g => (Country: g.Key, W: g.Where(x => !x.Lang).Sum(x => x.Weight) + Math.Min(cap, g.Where(x => x.Lang).Sum(x => x.Weight)),
                 First: g.Min(x => x.i)))
             .OrderByDescending(g => g.W).ThenBy(g => g.First).FirstOrDefault();
         return best.Country is null ? new RegionGuess(new[] { Clean(fallback) ?? "US" }, false, false, list) : new RegionGuess(new[] { best.Country }, false, true, list);
@@ -279,17 +295,18 @@ public static class Regions
     /// </summary>
     /// <param name="uiLanguage">Langue de l'interface Jellyfin du compte (choisie dans Jellyfin, parfois avec région : « pt-BR »).</param>
     public static List<RegionClue> Clues(string? browserZone, IEnumerable<string>? browserLanguages, string? audioLanguage, string? subtitleLanguage,
-        string? serverCountry, string? serverLanguage, string? serverZone, string? uiLanguage = null)
+        string? serverCountry, string? serverLanguage, string? serverZone, string? uiLanguage = null, RegionWeights? weights = null)
     {
+        var w = weights ?? RegionWeights.Default;
         var res = new List<RegionClue>();
         if (OfLanguage(uiLanguage) is ({ } ui, var uiRegion))
         {
-            res.Add(new RegionClue("ui", ui, uiRegion ? BrowserRegionWeight : LanguageWeight));
+            res.Add(new RegionClue("ui", ui, uiRegion ? w.Interface : w.Interface / 2));
         }
 
         if (OfTimeZone(browserZone) is { } z)
         {
-            res.Add(new RegionClue("timezone", z, TimeZoneWeight));
+            res.Add(new RegionClue("timezone", z, w.TimeZone));
         }
 
         int i = 0;
@@ -299,33 +316,33 @@ public static class Regions
             if (c is not null)
             {
                 // la première langue du navigateur est celle de l'interface ; les suivantes comptent moitié moins
-                res.Add(new RegionClue("browser", c, (region ? BrowserRegionWeight : LanguageWeight) / (i == 0 ? 1 : 2)));
+                res.Add(new RegionClue("browser", c, (region ? w.Browser : w.Browser / 2) / (i == 0 ? 1 : 2)));
             }
 
             i++;
         }
 
-        foreach (var (src, l, w) in new[] { ("audio", audioLanguage, AudioWeight), ("subtitles", subtitleLanguage, LanguageWeight) })
+        foreach (var (src, l, weight) in new[] { ("audio", audioLanguage, w.Audio), ("subtitles", subtitleLanguage, w.Subtitles) })
         {
             if (OfLanguage(l).Country is { } c)
             {
-                res.Add(new RegionClue(src, c, w));
+                res.Add(new RegionClue(src, c, weight));
             }
         }
 
         if (Clean(serverCountry) is { } sc)
         {
-            res.Add(new RegionClue("server", sc, ServerWeight));
+            res.Add(new RegionClue("server", sc, w.Server));
         }
 
         if (OfLanguage(serverLanguage).Country is { } sl)
         {
-            res.Add(new RegionClue("serverlang", sl, ServerWeight));
+            res.Add(new RegionClue("serverlang", sl, w.Server));
         }
 
         if (OfTimeZone(serverZone) is { } sz)
         {
-            res.Add(new RegionClue("server", sz, ServerWeight));
+            res.Add(new RegionClue("server", sz, w.Server));
         }
 
         return res;

@@ -189,9 +189,10 @@ public sealed class RecoService : IDisposable
             (lang, country) = (null, null);
         }
 
-        var clues = Regions.Clues(p.BrowserZone, p.BrowserLanguages, u.AudioLanguagePreference, u.SubtitleLanguagePreference, country, lang, ServerZone(), p.UiLanguage);
+        var weights = cfg.RegionWeightsOf();
+        var clues = Regions.Clues(p.BrowserZone, p.BrowserLanguages, u.AudioLanguagePreference, u.SubtitleLanguagePreference, country, lang, ServerZone(), p.UiLanguage, weights);
         var chosen = withChoice && UserPageAvailable(cfg) && cfg.UserCanSetRegion && p.Region is not null ? p.Region : cfg.Region;
-        return Regions.Detect(chosen, clues, fallback);
+        return Regions.Detect(chosen, clues, fallback, weights);
     }
 
     /// <summary>Origines du pays de chaque compte (origine des titres : préférence de départ ; aucune en mode international).</summary>

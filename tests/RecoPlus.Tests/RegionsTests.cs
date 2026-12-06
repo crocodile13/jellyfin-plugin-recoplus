@@ -34,6 +34,24 @@ public class RegionsTests
     }
 
     [Fact]
+    public void EachClueWeightIsSettableAndZeroIgnoresIt()
+    {
+        // Belge au navigateur en fr-FR : le fuseau l'emporte par défaut ; fuseau coupé, la langue désigne la France
+        var w = RegionWeights.Default with { TimeZone = 0 };
+        Assert.Equal("BE", Regions.Detect(null, Regions.Clues("Europe/Brussels", new[] { "fr-FR" }, null, null, null, null, null), "US").Country);
+        Assert.Equal("FR", Regions.Detect(null, Regions.Clues("Europe/Brussels", new[] { "fr-FR" }, null, null, null, null, null, weights: w), "US", w).Country);
+        // interface Jellyfin en pt-BR face à un navigateur en en-US : à poids égal le premier indice, plus forte elle gagne
+        var strong = RegionWeights.Default with { Interface = 4 };
+        Assert.Equal("BR", Regions.Detect(null, Regions.Clues(null, new[] { "en-US" }, null, null, null, null, null, "pt-BR", strong), "US", strong).Country);
+        Assert.Equal("US", Regions.Detect(null, Regions.Clues(null, new[] { "en-US" }, null, null, null, null, null, "pt-BR", RegionWeights.Default with { Interface = 0 }), "FR").Country);
+        // plafond des langues relevé : quatre indices français battent le fuseau belge
+        var cap = RegionWeights.Default with { LanguageCap = 10 };
+        Assert.Equal("FR", Regions.Detect(null, Regions.Clues("Europe/Brussels", new[] { "fr-FR" }, "fre", "fre", null, null, null, "fr-FR", cap), "US", cap).Country);
+        // bornes : ni négatif ni infini
+        Assert.Equal(new RegionWeights(0, 10, 2, 1, 0.5, 0.5, 2.5), new RegionWeights(-1, 99, double.NaN, 1, 0.5, 0.5, 2.5).Sanitized());
+    }
+
+    [Fact]
     public void TheStrongestCluesWinAndAChoiceComesFirst()
     {
         // fuseau belge, navigateur en français de France, audio français : le fuseau (3) pèse plus que la langue

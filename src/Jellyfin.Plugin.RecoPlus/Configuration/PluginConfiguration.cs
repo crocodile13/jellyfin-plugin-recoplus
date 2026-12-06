@@ -530,6 +530,31 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <summary>Pays d'un compte quand rien ne permet de le détecter ; vide = le pays des métadonnées de Jellyfin (sinon les États-Unis).</summary>
     public string RegionFallback { get; set; } = string.Empty;
 
+    /// <summary>Détection du pays : poids du fuseau horaire du navigateur (0 = ignoré).</summary>
+    public double RegionTimeZoneWeight { get; set; } = RegionWeights.Default.TimeZone;
+
+    /// <summary>Détection du pays : poids de la langue du navigateur (avec un pays ; sans : moitié).</summary>
+    public double RegionBrowserWeight { get; set; } = RegionWeights.Default.Browser;
+
+    /// <summary>Détection du pays : poids de la langue de l'interface Jellyfin du compte (avec un pays ; sans : moitié).</summary>
+    public double RegionInterfaceWeight { get; set; } = RegionWeights.Default.Interface;
+
+    /// <summary>Détection du pays : poids de la langue des sous-titres préférée.</summary>
+    public double RegionSubtitlesWeight { get; set; } = RegionWeights.Default.Subtitles;
+
+    /// <summary>Détection du pays : poids de la langue audio préférée.</summary>
+    public double RegionAudioWeight { get; set; } = RegionWeights.Default.Audio;
+
+    /// <summary>Détection du pays : poids des réglages du serveur (pays, langue, fuseau).</summary>
+    public double RegionServerWeight { get; set; } = RegionWeights.Default.Server;
+
+    /// <summary>Détection du pays : plafond, par pays, des indices tirés d'une langue.</summary>
+    public double RegionLanguageCap { get; set; } = RegionWeights.Default.LanguageCap;
+
+    /// <summary>Poids de la détection du pays, bornés.</summary>
+    public RegionWeights RegionWeightsOf() => new RegionWeights(RegionTimeZoneWeight, RegionBrowserWeight, RegionInterfaceWeight, RegionSubtitlesWeight,
+        RegionAudioWeight, RegionServerWeight, RegionLanguageCap).Sanitized();
+
     // ---- page de chaque utilisateur (Plugin Pages)
 
     /// <summary>Page « Reco+ » dans le menu de chaque utilisateur (Plugin Pages installé) : ses propres réglages.</summary>

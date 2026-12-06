@@ -38,7 +38,8 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     « » automatique, « * » international, « FR » ou « FR,BE,CH » liste (`ParseSpec`, `NormalizeSpec`, au plus 12 pays
     connus) ; `RegionGuess` (`Spec`, `Country`). Indices pondérés : fuseau du navigateur 3, langue du navigateur avec
     région 2 (seule 1), langue de l'interface Jellyfin 2 / 1, sous-titres 1, audio 0,5 (on regarde en VO), langue du
-    serveur 0,5 ; les indices de langue d'un pays plafonnés ensemble à 2,5. Choix du compte ou de l'administrateur
+    serveur 0,5 ; les indices de langue d'un pays plafonnés ensemble à 2,5 (`RegionWeights`, réglables au niveau expert :
+    boîte « Détection du pays des comptes » de l'onglet Général, contrôles « facteur » ; 0 = indice ignoré). Choix du compte ou de l'administrateur
     d'abord ; repli : `RegionFallback`, sinon pays des métadonnées du serveur, sinon US. `zones.txt` (fuseaux IANA → pays,
     tiré de tzdata, alias compris). Pas d'adresse IP (service extérieur ou base à tenir, faux derrière un VPN).
     `HomeOrigins` : langues (cultures .NET) et noms du pays (y compris ceux de TMDb, `TmdbNames`). `Releases.cs` : sorti
@@ -271,7 +272,8 @@ de la CI.
   `Series`) : le tableau de HSS et le choix de chaque compte ne bougent pas. Une section ajoutée : « Perso<n> »,
   `NextCustomId` jamais réutilisé. « Parce que tu as aimé … » n'est pas une source : c'est l'ancrage (`Anchored`), possible
   pour toute source (règle simple pour une source autre que le classement : sa réserve filtrée par la ressemblance, ordre
-  ressemblance × part + goût × reste ; **à mesurer en phase 3**). Anciens réglages (rangées, `CustomSections`,
+  ressemblance × part + goût × reste ; **à mesurer en phase 3**). Un réglage d'une carte propre aux films ou aux séries
+  (`…Movies`, `…Series`) est grisé dans une section d'une seule sorte (`kindOff`). Anciens réglages (rangées, `CustomSections`,
   `SectionOrder`, listes, mélange, reprises, `RequestArrivedWhere`) : `PluginConfiguration.Legacy.cs`, nullables, lus une
   fois par `MigrateSections` (`SectionsVersion` 0 → 1 ; une nouvelle installation passe par le même chemin), jamais réécrits.
   Test : un vrai XML de 1.4.0 (`config-1.4.0.xml`, test d'intégration « upgrade ») et la répartition de 1.4.0 gardée comme
@@ -394,7 +396,9 @@ de la CI.
   raccourcis ; l'éditeur (`#rpBulkHost`, hors de `#rpSections`) construit son corps avec la même fonction que les cartes
   (`secBody`) sur une section virtuelle (valeur commune, sinon « valeurs différentes ») ; seul ce qui est touché est
   appliqué, au clic sur « Appliquer » ; jetons : ajoutés et retirés, jamais remplacés (pointillé : présent chez certaines) ;
-  titres jamais modifiés ensemble (`BULK_SKIP`). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
+  titres jamais modifiés ensemble (`BULK_SKIP`) ; en mode de choix, une carte n'est qu'une case à cocher nommée par son titre,
+  avec son résumé (`headChips` : « coupée » à la place de l'interrupteur), sans ses outils (ordre, dupliquer, supprimer,
+  déplier), qui reviennent à la fin du mode (demande de Marien : « Choisir » sur chaque carte chevauchait l'en-tête). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
   section » depuis un modèle et « Remettre les sections par défaut » : `RecoPlus/Sections/Presets` (une seule source de
   vérité, `HomeSection.Presets`) ; modèle vierge en tête : `RecoPlus/Sections/Blank` (`HomeSection.Blank`). Les listes déroulantes des usages proposent les sections par leur titre.
 - Un `enum:` absent de la configuration reçue prend sa première option (sa valeur par défaut) : la mettre en premier.
