@@ -72,6 +72,7 @@ const BASE = {
 const list = (id, taste, rot, pop, votes, rating, floor, more) => ({ Id: id, Source: 'List', List: id, TasteShare: taste, Rotation: rot, MinPopularity: pop, MinVotesMovies: votes,
     MinVotesSeries: Math.round(votes / 4), MinTmdbRating: rating, TasteFloor: floor, ...more });
 const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 25, 0, 6, 0.3), list('Populaires', 0.6, 0.6, 0, 1000, 6.5, 0.3),
+    list('Meilleurs', 0.4, 0.5, 0, 5000, 8, 0.2),
     list('Sorties', 0.3, 0.3, 10, 100, 6.5, 0.1, { LibraryThresholds: true }), list('AVenir', 0.8, 0.3, 5, 0, 0, 0.5, { Content: 'Seerr' }),
     { Id: 'Nouveautes', Source: 'New', NewTopPercent: 25, MinTitles: 4 }, ...[1, 2, 3].map((i) => ({ Id: 'ParceQue' + i, Anchored: true, MinTitles: 6 })), { Id: 'Suite', Kind: 'Split' }]
     .map((x) => ({ ...JSON.parse(JSON.stringify(BASE)), ...x }));
@@ -316,8 +317,8 @@ const submit = async (d) => { d.getElementById('rpForm').requestSubmit(); await 
 
 await test('sections par défaut : celles du serveur (identifiants historiques, dans l\'ordre), mêmes réglages que la page connaît', async () => {
     const homeRows = repoText('src/RecoPlus.Engine/HomeRows.cs');
-    assert.match(homeRows, /PresetIds = \{ PourToi, Tendances, Populaires, Sorties, AVenir, Nouveautes, ParceQue \+ 1, ParceQue \+ 2, ParceQue \+ 3, Suite \}/);
-    assert.deepEqual(PRESETS.map((x) => x.Id), ['PourToi', 'Tendances', 'Populaires', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue1', 'ParceQue2', 'ParceQue3', 'Suite']);
+    assert.match(homeRows, /PresetIds = \{ PourToi, Tendances, Populaires, Meilleurs, Sorties, AVenir, Nouveautes, ParceQue \+ 1, ParceQue \+ 2, ParceQue \+ 3, Suite \}/);
+    assert.deepEqual(PRESETS.map((x) => x.Id), ['PourToi', 'Tendances', 'Populaires', 'Meilleurs', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue1', 'ParceQue2', 'ParceQue3', 'Suite']);
     const props = csProps('src/RecoPlus.Engine/Sections.cs');
     for (const p of PRESETS) { for (const k of Object.keys(p)) { assert.ok(props.has(k), 'réglage inconnu du serveur : ' + k); } }
     // chaque réglage d'une carte existe côté serveur
@@ -374,8 +375,8 @@ await test('enregistrer sans rien toucher ne change aucune section (valeurs inco
     await wait(50);
     await submit(d);
     const s = saved.at(-1);
-    assert.deepEqual(s.HomeSections.slice(0, 10), PRESETS);
-    const p = s.HomeSections[10];
+    assert.deepEqual(s.HomeSections.slice(0, PRESETS.length), PRESETS);
+    const p = s.HomeSections[PRESETS.length];
     assert.equal(p.Futur, 42, 'valeur d\'une version plus récente gardée');
     assert.equal(p.TasteShare, 0.63, 'curseur pas touché : valeur reçue, pas arrondie au pas');
     assert.equal(p.Source, 'List');
@@ -392,7 +393,8 @@ await test('ajouter depuis un modèle, dupliquer, supprimer, remettre par défau
     assert.equal(sec(d, 'Perso3', 'List').value, 'Sorties');
     assert.equal(sec(d, 'Perso3', 'Title').placeholder, 'Nouvelles sorties', 'titre par défaut selon la source, non figé');
     d.querySelector('#rpSections .rp-section[data-id="ParceQue1"] .rp-section-head button.raised').click();   // dupliquer
-    assert.deepEqual(cardIds(d).slice(6, 9), ['ParceQue1', 'Perso4', 'ParceQue2']);
+    const at = cardIds(d).indexOf('ParceQue1');
+    assert.deepEqual(cardIds(d).slice(at, at + 3), ['ParceQue1', 'Perso4', 'ParceQue2'], 'la copie juste sous l\'original');
     assert.ok(sec(d, 'Perso4', 'Anchored').checked, 'la copie est ancrée elle aussi');
     [...d.querySelectorAll('#rpSections .rp-section[data-id="Perso3"] .rp-section-head button.raised')].at(-1).click();   // supprimer
     assert.ok(!cardIds(d).includes('Perso3'));
@@ -1466,7 +1468,7 @@ await test('modifier plusieurs sections : choix, valeurs communes ou différente
     assert.match(d.getElementById('rp_bulk_title').textContent, /au moins deux/);
     // raccourci : les listes du moment
     [...d.querySelectorAll('#rpBulkPick button')].find((b) => b.textContent === 'Listes du moment').click();
-    assert.match(d.getElementById('rp_bulk_title').textContent, /^Modifier 4 sections/);
+    assert.match(d.getElementById('rp_bulk_title').textContent, /^Modifier 5 sections/);
     assert.equal(d.getElementById('rp_s_bulk_Title'), null, 'le titre reste propre à chaque section');
     // valeurs différentes : dites, sans en choisir une
     assert.equal(d.getElementById('rp_s_bulk_MinTmdbRating').placeholder, 'valeurs différentes');
@@ -1474,14 +1476,14 @@ await test('modifier plusieurs sections : choix, valeurs communes ou différente
     // jeton présent chez une seule : en pointillé ; ajouter et retirer
     const chip = [...d.querySelectorAll('#rp_s_bulk_ExcludeGenres_chips .rp-chip')].find((x) => x.textContent.startsWith('Horreur'));
     assert.ok(chip.classList.contains('rp-chip-partial'));
-    assert.match(chip.querySelector('span').title, /1 sections sur 4/);
+    assert.match(chip.querySelector('span').title, /1 sections sur 5/);
     typeToken(d, 'rp_s_bulk_ExcludeGenres', 'Animation');
     removeChip(d, 'rp_s_bulk_ExcludeGenres', 'Horreur');
     setv(d, d.getElementById('rp_s_bulk_Size'), '15', 'input');
     [...d.querySelectorAll('#rpBulkHost button')].find((b) => b.textContent === 'Appliquer aux sections choisies').click();
     await submit(d);
     const got = Object.fromEntries(saved[0].HomeSections.map((x) => [x.Id, x]));
-    ['Tendances', 'Populaires', 'Sorties', 'AVenir'].forEach((id) => {
+    ['Tendances', 'Populaires', 'Meilleurs', 'Sorties', 'AVenir'].forEach((id) => {
         assert.equal(got[id].Size, 15, id);
         assert.ok(got[id].ExcludeGenres.includes('Animation'), id);
         assert.ok(!got[id].ExcludeGenres.includes('Horreur'), id);

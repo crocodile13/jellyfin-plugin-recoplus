@@ -1190,7 +1190,7 @@
   "Classement du compte : tous ses titres possibles, du plus au moins à son goût. Liste du moment : une liste TMDb lue via Seerr (en cache 6 heures), rangée selon ses goûts. Nouveautés : les titres arrivés dans la bibliothèque depuis peu.": "Rangliste des Kontos: alle möglichen Titel, vom passendsten zum am wenigsten passenden. Aktuelle Liste: eine über Seerr gelesene TMDb-Liste (6 Stunden zwischengespeichert), nach seinem Geschmack geordnet. Neuzugänge: kürzlich in die Bibliothek gekommene Titel.",
   "liste du moment (TMDb)": "aktuelle Liste (TMDb)",
   "En tête : demandes arrivées et nouveautés suivies": "Oben: eingetroffene Anfragen und Neues des Verfolgten",
-  "Tendances : ce qui fait parler en ce moment. Les plus populaires de tous les temps : les titres les plus votés. Nouvelles sorties : sortis depuis peu dans le pays du compte. À venir : les prochaines sorties, à demander d'avance.": "Trends: worüber gerade gesprochen wird. Beliebteste aller Zeiten: die meistbewerteten Titel. Neuerscheinungen: kürzlich im Land des Kontos erschienen. Demnächst: die nächsten Erscheinungen, im Voraus anzufragen.",
+  "Tendances : ce qui fait parler en ce moment. Les plus populaires de tous les temps : les titres les plus votés. Les mieux notés de tous les temps : les mieux notés parmi ceux qui ont beaucoup de votes (votes TMDb minimum de la section). Nouvelles sorties : sortis depuis peu dans le pays du compte. À venir : les prochaines sorties, à demander d'avance.": "Trends: worüber gerade gesprochen wird. Beliebteste aller Zeiten: die meistbewerteten Titel. Die besten aller Zeiten: die bestbewerteten unter den Titeln mit vielen Stimmen (TMDb-Mindeststimmen des Bereichs). Neuerscheinungen: kürzlich im Land des Kontos erschienen. Demnächst: die nächsten Erscheinungen, im Voraus anzufragen.",
   "Les N premiers de la liste TMDb, pour les films et pour les séries (plus avec le renouvellement : le tirage du jour s'y fait).": "Die ersten N der TMDb-Liste, für Filme und für Serien (mehr mit Erneuerung: daraus wird täglich gezogen).",
   "Seuils TMDb aussi pour la bibliothèque": "TMDb-Schwellen auch für die Bibliothek",
   "Les votes, la note et la popularité TMDb minimum (titres hors bibliothèque, plus bas) écartent aussi les titres de la bibliothèque : la rangée garde ce que le public attend vraiment (nouvelles sorties par défaut).": "Die minimalen TMDb-Stimmen, -Bewertung und -Beliebtheit (Titel außerhalb der Bibliothek, unten) schließen auch Bibliothekstitel aus: die Reihe behält, was das Publikum wirklich erwartet (standardmäßig Neuerscheinungen).",
@@ -1442,5 +1442,7 @@
   "diversité appliquée à la liste du compte (réglages communs)": "Vielfalt auf die Liste des Kontos angewendet (gemeinsame Einstellungen)",
   "diversité coupée (réglages communs)": "Vielfalt aus (gemeinsame Einstellungen)",
   "liste du moment : ordre tendance et goût": "aktuelle Liste: Reihenfolge nach Trend und Geschmack",
-  "section à épinglés : la liste du compte telle quelle": "Bereich mit angehefteten Titeln: die Liste des Kontos unverändert"
+  "section à épinglés : la liste du compte telle quelle": "Bereich mit angehefteten Titeln: die Liste des Kontos unverändert",
+  "Les mieux notés de tous les temps": "Die besten aller Zeiten",
+  "Parmi les mieux notés de tous les temps": "Unter den besten aller Zeiten"
 }

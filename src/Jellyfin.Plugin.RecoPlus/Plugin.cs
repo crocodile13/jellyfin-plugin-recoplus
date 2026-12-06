@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Jellyfin.Plugin.RecoPlus.Configuration;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
@@ -50,6 +51,8 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// </summary>
     private void Migrate()
     {
+        // avant de lire la configuration : Jellyfin en crée et enregistre une par défaut quand il n'y en a pas
+        bool fresh = !File.Exists(ConfigurationFilePath);
         var c = this.Configuration;
         bool changed = false;
         if (c.ExtendedHomeRow is bool home)
@@ -100,6 +103,9 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
         // 1.5.1 : seuils de Tendances et d'À venir restés aux anciennes valeurs par défaut : les nouvelles
         changed |= c.MigrateListThresholds();
+
+        // 1.7.0 : nouvelles sections par défaut (actives sur une nouvelle installation, coupées sinon)
+        changed |= c.AddNewPresets(fresh);
 
         // haut de liste resté égal à la taille des rangées (avant 1.0.40) : automatique, il la suit désormais
         if (c.Lists is { } lists && lists.Window == c.RowSize)
