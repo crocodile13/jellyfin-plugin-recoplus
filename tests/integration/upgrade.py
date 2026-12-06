@@ -42,7 +42,7 @@ MIGRATED = {"UpcomingMinVotes",   # retiré en 1.3.0 (À venir : pas encore de v
             "OverrideSuggestions", "OverrideMovieRecommendations", "SuggestionsSection", "MovieRecsSection", "ListThresholdsVersion",
             "TrendingMinVotes", "TrendingMinRating", "PopularMinVotes", "PopularMinRating", "ReleasesMinVotes", "ReleasesMinRating"}
 # 1.5.0 : les rangées deviennent des sections (HomeSections) ; ces réglages passent dans leur section, puis ne sont plus écrits
-ROWS = ("PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue", "Suite")
+ROWS = ("PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue", "Suite")   # rangées d'avant 1.5.0
 MIGRATED |= {"HssSectionTitle", "RowRepeatPercent", "RowMoviesTitle", "RowSeriesTitle", "RowSuiteTitle", "RowNewTitle", "RowNewDays", "RowBecauseTitle",
              "RowTrendingTitle", "RowPopularTitle", "RowReleasesTitle", "RowUpcomingTitle", "CustomSections", "SectionOrder", "CustomsOffered", "TrendingWindow",
              "TrendingCount", "TrendingTaste", "PopularCount", "PopularTaste", "ReleasesCount", "ReleasesTaste", "ReleasesDays", "UpcomingCount", "UpcomingTaste",

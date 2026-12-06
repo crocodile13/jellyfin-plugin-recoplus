@@ -1098,7 +1098,7 @@ def custom_section_check(lib, users):
                                 f"{'absent de la section' if first_anim not in in_a else 'encore dans Pour toi'}")
         else:
             out["priorité"] = "rien à vérifier : aucun titre d'animation dans « Pour toi » de anime"
-        order(["PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", A, B, C, D, E, F, "Suite"])
+        order(["PourToi", "Tendances", "Populaires", "Meilleurs", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", A, B, C, D, E, F, "Suite"])
 
         # usages : suggestions → B, recommandations de films → A
         save(SuggestionsSection=B, MovieRecsSection=A)
@@ -1194,7 +1194,9 @@ def config_diff(a, b, path="") -> list:
     de sections se compare section par section (« HomeSections.Tendances.MinPopularity »), et son ordre à part."""
     ia, ib = by_id(a), by_id(b)
     if ia is not None and ib is not None:
-        order = [] if list(ia) == list(ib) else [f"{path}.(ordre) : {list(ia)!r} → {list(ib)!r}"]
+        # ordre des sections présentes des deux côtés (une section ajoutée ou retirée se voit à part, par ses valeurs)
+        ka, kb = [i for i in ia if i in ib], [i for i in ib if i in ia]
+        order = [] if ka == kb else [f"{path}.(ordre) : {ka!r} → {kb!r}"]
         return order + config_diff(ia, ib, path)
     if isinstance(a, dict) and isinstance(b, dict):
         res = []
@@ -2419,7 +2421,7 @@ def section_diversity_experiment(lib, users):
             home = [clean(x) for r_, xs in rows.items() for x in xs]
             held_found.append(sum(1 for h in held if h in home) / len(held) if held else None)
             for row, xs in rows.items():
-                if row.startswith("PourToi") or any(row.startswith(l) for l in ("Tendances", "Populaires", "Sorties", "AVenir")):
+                if row.startswith("PourToi") or any(row.startswith(l) for l in ("Tendances", "Populaires", "Meilleurs", "Sorties", "AVenir")):
                     continue
                 top = [clean(x) for x in xs[:10]]
                 if not top or not mine:

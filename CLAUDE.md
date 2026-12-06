@@ -272,7 +272,12 @@ de la CI.
   `PluginConfiguration.HomeSections`, dans l'ordre de priorité (= ordre des cartes ; la première prend ses titres
   d'abord). Les sections par défaut (`HomeSection.Presets`) gardent les identifiants d'avant (`PourToi`, `Tendances`,
   `Populaires`, `Sorties`, `AVenir`, `Nouveautes`, `ParceQue1`-`3`, `Suite` dont les moitiés restent `Films` et
-  `Series`) : le tableau de HSS et le choix de chaque compte ne bougent pas. Une section ajoutée : « Perso<n> »,
+  `Series`) : le tableau de HSS et le choix de chaque compte ne bougent pas. Section par défaut nouvelle (1.7.0 :
+  `Meilleurs`, « Les mieux notés de tous les temps », découverte triée par note avec le minimum de votes de la section
+  envoyé à TMDb) : `AddNewPresets` (`PresetsVersion`) l'ajoute une fois, active sur une nouvelle installation (aucune
+  configuration enregistrée : `Plugin.Migrate` le regarde avant de la lire), coupée sinon (l'accueil ne change pas) et
+  retirée de `SectionsOffered` (allumée, elle entre dans HSS comme une section nouvelle) ; supprimée, elle ne revient pas.
+  Les sections converties d'avant 1.5.0 n'en ont jamais (`MigrateSections` ne connaît que `LegacyRows`). Une section ajoutée : « Perso<n> »,
   `NextCustomId` jamais réutilisé. « Parce que tu as aimé … » n'est pas une source : c'est l'ancrage (`Anchored`), possible
   pour toute source (règle simple pour une source autre que le classement : sa réserve filtrée par la ressemblance, ordre
   ressemblance × part + goût × reste ; **à mesurer en phase 3**). Un réglage d'une carte propre aux films ou aux séries
