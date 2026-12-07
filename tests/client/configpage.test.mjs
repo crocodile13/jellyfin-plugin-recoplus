@@ -63,7 +63,7 @@ function fieldsOf(html) {
 // classement avec ses valeurs par défaut, puis ce que chaque section préréglée change
 const BASE = {
     Id: '', Enabled: true, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
-    NewTopPercent: 100, DiversityPercent: 100, SeriesSeasonDays: 0, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
+    NewTopPercent: 100, DiversityPercent: 100, SeriesSeasonDays: 0, EraCorrection: 0, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
     Countries: [], Languages: [], Libraries: [], ExcludePeople: [], ExcludeStudios: [], ExcludeTags: [], ExcludeCountries: [], ExcludeLanguages: [],
     ExcludeLibraries: [], TopWindow: 0, TopRandomPercent: 0, TopMinMovies: 0, TopMinSeries: 0, YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,
     TasteFloor: 0, OrderBy: 'Taste', TasteShare: 0.6, Rotation: 0, Anchored: false, SimilarityShare: 0.7, Content: 'Mix', MixMode: 'Interleave', MixEvery: 3,
@@ -71,8 +71,8 @@ const BASE = {
 };
 const list = (id, taste, rot, pop, votes, rating, floor, more) => ({ Id: id, Source: 'List', List: id, TasteShare: taste, Rotation: rot, MinPopularity: pop, MinVotesMovies: votes,
     MinVotesSeries: Math.round(votes / 4), MinTmdbRating: rating, TasteFloor: floor, ...more });
-const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 25, 0, 6, 0.3, { SeriesSeasonDays: 60 }), list('Populaires', 0.6, 0.6, 0, 1000, 6.5, 0.3, { ListCount: 80 }),
-    list('Meilleurs', 0.4, 0.5, 0, 5000, 8, 0.2),
+const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 25, 0, 6, 0.3, { SeriesSeasonDays: 60 }), list('Populaires', 0.6, 0.6, 0, 1000, 6.5, 0.3, { ListCount: 80, EraCorrection: 0.5 }),
+    list('Meilleurs', 0.4, 0.5, 0, 5000, 8, 0.2, { EraCorrection: 0.5 }),
     list('Sorties', 0.3, 0.3, 10, 100, 6.5, 0.1, { LibraryThresholds: true }), list('AVenir', 0.8, 0.3, 5, 0, 0, 0.5, { Content: 'Seerr' }),
     { Id: 'Nouveautes', Source: 'New', NewTopPercent: 25, MinTitles: 4 }, ...[1, 2, 3].map((i) => ({ Id: 'ParceQue' + i, Anchored: true, MinTitles: 6 })), { Id: 'Suite', Kind: 'Split' }]
     .map((x) => ({ ...JSON.parse(JSON.stringify(BASE)), ...x }));
@@ -1549,6 +1549,15 @@ await test('diversité dans chaque section : coupée par défaut (force de chaqu
     assert.equal(saved[0].Engine.SectionDiversity, true);
     assert.equal(saved[0].HomeSections.find((x) => x.Id === 'Suite').DiversityPercent, 150);
     assert.equal(saved[0].HomeSections.find((x) => x.Id === 'Tendances').DiversityPercent ?? 100, 100, 'pas touchée : 100 % (ou absente, défaut du serveur)');
+    void w;
+});
+
+await test('correction de l\'époque : sous les listes de tous les temps seulement (plusieurs listes pour un même réglage)', async () => {
+    const { d, w } = await open(cfg);
+    await wait(50);
+    assert.ok(sec(d, 'Populaires', 'EraCorrection') && sec(d, 'Meilleurs', 'EraCorrection'));
+    assert.ok(!sec(d, 'Tendances', 'EraCorrection') && !sec(d, 'Sorties', 'EraCorrection') && !sec(d, 'PourToi', 'EraCorrection'));
+    assert.equal(d.getElementById(sec(d, 'Populaires', 'EraCorrection').id + '_val').textContent, '50 %');
     void w;
 });
 

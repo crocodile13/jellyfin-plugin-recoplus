@@ -276,12 +276,13 @@ public class CustomSectionConfigTests
         var c = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration { SectionsVersion = 1, ListThresholdsVersion = 2, HomeSections = HomeSection.Presets() };
         var trend = c.HomeSections.Single(x => x.Id == HomeRows.Tendances);
         var pop = c.HomeSections.Single(x => x.Id == HomeRows.Populaires);
-        (trend.SeriesSeasonDays, pop.ListCount) = (0, 40);
+        (trend.SeriesSeasonDays, pop.ListCount, pop.EraCorrection) = (0, 40, 0);
         var mine = HomeSection.Preset(HomeRows.Populaires);
         (mine.Id, mine.ListCount) = ("Perso1", 25);
         c.HomeSections.Add(mine);
         Assert.True(c.MigrateListThresholds());
         Assert.Equal((60, 80, 25), (trend.SeriesSeasonDays, pop.ListCount, mine.ListCount));
+        Assert.Equal(0.5, pop.EraCorrection);   // correction de l'époque des votes, comme une nouvelle installation
         Assert.Equal(6.0, trend.MinTmdbRating);   // les seuils de 1.5.1 ne sont pas repassés
         Assert.False(c.MigrateListThresholds(), "une seule fois");
         // nouvelle installation : les mêmes valeurs d'emblée

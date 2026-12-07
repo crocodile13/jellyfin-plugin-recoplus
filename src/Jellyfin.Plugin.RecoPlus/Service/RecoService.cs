@@ -1800,6 +1800,33 @@ public sealed class RecoService : IDisposable
     /// (<c>Dataset.Trending</c>) : celles de la première section de tendances, sinon celles de la semaine aux réglages par défaut.
     /// </summary>
     /// <summary>
+    /// Références des époques d'une sorte (correction de l'époque des listes « de tous les temps ») : pour chaque tranche de
+    /// dates de sortie, la médiane des votes de ses titres les plus votés (une page de la découverte, en cache 6 heures).
+    /// </summary>
+    private async Task<List<Eras.Reference>> EraReferences(SeerrClient cl, string list, string type, CancellationToken ct)
+    {
+        var res = new List<Eras.Reference>();
+        foreach (var w in Eras.Windows)
+        {
+            var page = await _seerr.ListAsync(cl, list, "sortBy=vote_count.desc&" + EraRange(type, w), type, 1, ct).ConfigureAwait(false);
+            res.Add(new Eras.Reference(Eras.MidYear(w, DateTime.UtcNow.Year), Eras.ReferenceOf(page.Where(r => r.MediaType == type && !r.Adult).Select(r => r.VoteCount))));
+        }
+
+        return res;
+    }
+
+    // tranche de dates de sortie d'une époque, pour la découverte (films : sortie ; séries : première diffusion)
+    private static string EraRange(string type, (int From, int To) w)
+    {
+        var (gte, lte) = type == "movie" ? ("primaryReleaseDateGte", "primaryReleaseDateLte") : ("firstAirDateGte", "firstAirDateLte");
+        return FormattableString.Invariant($"{gte}={w.From}-01-01&{lte}={w.To}-12-31");
+    }
+
+    // année d'une date aaaa-mm-jj (null : illisible)
+    private static int? YearOf(string? date)
+        => date is { Length: >= 4 } && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var y) && y > 1800 ? y : null;
+
+    /// <summary>
     /// Langues des pays des comptes (ISO 639-1, les trois plus partagées) : lues en plus pour les nouvelles sorties, dont la
     /// liste générale (triée par popularité mondiale) rate le cinéma de chaque pays (relevé du 6 décembre 2026 : aucun des
     /// films français du box-office de la semaine). Aucune en mode international.
@@ -1859,7 +1886,7 @@ public sealed class RecoService : IDisposable
 
             string key = string.Join('|', hs.List, hs.Window, hs.ListCount, hs.Rotation.ToString("R", CultureInfo.InvariantCulture), releases ? hs.ReleasedDays : 0,
                 th.MinPopularity.ToString("R", CultureInfo.InvariantCulture), th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating.ToString("R", CultureInfo.InvariantCulture),
-                th.LibraryThresholds, external, hs.SeriesSeasonDays, releases ? string.Join(',', localLanguages) : string.Empty, hs.Ranking, hs.QualityShare.ToString("R", CultureInfo.InvariantCulture), hs.KeepShare.ToString("R", CultureInfo.InvariantCulture));
+                th.LibraryThresholds, external, hs.SeriesSeasonDays, hs.EraCorrection.ToString("R", CultureInfo.InvariantCulture), releases ? string.Join(',', localLanguages) : string.Empty, hs.Ranking, hs.QualityShare.ToString("R", CultureInfo.InvariantCulture), hs.KeepShare.ToString("R", CultureInfo.InvariantCulture));
             if (memo.TryGetValue(key, out var done))
             {
                 return done;
@@ -1891,8 +1918,14 @@ public sealed class RecoService : IDisposable
                 // prennent pas de place : on lit au plus deux fois plus de pages pour garder le nombre voulu. Les titres de la
                 // bibliothèque passent, sauf si les seuils valent aussi pour eux (nouvelles sorties : c'est ce qui fait la rangée)
                 double nowUnix = Unix(DateTime.UtcNow);
+                // correction de l'époque (réglage de la section, listes « de tous les temps ») : votes rapportés à ceux des
+                // titres de la même époque, références lues sur TMDb (une page par tranche, en cache)
+                bool era = hs.EraCorrection > 0 && hs.List is HomeRows.Populaires or HomeRows.Meilleurs;
+                var refs = era ? await EraReferences(cl, list, type, ct).ConfigureAwait(false) : new List<Eras.Reference>();
+                double FactorOf(SeerrResult r) => Eras.Factor(refs, YearOf(r.Date), hs.EraCorrection);
+                int VotesOf(SeerrResult r) => era ? Eras.Adjusted(r.VoteCount, FactorOf(r)) : r.VoteCount;
                 bool Counts(SeerrResult r) => (!th.LibraryThresholds && lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
-                    || (r.Popularity >= th.MinPopularity && th.PassesTmdb(r.MediaType == "tv", r.VoteCount, r.Vote, Releases.AgeDays(r.Date, nowUnix), Releases.ConfidentRating));
+                    || (r.Popularity >= th.MinPopularity && th.PassesTmdb(r.MediaType == "tv", VotesOf(r), r.Vote, Releases.AgeDays(r.Date, nowUnix), Releases.ConfidentRating));
                 // une lecture : les titres qui comptent, jusqu'à `need`, en lisant au plus deux fois plus de pages
                 async Task<List<SeerrResult>> Read(string q, int need, string? original = null)
                 {
@@ -1912,7 +1945,36 @@ public sealed class RecoService : IDisposable
                     return res;
                 }
 
-                var found = await Read(query, want).ConfigureAwait(false);
+                List<SeerrResult> found;
+                if (era && hs.List == HomeRows.Meilleurs)
+                {
+                    // les mieux notés, époque par époque : le minimum de votes de chacune abaissé de son facteur, puis toutes
+                    // ensemble par note
+                    int min = type == "movie" ? th.MinVotesMovies : th.MinVotesSeries;
+                    found = new List<SeerrResult>();
+                    foreach (var w in Eras.Windows)
+                    {
+                        double f = Eras.Factor(refs, (int)Math.Round(Eras.MidYear(w, DateTime.UtcNow.Year)), hs.EraCorrection);
+                        found.AddRange(await Read("sortBy=vote_average.desc&voteCountGte=" + Math.Max(50, (int)Math.Round(min * f)).ToString(CultureInfo.InvariantCulture)
+                            + "&" + EraRange(type, w), (want + 2) / 3).ConfigureAwait(false));
+                    }
+
+                    found = found.DistinctBy(r => r.TmdbId).OrderByDescending(r => r.Vote).ThenByDescending(VotesOf).ToList();
+                }
+                else
+                {
+                    found = await Read(query, want).ConfigureAwait(false);
+                    if (era)
+                    {
+                        // les plus populaires : la liste générale et les plus votés de chaque époque, par votes corrigés
+                        foreach (var w in Eras.Windows)
+                        {
+                            found.AddRange(await Read(query + "&" + EraRange(type, w), 40).ConfigureAwait(false));
+                        }
+
+                        found = found.DistinctBy(r => r.TmdbId).OrderByDescending(VotesOf).ThenByDescending(r => r.VoteCount).Take(want).ToList();
+                    }
+                }
                 // lectures en plus, fusionnées à raison d'un titre de chacune pour deux de la liste générale (fusion équilibrée
                 // de l'exploration) : les plus populaires de tous les temps, l'animation et le familial (même tri ; relevé du
                 // 6 décembre 2026 : ni La Reine des neiges, ni Le Roi lion, ni Toy Story parmi les 40 plus votés) ; les

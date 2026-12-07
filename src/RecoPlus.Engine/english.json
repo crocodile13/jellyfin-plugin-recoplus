@@ -1448,5 +1448,8 @@
   "Séries reculées sans saison de moins de (jours)": "Series pushed back without a season newer than (days)",
   "Une série dont la saison en cours a commencé il y a plus longtemps recule dans la liste (sa place compte double), sans en être retirée : les nouvelles séries et les nouvelles saisons passent devant les séries anciennes toujours très consultées. 0 = aucun recul.": "A series whose current season started longer ago moves down the list (its place counts double), without being removed: new series and new seasons come before old series still much viewed. 0 = no push back.",
   "0 (Tendances : 60)": "0 (Trending: 60)",
-  "à venir : pas encore sorties": "upcoming: not released yet"
+  "à venir : pas encore sorties": "upcoming: not released yet",
+  "Correction de l'époque": "Era correction",
+  "Compare chaque titre aux titres de son époque plutôt qu'à tous : TMDb a surtout grandi après 2008, si bien qu'un classique a moins de votes qu'un film récent de même renommée. 0 = votes bruts, 100 % = chaque époque compte autant.": "Compares each title with the titles of its era rather than with all: TMDb mostly grew after 2008, so a classic has fewer votes than a recent film of equal renown. 0 = raw votes, 100 % = every era counts as much.",
+  "0 (Populaires et Meilleurs : 50 %)": "0 (Most popular and Best rated: 50 %)"
 }
