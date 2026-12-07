@@ -2,7 +2,7 @@ name: CodeQL
 
 # Analyse de sécurité et de qualité du code (C# du plugin et du moteur, JavaScript des pages, Python des outils et des tests,
 # workflows GitHub) : sur chaque pull request, chaque push sur main et chaque lundi ; les alertes vont dans l'onglet Security
-# du dépôt, et chacune se corrige (une fausse alerte : fermée par Marien, avec la raison).
+# du dépôt, et chacune se corrige (une fausse alerte : fermée par le mainteneur, avec la raison).
 on:
   push:
     branches: [main]

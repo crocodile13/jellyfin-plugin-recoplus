@@ -2,7 +2,10 @@
 
 Plugin Jellyfin 12.2 à 12.4 (.NET 10 ; compilé contre 12.2, la CI compile aussi contre les derniers paquets 12.x) : recommandations personnelles précalculées qui remplacent celles de Jellyfin, rangées
 Home Screen Sections (HSS), mode étendu (titres hors bibliothèque via Seerr), calibrage sur l'historique. Mainteneur :
-Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, d'adresse, de nom de machine ni de secret.
+crocodile13. **Dépôt public** : tout ce qui sort est public (fichiers, commits et leurs adresses, PR, wiki, releases,
+artifacts, journaux de CI) : aucune information personnelle ou privée (nom réel, e-mail, adresse, nom de machine, chemin
+personnel), aucune donnée réelle de visionnage, aucun secret ; le mainteneur s'y nomme crocodile13 ou « le mainteneur ».
+Vérifié par la CI (`tools/privacy.py` : mots privés du secret `PRIVACY_WORDS`, adresses masquées des commits).
 
 ## Organisation
 
@@ -71,7 +74,7 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     décennie dans les goûts (`FeatDecade`, ressemblance entre titres).
   - `Origin.cs` : origine du titre (« l:fr » langue originale, « c:france » pays de production) ; familiarité du compte
     = ses titres aimés de cette origine + `OriginPrior` titres fictifs pour chaque origine de son pays (`Dataset.HomeOrigins`,
-    aucune en international) ; ingrédient du goût `WOrigin` = écart à la moyenne des candidats. **Choix de Marien :
+    aucune en international) ; ingrédient du goût `WOrigin` = écart à la moyenne des candidats. **Choix du mainteneur :
     actif par défaut avec un poids prudent**, exception à la règle « sans gain prouvé, coupé ». Banc hors ligne
     (`offline.run(w=…, home=…)`, comptes tous français) : 0,3 avec 5 titres fictifs fait baisser la part des goûts
     (0,63 → 0,58) et hit@10 ; d'où 0,1 et 2 (`OriginPrior`) : part des goûts inchangée, compte francophile bien
@@ -79,7 +82,7 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   - `ListRank.cs` : rang de liste (`ListRanking.Blend`, réglage de chaque section de liste ; défaut `Tmdb`, l'ordre de
     TMDb filtré par les seuils, en attendant la mesure sur un second relevé) : rangs centiles du public (popularité) et de la
     qualité (note fiable) dans la liste lue, mêlés selon `QualityShare`, la meilleure part gardée (`KeepShare`) ; à venir :
-    toujours la popularité. Idée de Marien (« les x meilleurs mêlés aux x plus regardés plutôt que des seuils »).
+    toujours la popularité. Idée du mainteneur (« les x meilleurs mêlés aux x plus regardés plutôt que des seuils »).
   - `Trending.cs` : listes TMDb du moment (intensité 1/√(1 + place), ordre tendance × goût), `KindFilter` (films,
     séries, les deux, séparées), `SplitLayout` (accueil HSS d'un compte quand une rangée est séparée ou réunie).
   - `ListPolicy.cs` (`ListOptions` : filtres communs à tout — genres et étiquettes exclus partout, note et année
@@ -130,14 +133,14 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   - `I18n.cs` : réglage de langue (`UiLanguage` : celle de Jellyfin, français, anglais), langue et pays des
     métadonnées du serveur (valeurs par défaut de la langue TMDb et du pays des classifications).
   - Entrée « Reco+ » du menu du tableau de bord (`EnableInMainMenu`) : icône Material « style » de Jellyfin, telle
-    quelle, comme dans le menu des utilisateurs (choix de Marien : ni le logo en couleur, qui détonnait, ni un logo
+    quelle, comme dans le menu des utilisateurs (choix du mainteneur : ni le logo en couleur, qui détonnait, ni un logo
     monochrome tiré de l'original, qui n'est pas fait pour ça).
   - `Web/ui.js` (servi par `RecoPlus/ui.js`, sans authentification comme `client.js` : du code sans donnée) : ce que
     partagent la page de configuration et la page des utilisateurs — la palette `--rp-*` et le champ à jetons avec sa
     feuille de style ; chaque page le charge avant de se construire (les tests jsdom l'évaluent d'abord).
   - `Web/configPage.html` (page de configuration) et `Web/client.js` (script de l'accueil : titres des rangées
     « Parce que … », titres montrés, titres hors bibliothèque ; sur la fiche d'un titre ouvert depuis une rangée Reco+,
-    la raison de la proposition, `Reasons.For` côté moteur). Choix de Marien : la raison est discrète, sur la fiche
+    la raison de la proposition, `Reasons.For` côté moteur). Choix du mainteneur : la raison est discrète, sur la fiche
     seulement, jamais sur les cartes de l'accueil ; aucune raison plutôt qu'une raison vague ou fausse.
 - Fichiers dans le dossier de données du plugin : `recommandations.json`, `premiers-lancements.json`, `secrets.json`
   (mode 600), titres montrés, activité de l'accueil (`activite.json`, seulement si mesurée) ; cache Seerr : `fiches.json`, `listes.json`. Tous écrits par fichier temporaire + renommage (`JsonFile.Write`, sauf `secrets.json` créé en 600) et relus bornés en taille (`JsonFile.Read`).
@@ -211,7 +214,7 @@ de la CI.
   - **correctif** (1.4.1) : un défaut corrigé, rien de nouveau de visible ; **mineure** (1.5.0) : une fonction ou un
     changement visible, la mise à jour garde les réglages et l'accueil ; **majeure** (2.0.0) : seulement une vraie
     rupture — nouvelle version majeure de l'interface des plugins de Jellyfin, ou réglage / comportement abandonné sans
-    reprise possible. Une grosse refonte qui ne casse rien reste une mineure (1.5.0, choix de Marien) ;
+    reprise possible. Une grosse refonte qui ne casse rien reste une mineure (1.5.0, choix du mainteneur) ;
   - **une version publiée = un ensemble cohérent**, pas un changement : les changements intermédiaires se mergent
     **sans** toucher `manifest.json` (rien n'est publié) ; la version se monte une fois l'ensemble fini et mesuré. Un
     correctif qui gêne des utilisateurs sort tout de suite ;
@@ -244,8 +247,8 @@ de la CI.
   porte le badge vert « first grouped release » (la borne). Rien de nouveau dans cette catégorie : pas de préversion
   publique (voir la charte des numéros de version).
 - Une version publiée ne se modifie pas : une correction est une nouvelle version.
-- PR des contributeurs extérieurs : la CI et le test d'intégration les vérifient, **seul Marien** les valide et les
-  merge (jamais moi, sauf demande explicite). Mes PR et celles de Marien : je merge moi-même une fois tout vert. PR de
+- PR des contributeurs extérieurs : la CI et le test d'intégration les vérifient, **seul le mainteneur** les valide et les
+  merge (jamais moi, sauf demande explicite). Mes PR et celles du mainteneur : je merge moi-même une fois tout vert. PR de
   Dependabot : je les vérifie (CI verte, nombre de tests inchangé dans le journal, intégration verte si `src/` change ;
   une dépendance fournie par Jellyfin à l'exécution ne dépasse jamais la version qu'il embarque), je merge les saines, je
   ferme les autres avec la raison et j'empêche leur retour dans `dependabot.yml` ; je ne les laisse pas attendre.
@@ -304,7 +307,7 @@ de la CI.
   actifs ; budget de 8 min par calcul complet, `ExplorationBudget` : au-delà, les comptes restants gardent leurs titres
   hors bibliothèque et restent dus — réglages poussés à leurs maximums : 33 min mesurées sur le banc), vecteurs, puis chaque compte en parallèle : candidats (ni vus ni déjà connus), tranches horaires si
   l'heure de la journée est active, rangées, titres hors bibliothèque et composition des rangées.
-- Sections d'accueil (1.5.0, demande de Marien : les rangées préréglées sont des sections ordinaires) :
+- Sections d'accueil (1.5.0, demande du mainteneur : les rangées préréglées sont des sections ordinaires) :
   `PluginConfiguration.HomeSections`, dans l'ordre de priorité (= ordre des cartes ; la première prend ses titres
   d'abord). Les sections par défaut (`HomeSection.Presets`) gardent les identifiants d'avant (`PourToi`, `Tendances`,
   `Populaires`, `Sorties`, `AVenir`, `Nouveautes`, `ParceQue1`-`3`, `Suite` dont les moitiés restent `Films` et
@@ -333,7 +336,7 @@ de la CI.
   classement d'une autre composition a sa propre liste présentée (`SectionSpec.Presented` / `Ordered`, une par
   composition) ; un usage qui lit une telle section la calcule seule (`ReadsRankedList` faux). Migration : les valeurs
   d'avant dans chaque section du classement (haut de liste automatique = la taille de la section), test sur le vrai XML
-  de 1.4.0. Onglet Listes dissous (demande de Marien : pas de réglages de l'accueil dispersés) : filtres, exclus partout,
+  de 1.4.0. Onglet Listes dissous (demande du mainteneur : pas de réglages de l'accueil dispersés) : filtres, exclus partout,
   diversité et sagas dans « Réglages communs à toutes les sections ».
   `TmdbListsAsync` lit une liste par section active ou lue par un usage (réglages de lecture identiques : une lecture) ; la
   tendance de la popularité (`Dataset.Trending`) est celle de la première section de tendances, sinon la semaine aux
@@ -364,7 +367,7 @@ de la CI.
   `language` est le filtre de langue ORIGINALE (la langue d'affichage est celle du compte Seerr) : toujours `language=all`
   (`SeerrClient.ListAsync`, exploration) ; avec la langue du serveur, un serveur français n'avait que des séries françaises.
 - Demande arrivée (`Pins.Arrived`, `RequestArrivedDays` 3 ; accueil et chaque usage : leur propre case) : en tête
-  quelques jours puis classée comme les autres (`IntentFactor` = 1 une fois arrivée ; choix de Marien). Avant l'arrivée,
+  quelques jours puis classée comme les autres (`IntentFactor` = 1 une fois arrivée ; choix du mainteneur). Avant l'arrivée,
   une demande reste un signal de goût (0,6, demi-vie 21 j, coupée à 90 j) et n'est proposée nulle part pendant une demi-vie.
 - Reprises entre rangées (par section : `RepeatPercent`, 0 = jamais, défaut ; commun : `RowRepeatMax` 3) :
   chaque source de rangée garde tous ses titres dans son ordre propre (ne pas filtrer `used` d'avance) ; `Take` prend un
@@ -442,7 +445,7 @@ de la CI.
   appliqué, au clic sur « Appliquer » ; jetons : ajoutés et retirés, jamais remplacés (pointillé : présent chez certaines) ;
   titres jamais modifiés ensemble (`BULK_SKIP`) ; en mode de choix, une carte n'est qu'une case à cocher nommée par son titre,
   avec son résumé (`headChips` : « coupée » à la place de l'interrupteur), sans ses outils (ordre, dupliquer, supprimer,
-  déplier), qui reviennent à la fin du mode (demande de Marien : « Choisir » sur chaque carte chevauchait l'en-tête). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
+  déplier), qui reviennent à la fin du mode (demande du mainteneur : « Choisir » sur chaque carte chevauchait l'en-tête). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
   section » depuis un modèle et « Remettre les sections par défaut » : `RecoPlus/Sections/Presets` (une seule source de
   vérité, `HomeSection.Presets`) ; modèle vierge en tête : `RecoPlus/Sections/Blank` (`HomeSection.Blank`). Les listes déroulantes des usages proposent les sections par leur titre.
 - Un `enum:` absent de la configuration reçue prend sa première option (sa valeur par défaut) : la mettre en premier.
@@ -475,7 +478,7 @@ de la CI.
 
 ## Charte de l'interface (page de configuration, page des utilisateurs, script de l'accueil)
 
-Demandée par Marien : une interface cohérente d'un onglet à l'autre, où la forme d'un réglage dit ce qu'il est. Vérifiée
+Demandée par le mainteneur : une interface cohérente d'un onglet à l'autre, où la forme d'un réglage dit ce qu'il est. Vérifiée
 par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellés, tri, structure des listes déroulantes).
 
 - **Style de Jellyfin d'abord.** Composants et classes de Jellyfin (`emby-input`, `emby-select`, `emby-checkbox`,
@@ -550,7 +553,7 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   tout se fait au clavier (bulles d'aide comprises).
 - **Icône** du menu du tableau de bord : l'icône Material « style » de Jellyfin (cartes en éventail), comme dans le menu
   des utilisateurs (Plugin Pages) ; le logo en couleur reste pour le catalogue et les README.
-- Avant une refonte d'interface : présenter le plan à Marien et attendre son accord ; captures de chaque onglet ouvertes
+- Avant une refonte d'interface : présenter le plan au mainteneur et attendre son accord ; captures de chaque onglet ouvertes
   et relues avant de les montrer.
 
 ## Faits utiles (vérifiés dans les sources des autres plugins)
@@ -591,7 +594,7 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   bibliothèque seulement ; vérifié dans un vrai navigateur (variante `eco`). La barre d'IAmParadox27
   (`Jellyfin.Plugin.MediaBar`) est un autre plugin, sans cette option ni appel à ces routes. Media Bar Enhanced 3.12 insère
   le titre (sans logo) et les genres d'un titre comme du HTML (`innerHTML` ; le résumé passe par `textContent`) : un script
-  placé dans les métadonnées s'y exécute (trouvé par la bibliothèque piégée du test, 2026-11-30 ; signalement au projet : à la main de Marien). Le test
+  placé dans les métadonnées s'y exécute (trouvé par la bibliothèque piégée du test, 2026-11-30 ; signalement au projet : à la main du mainteneur). Le test
   attribue un script exécuté sur l'accueil en rechargeant sans ses scripts.
 - Jellyfin Enhanced : cartes et fiche Seerr réutilisées s'il est présent et relié à Seerr ; sinon cartes Reco+. Depuis
   1.7.0, les cartes Reco+ s'affichent tout de suite (le serveur envoie tout) et chacune est remplacée à sa place dès que sa
@@ -604,7 +607,7 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
 
 - Clé TMDb « movie:123 » (ou « tmdb:movie:123 ») : toujours `Exploration.TryTmdbKey` (lecture invariante, sorte
   vérifiée, clé mal formée ignorée), jamais un `Split(':')` à la main. Bootstrap par compte : `BootstrapByAccount`.
-- **Factoriser intelligemment, partout** (C#, JavaScript, CSS, Python, tests, workflows ; règle de Marien) : une même
+- **Factoriser intelligemment, partout** (C#, JavaScript, CSS, Python, tests, workflows ; règle du mainteneur) : une même
   idée écrite deux fois devient une fonction, une variable, une classe ou une règle partagée ; une valeur répétée (couleur,
   marge, seuil, liste) a un seul nom. Sans tomber dans l'abstraction gratuite : on factorise ce qui change ensemble, pas ce
   qui se ressemble par hasard. Avant d'écrire, chercher ce qui existe (`grep`) ; en relisant un fichier, retirer le code
@@ -711,7 +714,7 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
     variable (une valeur insérée est exécutée comme du code). Une valeur lue d'un fichier du dépôt est vérifiée (format)
     avant usage.
   - Alertes de sécurité (CodeQL, AI Scan, Dependabot, secrets) : relevées à chaque session et sur chaque PR, corrigées
-    dans le code ; une vraie fausse alerte est fermée par Marien (je ne ferme rien moi-même), avec sa raison.
+    dans le code ; une vraie fausse alerte est fermée par le mainteneur (je ne ferme rien moi-même), avec sa raison.
 - **Interface**
   - Un champ n'est jamais réécrit pendant la frappe : valeur retenue telle quelle, nettoyée à l'enregistrement.
   - Ne jamais figer une traduction dans une donnée : un texte par défaut reste vide et se rend dans la langue du lecteur.
@@ -719,7 +722,7 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   - Chaque contrôle a un nom accessible, chaque texte un contraste suffisant (audit axe dans le test d'intégration).
   - Suivre la charte de l'interface (section dédiée) ; une exception se justifie dans un commentaire.
   - Aucune donnée réelle d'un serveur (nom de compte, adresse, titre regardé) dans une capture, un test ou un exemple, même
-    reçue de Marien : comptes fictifs du test d'intégration seulement.
+    reçue du mainteneur : comptes fictifs du test d'intégration seulement.
 - **Tests**
   - Un test imite l'usage réel : frappe caractère par caractère, vraie durée d'une lecture, vraie mise à jour
     (installer, utiliser, remplacer, redémarrer), sinon il passe à côté du défaut.
