@@ -9,6 +9,11 @@ pre-releases.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-07
+
+Jellyfin 12.2 to 12.4. Home activity measurement, a "Best rated of all time" section, fairer current lists, and a
+home screen that works without Home Screen Sections.
+
 ### Added
 - Home activity measurement, off by default: what each section shows, what is opened and requested, by position and
   by section settings, in a table on the Status tab, with a pseudonymised export. Erase the data of chosen accounts or
@@ -38,6 +43,7 @@ pre-releases.
 - Settings page: settings that depend on movies or series are greyed with the reason in a section of one kind; "Edit
   several sections" shows each section as a single checkbox; the weights of the country detection clues can be set at
   the expert level; clearer help texts.
+- Settings whose gain is not measured yet carry an "experimental" badge, with the reason in their help.
 
 ### Fixed
 - Without Home Screen Sections, leaving the Home tab raised an error in the browser (reported and fixed by tekac).
@@ -45,6 +51,11 @@ pre-releases.
   instead of the main section's size.
 - A request cut off by a browser tab closing while it sent the titles shown was logged as a server error; it now gets
   a plain 400 answer.
+- A home screen use (suggestions, movie recommendations) aimed at a deleted section shows "(section deleted)" and keeps
+  its setting; saving the page no longer changes it.
+- A malformed account list in the configuration (missing or invalid entry) no longer breaks the home screen.
+- Settings page: slider settings no longer overlap their neighbours ("Account country detection", "Safeguard"), a
+  very long title stays inside its preview card, and a deleted section is named as such in the Status tab tables.
 
 ### Upgrading
 - Settings are kept. "Best rated of all time" is added switched off; the standalone row keeps its current state;
@@ -327,7 +338,8 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.2** (2026-10-19) — mode étendu mélangé dans la rangée « Pour toi » de Home Screen Sections (un titre hors bibliothèque toutes les N cartes, réglable), avec les cartes, la fiche et le bouton Demander de Jellyfin Enhanced et l'état Seerr du moment ; sans HSS, rangée à part sans barre de défilement ; l'option « Sur l'accueil » est enfin respectée.
 - **1.0.1** (2026-10-19) — historique lu en une seule requête légère (corrige la saturation mémoire de Jellyfin causée par les requêtes favoris par compte) ; demandes = signal de court terme, en tête seulement après une arrivée récente ; calculs visibles dans Tâches planifiées ; tests Seerr/webhook avec les valeurs saisies ; un seul bouton Enregistrer ; page réorganisée en onglets ; Jellyseerr → Seerr.
 
-[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.6.0.0...HEAD
+[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.0.0...HEAD
+[1.7.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.6.0.0...v1.7.0.0
 [1.6.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.5.0.0...v1.6.0.0
 [1.5.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.4.0.0...v1.5.0.0
 [1.4.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.3.0.0...v1.4.0.0
