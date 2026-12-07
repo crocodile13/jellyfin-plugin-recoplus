@@ -187,7 +187,8 @@
                 /* aperçu : affiches */
                 #RecoPlusConfigPage .rp-pv h4 { margin: 1em 0 .4em; }
                 #RecoPlusConfigPage .rp-pv-strip { display: flex; gap: .6em; overflow-x: auto; padding-bottom: .4em; }
-                #RecoPlusConfigPage .rp-pv-card { flex: 0 0 7.5em; font-size: .8em; line-height: 1.25; }
+                /* titre ou raison d'un seul mot très long (métadonnées d'une bibliothèque) : coupé dans sa carte, jamais au-dessus de la voisine */
+                #RecoPlusConfigPage .rp-pv-card { flex: 0 0 7.5em; font-size: .8em; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
                 #RecoPlusConfigPage .rp-pv-img { position: relative; width: 7.5em; height: 11.25em; border-radius: var(--rp-r-s); background: var(--rp-soft) center/cover no-repeat; overflow: hidden; }
                 #RecoPlusConfigPage .rp-pv-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
                 /* étiquette posée sur une affiche : sombre et blanche quel que soit le thème, l'affiche faisant le fond */
