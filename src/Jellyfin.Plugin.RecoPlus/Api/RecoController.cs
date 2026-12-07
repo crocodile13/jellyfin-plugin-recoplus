@@ -280,8 +280,9 @@ public sealed class RecoController : ControllerBase
             activity = cfg.Enabled && r is not null && cfg.ActivityFor(me.Value.ToString("N"), _prefs.For(me.Value.ToString("N")).Activity is false)
                 ? cfg.ActivityKinds().OrderBy(x => x, StringComparer.Ordinal).ToList() : new List<string>(),
             enabled = on,
-            // sans Home Screen Sections : rangée à part si la section principale (« Pour toi ») reçoit des titres hors bibliothèque
-            homeRow = on && cfg.MainSection() is { Content: not RowSource.Local } && CompatibilityGuard.Allowed(Feature.ClientScript),
+            // sans Home Screen Sections : rangée à part, si l'administrateur l'allume et que la section principale (« Pour
+            // toi ») reçoit des titres hors bibliothèque
+            homeRow = on && cfg.StandaloneRowOn && cfg.MainSection() is { Content: not RowSource.Local } && CompatibilityGuard.Allowed(Feature.ClientScript),
             hss,
             // avec HSS : composition de chaque rangée qui reçoit des titres hors bibliothèque (« » = carte de la bibliothèque)
             layouts = on && hss ? (r?.Layouts ?? new Dictionary<string, List<string>>()).Where(kv => cfg.SourceOf(kv.Key) != RowSource.Local)
@@ -306,7 +307,9 @@ public sealed class RecoController : ControllerBase
             report = cfg.Enabled && !RecoService.IsExcluded(me.Value) && Regions.ParseSpec(cfg.Region) is null,
             // adresse publique seulement : l'adresse interne de Seerr n'a rien à faire chez les utilisateurs
             seerrUrl = string.IsNullOrWhiteSpace(cfg.SeerrPublicUrl) ? string.Empty : cfg.SeerrPublicUrl.TrimEnd('/'),
-            items = on ? (r?.Extended ?? new List<ExternalRec>()).Select(e => e.In(Lang)).ToList() : new List<ExternalRec>(),
+            // avec HSS : tous (chaque rangée prend les siens) ; sans : ceux de la rangée à part seulement, à la taille de la section principale
+            items = on ? (hss ? r?.Extended ?? new List<ExternalRec>() : ExternalRec.HomeRow(r?.Extended ?? new List<ExternalRec>(), cfg.MainSection() is { } main ? cfg.RowSizeOf(main.Id) : 0))
+                .Select(e => e.In(Lang)).ToList() : new List<ExternalRec>(),
             // pourquoi chaque titre de la bibliothèque des rangées est proposé (fiche du titre), dans la langue du compte
             reasons = cfg.Enabled && r is not null ? r.Reasons.ToDictionary(kv => kv.Key, kv => L(kv.Value), StringComparer.Ordinal) : new Dictionary<string, string>(),
         });
@@ -575,6 +578,8 @@ public sealed class RecoController : ControllerBase
                 e.Running,
             },
             alerts = _notifier.Active.Select(a => new { a.Key, Title = L(a.Title), Message = L(a.Message), a.At }),
+            // plugins manquants dont une partie réglée dépend : en tête de la page, sur chaque onglet
+            dependencies = Dependencies.Current(Plugin.Instance!.Configuration).Select(w => new { w.Key, Title = L(w.Title), Message = L(w.Message) }),
             checks = g?.Checks.ToList().Select(c => new { check = L(c.Check), ok = c.Ok, detail = L(c.Detail) }),
             disabled = g?.Disabled.ToDictionary(kv => L(CompatibilityGuard.Label(kv.Key)), kv => L(kv.Value)),
             hss = L(HomeScreenSectionsIntegration.State),

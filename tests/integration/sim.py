@@ -2529,6 +2529,81 @@ def classify_home_errors(errors: list) -> tuple[list, dict]:
     return ours, known
 
 
+def row_size(cfg: dict, row: str) -> int:
+    """Taille d'une rangée, comme `RowSizeOf` et `HomeRows.SectionOf` : celle de sa section, sinon la taille commune
+    (5 à 60) ; une moitié « …Films » / « …Series » est celle de sa section, « Films » / « Series » celles de la suite."""
+    base = "Suite" if row in ("Films", "Series") else re.sub(r"(?<=.)(Films|Series)$", "", row)
+    sec = next((x for x in cfg.get("HomeSections") or [] if x.get("Id") == base), None) or {}
+    size = int(sec.get("Size") or 0)
+    return max(5, min(60, size if size > 0 else int(cfg.get("RowSize") or 0)))
+
+
+def main_section(cfg: dict) -> dict | None:
+    """Section principale, comme `PluginConfiguration.MainSection` : la première active rangée par le classement, non ancrée,
+    à épinglés de préférence."""
+    on = [x for x in cfg.get("HomeSections") or [] if x.get("Enabled") and x.get("Source") in ("Ranking", 0) and not x.get("Anchored")]
+    return next((x for x in on if x.get("Pins")), on[0] if on else None)
+
+
+def judge_journey(where: str, j: dict | None, cfg: dict) -> None:
+    """Juge le parcours d'un utilisateur (`browser.journey`) : chaque rangée Reco+ atteinte jusqu'à sa dernière carte et pas
+    plus longue que sa section, chaque carte Reco+ au clavier, aucun clic promis sans effet, l'accueil retrouvé entier."""
+    if not j or j.get("échec"):
+        problems.append(f"{where} : parcours de l'utilisateur pas fait {(j or {}).get('échec', '')}")
+        return
+    main = main_section(cfg)
+    for sel, r in (j.get("rangées") or {}).items():
+        r["borne"] = row_size(cfg, sel[len(".RecoPlus"):]) if sel.startswith(".RecoPlus") else row_size(cfg, (main or {}).get("Id", ""))
+        if not r.get("moyen"):
+            problems.append(f"{where} : rangée {sel}, dernière carte hors d'atteinte à la souris ({r.get('cartes')} cartes, défileur {r.get('défileur')})")
+        if r.get("cartes", 0) > r["borne"]:
+            problems.append(f"{where} : rangée {sel}, {r.get('cartes')} cartes pour une section de {r['borne']}")
+    if j.get("cartes Reco+ hors clavier"):
+        problems.append(f"{where} : {j['cartes Reco+ hors clavier']} carte(s) Reco+ sans rien d'atteignable au clavier")
+    if j.get("clics sans effet"):
+        problems.append(f"{where} : élément(s) qui promettent un clic sans être un lien ni un bouton {j['clics sans effet'][:5]}")
+    back = j.get("retour à l'accueil") or {}
+    if back.get("après", 0) < back.get("rangées Reco+ avant", 0):
+        problems.append(f"{where} : rangées Reco+ perdues en quittant l'accueil puis en y revenant {back}")
+
+
+def phone_check(where: str, uid: str, name: str, shot) -> dict:
+    """Accueil du compte sur un téléphone (`browser.phone`) : page pas plus large que l'écran, rangées Reco+ défilables
+    au doigt, erreurs jugées comme celles de l'accueil."""
+    import browser
+    info, errors = call("GET", "/System/Info/Public"), []
+    try:
+        res = browser.phone(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name], shot, errors)
+    except Exception as e:
+        problems.append(f"{where}, téléphone : {type(e).__name__}: {e}"[:300])
+        return {"echec": str(e)[:300]}
+    ours, known = classify_home_errors(errors)
+    res["erreurs"], res["erreurs connues d'ailleurs"] = ours[:15], known
+    if ours:
+        problems.append(f"{where}, téléphone : {len(ours)} erreur(s) de Reco+ ou inconnues {ours[:3]}")
+    if res.get("page plus large que l'écran"):
+        problems.append(f"{where}, téléphone : la page défile de côté (plus large que l'écran)")
+    if res.get("rangées sans défilement au doigt"):
+        problems.append(f"{where}, téléphone : rangées impossibles à faire défiler au doigt {res['rangées sans défilement au doigt']}")
+    return res
+
+
+def dependencies_check() -> dict:
+    """Avertissements de plugins manquants en tête de la page (État) : Home Screen Sections absent seulement dans les
+    variantes sans lui, Plugin Pages absent seulement là où il manque (page des utilisateurs active par défaut), File
+    Transformation jamais (toujours installé avec eux) ; chaque avertissement nomme le dépôt où trouver le plugin."""
+    st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})
+    deps = st.get("dependencies") or []
+    keys = sorted(d.get("Key") for d in deps)
+    want = sorted(([] if "hss" in EXPECT else ["hss"]) + ([] if plugin_id("Plugin Pages") else ["pages"]))
+    if keys != want:
+        problems.append(f"avertissements de plugins manquants : {keys}, attendus {want}")
+    for d in deps:
+        if "iamparadox.dev" not in (d.get("Message") or ""):
+            problems.append(f"avertissement « {d.get('Title')} » sans le dépôt où trouver le plugin")
+    return {"avertissements": [d.get("Title") for d in deps]}
+
+
 def server_log_check() -> dict:
     """Erreurs du journal de Jellyfin sur tout le run : celles de Reco+ (catégorie Jellyfin.Plugin.RecoPlus, ou une exception
     dont la pile passe par lui) sont des problèmes, même quand elles ne cassent rien ailleurs ; celles des autres
@@ -2596,7 +2671,7 @@ def browser_check():
         errors: list = []
         try:
             res = browser.home(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name],
-                               OUT / f"accueil-{safe(label)}.png", errors)
+                               OUT / f"accueil-{safe(label)}.png", errors, walk=label != "mode étendu remis")
         except Exception as e:
             res = {"sections": 0, "echec": str(e)[:300]}
         ours, known = classify_home_errors(errors)
@@ -2617,9 +2692,12 @@ def browser_check():
                 except Exception as e:
                     diag[what] = f"{type(e).__name__}: {e}"[:300]
             res["diagnostic"] = diag
+        if label != "mode étendu remis" and res.get("sections"):
+            judge_journey(f"navigateur, {label}", res.get("parcours"), cfg)
         out[label] = res
         log(f"navigateur, {label} : {res.get('sections')} sections, {res.get('reco')} rangées Reco+, {res.get('ext')} cartes hors bibliothèque, "
             f"erreurs de Reco+ ou inconnues {len(ours)}, connues d'ailleurs {sum(known.values())}")
+    out["téléphone"] = phone_check("navigateur", uid, name, OUT / "accueil-telephone.jpg")
     cur = call("GET", f"/Plugins/{pid}/Configuration")
     call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, cur))
     foreign_flaws: dict = {}
@@ -2864,17 +2942,31 @@ def run():
             problems.append(f"Media Bar Enhanced : réglage impossible ({type(e).__name__}: {e})")
     if "hss" in EXPECT and os.environ.get("SIM_BROWSER"):
         r["navigateur"] = browser_check()
+    try:
+        r["plugins manquants"] = dependencies_check()
+    except Exception as e:
+        problems.append(f"avertissements de plugins manquants : {type(e).__name__}: {e}")
     if "seerr" in EXPECT and "hss" not in EXPECT and os.environ.get("SIM_BROWSER"):
         try:
             import browser
+            pid = plugin_id("Reco+")
+            cfg = call("GET", f"/Plugins/{pid}/Configuration")
+            # nouvelle installation : rangée à part coupée (Home Screen Sections est la vraie forme de l'accueil), puis allumée
+            if cfg.get("StandaloneRow") is not False or call("GET", "/RecoPlus/Extended", token=as_user("action")).get("homeRow"):
+                problems.append(f"rangée à part sans HSS : pas coupée sur une nouvelle installation ({cfg.get('StandaloneRow')})")
+            cfg["StandaloneRow"] = True
+            call("POST", f"/Plugins/{pid}/Configuration", cfg)
             info, errors = call("GET", "/System/Info/Public"), []
             res = browser.own_request(BASE, info.get("Id", ""), users["action"], as_user("action"), "action", PASSWORDS["action"], OUT / "accueil-cartes-recoplus.jpg", errors)
-            res["erreurs"] = errors[:10]
+            ours, known = classify_home_errors(errors)
+            res["erreurs"], res["erreurs connues d'ailleurs"] = ours[:10], known
             r["navigateur, cartes Reco+"] = res
             if res.get("demande") != 200 or "✓" not in (res.get("bouton après") or ""):
                 problems.append(f"navigateur : bouton « Demander » d'une carte Reco+ ({res.get('demande')}, « {res.get('bouton après')} »)")
-            if errors:
-                problems.append(f"navigateur, cartes Reco+ : {len(errors)} erreur(s) JavaScript {errors[:2]}")
+            if ours:
+                problems.append(f"navigateur, cartes Reco+ : {len(ours)} erreur(s) de Reco+ ou inconnues {ours[:3]}")
+            judge_journey("navigateur, rangée à part sans HSS", res.get("parcours"), cfg)
+            res["téléphone"] = phone_check("navigateur, rangée à part sans HSS", users["action"], "action", OUT / "accueil-cartes-recoplus-telephone.jpg")
         except Exception as e:
             problems.append(f"navigateur, cartes Reco+ sans HSS : {type(e).__name__}: {e}")
     if os.environ.get("SIM_SHOTS"):

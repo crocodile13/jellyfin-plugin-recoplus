@@ -2,6 +2,10 @@
 
 Vérifie que les sections de l'accueil s'affichent (ticket #50 : plus aucune section avec le mode étendu), compte les
 rangées Reco+ et les cartes hors bibliothèque, relève les erreurs JavaScript, et garde une capture d'écran de chaque état.
+Puis fait ce que fait un utilisateur (`journey`) : chaque rangée Reco+ défilée jusqu'à sa dernière carte, chaque carte
+Reco+ atteinte au clavier, aucun clic promis sans effet, l'accueil quitté puis retrouvé ; et l'accueil sur un téléphone
+(`phone`). Charger et compter ne voyait ni « pause is not a function » en quittant l'accueil (ticket #123), ni une rangée
+qu'une souris ne pouvait pas faire défiler.
 Le compte se connecte avec un jeton obtenu par l'API (jamais écrit sur disque ; masqué dans le journal de la CI).
 """
 from __future__ import annotations
@@ -41,31 +45,197 @@ def _route(routes: dict, r) -> None:
         routes.setdefault("/Users/{id}/Suggestions", []).append(r.status)
 
 
-def own_request(url: str, server_id: str, user_id: str, token: str, name: str, password: str, shot, errors: list) -> dict:
-    """Accueil sans Home Screen Sections : la rangée Reco+ de titres hors bibliothèque (cartes Reco+) ; le bouton
-    « Demander » d'une carte envoie la demande (RecoPlus/Request) et la carte le dit."""
-    from playwright.sync_api import sync_playwright
+# messages de console des autres plugins (leurs erreurs ne sont pas celles de Reco+)
+FOREIGN = ("🎬 Media Bar",)
 
+HOME_READY = ".sections .verticalSection, .homeSectionsContainer .verticalSection"
+
+
+def context(p, url: str, server_id: str, user_id: str, token: str, locale: str = "fr-FR",
+            viewport: dict | None = None, mobile: bool = False, scale: float | None = None):
+    """Navigateur et contexte avec la session du compte injectée (jeton jamais écrit sur disque)."""
     creds = {"Servers": [{"Id": server_id, "ManualAddress": url, "LocalAddress": url, "UserId": user_id,
                           "AccessToken": token, "LastConnectionMode": 2, "DateLastAccessed": int(time.time() * 1000)}]}
+    b = p.chromium.launch()
+    opts = {"viewport": viewport or {"width": 1600, "height": 2400}, "locale": locale, "is_mobile": mobile, "has_touch": mobile}
+    if scale:
+        opts["device_scale_factor"] = scale
+    ctx = b.new_context(**opts)
+    ctx.add_init_script("localStorage.setItem('jellyfin_credentials', %s);" % json.dumps(json.dumps(creds)))
+    return b, ctx
+
+
+def watch(page, errors: list, block: tuple = ()) -> tuple[dict, list]:
+    """Relève dans `errors` les erreurs JavaScript, les erreurs de console (hors autres plugins connus) et les réponses en
+    échec (hors adresses bloquées) ; renvoie les routes suivies et les adresses bloquées."""
+    page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
+    page.on("console", lambda m: errors.append(f"console : {m.text}"[:400]) if m.type == "error" and "Failed to load resource" not in m.text and not m.text.startswith(FOREIGN) else None)
+    page.on("response", lambda r: errors.append(f"HTTP {r.status} : {r.url.split('?')[0]}") if r.status >= 400 and not any(x in r.url for x in block) else None)
+    # toute adresse qui contient le nom, sans tenir compte de la casse (un motif « **/*x* » ne voit que le dernier segment)
+    aborted: list = []
+    if block:
+        def _blocked(url: str) -> bool:
+            return any(x.lower() in url.lower() for x in block)
+
+        def _abort(route):
+            aborted.append(route.request.url.split("?")[0])
+            route.abort()
+        page.route(_blocked, _abort)
+    # routes que Reco+ remplace, appelées par l'accueil (bandeaux comme Media Bar Enhanced), et titres montrés envoyés
+    routes: dict = {}
+    page.on("response", lambda r: _route(routes, r))
+    return routes, aborted
+
+
+def open_page(page, url: str, path: str, name: str, password: str, ready: str, timeout: int = 90000) -> bool:
+    """Ouvre une page ; si Jellyfin montre le formulaire de connexion (session injectée non reprise), se connecte puis la
+    rouvre. Renvoie vrai s'il a fallu se connecter."""
+    page.goto(f"{url}/web/#/{path}", wait_until="domcontentloaded")
+    # « attached » : la première section trouvée peut être une zone vide cachée ; _stable compte ensuite les visibles
+    page.wait_for_selector(ready + ", #txtManualName", state="attached", timeout=timeout)
+    if page.query_selector("#txtManualName") is None:
+        return False
+    if not page.is_visible("#txtManualName") and page.query_selector(".btnManual") is not None:
+        page.click(".btnManual")                      # comptes en vignettes : connexion manuelle
+    page.fill("#txtManualName", name)
+    page.fill("#txtManualPassword", password)
+    page.keyboard.press("Enter")
+    time.sleep(4)
+    page.goto(f"{url}/web/#/{path}", wait_until="domcontentloaded")
+    page.wait_for_selector(ready, state="attached", timeout=timeout)
+    return True
+
+
+# rangées Reco+ à l'écran (sections HSS « RecoPlus… » et rangée à part), par sélecteur
+RECO_ROWS_JS = """() => [...document.querySelectorAll('.verticalSection')]
+  .filter(s => (s.id === 'recoplus-extended-row' || [...s.classList].some(c => c.startsWith('RecoPlus'))) && s.offsetParent !== null && s.querySelector('.card'))
+  .map(s => s.id ? '#' + s.id : '.' + [...s.classList].find(c => c.startsWith('RecoPlus')))"""
+
+# cartes Reco+ (hors bibliothèque) : celles de Reco+ s'atteignent au clavier (un lien ou un bouton) ; rien n'y promet un clic
+# (curseur en main) sans être un lien ou un bouton. Les cartes de Jellyfin Enhanced sont comptées à part (son code).
+CARDS_JS = """() => {
+  const focusable = e => e.matches('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+  const own = [...document.querySelectorAll('.recoplus-own')];
+  const dead = [];
+  for (const c of own) {
+    for (const e of [c, ...c.querySelectorAll('*')]) {
+      if (getComputedStyle(e).cursor === 'pointer' && !focusable(e) && !e.closest('a[href], button')) {
+        dead.push(((c.querySelector('.cardText') || c).textContent || '').trim().slice(0, 40));
+        break;
+      }
+    }
+  }
+  return {
+    'cartes Reco+': own.length,
+    'cartes Reco+ hors clavier': own.filter(c => !focusable(c) && ![...c.querySelectorAll('*')].some(focusable)).length,
+    'clics sans effet': dead,
+    'cartes de Jellyfin Enhanced': document.querySelectorAll('.recoplus-ext:not(.recoplus-own)').length,
+  };
+}"""
+
+# défileur d'une rangée : celui de Jellyfin (emby-scroller) ou le repli natif du script
+SCROLL_JS = """(sel) => {
+  const s = document.querySelector(sel);
+  const f = s && (s.querySelector('.emby-scroller, .recoplus-scrollrow') || s.querySelector('.itemsContainer'));
+  if (!f) { return null; }
+  const cs = getComputedStyle(f);
+  return { native: /auto|scroll/.test(cs.overflowX), bar: f.offsetHeight - f.clientHeight > 0, jellyfin: !!f.scroller,
+           arrows: !!s.querySelector('.emby-scrollbuttons') };
+}"""
+
+
+def _last_visible(page, sel: str) -> bool:
+    return page.evaluate("""(sel) => {
+      const cards = document.querySelectorAll(sel + ' .card');
+      const r = cards.length ? cards[cards.length - 1].getBoundingClientRect() : null;
+      return !!r && r.width > 0 && r.left >= -1 && r.right <= window.innerWidth + 1;
+    }""", sel)
+
+
+def _scroll_to_end(page, sel: str) -> dict:
+    """Fait défiler une rangée jusqu'à sa dernière carte comme une souris : les flèches de Jellyfin, sinon la molette
+    (verticale, la seule de la plupart des souris), sinon la barre de défilement visible (vérifiée par un défilement
+    horizontal). « moyen » vide : la dernière carte reste hors d'atteinte."""
+    res = {"cartes": page.evaluate("(sel) => document.querySelectorAll(sel + ' .card').length", sel), "défileur": page.evaluate(SCROLL_JS, sel)}
+    how = "déjà visible" if _last_visible(page, sel) else ""
+    for attempt in range(120):
+        if _last_visible(page, sel):
+            break
+        page.locator(sel).first.scroll_into_view_if_needed()
+        nxt = page.query_selector(sel + ' .emby-scrollbuttons button[data-direction="right"]:not([disabled])')
+        if nxt is not None and attempt < 80:
+            nxt.click()
+            how = "flèches"
+        else:
+            box = page.locator(sel + " .card").first.bounding_box()
+            if not box:
+                break
+            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            bar = (res["défileur"] or {}).get("bar")
+            # molette verticale d'abord ; la barre visible ensuite (glissée à la souris : imitée par un défilement horizontal)
+            page.mouse.wheel(0, 300) if attempt < 100 or not bar else page.mouse.wheel(600, 0)
+            how = "molette" if attempt < 100 else "barre de défilement"
+        time.sleep(0.4)
+    res["moyen"] = how if _last_visible(page, sel) else ""
+    return res
+
+
+def journey(page) -> dict:
+    """Parcours d'un utilisateur sur l'accueil déjà ouvert : chaque rangée Reco+ jusqu'au bout, cartes au clavier et sans
+    clic sans effet, puis l'accueil quitté (Jellyfin met chaque rangée en pause) et retrouvé (il les reprend). Les erreurs
+    vont dans la liste suivie par `watch`."""
+    rows = page.evaluate(RECO_ROWS_JS)
+    out: dict = {"rangées": {sel: _scroll_to_end(page, sel) for sel in rows}}
+    out.update(page.evaluate(CARDS_JS))
+    page.evaluate("() => window.scrollTo(0, 0)")
+    page.evaluate("() => { location.hash = '#/mypreferencesmenu'; }")
+    time.sleep(3)
+    page.evaluate("() => { location.hash = '#/home'; }")
+    page.wait_for_selector(HOME_READY, state="attached", timeout=60000)
+    _stable(page, timeout=30)
+    out["retour à l'accueil"] = {"rangées Reco+ avant": len(rows), "après": len(page.evaluate(RECO_ROWS_JS))}
+    return out
+
+
+def walked(page) -> dict:
+    """`journey`, son échec rapporté au lieu d'interrompre le reste de la visite."""
+    try:
+        return journey(page)
+    except Exception as e:
+        return {"échec": f"{type(e).__name__}: {e}"[:300]}
+
+
+def phone(url: str, server_id: str, user_id: str, token: str, name: str, password: str, shot, errors: list) -> dict:
+    """Accueil sur un téléphone (390 × 844, tactile) : pas de défilement horizontal de la page, chaque rangée Reco+
+    défilable au doigt (défilement natif), erreurs relevées."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        b, ctx = context(p, url, server_id, user_id, token, viewport={"width": 390, "height": 844}, mobile=True, scale=2)
+        page = ctx.new_page()
+        watch(page, errors)
+        open_page(page, url, "home", name, password, HOME_READY)
+        res = _stable(page)
+        rows = page.evaluate(RECO_ROWS_JS)
+        res["page plus large que l'écran"] = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth + 1")
+        res["rangées sans défilement au doigt"] = [sel for sel in rows if not (page.evaluate(SCROLL_JS, sel) or {}).get("native")
+                                                   and page.evaluate("(sel) => { const c = document.querySelector(sel + ' .itemsContainer'); return !!c && c.scrollWidth > c.clientWidth + 1; }", sel)]
+        page.screenshot(path=str(shot), full_page=True, type="jpeg", quality=60)
+        b.close()
+    return res
+
+
+def own_request(url: str, server_id: str, user_id: str, token: str, name: str, password: str, shot, errors: list) -> dict:
+    """Accueil sans Home Screen Sections : la rangée à part de titres hors bibliothèque (cartes Reco+) ; le bouton
+    « Demander » d'une carte envoie la demande (RecoPlus/Request) et la carte le dit ; puis le parcours d'un utilisateur."""
+    from playwright.sync_api import sync_playwright
+
     res: dict = {}
     with sync_playwright() as p:
-        b = p.chromium.launch()
-        ctx = b.new_context(viewport={"width": 1600, "height": 2400}, locale="en-US")
-        ctx.add_init_script("localStorage.setItem('jellyfin_credentials', %s);" % json.dumps(json.dumps(creds)))
+        b, ctx = context(p, url, server_id, user_id, token, locale="en-US")
         page = ctx.new_page()
-        page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
-        routes: dict = {}
-        page.on("response", lambda r: _route(routes, r))
-        page.goto(f"{url}/web/#/home", wait_until="domcontentloaded")
-        page.wait_for_selector(".recoplus-own, #txtManualName", state="attached", timeout=90000)
-        if page.query_selector("#txtManualName") is not None:   # jeton injecté non repris : connexion
-            if not page.is_visible("#txtManualName") and page.query_selector(".btnManual") is not None:
-                page.click(".btnManual")
-            page.fill("#txtManualName", name)
-            page.fill("#txtManualPassword", password)
-            page.keyboard.press("Enter")
-        page.wait_for_selector(".recoplus-own button", timeout=90000)
+        routes, _ = watch(page, errors)
+        open_page(page, url, "home", name, password, ".recoplus-own button")
         res["cartes Reco+"] = page.evaluate("() => document.querySelectorAll('.recoplus-own').length")
         btn = page.query_selector(".recoplus-own button")
         with page.expect_response(lambda r: "/RecoPlus/Request" in r.url, timeout=60000) as resp:
@@ -73,10 +243,11 @@ def own_request(url: str, server_id: str, user_id: str, token: str, name: str, p
         res["demande"] = resp.value.status
         time.sleep(2)
         res["bouton après"] = btn.text_content()
-        page.mouse.wheel(0, 1500)
-        time.sleep(12)
-        res["routes"] = routes
+        time.sleep(4)                                    # défileur de Jellyfin activé (ou repli du script)
         page.screenshot(path=str(shot), full_page=True, type="jpeg", quality=60)
+        res["parcours"] = walked(page)
+        time.sleep(12)                                   # titres montrés : envoyés par lots
+        res["routes"] = routes
         b.close()
     return res
 
@@ -96,56 +267,20 @@ def _stable(page, timeout=45):
     return page.evaluate(SECTIONS_JS)
 
 
-# messages de console des autres plugins (leurs erreurs ne sont pas celles de Reco+)
-FOREIGN = ("🎬 Media Bar",)
-
-
-def home(url: str, server_id: str, user_id: str, token: str, name: str, password: str, shot, errors: list, block: tuple = ()) -> dict:
-    """Ouvre l'accueil du compte et renvoie ce qui s'y affiche ; `block` : adresses des scripts d'autres plugins à ne pas
-    charger (pour attribuer un défaut à l'un d'eux)."""
+def home(url: str, server_id: str, user_id: str, token: str, name: str, password: str, shot, errors: list, block: tuple = (),
+         walk: bool = True) -> dict:
+    """Ouvre l'accueil du compte et renvoie ce qui s'y affiche, puis (`walk`) le parcours d'un utilisateur ; `block` :
+    adresses des scripts d'autres plugins à ne pas charger (pour attribuer un défaut à l'un d'eux)."""
     from playwright.sync_api import sync_playwright
 
-    creds = {"Servers": [{"Id": server_id, "ManualAddress": url, "LocalAddress": url, "UserId": user_id,
-                          "AccessToken": token, "LastConnectionMode": 2, "DateLastAccessed": int(time.time() * 1000)}]}
     with sync_playwright() as p:
-        b = p.chromium.launch()
-        ctx = b.new_context(viewport={"width": 1600, "height": 2400}, locale="fr-FR")
-        ctx.add_init_script("localStorage.setItem('jellyfin_credentials', %s);" % json.dumps(json.dumps(creds)))
+        b, ctx = context(p, url, server_id, user_id, token)
         page = ctx.new_page()
-        page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
-        page.on("console", lambda m: errors.append(f"console : {m.text}"[:400]) if m.type == "error" and "Failed to load resource" not in m.text and not m.text.startswith(FOREIGN) else None)
-        page.on("response", lambda r: errors.append(f"HTTP {r.status} : {r.url.split('?')[0]}") if r.status >= 400 and not any(x in r.url for x in block) else None)
-        # toute adresse qui contient le nom, sans tenir compte de la casse (un motif « **/*x* » ne voit que le dernier segment)
-        aborted: list = []
-        if block:
-            def _blocked(url: str) -> bool:
-                return any(x.lower() in url.lower() for x in block)
-
-            def _abort(route):
-                aborted.append(route.request.url.split("?")[0])
-                route.abort()
-            page.route(_blocked, _abort)
-        # routes que Reco+ remplace, appelées par l'accueil (bandeaux comme Media Bar Enhanced), et titres montrés envoyés
-        routes: dict = {}
-        page.on("response", lambda r: _route(routes, r))
-        page.goto(f"{url}/web/#/home", wait_until="domcontentloaded")
+        routes, aborted = watch(page, errors, block)
         try:
-            page.wait_for_selector(".sections .verticalSection, .homeSectionsContainer .verticalSection, #txtManualName", timeout=60000)
+            login = open_page(page, url, "home", name, password, HOME_READY, timeout=60000)
         except Exception:
-            pass   # rien d'affiché à temps : la suite constate ce que montre la page
-        login = False
-        if page.query_selector("#txtManualName") is not None:   # jeton injecté non repris : le formulaire de connexion
-            login = True
-            if not page.is_visible("#txtManualName") and page.query_selector(".btnManual") is not None:
-                page.click(".btnManual")                      # comptes en vignettes : connexion manuelle
-            page.fill("#txtManualName", name)
-            page.fill("#txtManualPassword", password)
-            page.keyboard.press("Enter")
-            page.wait_for_url("**/home**", timeout=60000)
-            try:
-                page.wait_for_selector(".sections .verticalSection, .homeSectionsContainer .verticalSection", timeout=60000)
-            except Exception:
-                pass   # accueil vide à temps : la suite constate ce que montre la page
+            login = None   # rien d'affiché à temps : la suite constate ce que montre la page
         res = _stable(page)
         page.mouse.wheel(0, 1500)
         time.sleep(12)                                   # titres montrés : envoyés par lots
@@ -154,11 +289,7 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
         res["login_form"] = login
         res["script"] = page.evaluate("() => !!window.__recoPlusClient")
         page.screenshot(path=str(shot), full_page=True)
-        # quitter l'accueil puis y revenir : Jellyfin met en pause chaque rangée (homeSections.pause), puis la reprend ;
-        # une erreur du script tombe dans `errors`, jugée comme les autres
-        page.evaluate("() => { location.hash = '#/mypreferencesmenu'; }")
-        time.sleep(3)
-        page.evaluate("() => { location.hash = '#/home'; }")
-        time.sleep(3)
+        if walk and res.get("sections"):
+            res["parcours"] = walked(page)
         b.close()
     return res

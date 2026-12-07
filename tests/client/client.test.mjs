@@ -31,6 +31,7 @@ function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, shape = 'P
     if (je) { w.JellyfinEnhanced = je(w); }
     if (io) { w.IntersectionObserver = io; }
     w.__recoPlusJeWaitMs = jeWait;
+    w.__recoPlusScrollerMs = 0;
     const sections = w.document.querySelector('.sections');
     sections.innerHTML = '<div class="verticalSection ContinueWatchingNextUp section0"><div class="itemsContainer"><div class="card">r</div></div></div>';
     const fill = (n) => {
@@ -277,13 +278,55 @@ await test('sans Home Screen Sections : une seule rangée à part, sous la premi
     assert.equal(rows.length, 1);
     assert.equal(p.sections.children[1].id, 'recoplus-extended-row');
     assert.equal(rows[0].querySelectorAll('.recoplus-ext').length, 8);
-    assert.ok(rows[0].querySelector('.itemsContainer').classList.contains('recoplus-scrollrow'));
-    // Jellyfin met en pause chaque .itemsContainer en quittant l'onglet Accueil (homeSections.pause)
-    assert.doesNotThrow(() => rows[0].querySelector('.itemsContainer').pause());
-    // la feuille du script : défilement sans barre, aucune couleur (celles du thème de Jellyfin)
+    // le défileur des rangées de Jellyfin, comme les siennes (sections/recentlyAdded.ts) ; jsdom ne l'active pas : repli natif
+    const scroller = rows[0].querySelector('[is="emby-scroller"]');
+    assert.ok(scroller && scroller.querySelector(':scope > .itemsContainer.scrollSlider'));
+    assert.ok(scroller.classList.contains('recoplus-scrollrow'), 'défileur de Jellyfin absent : défilement natif');
+    // la feuille du script : défilement natif avec sa barre (seul moyen à la souris sans les flèches de Jellyfin), aucune couleur
     const sheet = [...p.w.document.querySelectorAll('style')].map((x) => x.textContent).join('\n');
-    assert.match(sheet, /\.recoplus-scrollrow\{[^}]*scrollbar-width:none/);
-    assert.doesNotMatch(sheet, /#[0-9a-fA-F]{3,8}\b|rgba?\(|color:/);
+    assert.match(sheet, /\.recoplus-scrollrow\{overflow-x:auto/);
+    assert.doesNotMatch(sheet, /scrollbar-width:none|#[0-9a-fA-F]{3,8}\b|rgba?\(|color:/);
+});
+
+// Contrat avec jellyfin-web (homesections.js, 12.2 à 12.4) : en quittant l'onglet Accueil, pause() sur chaque
+// .itemsContainer sans vérifier qu'elle existe ; en y revenant, resume() seulement si elle existe. Tout .itemsContainer que
+// crée le script doit le supporter (ticket #123 : « t.value.pause is not a function »).
+function jellyfinPause(sections) { for (const e of sections.querySelectorAll('.itemsContainer')) { e.pause(); } }
+function jellyfinResume(sections) { for (const e of sections.querySelectorAll('.itemsContainer')) { if (e.resume) { e.resume({}); } } }
+
+await test('contrat jellyfin-web : quitter l\'accueil puis y revenir, avec et sans Home Screen Sections', async () => {
+    for (const data of [{ ...base, hss: false, layouts: {} }, base]) {
+        const p = page({ hssCards: data.hss ? 6 : 0, data });
+        await wait(700);
+        p.sections.appendChild(p.w.document.createElement('div'));
+        await wait(700);
+        const ours = [...p.sections.querySelectorAll('.itemsContainer')].filter((c) => c.querySelector('.recoplus-ext'));
+        assert.ok(ours.length > 0, 'des rangées avec des cartes Reco+');
+        // les .itemsContainer du banc sont ceux de Jellyfin (emby-itemscontainer, qui a pause()) : seuls ceux du script comptent
+        p.sections.querySelectorAll('.itemsContainer').forEach((c) => { if (!c.closest('#recoplus-extended-row')) { c.pause = () => {}; } });
+        assert.doesNotThrow(() => jellyfinPause(p.sections));
+        assert.doesNotThrow(() => jellyfinResume(p.sections));
+    }
+});
+
+await test('affiche d\'une carte Reco+ : un lien vers la page Seerr, sinon rien qui promette un clic', async () => {
+    const p = page({ data: { ...base, hss: false, layouts: {} } });
+    await wait(700);
+    p.sections.appendChild(p.w.document.createElement('div'));
+    await wait(700);
+    const a = p.sections.querySelector('#recoplus-extended-row .recoplus-own .cardImageContainer');
+    assert.equal(a.tagName, 'A');
+    assert.equal(a.getAttribute('href'), 'https://seerr.example/movie/1000');
+    assert.equal(a.target, '_blank');
+    assert.match(a.rel, /noopener/);
+    assert.ok(a.getAttribute('aria-label'));
+    const q = page({ data: { ...base, hss: false, layouts: {}, seerrUrl: '' } });
+    await wait(700);
+    q.sections.appendChild(q.w.document.createElement('div'));
+    await wait(700);
+    const d = q.sections.querySelector('#recoplus-extended-row .recoplus-own .cardImageContainer');
+    assert.equal(d.tagName, 'DIV');
+    assert.equal(d.getAttribute('href'), null);
 });
 
 await test('aucune rangée avec des titres hors bibliothèque : rien n\'est ajouté', async () => {

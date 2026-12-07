@@ -1267,6 +1267,30 @@ await test('mise en route : ce qui manque est dit et se fait d\'un clic (rangée
     assert.ok(!ok.d.getElementById('rpHealth').classList.contains('warn'));
 });
 
+await test('plugins manquants : un avertissement en grand en tête de chaque onglet ; rangée à part sans HSS', async () => {
+    const dependencies = [{ Key: 'hss', Title: 'Home Screen Sections n\'est pas installé', Message: 'Les sections de l\'onglet Accueil n\'apparaissent pas.' }];
+    const st = { ...status, dependencies, alerts: [{ Title: 'Seerr', Message: 'injoignable' }], hssSetup: { Present: false, Declared: 7 } };
+    const { d } = await open({ ...cfg, ExtendedEnabled: true, StandaloneRow: false }, { '/RecoPlus/Status': st });
+    await wait(80);
+    const boxes = [...d.querySelectorAll('#rpAlerts .rp-alert')];
+    assert.equal(boxes.length, 2);
+    assert.ok(boxes[0].classList.contains('rp-alert-big'), 'le plugin manquant d\'abord, en grand');
+    assert.match(boxes[0].textContent, /Home Screen Sections n'est pas installé/);
+    assert.ok(!boxes[1].classList.contains('rp-alert-big'), 'les alertes du serveur ensuite, à leur taille');
+    assert.ok(!d.getElementById('rpAlerts').closest('.rp-pane'), 'hors des onglets : visible de chacun');
+    const hss = [...d.querySelectorAll('#rpSteps li')].find((li) => /Home Screen Sections/.test(li.textContent));
+    assert.equal(hss.querySelector('b').textContent, '⚠', 'HSS absent : un point à regarder, plus une simple information');
+    // rangée à part coupée (nouvelle installation) : son titre est grisé avec la raison, et se rallume avec elle
+    const title = d.getElementById('rp_c_ExtendedTitle').closest('.rp-field');
+    assert.ok(title.classList.contains('rp-off'));
+    assert.match(title.querySelector('.rp-why').textContent, /rangée à part coupée/);
+    const sw = d.getElementById('rp_c_StandaloneRow');
+    assert.equal(sw.checked, false);
+    sw.checked = true;
+    sw.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    assert.ok(!title.classList.contains('rp-off'));
+});
+
 await test('après Enregistrer : recalculer et voir l\'aperçu, qui s\'affiche à la fin du calcul', async () => {
     let last = '2026-01-01T00:00:00Z', running = false;
     const previews = [];
