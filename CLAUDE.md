@@ -142,9 +142,10 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
 - Fichiers dans le dossier de données du plugin : `recommandations.json`, `premiers-lancements.json`, `secrets.json`
   (mode 600), titres montrés, activité de l'accueil (`activite.json`, seulement si mesurée) ; cache Seerr : `fiches.json`, `listes.json`. Tous écrits par fichier temporaire + renommage (`JsonFile.Write`, sauf `secrets.json` créé en 600) et relus bornés en taille (`JsonFile.Read`).
 - `assets/` : `logo.svg` (en tête des README) et `logo.png` (même logo en 512 × 512, pour les sites qui refusent le
-  SVG : aperçu social, forums, listes de plugins) ; `thumb.svg` est la source de `thumb.png` (image du plugin dans le
-  catalogue et la liste des plugins installés)  ; `social.svg` est la source de `social.png` (aperçu social du dépôt, 1280 × 640 : `thumb.svg` centré sur un
-  fond élargi, rendu avec la police Inter ; à déposer à la main dans Settings → Social preview, GitHub n'a pas d'API); `screenshots/` est refait par le bot (voir Livraison).
+  SVG : forums, listes de plugins) ; `thumb.svg` est la source de `thumb.png` (image du plugin dans le catalogue et la
+  liste des plugins installés) ; `social.svg` est la source de `social.png` (aperçu social du dépôt, 1280 × 640 :
+  `thumb.svg` centré sur un fond élargi, rendu avec la police Inter ; déposé à la main dans Settings → Social preview,
+  GitHub n'a pas d'API) ; `screenshots/` est refait par le bot (voir Livraison).
 - `tests/integration/offline.py` : banc hors ligne (moteur de référence sur la bibliothèque figée du banc et ses
   comptes), à lancer à la main pour mesurer vite une idée ; `run(extra=…)` ajoute des caractéristiques de contenu.
 - `README.md` / `README.fr.md` : README classique (présentation, installation, prise en main) ; le détail (moteur,
