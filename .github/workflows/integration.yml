@@ -39,6 +39,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # plugins tiers et Seerr : versions verrouillées (tests/integration/versions.json), les dernières le lundi et à la main
+  LATEST: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
+
 jobs:
   # après une publication : les captures ne sont refaites que si la dernière version publiée n'est pas celle des captures
   gate:
@@ -156,11 +160,7 @@ jobs:
           mkdir -p "$P" jf/cache media
           cp -r out/RecoPlus_* "$P/"
           JV="$JF.0"
-          get() {   # dépôt, motif du fichier, dossier
-            mkdir -p "$P/$3" dl
-            gh release download -R "$1" -p "$2" -D dl --clobber
-            unzip -q -o "dl/$2" -d "$P/$3"
-          }
+          get() { PLUGIN_DIR="$P" tests/integration/fetch.sh release "$@"; }   # dépôt, motif du fichier, dossier
           case "$PLUGINS" in hss|full|eco|bench)
             get IAmParadox27/jellyfin-plugin-file-transformation "Release-$JV.zip" FileTransformation
             get IAmParadox27/jellyfin-plugin-pages "Release-$JV.zip" PluginPages
@@ -168,16 +168,14 @@ jobs:
           esac
           if [ "$PLUGINS" = full ] || [ "$PLUGINS" = eco ] || [ "$PLUGINS" = bench ] || [ "$PLUGINS" = je ]; then
             get n00bcodr/Jellyfin-Enhanced "Jellyfin.Plugin.JellyfinEnhanced_12.0.0.zip" JellyfinEnhanced
-            V=$(gh release view -R jellyfin/jellyfin-plugin-playbackreporting --json assets -q '.assets[].name' | grep -E '^playback-reporting_.*\.zip$' | head -1)
-            get jellyfin/jellyfin-plugin-playbackreporting "$V" PlaybackReporting
+            get jellyfin/jellyfin-plugin-playbackreporting 'playback-reporting_*.zip' PlaybackReporting
           fi
           if [ "$PLUGINS" = full ]; then
             get IAmParadox27/jellyfin-plugin-media-bar "Release-$JV.zip" MediaBar   # ticket #50 : la configuration du rapporteur
           fi
           if [ "$PLUGINS" = eco ]; then
             # Media Bar Enhanced (CodeDevMLH) : son option « Personalized Recommendations » lit les routes que Reco+ remplace
-            gh release download -R CodeDevMLH/jellyfin-plugin-media-bar-enhanced -p 'Jellyfin.Plugin.MediaBarEnhanced_*.zip' -D dl --clobber
-            mkdir -p "$P/MediaBarEnhanced" && unzip -q -o dl/Jellyfin.Plugin.MediaBarEnhanced_*.zip -d "$P/MediaBarEnhanced"
+            get CodeDevMLH/jellyfin-plugin-media-bar-enhanced 'Jellyfin.Plugin.MediaBarEnhanced_*.zip' MediaBarEnhanced
           fi
           ls "$P"
 
@@ -187,7 +185,8 @@ jobs:
           SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # films aux métadonnées hostiles (pas dans le banc mesuré)
         run: |
           IMG="jellyfin/jellyfin:$JF"
-          docker pull -q "$IMG"
+          tests/integration/fetch.sh pull "$IMG"
+          tests/integration/fetch.sh pull python:3.12-slim
           # un fichier vidéo minuscule, copié pour chaque film et chaque épisode
           docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$PWD/media:/m" "$IMG" -loglevel error \
             -f lavfi -i testsrc=duration=2:size=320x240:rate=10 -f lavfi -i anullsrc -shortest -c:v libx264 -c:a aac /m/sample.mkv
@@ -204,7 +203,9 @@ jobs:
           docker run -d --name hook --network eco -v "$PWD/tests/integration:/s:ro" -v "$PWD/hook:/out" python:3.12-slim python /s/hook.py
           if [ "$PLUGINS" = eco ] || [ "$PLUGINS" = bench ] || [ "$PLUGINS" = seerr ]; then
             mkdir -p seerr && chmod 777 seerr
-            docker run -d --name seerr --network eco -p 5055:5055 -e TZ=UTC -v "$PWD/seerr:/app/config" seerr/seerr:latest
+            SEERR=$(tests/integration/fetch.sh image seerr/seerr)
+            tests/integration/fetch.sh pull "$SEERR"
+            docker run -d --name seerr --network eco -p 5055:5055 -e TZ=UTC -v "$PWD/seerr:/app/config" "$SEERR"
             # Seerr malveillant : relaie le vrai Seerr et abîme ses réponses (mode choisi par le test)
             docker run -d --name hostile --network eco -p 8001:8000 -e UPSTREAM=http://seerr:5055 -v "$PWD/tests/integration:/s:ro" python:3.12-slim python /s/hostile.py
           fi
@@ -291,14 +292,10 @@ jobs:
           set -euo pipefail
           P=jf/config/plugins
           mkdir -p "$P" jf/cache media old dl
-          gh release download "v$FROM" -p "RecoPlus_$FROM.zip" -D dl --clobber
+          tests/integration/fetch.sh retry gh release download "v$FROM" -p "RecoPlus_$FROM.zip" -D dl --clobber
           unzip -q -o "dl/RecoPlus_$FROM.zip" -d old
           cp -r old "$P/RecoPlus_old"
-          get() {
-            mkdir -p "$P/$3"
-            gh release download -R "$1" -p "$2" -D dl --clobber
-            unzip -q -o "dl/$2" -d "$P/$3"
-          }
+          get() { PLUGIN_DIR="$P" tests/integration/fetch.sh release "$@"; }
           get IAmParadox27/jellyfin-plugin-file-transformation "Release-$JF.0.zip" FileTransformation
           get IAmParadox27/jellyfin-plugin-pages "Release-$JF.0.zip" PluginPages
           get IAmParadox27/jellyfin-plugin-home-sections "Release-$JF.0.zip" HomeScreenSections
@@ -307,7 +304,7 @@ jobs:
       - name: Library and Jellyfin
         run: |
           IMG=jellyfin/jellyfin:$JF
-          docker pull -q "$IMG"
+          tests/integration/fetch.sh pull "$IMG"
           docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$PWD/media:/m" "$IMG" -loglevel error \
             -f lavfi -i testsrc=duration=2:size=320x240:rate=10 -f lavfi -i anullsrc -shortest -c:v libx264 -c:a aac /m/sample.mkv
           python tests/integration/sim.py layout media media/sample.mkv
