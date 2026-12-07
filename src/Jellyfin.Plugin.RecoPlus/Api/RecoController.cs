@@ -110,7 +110,9 @@ public sealed class SecretBody
 
 /// <summary>
 /// Refuse (413) un corps de requête annoncé plus grand que la limite, avant toute lecture ; un corps sans taille annoncée est
-/// coupé à la lecture. (Une limite qui ne fait que lever une exception à la lecture finissait en erreur 500.)
+/// coupé à la lecture. Un corps illisible (plus grand que la limite, ou coupé parce que le navigateur s'est fermé pendant
+/// l'envoi : onglet fermé pendant l'envoi des titres montrés) répond par son propre code (413, 400) : avant, l'exception
+/// de la lecture finissait en erreur 500 et en ligne d'erreur dans le journal de l'administrateur.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class MaxBodyAttribute(long max) : Attribute, IResourceFilter
@@ -134,6 +136,11 @@ public sealed class MaxBodyAttribute(long max) : Attribute, IResourceFilter
     /// <inheritdoc />
     public void OnResourceExecuted(ResourceExecutedContext context)
     {
+        if (context.Exception is BadHttpRequestException bad && !context.ExceptionHandled)
+        {
+            context.Result = new StatusCodeResult(bad.StatusCode);
+            context.ExceptionHandled = true;
+        }
     }
 }
 
