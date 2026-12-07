@@ -78,10 +78,17 @@ les diagnostics avant et après. La vraie compilation est celle de la CI.
 - **Monter une version** : `Version`, `AssemblyVersion`, `FileVersion` du csproj ; `meta.json` (version, texte du
   catalogue) ; dans `CHANGELOG.md`, « Unreleased » renommée `## [1.x.y] - AAAA-MM-JJ` (phrase « Jellyfin A to B. résumé »
   en tête), sa référence de comparaison en bas, une « Unreleased » vide au-dessus. **`manifest.json` ne se touche
-  jamais** : la publication (`release.yml`, après une CI verte sur `main`) y ajoute l'entrée une fois le zip publié. La
+  jamais** (sauf pour retirer une version, ci-dessous) : la publication (`release.yml`, après une CI verte sur `main`) y
+  ajoute l'entrée une fois le zip publié. La
   CI vérifie le format, le catalogue (ordre, versions publiées seulement, rien de plus récent que `meta.json`) et la
   section datée (`tools/changelog.py check`). Avant de publier : relecture complète du plugin, pas seulement des
   changements.
+- **Défaut dans une version publiée** : par défaut, un correctif `1.x.(y+1)` publié au plus vite, sans toucher au
+  catalogue. **Retrait** seulement si la version casse vraiment (perte de données, serveur qui ne démarre plus, accueil
+  vide pour tous, faille de sécurité) et que le correctif ne peut pas sortir tout de suite : une PR `fix(release):
+  withdraw 1.x.y from the catalogue` supprime seulement son entrée de `manifest.json` (les serveurs qui l'ont la gardent,
+  une nouvelle installation prend la précédente), sa release GitHub reste (immuable), le correctif le dit dans sa rubrique
+  Upgrading. La publication se décide sur l'existence de la release, pas sur le catalogue : un retrait ne republie rien.
 - **Notes de version** ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)) : « Unreleased » rempli à partir des
   lignes `Changelog:` des PR mergées (`tools/changelog.py collect`, relu), versions datées, rubriques Added / Changed /
   Fixed / Security / Upgrading, références de comparaison. La release GitHub (« Reco+ 1.x.y ») reprend la section de sa
