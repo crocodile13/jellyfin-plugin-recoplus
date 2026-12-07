@@ -74,7 +74,7 @@ class Changelog(unittest.TestCase):
 
     def test_the_real_changelog_has_the_current_version(self):
         import json
-        meta = json.load(open(os.path.join(changelog.ROOT, "meta.json")))["version"]
+        meta = json.loads((changelog.ROOT / "meta.json").read_text(encoding="utf-8"))["version"]
         text = (changelog.ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertEqual([], changelog.check(text, meta))
 
