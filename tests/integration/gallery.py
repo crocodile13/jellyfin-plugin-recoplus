@@ -72,6 +72,9 @@ def config(url: str, server_id: str, admin: tuple, folder: Path, viewport: dict,
         page.select_option("#rpLevel", level)
         page.dispatch_event("#rpLevel", "change")
         for i, (tab, label) in enumerate(TABS, 1):
+            if not page.is_visible(f'.rp-tab[data-tab="{tab}"]'):
+                report[label] = {"caché à ce niveau": True}   # onglet d'un niveau plus élevé (Moteur, Calibrage au niveau basique)
+                continue
             page.click(f'.rp-tab[data-tab="{tab}"]')
             time.sleep(1.5)
             if tab == "accueil":
