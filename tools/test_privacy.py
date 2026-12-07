@@ -41,6 +41,7 @@ class Leaks(unittest.TestCase):
             "admin@example.invalid",
             'call("POST", "/Users/AuthenticateByName", {})',   # route de l'API de Jellyfin, pas un chemin
             "/home/{user}/.config",
+            "/home/runner/work/x",   # machine de compilation de GitHub (chemin inscrit dans les DLL publiées)
         ):
             with self.subTest(text):
                 self.assertEqual([], privacy.leaks(text))

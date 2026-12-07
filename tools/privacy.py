@@ -31,7 +31,7 @@ PATTERNS = [
     ("clé Google", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("jeton Slack", re.compile(r"\bxox[abprs]-[0-9A-Za-z-]{10,}")),
     ("JWT", re.compile(r"\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}")),
-    ("chemin personnel", re.compile(r"(?<![\w/])(?:/home/[a-z][a-z0-9_-]*/|/Users/[A-Za-z][^/\s\"']*/(?:Desktop|Documents|Downloads|Library|dev|src|Projects)\b|[A-Za-z]:\\\\Users\\\\[A-Za-z])")),
+    ("chemin personnel", re.compile(r"(?<![\w/])(?:/home/(?!runner/)[a-z][a-z0-9_-]*/|/Users/[A-Za-z][^/\s\"']*/(?:Desktop|Documents|Downloads|Library|dev|src|Projects)\b|[A-Za-z]:\\\\Users\\\\[A-Za-z])")),
 ]
 MAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
