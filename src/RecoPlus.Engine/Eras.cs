@@ -53,13 +53,13 @@ public static class Eras
     public static double Factor(IReadOnlyList<Reference> refs, int? year, double strength)
     {
         var r = refs.Where(x => x.Votes > 0 && double.IsFinite(x.Votes)).OrderBy(x => x.MidYear).ToList();
-        if (year is not int y || r.Count == 0 || !(strength > 0))
+        if (year is not int y || r.Count == 0 || !double.IsFinite(strength) || strength <= 0)
         {
             return 1;
         }
 
-        double max = r.Max(x => x.Votes);
-        double peak = r.First(x => x.Votes == max).MidYear;
+        var top = r.MaxBy(x => x.Votes)!;
+        double max = top.Votes, peak = top.MidYear;
         if (y >= peak)
         {
             return 1;
