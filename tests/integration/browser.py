@@ -154,5 +154,11 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
         res["login_form"] = login
         res["script"] = page.evaluate("() => !!window.__recoPlusClient")
         page.screenshot(path=str(shot), full_page=True)
+        # quitter l'accueil puis y revenir : Jellyfin met en pause chaque rangée (homeSections.pause), puis la reprend ;
+        # une erreur du script tombe dans `errors`, jugée comme les autres
+        page.evaluate("() => { location.hash = '#/mypreferencesmenu'; }")
+        time.sleep(3)
+        page.evaluate("() => { location.hash = '#/home'; }")
+        time.sleep(3)
         b.close()
     return res

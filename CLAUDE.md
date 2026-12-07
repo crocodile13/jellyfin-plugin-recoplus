@@ -552,6 +552,9 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
 - Rangée séparée ou réunie (`ReconcileSplits`) : le tableau de l'administrateur est mis à jour (la nouvelle forme
   reprend les réglages de l'ancienne, à sa place), puis seulement les comptes qui ont leur propre choix. Enregistrer
   le choix d'un compte qui suit le tableau le figerait.
+- jellyfin-web (`homeSections.pause`, en quittant l'onglet Accueil) appelle `pause()` sur chaque `.itemsContainer` sans
+  vérifier qu'elle existe (`resume()` vérifie) : un `itemsContainer` créé par le script a un `pause()` vide (ticket #123,
+  tekac). Le test du navigateur quitte l'accueil puis y revient.
 - Les titres hors bibliothèque n'existent que dans le client web (script) ; les applications TV ne voient que la
   bibliothèque.
 - Media Bar Enhanced (CodeDevMLH, assembly `Jellyfin.Plugin.MediaBarEnhanced`) : n'utilise Reco+ que si son option
