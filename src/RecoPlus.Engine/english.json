@@ -301,7 +301,7 @@
   "Langue de l'interface": "Interface language",
   "Langue originale": "Original language",
   "Langue, rythme et classifications": "Language, pace and ratings",
-  "Langues : part minimale des titres aimés (%)": "Languages: minimum share of liked titles (%)",
+  "Langues : part minimale des titres aimés": "Languages: minimum share of liked titles",
   "Langues d'origine": "Original languages",
   "Langues d'origine qui pèsent dans les titres aimés : titres bien notés dans ces langues.": "Original languages that weigh in the liked titles: well-rated titles in these languages.",
   "Le bonus de nouveauté décroît sur cette durée après l'ajout.": "The freshness bonus decreases over this period after addition.",
@@ -550,7 +550,7 @@
   "Recommandations prêtes : {0} compte(s) sur {1}.": "Recommendations ready: {0} account(s) out of {1}.",
   "Recommande aussi des titres absents de la bibliothèque. Contrôle parental du compte respecté, avec les règles de Jellyfin (classification du pays choisi, titres non classés et étiquettes bloquées selon le compte).": "Also recommends titles missing from the library. The account's parental control is respected, with Jellyfin's rules (classification of the chosen country, unrated titles and blocked tags according to the account).",
   "Recul : {0} j. Entre parenthèses : titres comptés.": "Hindsight: {0} d. In brackets: titles counted.",
-  "Rejoue l'historique : chaque fois qu'un compte a commencé un nouveau titre, à quel rang ce titre figurait-il dans les recommandations calculées juste avant, avec seulement ce qui était connu alors ? Chaque cas pèse selon l'historique déjà connu du compte, et les comptes sont équilibrés. Chaque méthode est refaite sans un groupe de comptes et mesurée sur ce groupe, pour chaque groupe (validation croisée ; par défaut, la racine carrée du nombre de comptes en groupes), à chaque étape de son chemin vers le réglage appris ; on garde l'étape la plus prudente qui fait presque aussi bien que la meilleure. Un réglage n'est recommandé que si son gain se retrouve, de façon sûre et d'au moins le gain minimal (1 % par défaut), chez des comptes qui n'ont pas servi à le choisir (en dessous, rien ne se verrait). Rien n'est appliqué sans votre clic ; les onglets Listes et Général n'entrent pas en jeu. Visible aussi dans Tâches planifiées.": "Replays the history: each time an account started a new title, at what rank was that title in the recommendations computed just before, with only what was known at the time? Each case weighs according to the account's already known history, and accounts are balanced. Each method is redone without one group of accounts and measured on that group, for each group (cross-validation; by default, the square root of the number of accounts as groups), at each step of its path towards the learned settings; the most cautious step that does almost as well as the best one is kept. Settings are only recommended if their gain holds, reliably and by at least the minimum gain (1% by default), for accounts that weren't used to choose them (below that, nothing would be visible). Nothing is applied without your click; the Lists and General tabs are not involved. Also visible in Scheduled Tasks.",
+  "Rejoue l'historique : chaque fois qu'un compte a commencé un nouveau titre, à quel rang figurait-il dans les recommandations calculées juste avant, avec ce qui était connu alors ? Un réglage n'est recommandé que si son gain se retrouve, de façon sûre et d'au moins le gain minimal, chez des comptes qui n'ont pas servi à le choisir ; rien n'est appliqué sans votre clic (seuls les réglages de l'onglet Moteur sont en jeu, détail dans la documentation).": "Replays the history: each time an account started a new title, at what rank was it in the recommendations computed just before, with what was known at the time? Settings are only recommended if their gain holds, reliably and by at least the minimum gain, for accounts that weren't used to choose them; nothing is applied without your click (only the Engine tab settings are involved, details in the documentation).",
   "Rejoue l'historique pour proposer un réglage du moteur. N'applique rien : le résultat s'affiche sur la page du plugin.": "Replays the history to propose engine settings. Applies nothing: the result is shown on the plugin page.",
   "Relier Seerr": "Connect Seerr",
   "Remettre les réglages du moteur par défaut": "Reset engine settings to default",
@@ -794,7 +794,6 @@
   "chinois": "Chinese",
   "clé d'API Seerr non définie": "Seerr API key not set",
   "clé d'API refusée": "API key rejected",
-  "communauté": "community",
   "compte non lié à Seerr": "account not linked to Seerr",
   "conforme": "compliant",
   "connecté (v{0}) — {1} comptes liés, {2} demandes, {3} titres en liste de suivi": "connected (v{0}) — {1} linked accounts, {2} requests, {3} watchlisted titles",
@@ -1466,5 +1465,6 @@
   "en attente d'un second relevé TMDb qui confirme le gain": "awaiting a second TMDb survey to confirm the gain",
   "actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques": "on with a cautious weight, measured only on simulated accounts; to be reviewed on real histories",
   "public et note mêlés en rangs relatifs (expérimental)": "audience and rating blended in relative ranks (experimental)",
-  "(section supprimée)": "(section deleted)"
+  "(section supprimée)": "(section deleted)",
+  "section supprimée ({0})": "deleted section ({0})"
 }

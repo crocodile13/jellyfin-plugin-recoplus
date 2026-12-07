@@ -301,7 +301,7 @@
   "Langue de l'interface": "Idioma de la interfaz",
   "Langue originale": "Idioma original",
   "Langue, rythme et classifications": "Idioma, ritmo y clasificaciones",
-  "Langues : part minimale des titres aimés (%)": "Idiomas: parte mínima de los títulos que gustaron (%)",
+  "Langues : part minimale des titres aimés": "Idiomas: parte mínima de los títulos que gustaron",
   "Langues d'origine": "Idiomas originales",
   "Langues d'origine qui pèsent dans les titres aimés : titres bien notés dans ces langues.": "Idiomas originales que pesan en los títulos que gustaron: títulos bien valorados en esos idiomas.",
   "Le bonus de nouveauté décroît sur cette durée après l'ajout.": "La bonificación de novedad disminuye durante este periodo tras la llegada.",
@@ -550,7 +550,7 @@
   "Recommandations prêtes : {0} compte(s) sur {1}.": "Recomendaciones listas: {0} cuenta(s) de {1}.",
   "Recommande aussi des titres absents de la bibliothèque. Contrôle parental du compte respecté, avec les règles de Jellyfin (classification du pays choisi, titres non classés et étiquettes bloquées selon le compte).": "Recomienda también títulos que faltan en la biblioteca. Se respeta el control parental de la cuenta, con las reglas de Jellyfin (clasificación del país elegido, títulos sin clasificar y etiquetas bloqueadas según la cuenta).",
   "Recul : {0} j. Entre parenthèses : titres comptés.": "Perspectiva: {0} d. Entre paréntesis: títulos contados.",
-  "Rejoue l'historique : chaque fois qu'un compte a commencé un nouveau titre, à quel rang ce titre figurait-il dans les recommandations calculées juste avant, avec seulement ce qui était connu alors ? Chaque cas pèse selon l'historique déjà connu du compte, et les comptes sont équilibrés. Chaque méthode est refaite sans un groupe de comptes et mesurée sur ce groupe, pour chaque groupe (validation croisée ; par défaut, la racine carrée du nombre de comptes en groupes), à chaque étape de son chemin vers le réglage appris ; on garde l'étape la plus prudente qui fait presque aussi bien que la meilleure. Un réglage n'est recommandé que si son gain se retrouve, de façon sûre et d'au moins le gain minimal (1 % par défaut), chez des comptes qui n'ont pas servi à le choisir (en dessous, rien ne se verrait). Rien n'est appliqué sans votre clic ; les onglets Listes et Général n'entrent pas en jeu. Visible aussi dans Tâches planifiées.": "Reproduce el historial: cada vez que una cuenta empezó un título nuevo, ¿en qué puesto estaba ese título en las recomendaciones calculadas justo antes, con solo lo que se sabía entonces? Cada caso pesa según el historial ya conocido de la cuenta, y las cuentas se equilibran. Cada método se rehace sin un grupo de cuentas y se mide en ese grupo, para cada grupo (validación cruzada; por defecto, la raíz cuadrada del número de cuentas en grupos), en cada paso de su camino hacia los ajustes aprendidos; se conserva el paso más prudente que da casi tanto como el mejor. Unos ajustes solo se recomiendan si su ganancia se repite, de forma segura y al menos en la ganancia mínima (1 % por defecto), en cuentas que no sirvieron para elegirlos (por debajo, no se notaría nada). Nada se aplica sin su clic; las pestañas Listas y General no intervienen. Visible también en Tareas programadas.",
+  "Rejoue l'historique : chaque fois qu'un compte a commencé un nouveau titre, à quel rang figurait-il dans les recommandations calculées juste avant, avec ce qui était connu alors ? Un réglage n'est recommandé que si son gain se retrouve, de façon sûre et d'au moins le gain minimal, chez des comptes qui n'ont pas servi à le choisir ; rien n'est appliqué sans votre clic (seuls les réglages de l'onglet Moteur sont en jeu, détail dans la documentation).": "Reproduce el historial: cada vez que una cuenta empezó un título nuevo, ¿en qué puesto estaba en las recomendaciones calculadas justo antes, con lo que se sabía entonces? Unos ajustes solo se recomiendan si su ganancia se repite, de forma segura y al menos en la ganancia mínima, en cuentas que no sirvieron para elegirlos; nada se aplica sin su clic (solo intervienen los ajustes de la pestaña Motor, detalles en la documentación).",
   "Rejoue l'historique pour proposer un réglage du moteur. N'applique rien : le résultat s'affiche sur la page du plugin.": "Reproduce el historial para proponer ajustes del motor. No aplica nada: el resultado se muestra en la página del plugin.",
   "Relier Seerr": "Conectar Seerr",
   "Remettre les réglages du moteur par défaut": "Restablecer los ajustes del motor por defecto",
@@ -794,7 +794,6 @@
   "chinois": "Chino",
   "clé d'API Seerr non définie": "Clave de API de Seerr no definida",
   "clé d'API refusée": "Clave de API rechazada",
-  "communauté": "comunidad",
   "compte non lié à Seerr": "cuenta no vinculada a Seerr",
   "conforme": "conforme",
   "connecté (v{0}) — {1} comptes liés, {2} demandes, {3} titres en liste de suivi": "conectado (v{0}) — {1} cuentas vinculadas, {2} solicitudes, {3} títulos en listas de seguimiento",
@@ -1466,5 +1465,6 @@
   "en attente d'un second relevé TMDb qui confirme le gain": "a la espera de un segundo muestreo de TMDb que confirme la mejora",
   "actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques": "activo con un peso prudente, medido solo en cuentas simuladas; por revisar con historiales reales",
   "public et note mêlés en rangs relatifs (expérimental)": "público y nota mezclados en rangos relativos (experimental)",
-  "(section supprimée)": "(sección eliminada)"
+  "(section supprimée)": "(sección eliminada)",
+  "section supprimée ({0})": "sección eliminada ({0})"
 }
