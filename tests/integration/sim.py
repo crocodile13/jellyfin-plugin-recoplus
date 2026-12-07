@@ -622,6 +622,10 @@ def report(lib, users):
         # aperçu visuel (onglet Aperçu) : mêmes rangées, « Pour toi » en tête, titres hors bibliothèque à leur place
         cards = prev.get("cards") or []
         acc["apercu_cartes"] = {c["Title"]: len(c["Cards"]) for c in cards}
+        # listes du moment telles que le compte les voit, titres hors bibliothèque compris (✦), avec leur année : à relire
+        lists = ("Tendances", "Populaires", "Meilleurs", "Sorties", "AVenir")
+        acc["listes_apercu"] = {c["Title"]: [f"{x.get('Name')} ({x.get('Year') or '?'})" + (" ✦" if x.get("External") else "") for x in c["Cards"][:12]]
+                                for c in cards if any(str(c.get("Id", "")).startswith(l) for l in lists)}
         if items and (not cards or cards[0]["Id"] not in ("PourToi", "PourToiFilms", "PourToiSeries")):
             problems.append(f"{name} : aperçu visuel sans « Pour toi » en tête ({[c['Id'] for c in cards][:3]})")
         if items and cards and cards[0]["Id"] == "PourToi":
@@ -2740,6 +2744,8 @@ def markdown(r) -> str:
         L.append(f"- **/Items/Suggestions** : {', '.join(a['suggestions'][:10])}")
         for c in a["recommandations_films"]:
             L.append(f"- **/Movies/Recommendations — parce que {c['parce_que']}** : {', '.join(c['titres'])}")
+        for row, titles in (a.get("listes_apercu") or {}).items():
+            L.append(f"- **{row}, aperçu (✦ hors bibliothèque)** : {', '.join(titles) or '(vide)'}")
         if a.get("hors_bibliotheque") is not None:
             L.append(f"- **Hors bibliothèque (Seerr)** : {'; '.join(a['hors_bibliotheque'][:12]) or '(aucun)'}")
         if a.get("hss_pour_toi") is not None:
