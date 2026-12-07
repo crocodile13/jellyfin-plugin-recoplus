@@ -15,7 +15,7 @@
 
 Les recommandations intégrées à Jellyfin reposent en grande partie sur le hasard. **Reco+ les remplace par des recommandations personnalisées**, calculées pour chaque utilisateur à partir de l'ensemble de son historique : ce qu'il a regardé, apprécié, abandonné ou demandé. Il enrichit également l'accueil de rangées à la manière des plateformes de streaming — « Pour toi », « Parce que tu as aimé … », tendances, nouveautés — et, avec Seerr, peut suggérer des titres absents de votre bibliothèque, à demander en un clic.
 
-- **S'intègre à votre installation** : Reco+ fonctionne seul, mais **Home Screen Sections** (rangées d'accueil) et **Seerr** (Jellyseerr / Overseerr : titres hors bibliothèque, listes du moment) sont recommandés pour l'expérience complète, ainsi que **Jellyfin Enhanced** (avis, titres masqués, cartes de demande). Playback Reporting et Media Bar Enhanced viennent en complément. Toutes ces extensions sont détectées automatiquement.
+- **S'intègre à votre installation** : Reco+ fonctionne seul. [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) est fortement recommandé (il affiche les rangées d'accueil) ; [Seerr](https://github.com/seerr-team/seerr) (Jellyseerr / Overseerr : titres hors bibliothèque, listes du moment) et [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced) (avis, titres masqués, cartes de demande) sont recommandés ; [Playback Reporting](https://github.com/jellyfin/jellyfin-plugin-playbackreporting), [Media Bar Enhanced](https://github.com/CodeDevMLH/jellyfin-plugin-media-bar-enhanced) et [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages) viennent en complément. Tous sont détectés automatiquement (voir [Plugins et services compagnons](#plugins-et-services-compagnons)).
 - **Opérationnel dès l'installation** : les réglages par défaut sont issus de mesures sur un historique réel.
 - **Entièrement paramétrable** : chaque facteur de classement, chaque rangée, chaque source et chaque filtre peut être ajusté ou désactivé, ou calibré automatiquement sur votre propre historique.
 - **Transparent** : chaque recommandation indique sa raison, et un aperçu montre exactement ce que voit chaque utilisateur.
@@ -103,15 +103,18 @@ Les réglages se présentent sur trois niveaux — **essentiels** (par défaut),
 ## Prérequis
 
 - **Jellyfin 12.2 à 12.4** (les autres versions sont détectées et chaque point d'accroche est vérifié, mais elles ne sont pas testées).
-- Extensions : aucune n'est indispensable, mais les trois premières sont recommandées pour l'expérience complète.
+- Aucun autre plugin n'est indispensable. Reco+ détecte ceux ci-dessous et dit dans son onglet **État** ce que chacun apporte ; s'il en manque un dont une fonction a besoin, il le dit en tête de chaque onglet.
 
-| Extension / service | | Apport |
+### Plugins et services compagnons
+
+| Plugin ou service | | Apport |
 |---|---|---|
-| [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) | recommandé | les rangées d'accueil ; il détermine quelles rangées chaque utilisateur voit, et dans quel ordre |
+| [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections), avec [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation), dont il a besoin | fortement recommandé | les rangées d'accueil ; il détermine quelles rangées chaque utilisateur voit, et dans quel ordre. Sans lui, Reco+ remplit seulement les suggestions de Jellyfin et « Plus comme ceci » |
 | [Seerr](https://github.com/seerr-team/seerr) (Jellyseerr / Overseerr) | recommandé | demandes et listes de suivi prises en compte, rangées tendances / plus populaires / nouvelles sorties / à venir, suggestions hors bibliothèque (mode étendu) |
 | [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced) | recommandé | avis et titres masqués ; ses cartes et son bouton *Demander* pour les titres hors bibliothèque |
 | [Playback Reporting](https://github.com/jellyfin/jellyfin-plugin-playbackreporting) | complément | dates de premier visionnage précises, utiles au calibrage |
 | [Media Bar Enhanced](https://github.com/CodeDevMLH/jellyfin-plugin-media-bar-enhanced) | complément | affiche les recommandations de Reco+ lorsque son option « Personalized Recommendations » est activée |
+| [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages), avec File Transformation | complément | une page Reco+ dans le menu de chaque utilisateur : son pays, les titres hors bibliothèque, le refus de la mesure de l'activité de l'accueil |
 
 LocalRecs, s'il est installé, produit des recommandations en double : il est conseillé de le désinstaller.
 

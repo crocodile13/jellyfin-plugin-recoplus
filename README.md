@@ -15,7 +15,7 @@
 
 Jellyfin's built-in recommendations rely largely on chance. **Reco+ replaces them with personalized recommendations**, computed for each user from their entire history: what they watched, enjoyed, abandoned or requested. It also brings streaming-style rows to the home screen — "For you", "Because you liked …", trending, new arrivals — and, with Seerr, can suggest titles missing from your library, ready to request in one click.
 
-- **Fits your setup**: Reco+ works on its own, but **Home Screen Sections** (home rows) and **Seerr** (Jellyseerr / Overseerr: titles beyond the library, current lists) are recommended for the full experience, as is **Jellyfin Enhanced** (reviews, hidden titles, request cards). Playback Reporting and Media Bar Enhanced add to it. All of them are detected automatically.
+- **Works with what you already run**: Reco+ runs on its own. [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) is strongly recommended (it shows the home rows); [Seerr](https://github.com/seerr-team/seerr) (Jellyseerr / Overseerr: titles beyond the library, current lists) and [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced) (reviews, hidden titles, request cards) are recommended; [Playback Reporting](https://github.com/jellyfin/jellyfin-plugin-playbackreporting), [Media Bar Enhanced](https://github.com/CodeDevMLH/jellyfin-plugin-media-bar-enhanced) and [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages) are add-ons. All of them are detected automatically (see [Companion plugins and services](#companion-plugins-and-services)).
 - **Ready out of the box**: the default settings come from measurements on a real watch history.
 - **Fully configurable**: every ranking factor, row, source and filter can be adjusted or switched off, or calibrated automatically on your own history.
 - **Transparent**: every recommendation states its reason, and a preview shows exactly what each user sees.
@@ -103,15 +103,18 @@ Settings come in three levels — **essential** (default), **advanced** and **ex
 ## Requirements
 
 - **Jellyfin 12.2 to 12.4** (other versions are detected and each hook is checked, but they are not tested).
-- Extensions: none is required, but the first three are recommended for the full experience.
+- No other plugin is required. Reco+ detects the ones below and says on its **Status** tab what each one adds; a missing one that a feature needs is shown at the top of every tab.
 
-| Extension / service | | Adds |
+### Companion plugins and services
+
+| Plugin or service | | Adds |
 |---|---|---|
-| [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) | recommended | the home rows; it decides which rows each user sees, and in which order |
+| [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections), with [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation), which it needs | strongly recommended | the home rows; it decides which rows each user sees, and in which order. Without it, Reco+ fills Jellyfin's suggestions and "More like this" only |
 | [Seerr](https://github.com/seerr-team/seerr) (Jellyseerr / Overseerr) | recommended | requests and watchlists taken into account, trending / most popular / new releases / upcoming rows, suggestions beyond the library (extended mode) |
 | [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced) | recommended | reviews and hidden titles; its cards and *Request* button for titles outside the library |
 | [Playback Reporting](https://github.com/jellyfin/jellyfin-plugin-playbackreporting) | add-on | precise first-play dates, useful for calibration |
 | [Media Bar Enhanced](https://github.com/CodeDevMLH/jellyfin-plugin-media-bar-enhanced) | add-on | shows Reco+ recommendations when its "Personalized Recommendations" option is on |
+| [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages), with File Transformation | add-on | a Reco+ page in each user's menu: their country, titles outside the library, opting out of the home activity measurement |
 
 LocalRecs, if installed, produces duplicate recommendations: uninstalling it is advised.
 
