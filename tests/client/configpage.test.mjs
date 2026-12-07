@@ -1576,6 +1576,21 @@ await test('diversité dans chaque section : coupée par défaut (force de chaqu
     void w;
 });
 
+await test('réglages expérimentaux : une pastille à côté du libellé, la raison dans la bulle, rien d\'autre de marqué', async () => {
+    const { d } = await open(cfg);
+    await wait(50);
+    const marked = (input) => { const f = input.closest('.rp-field'); return !!f.querySelector('.rp-exp') && /Expérimental : .+\./.test(f.querySelector('.rp-tip').getAttribute('aria-label')); };
+    assert.ok(marked(d.getElementById('rp_e_SectionDiversity')));
+    assert.ok(marked(d.getElementById('rp_e_WOrigin')), 'un facteur du moteur aussi');
+    assert.ok(marked(sec(d, 'Suite', 'DiversityPercent')));
+    assert.ok(marked(sec(d, 'Tendances', 'QualityShare')) && marked(sec(d, 'Tendances', 'KeepShare')));
+    assert.match(sec(d, 'Tendances', 'Ranking').querySelector('option[value="Blend"]').textContent, /\(expérimental\)/);
+    // seuls ceux de la liste : chaque pastille est celle d'un réglage marqué, une par champ
+    const fields = [...d.querySelectorAll('.rp-exp')].map((x) => x.closest('.rp-field').querySelector('input, select').id.replace(/_on$/, '').replace(/^rp_(?:e|c|s_\w+?)_/, ''));
+    assert.deepEqual([...new Set(fields)].sort(), ['DiversityPercent', 'KeepShare', 'QualityShare', 'SectionDiversity', 'WOrigin']);
+    assert.ok(!d.getElementById('rp_e_WCollab').closest('.rp-field').querySelector('.rp-exp'));
+});
+
 await test('correction de l\'époque : sous les listes de tous les temps seulement (plusieurs listes pour un même réglage)', async () => {
     const { d, w } = await open(cfg);
     await wait(50);

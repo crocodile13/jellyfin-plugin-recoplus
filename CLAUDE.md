@@ -526,6 +526,12 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   téléphone.
 - **Sans effet** : grisé et désactivé avec la raison ; masqué seulement quand il n'a aucun sens dans la forme choisie et
   réapparaît juste sous ce choix (voir « Page de configuration »).
+- **Expérimental** (demande du mainteneur) : un réglage dont le gain n'est pas prouvé par une mesure (règle du moteur : sans gain
+  prouvé, coupé ou neutre) porte une pastille « expérimental » à côté de son libellé (`.rp-exp`, couleur d'avertissement du
+  thème, aucune couleur en dur) et sa raison en fin de bulle d'aide (« Expérimental : … ») ; une seule liste, `EXPERIMENTAL`
+  (clé → raison) dans `configPage.html`, lue par `control()` et les facteurs. Une option expérimentale d'une liste
+  déroulante le dit dans son libellé (« (expérimental) »). Un réglage mesuré avec gain sort de la liste ; sans gain, il
+  reste marqué ou part. Ne pas confondre avec le niveau d'affichage (expert = réglage fin, pas forcément expérimental).
 - **Niveaux** : basique, avancé, expert (sélecteur de la barre des onglets). Le mode développeur n'est pas un niveau :
   c'est une case de la boîte « Diagnostic » en bas de l'onglet État (journal, export, chemin du calibrage).
 - **Nombres** : virgule décimale et « 50 % » hors anglais ; dates et heures au format du navigateur.
