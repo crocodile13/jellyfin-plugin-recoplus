@@ -206,6 +206,16 @@ await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages d
     assert.equal(s.Engine.Mmr, 0.3, 'facteur inchangé');
 });
 
+await test('facteurs : toujours dans un conteneur à leur largeur, jamais dans une grille de trois colonnes', async () => {
+    // une grille de trois colonnes est plus étroite que la ligne d'un facteur (case, curseur, valeur, aide) : son « ? »
+    // débordait sur la cellule voisine (galerie du 7 décembre 2026, détection du pays et garde-fou)
+    const { d } = await open(cfg);
+    const rows = [...d.querySelectorAll('.rp-factor')];
+    assert.ok(rows.length > 30, 'facteurs construits');
+    const astray = rows.filter((r) => !r.closest('.rp-factors')).map((r) => r.querySelector('input[type=range]').id);
+    assert.deepEqual(astray, [], 'facteurs hors de .rp-factors');
+});
+
 await test('facteurs : interrupteur + force, enregistrés comme poids (coupé = 0)', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c.Engine, { WMaxSim: 2, WCollab: 0, RequestWeight: 1.2, WFresh: 4, FeatActor: 0.7 });
@@ -1075,14 +1085,14 @@ await test('langue : page en allemand (dictionnaire complété par l\'anglais c�
 
 await test('état : effet des recommandations (taux par rangée et par place, part des lectures, sans recul)', async () => {
     const c = (p7, s7, p30, f30) => ({ Proposed7: p7, Started7: s7, Proposed30: p30, Finished30: f30, StartRate: p7 ? s7 / p7 : null, FinishRate: p30 ? f30 / p30 : null });
-    const Measure = { All: c(40, 6, 10, 2), ByRow: { PourToi: c(30, 5, 10, 2), ParceQue: c(10, 1, 0, 0) }, ByPosition: { '1-5': c(20, 4, 5, 1), '21+': c(20, 2, 5, 1) }, RecentStarts: 8, RecentFromReco: 3, RecentShare: 0.375, Days: 35.5 };
+    const Measure = { All: c(40, 6, 10, 2), ByRow: { PourToi: c(30, 5, 10, 2), ParceQue: c(10, 1, 0, 0), Perso9: c(0, 0, 0, 0) }, ByPosition: { '1-5': c(20, 4, 5, 1), '21+': c(20, 2, 5, 1) }, RecentStarts: 8, RecentFromReco: 3, RecentShare: 0.375, Days: 35.5 };
     const st = { ...status, engine: { UsersWithRecs: 1, Measure } };
     const { d } = await open(cfg, { '/RecoPlus/Status': st });
     await wait(50);
     const rows = [...d.querySelectorAll('#rpMeasure tr')].map((tr) => [...tr.children].map((x) => x.textContent));
     assert.deepEqual(rows[0], ['Groupe', 'Commencés sous 7 j', 'Finis sous 30 j']);
     assert.deepEqual(rows[1], ['Toutes rangées', '15,0 % (40)', '20,0 % (10)']);
-    assert.deepEqual(rows.slice(2).map((r) => r[0]), ['Pour toi', 'Parce que tu as aimé …', 'Places 1-5', 'Places 21+']);
+    assert.deepEqual(rows.slice(2).map((r) => r[0]), ['Pour toi', 'Parce que tu as aimé …', 'section supprimée (Perso9)', 'Places 1-5', 'Places 21+']);
     assert.equal(rows[3][2], '—');                                     // pas encore de recul à 30 j
     assert.match(d.getElementById('rpMeasure').textContent, /: 8, dont 3 proposées peu avant \(37,5 %\)\. Recul : 35,5 j/);
 
