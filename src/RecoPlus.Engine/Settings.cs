@@ -259,7 +259,7 @@ public sealed class EngineSettings
 
     /// <summary>
     /// Origine du titre (<see cref="Origin"/>) : écart de familiarité du compte avec la langue et le pays du titre, dans le goût.
-    /// Choix de Marien : actif par défaut avec un poids prudent. Banc hors ligne (comptes simulés, tous français) : 0,3
+    /// Choix du mainteneur : actif par défaut avec un poids prudent. Banc hors ligne (comptes simulés, tous français) : 0,3
     /// fait baisser la part des goûts (0,63 → 0,58) ; 0,1 avec 2 titres fictifs la garde (0,63) et retrouve mieux les
     /// titres du compte francophile. Pas encore mesuré sur de vrais historiques.
     /// </summary>

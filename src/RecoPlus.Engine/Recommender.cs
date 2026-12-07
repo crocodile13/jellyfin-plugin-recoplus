@@ -570,7 +570,7 @@ public static class Recommender
     /// dans la bibliothèque si elle est plus tardive (un titre demandé il y a un an et arrivé hier est une nouvelle que
     /// le compte attendait, pas un oubli). 1 pour tout autre titre, et pour un titre demandé arrivé dans la bibliothèque après
     /// la demande : il passe quelques jours en tête (<see cref="PinOptions.ArrivedDays"/>), puis reprend la place de
-    /// n'importe quel titre (choix de Marien).
+    /// n'importe quel titre (choix du mainteneur).
     /// </summary>
     public static double IntentFactor(Interaction? x, Title? t, double now, EngineSettings w)
     {
