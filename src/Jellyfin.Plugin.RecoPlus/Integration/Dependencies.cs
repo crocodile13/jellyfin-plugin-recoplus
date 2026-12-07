@@ -8,7 +8,7 @@ namespace Jellyfin.Plugin.RecoPlus.Integration;
 
 /// <summary>
 /// Plugins dont une partie de Reco+ dépend et qui manquent : dit en tête de la page de configuration, sur chaque onglet
-/// (demande de Marien : des avertissements bien visibles, pas une ligne de l'onglet État). Seulement ce qui empêche une
+/// (demande du mainteneur : des avertissements bien visibles, pas une ligne de l'onglet État). Seulement ce qui empêche une
 /// partie réglée de fonctionner ; Jellyfin Enhanced, qui n'est qu'un mieux (cartes et fiche), n'y est pas.
 /// </summary>
 public static class Dependencies
