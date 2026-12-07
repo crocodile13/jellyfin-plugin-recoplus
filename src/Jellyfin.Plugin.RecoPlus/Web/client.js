@@ -228,9 +228,11 @@
         return isTmdbPath(p) ? 'https://image.tmdb.org/t/p/w300' + p : '';
     }
 
-    // page Seerr du titre (adresse publique seulement), sinon rien : sans elle, l'affiche n'est pas un lien
-    function seerrLink(d, it) {
-        return d.seerrUrl && /^https?:\/\//i.test(d.seerrUrl) ? d.seerrUrl + '/' + (it.MediaType === 'tv' ? 'tv' : 'movie') + '/' + encodeURIComponent(it.TmdbId) : '';
+    // page du titre : celle de Seerr si son adresse publique est réglée (on peut y demander le titre), sinon celle de TMDb.
+    // Toujours un lien : une carte de Jellyfin (.card, .cardContent) promet un clic par son curseur, elle doit le tenir
+    function titleLink(d, it) {
+        var path = (it.MediaType === 'tv' ? 'tv' : 'movie') + '/' + encodeURIComponent(it.TmdbId);
+        return (d.seerrUrl && /^https?:\/\//i.test(d.seerrUrl) ? d.seerrUrl : 'https://www.themoviedb.org') + '/' + path;
     }
 
     function request(btn, it) {
@@ -262,15 +264,12 @@
         var box = el('div', 'cardBox cardBox-bottompadded');
         var sc = el('div', 'cardScalable');
         sc.appendChild(el('div', 'cardPadder cardPadder-overflowPortrait'));
-        // un vrai lien (clavier, nouvel onglet, lecteur d'écran) quand la page Seerr existe ; sinon une image sans promesse de clic
-        var href = seerrLink(d, it);
-        var img = el(href ? 'a' : 'div', 'cardImageContainer coveredImage cardContent');
-        if (href) {
-            img.href = href;
-            img.target = '_blank';
-            img.rel = 'noopener noreferrer';
-            img.setAttribute('aria-label', it.Name || '');
-        }
+        // un vrai lien : clavier, nouvel onglet, lecteur d'écran
+        var img = el('a', 'cardImageContainer coveredImage cardContent');
+        img.href = titleLink(d, it);
+        img.target = '_blank';
+        img.rel = 'noopener noreferrer';
+        img.setAttribute('aria-label', it.Name || '');
         var p = poster(it.PosterPath);
         if (p) { img.style.backgroundImage = 'url("' + p + '")'; }
         img.title = reasonOf(it) || it.Name || '';

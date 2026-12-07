@@ -309,24 +309,26 @@ await test('contrat jellyfin-web : quitter l\'accueil puis y revenir, avec et sa
     }
 });
 
-await test('affiche d\'une carte Reco+ : un lien vers la page Seerr, sinon rien qui promette un clic', async () => {
-    const p = page({ data: { ...base, hss: false, layouts: {} } });
-    await wait(700);
-    p.sections.appendChild(p.w.document.createElement('div'));
-    await wait(700);
-    const a = p.sections.querySelector('#recoplus-extended-row .recoplus-own .cardImageContainer');
+await test('affiche d\'une carte Reco+ : toujours un lien, vers la page Seerr, sinon vers celle de TMDb', async () => {
+    const poster = async (data) => {
+        const p = page({ data: { ...base, hss: false, layouts: {}, ...data } });
+        await wait(700);
+        p.sections.appendChild(p.w.document.createElement('div'));
+        await wait(700);
+        return p.sections.querySelector('#recoplus-extended-row .recoplus-own .cardImageContainer');
+    };
+    const a = await poster({});
     assert.equal(a.tagName, 'A');
     assert.equal(a.getAttribute('href'), 'https://seerr.example/movie/1000');
     assert.equal(a.target, '_blank');
     assert.match(a.rel, /noopener/);
     assert.ok(a.getAttribute('aria-label'));
-    const q = page({ data: { ...base, hss: false, layouts: {}, seerrUrl: '' } });
-    await wait(700);
-    q.sections.appendChild(q.w.document.createElement('div'));
-    await wait(700);
-    const d = q.sections.querySelector('#recoplus-extended-row .recoplus-own .cardImageContainer');
-    assert.equal(d.tagName, 'DIV');
-    assert.equal(d.getAttribute('href'), null);
+    // sans adresse publique de Seerr (ou une adresse qui n'est pas http) : la page TMDb, jamais une carte qui ne mène nulle part
+    for (const seerrUrl of ['', 'javascript:alert(1)']) {
+        const t = await poster({ seerrUrl });
+        assert.equal(t.tagName, 'A');
+        assert.equal(t.getAttribute('href'), 'https://www.themoviedb.org/movie/1000');
+    }
 });
 
 await test('aucune rangée avec des titres hors bibliothèque : rien n\'est ajouté', async () => {
