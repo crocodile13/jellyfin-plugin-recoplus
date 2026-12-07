@@ -139,7 +139,8 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   (mode 600), titres montrés, activité de l'accueil (`activite.json`, seulement si mesurée) ; cache Seerr : `fiches.json`, `listes.json`. Tous écrits par fichier temporaire + renommage (`JsonFile.Write`, sauf `secrets.json` créé en 600) et relus bornés en taille (`JsonFile.Read`).
 - `assets/` : `logo.svg` (en tête des README) et `logo.png` (même logo en 512 × 512, pour les sites qui refusent le
   SVG : aperçu social, forums, listes de plugins) ; `thumb.svg` est la source de `thumb.png` (image du plugin dans le
-  catalogue et la liste des plugins installés) ; `screenshots/` est refait par le bot (voir Livraison).
+  catalogue et la liste des plugins installés)  ; `social.svg` est la source de `social.png` (aperçu social du dépôt, 1280 × 640 : `thumb.svg` centré sur un
+  fond élargi, rendu avec la police Inter ; à déposer à la main dans Settings → Social preview, GitHub n'a pas d'API); `screenshots/` est refait par le bot (voir Livraison).
 - `tests/integration/offline.py` : banc hors ligne (moteur de référence sur la bibliothèque figée du banc et ses
   comptes), à lancer à la main pour mesurer vite une idée ; `run(extra=…)` ajoute des caractéristiques de contenu.
 - `README.md` / `README.fr.md` : README classique (présentation, installation, prise en main) ; le détail (moteur,
@@ -219,14 +220,15 @@ de la CI.
   adresse, somme, date) une fois le zip publié. Avant 1.3.0, la PR de version ajoutait l'entrée vide : la version
   apparaissait dans le catalogue de Jellyfin quelques minutes avant de pouvoir s'installer. La CI vérifie le format,
   l'ordre décroissant du catalogue, qu'il ne contient que des versions publiées et rien de plus récent que `meta.json`.
-- Publication automatique (`release.yml`) : release « Reco+ 1.x.y — Jellyfin A to B » (fenêtre lue dans `compat.json`).
+- Publication automatique (`release.yml`) : release « Reco+ 1.x.y », notes ouvertes par le badge de la fenêtre Jellyfin
+  (lue dans `compat.json`).
 - **Charte des badges** (shields.io, style par défaut ; texte alternatif anglais qui dit le fait en entier ; aucun badge
   de suivi ou de service tiers qui collecte) : un badge = un fait utile d'un coup d'œil, que rien d'autre au même endroit
   ne dit déjà (ni le titre, ni un libellé de GitHub comme « Latest » ou « Pre-release ») ; jamais une décoration, trois au
-  plus par endroit, le texte qui suit donne le détail. En tête du README (release, CI, Jellyfin, licence) ; sur une
-  release, seulement un statut qui la distingue des autres (version de développement, première version groupée) : la
-  fenêtre Jellyfin est déjà dans son titre, et toutes les versions groupées sont au catalogue (badges retirés le
-  2026-12-07 : ils répétaient le titre). Ni commits, ni PR, ni wiki. Couleurs à sens fixe, les mêmes que l'interface : bleu
+  plus par endroit, le texte qui suit donne le détail. En tête du README (release, CI, Jellyfin, licence) ; en tête des
+  notes d'une release : la fenêtre Jellyfin (généré par `release.yml` ; le titre reste court, « Reco+ 1.x.y », sans la
+  répéter), et un statut qui la distingue des autres (version de développement, première version groupée) ; pas de badge
+  « au catalogue », vrai de toutes les versions groupées. Ni commits, ni PR, ni wiki. Couleurs à sens fixe, les mêmes que l'interface : bleu
   Jellyfin `00a4dc` = compatibilité ; bleu = information neutre (licence) ; vert = état bon ou étape (CI,
   `release: first grouped`) ; orange = à prendre avec précaution (`build: development (alpha)`, même sens que la pastille
   « expérimental » de la page) ; gris = absence sans jugement (`catalogue: not listed`).
