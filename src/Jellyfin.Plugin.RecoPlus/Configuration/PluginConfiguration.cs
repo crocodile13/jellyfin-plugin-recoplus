@@ -754,7 +754,7 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <summary>
     /// Sans Home Screen Sections : une rangée à part de titres hors bibliothèque sur l'accueil de Jellyfin (titres trouvés
     /// selon les goûts, taille de la section principale ; ni les autres sections ni leurs réglages). Coupée sur une
-    /// nouvelle installation (demande de Marien : HSS est la vraie forme de l'accueil, la page avertit sans lui) ; une
+    /// nouvelle installation (demande du mainteneur : HSS est la vraie forme de l'accueil, la page avertit sans lui) ; une
     /// installation d'avant 1.7.0 la garde (null dans son XML : <see cref="MigrateStandaloneRow"/>).
     /// </summary>
     public bool? StandaloneRow { get; set; }

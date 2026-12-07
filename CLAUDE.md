@@ -120,7 +120,7 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     tableau dans l'onglet État. Plan suivant (mémoire « home activity tracking ») : expériences sur les réglages.
   - Plugins manquants (`Integration/Dependencies.cs`) : Home Screen Sections absent, File Transformation absent alors que
     HSS ou Plugin Pages en a besoin, Plugin Pages absent alors que la page des utilisateurs est active ; dits en grand en
-    tête de la page de configuration, sur chaque onglet (`dependencies` de `RecoPlus/Status`, demande de Marien), avec le
+    tête de la page de configuration, sur chaque onglet (`dependencies` de `RecoPlus/Status`, demande du mainteneur), avec le
     dépôt où trouver le plugin ; celui de HSS cite la rangée à part, moins complète.
   - Page de chaque utilisateur : `Integration/PluginPagesIntegration.cs` (déclarée à Plugin Pages par réflexion,
     `PluginInterface.RegisterPage(JObject)`, `IsEnabled(string)` appelé à chaque menu), `Web/userPage.html` (fragment HTML
@@ -566,7 +566,7 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
 - Sans Home Screen Sections : rangée à part de titres hors bibliothèque (`StandaloneRow`, coupée sur une nouvelle
   installation, gardée par une mise à jour : `MigrateStandaloneRow`) ; seulement les titres trouvés selon les goûts
   (`ExternalRec.HomeRow` : sans ceux des listes du moment, source `ExternalRec.ListSource`), à la taille de la section
-  principale. Choix de Marien : HSS est la vraie forme de l'accueil ; la page avertit en tête quand il manque.
+  principale. Choix du mainteneur : HSS est la vraie forme de l'accueil ; la page avertit en tête quand il manque.
 - Les titres hors bibliothèque n'existent que dans le client web (script) ; les applications TV ne voient que la
   bibliothèque.
 - Media Bar Enhanced (CodeDevMLH, assembly `Jellyfin.Plugin.MediaBarEnhanced`) : n'utilise Reco+ que si son option

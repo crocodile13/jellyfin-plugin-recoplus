@@ -2697,7 +2697,7 @@ def browser_check():
         out[label] = res
         log(f"navigateur, {label} : {res.get('sections')} sections, {res.get('reco')} rangées Reco+, {res.get('ext')} cartes hors bibliothèque, "
             f"erreurs de Reco+ ou inconnues {len(ours)}, connues d'ailleurs {sum(known.values())}")
-    out["téléphone"] = phone_check("navigateur", uid, name, OUT / "accueil-telephone.jpg")
+    phone = phone_check("navigateur", uid, name, OUT / "accueil-telephone.jpg")
     cur = call("GET", f"/Plugins/{pid}/Configuration")
     call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, cur))
     foreign_flaws: dict = {}
@@ -2730,6 +2730,8 @@ def browser_check():
             res["titres hostiles affichés"] = (pieges or {}).get("cards", 0)
             if not pieges or not pieges.get("cards"):
                 problems.append(f"navigateur, {label} : titres hostiles jamais affichés (contrôle des scripts sans objet) {[x.get('cls') for x in res.get('rows') or []]}")
+    # jugé à part (phone_check) : pas un des états de l'accueil que la boucle ci-dessus relit
+    out["téléphone"] = phone
     if foreign_flaws:
         out["failles d'autres plugins"] = foreign_flaws
     m = out["mode étendu"]
