@@ -41,6 +41,8 @@
                 #RecoPlusConfigPage .rp-links a:hover, #RecoPlusConfigPage .rp-links a:focus { opacity: 1; text-decoration: underline; }
                 #RecoPlusConfigPage .rp-alert { background: color-mix(in srgb, var(--rp-err) 18%, transparent); border-left: 4px solid var(--rp-err); padding: .7em 1em; border-radius: var(--rp-r-s); margin: .5em 0; }
                 #RecoPlusConfigPage .rp-alert b { display: block; }
+                #RecoPlusConfigPage .rp-alert-big { font-size: 1.1em; padding: 1em 1.2em; border-left-width: 6px; }
+                #RecoPlusConfigPage .rp-alert-big b { font-size: 1.2em; margin-bottom: .3em; }
                 #RecoPlusConfigPage .rp-tabs { display: flex; gap: .3em; flex-wrap: wrap; border-bottom: var(--rp-rule); margin: 1em 0; position: sticky; top: 0; z-index: 3; background: inherit; }
                 #RecoPlusConfigPage .rp-tab { background: none; border: none; color: inherit; padding: .7em 1em; cursor: pointer; border-bottom: 2px solid transparent; font: inherit; opacity: .75; }
                 #RecoPlusConfigPage .rp-tab.on { border-bottom-color: var(--rp-accent); opacity: 1; }
@@ -392,7 +394,7 @@
                     </div>
                     <div class="rp-box" data-level="3"><h3>Point de départ et lecture de TMDb</h3><p>Combien de titres aimés servent de départ, combien de pages TMDb sont lues, quels comptes sont explorés à chaque recalcul complet.</p><div class="rp-grid" data-fields="xstart"></div></div>
                     <div class="rp-box" data-level="3"><h3>Filtres de toutes les sources</h3><p>Ce qu'un titre trouvé doit avoir pour être proposé, quelle que soit sa source (les pépites et « les mieux notés » ont en plus leurs propres minimums, sous leur source).</p><div class="rp-grid" data-fields="xfilt"></div></div>
-                    <div class="rp-box" data-level="3"><h3>Sans Home Screen Sections ni Jellyfin Enhanced</h3><div class="rp-grid" data-fields="xalone"></div></div>
+                    <div class="rp-box"><h3>Sans Home Screen Sections ni Jellyfin Enhanced</h3><div class="rp-grid" data-fields="xalone"></div></div>
                 </div>
 
                 <!-- NOTIFICATIONS -->
@@ -593,6 +595,7 @@
             ['OverrideSimilar', 'Remplacé par Reco+', 'bool', 'Jellyfin : recouvrement de genres et de personnes pour les films, séries au hasard. Reco+ : ressemblance de contenu, un peu des goûts du compte, et le volet suivant d\'une saga en premier. Aussi lu par Media Bar Enhanced avec « Personalized Recommendations ».', 0, 0, 0, 'u_similar', 'c', 'activé'],
             ['ListsLongAgoWatched', 'Proposer aussi un titre vu il y a très longtemps', 'bool', 'Un titre vu jusqu\'au bout il y a très longtemps peut revenir dans les sections de listes du moment (jamais un titre abandonné ou masqué ; Home Screen Sections a aussi sa rangée « À revoir »).', 0, 0, 0, 'common', 'c', 'coupé'],
             ['ListsLongAgoYears', 'Vu il y a au moins (années)', 'int', 'Années depuis la dernière lecture avant qu\'un titre vu puisse revenir dans les sections de listes du moment.', 1, 1, 50, 'common', 'c', '3'],
+            ['StandaloneRow', 'Rangée à part sans Home Screen Sections', 'bool', 'Sans Home Screen Sections, une seule rangée de titres hors bibliothèque, choisis selon les goûts de chaque compte, s\'ajoute à l\'accueil de Jellyfin (taille de la section principale, onglet Accueil). Les autres sections et leurs réglages ne s\'affichent pas : Home Screen Sections reste la vraie forme de l\'accueil Reco+. Sans effet avec HSS. Coupée par défaut sur une nouvelle installation.', 0, 0, 0, 'xalone', 'c', 'coupée'],
             ['ExtendedTitle', 'Titre de la rangée à part (sans Home Screen Sections)', 'text', 'Seulement sans Home Screen Sections : les titres hors bibliothèque ont alors leur propre rangée, sous la première de l\'accueil (si la section principale en reçoit : son contenu, onglet Accueil). Avec HSS, ils vont dans les rangées Reco+ et ce titre ne sert pas.', 0, 0, 0, 'xalone', 'c', 'À découvrir pour toi'],
             ['RowSize', 'Titres par rangée', 'int', 'Taille d\'une section qui n\'a pas la sienne (et de chaque moitié d\'une section séparée).', 1, 5, 60, 'common', 'c', '20'],
             ['RowRepeatMax', 'Rangées au plus par titre', 'int', 'Nombre maximal de rangées où un même film ou une même série apparaît, quand une section reprend des titres déjà montrés (réglage de chaque section). 1 = aucun titre dans deux rangées.', 1, 1, 10, 'common', 'c', '3'],
@@ -1043,7 +1046,8 @@
             });
         }
         var WHY = {
-            ExtendedTitle: function () { var m = mainSection(); return !m || m.Content === 'Local' ? t('pas de titres hors bibliothèque dans la section principale (onglet Accueil)') : ''; },
+            StandaloneRow: function () { var m = mainSection(); return !m || m.Content === 'Local' ? t('pas de titres hors bibliothèque dans la section principale (onglet Accueil)') : ''; },
+            ExtendedTitle: function () { return WHY.StandaloneRow() || (sw('StandaloneRow') ? '' : t('rangée à part coupée')); },
             HomeArrivedFirst: function () { return num('RequestArrivedDays') > 0 ? '' : t('aucune demande arrivée placée en tête'); },
             SuggestionsArrivedFirst: function () { return val('SuggestionsSection') === 'Jellyfin' ? t('Jellyfin répond') : num('RequestArrivedDays') > 0 ? '' : t('aucune demande arrivée placée en tête'); },
             MovieRecsArrivedFirst: function () { return val('MovieRecsSection') === 'Jellyfin' ? t('Jellyfin répond') : num('RequestArrivedDays') > 0 ? '' : t('aucune demande arrivée placée en tête'); },
@@ -1952,6 +1956,13 @@
             box.appendChild(tb);
             box.appendChild(el('p', { 'class': 'mute' }, tf('Comptes : {0}. Recul : {1} j. Réglages : leur détail est dans l\'export.', a.Accounts, dec(String(a.Days || 0).replace('.', ',')))));
         }
+        function alertBox(box, title, text) {
+            var d = el('div', { 'class': 'rp-alert' });
+            d.appendChild(el('b', {}, title));
+            d.appendChild(el('span', {}, text));
+            box.appendChild(d);
+            return d;
+        }
         function renderStatus(s) {
             lastStatus = s;
             if (Array.isArray(s.countries)) { COUNTRIES = s.countries; fillCountrySelects(); refreshTokens(); checkCountries(); applyWhen(); }
@@ -1963,7 +1974,9 @@
             }
             $('#rpVersion').textContent = tf('version {0}', s.version);
             var al = $('#rpAlerts'); al.innerHTML = '';
-            (s.alerts || []).forEach(function (a) { var d = el('div', { 'class': 'rp-alert' }); d.appendChild(el('b', {}, '⚠ ' + a.Title)); d.appendChild(el('span', {}, a.Message)); al.appendChild(d); });
+            // plugins manquants d'abord, en plus grand (une partie réglée ne peut pas fonctionner), puis les alertes du serveur
+            (s.dependencies || []).forEach(function (a) { alertBox(al, '⚠ ' + a.Title, a.Message).classList.add('rp-alert-big'); });
+            (s.alerts || []).forEach(function (a) { alertBox(al, '⚠ ' + a.Title, a.Message); });
             var e = s.engine || {}, k = $('#rpKpis'); k.innerHTML = '';
             k.appendChild(kpi(t('Calcul complet'), e.Running ? t('en cours…') : when(e.LastFullRun) + (e.LastFullRunSeconds ? ' (' + dec(String(e.LastFullRunSeconds).replace('.', ',')) + ' s)' : '')));
             k.appendChild(kpi(t('Comptes prêts'), String(e.UsersWithRecs)));
@@ -1976,7 +1989,7 @@
             // rangées HSS : le nombre seulement (la liste des titres ferait une colonne interminable), la liste entière au survol
             k.appendChild(kpi(t('Rangées d\'accueil'), String(s.hss || '').replace(/\s*\(.*$/, ''), s.hss));
             k.appendChild(kpi(t('Page des utilisateurs'), s.userPage || '—'));
-            if (e.LastError) { var d = el('div', { 'class': 'rp-alert' }); d.appendChild(el('b', {}, t('Dernière erreur de calcul'))); d.appendChild(el('span', {}, e.LastError)); al.appendChild(d); }
+            if (e.LastError) { alertBox(al, t('Dernière erreur de calcul'), e.LastError); }
             renderMeasure(e.Measure);
             renderActivity(e.Activity);
             var ct = $('#rpChecks'); ct.innerHTML = '';
@@ -2151,7 +2164,7 @@
                 b.disabled = true;
                 api('POST', 'HomeSections/Setup').then(function (r) { out.textContent = r.message; refresh(); }, function () { b.disabled = false; out.textContent = t('échec de l\'appel'); });
             };
-            if (!h.Present) { warn += step(list, 'info', t('Home Screen Sections absent : pas de rangées d\'accueil (facultatif, le reste fonctionne).')); }
+            if (!h.Present) { warn += step(list, 'warn', t('Home Screen Sections absent : les sections de l\'onglet Accueil ne s\'affichent pas (voir l\'avertissement en haut de la page).')); }
             else if (!h.Enabled || !h.InTable) { warn += step(list, 'warn', t('Les rangées Reco+ ne sont pas dans Home Screen Sections : rien n\'apparaît sur l\'accueil.'), t('Les ajouter pour moi'), addRows); }
             else if (h.InTable < h.Declared) { warn += step(list, 'info', tf('{0} rangées Reco+ sur {1} dans Home Screen Sections.', h.InTable, h.Declared), t('Ajouter les autres'), addRows); }
             else { warn += step(list, 'ok', tf('{0} rangées Reco+ dans Home Screen Sections : chaque compte choisit les siennes.', h.InTable)); }

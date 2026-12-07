@@ -8,7 +8,6 @@ injecté (jamais écrit sur disque).
 from __future__ import annotations
 
 import base64
-import json
 import time
 
 import browser
@@ -18,29 +17,13 @@ TABS = [("etat", "status"), ("general", "general"), ("accueil", "home"), ("moteu
 
 
 def _context(p, url, server_id, user_id, token, locale):
-    creds = {"Servers": [{"Id": server_id, "ManualAddress": url, "LocalAddress": url, "UserId": user_id,
-                          "AccessToken": token, "LastConnectionMode": 2, "DateLastAccessed": int(time.time() * 1000)}]}
-    b = p.chromium.launch()
-    ctx = b.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1, locale=locale)
-    ctx.add_init_script("localStorage.setItem('jellyfin_credentials', %s);" % json.dumps(json.dumps(creds)))
-    return b, ctx
+    return browser.context(p, url, server_id, user_id, token, locale, viewport={"width": 1440, "height": 900}, scale=1)
 
 
 def _open(page, url, path, name, password, ready, out, tag):
-    """Ouvre une page ; si Jellyfin montre le formulaire de connexion (session injectée non reprise), se connecte."""
-    page.goto(f"{url}/web/#/{path}", wait_until="domcontentloaded")
+    """Ouvre une page (connexion si besoin, `browser.open_page`) ; en échec, une capture de ce qui bloque."""
     try:
-        # « attached » : la première section trouvée peut être une zone vide cachée ; _stable compte ensuite les visibles
-        page.wait_for_selector(ready + ", #txtManualName", state="attached", timeout=90000)
-        if page.query_selector("#txtManualName") is not None:
-            if not page.is_visible("#txtManualName") and page.query_selector(".btnManual") is not None:
-                page.click(".btnManual")
-            page.fill("#txtManualName", name)
-            page.fill("#txtManualPassword", password)
-            page.keyboard.press("Enter")
-            time.sleep(4)
-            page.goto(f"{url}/web/#/{path}", wait_until="domcontentloaded")
-            page.wait_for_selector(ready, state="attached", timeout=90000)
+        browser.open_page(page, url, path, name, password, ready)
     except Exception:
         page.screenshot(path=str(out / f"echec-{tag}.jpg"), quality=70)   # pour voir ce qui bloque
         raise
@@ -78,7 +61,7 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
         # accueil du compte : sections composées, cartes hors bibliothèque comprises
         b, ctx = _context(p, url, server_id, account[0], account[1], locale)
         page = ctx.new_page()
-        _open(page, url, "home", account[2], account[3], ".sections .verticalSection, .homeSectionsContainer .verticalSection", out, f"home-{lang}")
+        _open(page, url, "home", account[2], account[3], browser.HOME_READY, out, f"home-{lang}")
         browser._stable(page)
         time.sleep(4)                                            # affiches chargées
         # cartes sans aucune image (Jellyfin n'a pas encore téléchargé les images de la bibliothèque : `defaultCardBackground`,

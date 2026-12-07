@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Service;
@@ -55,10 +56,20 @@ public sealed class ExternalRec
         return c;
     }
 
+    /// <summary>
+    /// Rangée à part de l'accueil sans Home Screen Sections (« À découvrir pour toi ») : les titres trouvés selon les goûts
+    /// du compte, dans leur ordre, sans ceux des listes du moment (qui n'ont pas de rangée sans HSS), au plus <paramref name="size"/>.
+    /// </summary>
+    public static List<ExternalRec> HomeRow(IEnumerable<ExternalRec> all, int size)
+        => all.Where(e => e.Source != ListSource).Take(Math.Max(0, size)).ToList();
+
     /// <summary>Copie indépendante (sa rangée et sa place changent d'un calcul à l'autre).</summary>
     public ExternalRec Copy() => (ExternalRec)MemberwiseClone();
 
-    /// <summary>Source d'exploration qui l'a apporté (related, saga, people, keyword, genre, cross, gems, studio, language, top).</summary>
+    /// <summary>Source d'un titre venu d'une liste du moment (Tendances, Populaires…), pas de l'exploration des goûts.</summary>
+    public const string ListSource = "list";
+
+    /// <summary>Source d'exploration qui l'a apporté (related, saga, people, keyword, genre, cross, gems, studio, language, top), ou <see cref="ListSource"/>.</summary>
     public string Source { get; set; } = string.Empty;
 
     /// <summary>Rangée d'accueil où il est placé (identifiant de rangée, ex. « PourToi », « Films ») ; vide = aucune.</summary>

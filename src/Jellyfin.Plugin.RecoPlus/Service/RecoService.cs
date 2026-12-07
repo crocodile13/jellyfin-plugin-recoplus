@@ -998,7 +998,7 @@ public sealed class RecoService : IDisposable
                 int inLists = pools.Values.Sum(p => p.Items.Count);
                 if (inLists > 0)
                 {
-                    found["list"] = inLists;
+                    found[ExternalRec.ListSource] = inLists;
                 }
 
                 r.Sources = Exploration.Stats(found, extIds.Select(id => ex.SourceOf.GetValueOrDefault(id, string.Empty)), r.Extended.Select(e => e.Source), placedFrom);
@@ -1736,7 +1736,7 @@ public sealed class RecoService : IDisposable
 
                 if (ToExternalRec(x, titles, noBecause, new Dictionary<string, string> { [x] = reason }) is { } rec)
                 {
-                    rec.Source = "list";
+                    rec.Source = ExternalRec.ListSource;
                     items.Add((x, rec));
                 }
 

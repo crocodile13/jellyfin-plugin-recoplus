@@ -118,6 +118,10 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     sections suivis, refus par l'utilisateur (`UserCanSetActivity`) ; réglages de chaque section gardés une fois par
     empreinte (clé réservée `~settings`, jamais oubliée par `Retain`). Résumé au calcul complet (`EngineStatus.Activity`),
     tableau dans l'onglet État. Plan suivant (mémoire « home activity tracking ») : expériences sur les réglages.
+  - Plugins manquants (`Integration/Dependencies.cs`) : Home Screen Sections absent, File Transformation absent alors que
+    HSS ou Plugin Pages en a besoin, Plugin Pages absent alors que la page des utilisateurs est active ; dits en grand en
+    tête de la page de configuration, sur chaque onglet (`dependencies` de `RecoPlus/Status`, demande de Marien), avec le
+    dépôt où trouver le plugin ; celui de HSS cite la rangée à part, moins complète.
   - Page de chaque utilisateur : `Integration/PluginPagesIntegration.cs` (déclarée à Plugin Pages par réflexion,
     `PluginInterface.RegisterPage(JObject)`, `IsEnabled(string)` appelé à chaque menu), `Web/userPage.html` (fragment HTML
     que Plugin Pages charge avec la session et insère : scripts exécutés, rien d'inséré comme HTML), `Data/UserPrefsStore.cs`
@@ -162,7 +166,9 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
   (routes d'administration, sans session, clé de Seerr nulle part en clair), webhooks et alertes (récepteur `hook.py`,
   redirection jamais suivie, calcul en échec provoqué), recalcul sur l'activité, « Plus comme ceci », Playback Reporting,
   plugin coupé / compte ignoré / compte supprimé, Seerr arrêté puis relancé, calibrage et reco-export (`full` récente et
-  banc), titres montrés et bouton « Demander » dans le navigateur, durée et mémoire du calcul (plafond sur le banc). Job
+  banc), titres montrés et bouton « Demander » dans le navigateur, parcours d'un utilisateur sur l'accueil (chaque rangée Reco+
+  jusqu'au bout et à sa taille, clavier, clics, accueil quitté puis retrouvé, téléphone), avertissements de plugins
+  manquants, rangée à part sans HSS coupée par défaut, durée et mémoire du calcul (plafond sur le banc). Job
   `upgrade` (`upgrade.py`) : la dernière version publiée de chaque série 1.x réglée et utilisée, remplacée par celle-ci
   (réglages, tableau HSS et choix propre gardés, cache de l'ancienne servi ; accueil identique depuis la version publiée
   juste avant), puis retour à l'ancienne. Job `catalog` (`store.py`, après chaque publication, le lundi, à la main) :
@@ -554,7 +560,13 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   le choix d'un compte qui suit le tableau le figerait.
 - jellyfin-web (`homeSections.pause`, en quittant l'onglet Accueil) appelle `pause()` sur chaque `.itemsContainer` sans
   vérifier qu'elle existe (`resume()` vérifie) : un `itemsContainer` créé par le script a un `pause()` vide (ticket #123,
-  tekac). Le test du navigateur quitte l'accueil puis y revient.
+  tekac ; test de contrat jsdom). Pas `emby-itemscontainer` pour des cartes hors bibliothèque (sélection multiple, menu
+  contextuel, rafraîchissement supposent des titres de la bibliothèque) ; `emby-scroller` oui (flèches, molette, glisser,
+  focus TV), activé par jellyfin-web d'après l'attribut `is`, repli natif avec barre visible s'il ne l'est pas.
+- Sans Home Screen Sections : rangée à part de titres hors bibliothèque (`StandaloneRow`, coupée sur une nouvelle
+  installation, gardée par une mise à jour : `MigrateStandaloneRow`) ; seulement les titres trouvés selon les goûts
+  (`ExternalRec.HomeRow` : sans ceux des listes du moment, source `ExternalRec.ListSource`), à la taille de la section
+  principale. Choix de Marien : HSS est la vraie forme de l'accueil ; la page avertit en tête quand il manque.
 - Les titres hors bibliothèque n'existent que dans le client web (script) ; les applications TV ne voient que la
   bibliothèque.
 - Media Bar Enhanced (CodeDevMLH, assembly `Jellyfin.Plugin.MediaBarEnhanced`) : n'utilise Reco+ que si son option
@@ -691,6 +703,16 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   - Un test imite l'usage réel : frappe caractère par caractère, vraie durée d'une lecture, vraie mise à jour
     (installer, utiliser, remplacer, redémarrer), sinon il passe à côté du défaut.
   - Un test qui ne peut pas prouver ce qu'il annonce le dit dans le rapport, il ne passe pas en silence.
+  - **Un test du navigateur fait ce que fait un utilisateur**, pas seulement charger et compter : quitter la page et y
+    revenir, faire défiler chaque rangée jusqu'au bout (flèches, molette), tout atteindre au clavier, cliquer ce qui
+    promet un clic, la même page sur un téléphone (`browser.journey`, `browser.phone`, jugés par `judge_journey` et
+    `phone_check`). Charger et compter n'avait vu ni « pause is not a function » en quittant l'accueil (ticket #123), ni
+    une rangée impossible à faire défiler à la souris, ni une rangée de 98 cartes.
+  - **Chaque nombre du rapport a sa borne** (taille d'une section, nombre attendu) : hors borne, c'est un problème qui
+    fait échouer le run. Un nombre sans borne passe en vert même faux (« cartes Reco+ : 98 », plusieurs semaines).
+  - **Contrat avec jellyfin-web** : un élément du script qui porte les classes d'un composant de Jellyfin (`itemsContainer`,
+    `card`, défileur) est traité comme le sien ; il supporte ce que jellyfin-web appelle dessus (relu dans ses sources de la
+    plus ancienne version prise en charge), vérifié par un test de contrat jsdom.
   - Une erreur relevée est toujours jugée : jamais un compteur qui monte sur un run vert. Le test d'intégration classe les
     erreurs du navigateur (`classify_home_errors`, liste `KNOWN_HOME_ERRORS` : chaque entrée dit d'où elle vient) et du
     journal du serveur (`server_log_check`) : celles de Reco+ ou inconnues font échouer, celles d'ailleurs sont listées

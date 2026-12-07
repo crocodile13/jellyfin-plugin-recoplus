@@ -751,6 +751,34 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <summary>N'écrit pas l'ancien interrupteur une fois migré.</summary>
     public bool ShouldSerializeExtendedHomeRow() => ExtendedHomeRow.HasValue;
 
+    /// <summary>
+    /// Sans Home Screen Sections : une rangée à part de titres hors bibliothèque sur l'accueil de Jellyfin (titres trouvés
+    /// selon les goûts, taille de la section principale ; ni les autres sections ni leurs réglages). Coupée sur une
+    /// nouvelle installation (demande de Marien : HSS est la vraie forme de l'accueil, la page avertit sans lui) ; une
+    /// installation d'avant 1.7.0 la garde (null dans son XML : <see cref="MigrateStandaloneRow"/>).
+    /// </summary>
+    public bool? StandaloneRow { get; set; }
+
+    /// <summary>La rangée à part est allumée.</summary>
+    public bool StandaloneRowOn => StandaloneRow == true;
+
+    /// <summary>
+    /// Valeur de la rangée à part pour une configuration qui ne l'a pas encore (avant 1.7.0 ou nouvelle installation) :
+    /// allumée pour une mise à jour (l'accueil ne change pas), coupée pour une nouvelle installation.
+    /// </summary>
+    /// <param name="fresh">Nouvelle installation (aucune configuration enregistrée).</param>
+    /// <returns>La configuration a changé.</returns>
+    public bool MigrateStandaloneRow(bool fresh)
+    {
+        if (StandaloneRow.HasValue)
+        {
+            return false;
+        }
+
+        StandaloneRow = !fresh;
+        return true;
+    }
+
     /// <summary>Titre de la rangée à part du mode étendu (sans Home Screen Sections).</summary>
     public string ExtendedTitle { get; set; } = string.Empty;
 

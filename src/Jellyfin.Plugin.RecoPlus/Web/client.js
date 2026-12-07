@@ -27,6 +27,7 @@
     var JE_WAIT_MS = 6000;
     var JE_DETAILS_MS = 10 * 60 * 1000;   // fiches Jellyfin Enhanced gardées pour la session (retour à l'accueil sans attente)
     var JE_PARALLEL = 8;
+    var SCROLLER_MS = 1500;   // délai laissé à jellyfin-web pour activer le défileur de la rangée à part
     var TTL = 5 * 60 * 1000;
     var cache = { at: 0, user: null, data: null, pending: null };
 
@@ -227,10 +228,9 @@
         return isTmdbPath(p) ? 'https://image.tmdb.org/t/p/w300' + p : '';
     }
 
-    function openItem(d, it) {
-        if (d.seerrUrl && /^https?:\/\//i.test(d.seerrUrl)) {
-            window.open(d.seerrUrl + '/' + (it.MediaType === 'tv' ? 'tv' : 'movie') + '/' + encodeURIComponent(it.TmdbId), '_blank', 'noopener');
-        }
+    // page Seerr du titre (adresse publique seulement), sinon rien : sans elle, l'affiche n'est pas un lien
+    function seerrLink(d, it) {
+        return d.seerrUrl && /^https?:\/\//i.test(d.seerrUrl) ? d.seerrUrl + '/' + (it.MediaType === 'tv' ? 'tv' : 'movie') + '/' + encodeURIComponent(it.TmdbId) : '';
     }
 
     function request(btn, it) {
@@ -262,12 +262,18 @@
         var box = el('div', 'cardBox cardBox-bottompadded');
         var sc = el('div', 'cardScalable');
         sc.appendChild(el('div', 'cardPadder cardPadder-overflowPortrait'));
-        var img = el('div', 'cardImageContainer coveredImage cardContent');
-        img.classList.add('recoplus-clickable');
+        // un vrai lien (clavier, nouvel onglet, lecteur d'écran) quand la page Seerr existe ; sinon une image sans promesse de clic
+        var href = seerrLink(d, it);
+        var img = el(href ? 'a' : 'div', 'cardImageContainer coveredImage cardContent');
+        if (href) {
+            img.href = href;
+            img.target = '_blank';
+            img.rel = 'noopener noreferrer';
+            img.setAttribute('aria-label', it.Name || '');
+        }
         var p = poster(it.PosterPath);
         if (p) { img.style.backgroundImage = 'url("' + p + '")'; }
         img.title = reasonOf(it) || it.Name || '';
-        img.addEventListener('click', function () { openItem(d, it); });
         sc.appendChild(img);
         box.appendChild(sc);
         box.appendChild(el('div', 'cardText cardTextCentered cardText-first', it.Name || ''));
@@ -370,15 +376,23 @@
         var head = el('div', 'sectionTitleContainer sectionTitleContainer-cards padded-left');
         head.appendChild(el('h2', 'sectionTitle sectionTitle-cards', d.title || TX.title));
         sec.appendChild(head);
-        // défilement horizontal sans barre visible (molette, glisser, clavier)
-        var row = el('div', 'itemsContainer padded-left padded-right recoplus-scrollrow');
-        // en quittant l'onglet Accueil, Jellyfin appelle pause() sur chaque .itemsContainer (homeSections.pause) sans
-        // vérifier qu'elle existe : une div simple n'en a pas, d'où « t.value.pause is not a function » (resume() vérifie)
+        // le défileur des rangées de Jellyfin (mêmes classes que les siennes, sections/recentlyAdded.ts) : flèches sur
+        // ordinateur, molette, glisser, focus centré sur une TV ; jellyfin-web l'active de lui-même (attribut « is »)
+        var scroller = el('div', 'padded-top-focusscale padded-bottom-focusscale');
+        scroller.setAttribute('is', 'emby-scroller');
+        scroller.setAttribute('data-centerfocus', 'true');
+        // pas « emby-itemscontainer » : sélection multiple, menu contextuel et rafraîchissement supposent des titres de
+        // la bibliothèque. Jellyfin appelle pourtant pause() sur chaque .itemsContainer en quittant l'onglet Accueil
+        // (homeSections.pause, sans vérifier qu'elle existe ; resume() vérifie) : une pause vide (ticket #123)
+        var row = el('div', 'itemsContainer scrollSlider focuscontainer-x');
         row.pause = function () {};
         cards.forEach(function (c) { row.appendChild(c); });
-        sec.appendChild(row);
+        scroller.appendChild(row);
+        sec.appendChild(scroller);
         var first = sections.firstElementChild;
         if (first && first.nextSibling) { sections.insertBefore(sec, first.nextSibling); } else { sections.appendChild(sec); }
+        // défileur de Jellyfin absent (pas activé à temps, autre version) : défilement natif, barre visible
+        setTimeout(function () { if (!scroller.scroller) { scroller.classList.add('recoplus-scrollrow'); } }, typeof window.__recoPlusScrollerMs === 'number' ? window.__recoPlusScrollerMs : SCROLLER_MS);
         upgradeCards(d, cards, 'Portrait', null).then(null, function () { /* cartes Reco+ gardées */ });
     }
 
@@ -561,10 +575,9 @@
     // (celles du thème de Jellyfin s'appliquent) ; seule l'image d'une carte, une donnée, reste dans son attribut style
     var style = el('style');
     style.textContent = [
-        '.recoplus-scrollrow{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}',
-        '.recoplus-scrollrow::-webkit-scrollbar{display:none}',
+        '.recoplus-scrollrow{overflow-x:auto;overflow-y:hidden}',
+        '.recoplus-scrollrow>.itemsContainer{display:flex;flex-wrap:nowrap}',
         '.cardImageContainer.recoplus-whole{background-size:contain;background-repeat:no-repeat;background-position:center}',
-        '.recoplus-clickable{cursor:pointer}',
         '.recoplus-request{display:block;margin:.3em auto 0;padding:.3em .9em;font-size:.85em}',
         '.recoplus-reason{font-size:.9em;opacity:.6;margin:.25em 0 .4em}'
     ].join('\n');

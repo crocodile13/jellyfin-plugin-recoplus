@@ -107,6 +107,9 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         // 1.7.0 : nouvelles sections par défaut (actives sur une nouvelle installation, coupées sinon)
         changed |= c.AddNewPresets(fresh);
 
+        // 1.7.0 : rangée à part sans Home Screen Sections, coupée sur une nouvelle installation, gardée sinon
+        changed |= c.MigrateStandaloneRow(fresh);
+
         // haut de liste resté égal à la taille des rangées (avant 1.0.40) : automatique, il la suit désormais
         if (c.Lists is { } lists && lists.Window == c.RowSize)
         {
