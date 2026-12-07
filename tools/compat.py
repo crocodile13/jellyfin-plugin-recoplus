@@ -42,7 +42,7 @@ RULES = [
     ("README.fr.md", r"Construit et testé pour Jellyfin " + V + " à " + V + " uniquement", "Construit et testé pour Jellyfin {f} à {t} uniquement"),
     ("CLAUDE.md", r"Plugin Jellyfin " + V + " à " + V + r" \(\.NET 10 ; compilé contre " + V,
      "Plugin Jellyfin {f} à {t} (.NET 10 ; compilé contre {f}"),
-    ("CLAUDE.md", r"vrai Jellyfin \(Docker, " + V + " et " + V, "vrai Jellyfin (Docker, {f} et {t}"),
+    ("docs/notes-dev.md", r"vrai Jellyfin \(Docker, " + V + " et " + V, "vrai Jellyfin (Docker, {f} et {t}"),
 ]
 
 
