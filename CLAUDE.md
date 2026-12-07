@@ -5,7 +5,8 @@ Home Screen Sections (HSS), mode étendu (titres hors bibliothèque via Seerr), 
 crocodile13. **Dépôt public** : tout ce qui sort est public (fichiers, commits et leurs adresses, PR, wiki, releases,
 artifacts, journaux de CI) : aucune information personnelle ou privée (nom réel, e-mail, adresse, nom de machine, chemin
 personnel), aucune donnée réelle de visionnage, aucun secret ; le mainteneur s'y nomme crocodile13 ou « le mainteneur ».
-Vérifié par la CI (`tools/privacy.py` : mots privés du secret `PRIVACY_WORDS`, adresses masquées des commits).
+Vérifié par la CI (`tools/privacy.py`, testé par `tools/test_privacy.py`) : mots privés du secret `PRIVACY_WORDS`, motifs
+de clés, jetons, adresses e-mail et chemins personnels, adresses masquées des commits.
 
 ## Organisation
 
