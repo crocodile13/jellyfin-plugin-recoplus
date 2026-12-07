@@ -577,6 +577,9 @@
         '.recoplus-scrollrow{overflow-x:auto;overflow-y:hidden}',
         '.recoplus-scrollrow>.itemsContainer{display:flex;flex-wrap:nowrap}',
         '.cardImageContainer.recoplus-whole{background-size:contain;background-repeat:no-repeat;background-position:center}',
+        // .card de Jellyfin montre une main sur toute la carte (les siennes s'ouvrent partout) : sur une carte Reco+, seuls
+        // l'affiche (lien) et le bouton Demander sont cliquables, ils gardent la leur
+        '.card.recoplus-own{cursor:default}',
         '.recoplus-request{display:block;margin:.3em auto 0;padding:.3em .9em;font-size:.85em}',
         '.recoplus-reason{font-size:.9em;opacity:.6;margin:.25em 0 .4em}'
     ].join('\n');

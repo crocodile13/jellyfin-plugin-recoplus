@@ -286,6 +286,8 @@ await test('sans Home Screen Sections : une seule rangée à part, sous la premi
     const sheet = [...p.w.document.querySelectorAll('style')].map((x) => x.textContent).join('\n');
     assert.match(sheet, /\.recoplus-scrollrow\{overflow-x:auto/);
     assert.doesNotMatch(sheet, /scrollbar-width:none|#[0-9a-fA-F]{3,8}\b|rgba?\(|color:/);
+    // la main de Jellyfin (.card) seulement sur ce qui est cliquable d'une carte Reco+ : l'affiche (lien) et le bouton
+    assert.match(sheet, /\.card\.recoplus-own\{cursor:default\}/);
 });
 
 // Contrat avec jellyfin-web (homesections.js, 12.2 à 12.4) : en quittant l'onglet Accueil, pause() sur chaque
