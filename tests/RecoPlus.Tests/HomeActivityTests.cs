@@ -51,6 +51,22 @@ public class HomeActivityTests
     }
 
     [Fact]
+    public void ListsWithMissingOrMalformedEntriesNeverThrow()
+    {
+        // la configuration peut arriver en JSON par l'API : une liste ou une entrée nulle, ou un identifiant mal formé,
+        // ne compte pas et ne casse rien (avant : une exception à chaque appel de l'accueil)
+        var c = new PluginConfiguration { TrackActivity = true, ExcludedUsers = new List<string> { null!, "pas-un-compte" } };
+        c.ActivityAccounts = new List<string> { null!, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "" };
+        Assert.True(c.ActivityFor(Bob, refused: false));
+        Assert.False(c.ActivityFor(Alice, refused: false));
+        c.ActivityAccounts = null!;
+        c.ActivitySections = null!;
+        Assert.True(c.ActivityFor(Alice, refused: false), "liste absente : tous les comptes");
+        Assert.True(c.ActivitySection("PourToi"), "liste absente : toutes les sections");
+        Assert.False(PluginConfiguration.ListsAccount(null, Alice));
+    }
+
+    [Fact]
     public void AnOpenedTitleStartedOrFinishedAfterwardsIsCreditedOnceToItsSectionAndPlace()
     {
         var events = new Dictionary<string, List<HomeActivity.Event>>

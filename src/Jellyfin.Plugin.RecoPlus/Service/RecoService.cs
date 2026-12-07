@@ -311,8 +311,7 @@ public sealed class RecoService : IDisposable
     public static bool IsExcluded(Guid user) => Excluded(user.ToString("N"));
 
     private static bool Excluded(string userKey)
-        => Plugin.Instance?.Configuration.ExcludedUsers is { Count: > 0 } ex
-           && ex.Any(e => Guid.TryParse(e, out var g) && g.ToString("N") == userKey);
+        => Configuration.PluginConfiguration.ListsAccount(Plugin.Instance?.Configuration.ExcludedUsers, userKey);
 
     private void EnsureLoaded()
     {

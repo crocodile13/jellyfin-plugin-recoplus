@@ -425,14 +425,21 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <summary>Événements par compte, bornés.</summary>
     public int ActivityMaxPerAccount() => Math.Clamp(ActivityMaxEvents, 1000, 200000);
 
+    /// <summary>
+    /// Le compte (clé « N ») figure dans une liste d'identifiants de la configuration (avec ou sans tirets) ; une liste ou
+    /// une entrée absente ou mal formée ne compte pas (la configuration peut arriver en JSON par l'API).
+    /// </summary>
+    public static bool ListsAccount(IEnumerable<string?>? ids, string userKey)
+        => ids is not null && ids.Any(e => Guid.TryParse(e, out var g) && g.ToString("N") == userKey);
+
     /// <summary>Le compte est mesuré : mesure active, compte ni ignoré ni hors de la liste choisie, et il n'a pas refusé.</summary>
     public bool ActivityFor(string userKey, bool refused)
-        => TrackActivity && !ExcludedUsers.Any(x => string.Equals(x.Replace("-", string.Empty), userKey, StringComparison.OrdinalIgnoreCase))
-           && (ActivityAccounts.Count == 0 || ActivityAccounts.Any(x => string.Equals(x.Replace("-", string.Empty), userKey, StringComparison.OrdinalIgnoreCase)))
+        => TrackActivity && !ListsAccount(ExcludedUsers, userKey)
+           && ((ActivityAccounts?.Count ?? 0) == 0 || ListsAccount(ActivityAccounts, userKey))
            && !(UserCanSetActivity && refused);
 
     /// <summary>Section mesurée (vide : toutes).</summary>
-    public bool ActivitySection(string sectionId) => ActivitySections.Count == 0 || ActivitySections.Contains(sectionId, StringComparer.Ordinal);
+    public bool ActivitySection(string sectionId) => (ActivitySections?.Count ?? 0) == 0 || ActivitySections!.Contains(sectionId, StringComparer.Ordinal);
 
     /// <summary>Fuseau horaire des visionnages (identifiant IANA, ex. Europe/Paris) ; vide = celui du serveur.</summary>
     public string TimeZone { get; set; } = string.Empty;

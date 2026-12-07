@@ -67,16 +67,6 @@ public abstract class PerUserFile<TEntry> : IDisposable
         }
     }
 
-    /// <summary>Oublie tout pour un compte.</summary>
-    public void Forget(string userKey)
-    {
-        EnsureLoaded();
-        lock (Lock)
-        {
-            Dirty |= ByUser.Remove(userKey);
-        }
-    }
-
     /// <summary>Oublie tous les comptes (effacement demandé par l'administrateur) ; écrit tout de suite.</summary>
     /// <returns>Nombre de comptes oubliés.</returns>
     public int ForgetAll()
