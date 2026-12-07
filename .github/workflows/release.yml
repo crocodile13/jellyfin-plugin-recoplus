@@ -88,8 +88,13 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
           ZIP: ${{ steps.zip.outputs.zip }}
         run: |
-          JF="Jellyfin $(jq -r .from compat.json) to $(jq -r .to compat.json)"
-          { jq -r .changelog meta.json; echo; echo "Requires $JF. Full history: CHANGELOG.md."; } > notes.md
+          FROM=$(jq -r .from compat.json)
+          TO=$(jq -r .to compat.json)
+          [[ "$FROM" =~ ^[0-9]+\.[0-9]+$ && "$TO" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "::error::compat.json : fenêtre mal formée"; exit 1; }
+          JF="Jellyfin $FROM to $TO"
+          # charte des badges (CLAUDE.md) : la fenêtre Jellyfin (compat.json) et le catalogue (l'étape suivante y ajoute la version)
+          BADGES="![$JF](https://img.shields.io/badge/Jellyfin-$FROM%E2%80%93$TO-00a4dc) ![In the plugin catalogue](https://img.shields.io/badge/catalogue-listed-blue)"
+          { echo "$BADGES"; echo; jq -r .changelog meta.json; echo; echo "Requires $JF. Full history: CHANGELOG.md."; } > notes.md
           gh release create "v$VERSION" "$ZIP" "$ZIP.sha256" \
             --title "Reco+ ${VERSION%.0} — $JF" --notes-file notes.md
 
