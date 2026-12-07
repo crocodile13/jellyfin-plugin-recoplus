@@ -232,6 +232,8 @@ jobs:
           SIM_SECTION_DIVERSITY: ${{ github.event_name == 'push' && matrix.plugins == 'bench' && '1' || '' }}   # branches sim-* : diversité sur la liste du compte / dans chaque section
           SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # branches sim-* et après une publication : captures README / wiki
           SIM_TMDB_STATS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # branches sim-* : relevé TMDb (tmdb-stats.json)
+          # branches sim-* et à la main : galerie visuelle (galerie/), avec tout installé et sans Home Screen Sections
+          SIM_GALLERY: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (matrix.plugins == 'eco' || matrix.plugins == 'seerr') && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}
         run: cd tests/integration && python sim.py run
 
       - name: Server log (Reco+ and errors only)

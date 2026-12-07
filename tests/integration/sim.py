@@ -2518,6 +2518,65 @@ def shots_take():
     return made
 
 
+def set_theme(user_id: str, theme: str) -> None:
+    """Thème de l'interface et du tableau de bord de Jellyfin pour ce compte (préférences d'affichage « usersettings »)."""
+    q = {"userId": user_id, "client": "emby"}
+    prefs = call("GET", "/DisplayPreferences/usersettings", query=q)
+    prefs.setdefault("CustomPrefs", {}).update({"appTheme": theme, "dashboardTheme": theme})
+    call("POST", "/DisplayPreferences/usersettings", prefs, query=q)
+
+
+# galerie (SIM_GALLERY) : langue de Reco+, thème de Jellyfin, largeur et niveau de chaque passe sur la page de configuration
+GALLERY = (
+    ("fr-sombre-ordinateur-expert", "French", "dark", False, "3", True),
+    ("fr-clair-ordinateur-expert", "French", "light", False, "3", False),
+    ("en-sombre-telephone-expert", "English", "dark", True, "3", False),
+    ("de-sombre-ordinateur-expert", "German", "dark", False, "3", False),
+    ("es-sombre-ordinateur-basique", "Spanish", "dark", False, "1", False),
+)
+
+
+def gallery_take() -> dict:
+    """Galerie visuelle (gallery.py) : chaque onglet dans chaque combinaison de GALLERY, puis l'accueil d'un compte sur
+    ordinateur et téléphone ; dans l'artifact, dossier galerie/. Les anomalies de mise en page sont listées pour être
+    jugées en regardant les tuiles (pas encore un échec : la première galerie fixe la référence)."""
+    import gallery
+    info = call("GET", "/System/Info/Public")
+    ids = {u["Name"]: u["Id"] for u in call("GET", "/Users")}
+    pid = plugin_id("Reco+")
+    original = call("GET", f"/Plugins/{pid}/Configuration")
+    admin = (ids["admin"], TOKEN, "admin", ADMIN_PASSWORD)
+    root = OUT / "galerie"
+    out: dict = {}
+    try:
+        for name, language, theme, mobile, level, extras in GALLERY:
+            cfg = call("GET", f"/Plugins/{pid}/Configuration")
+            cfg["Language"] = language
+            call("POST", f"/Plugins/{pid}/Configuration", cfg)
+            set_theme(ids["admin"], theme)
+            time.sleep(2)
+            try:
+                out[name] = gallery.config(BASE, info.get("Id", ""), admin, root / name, gallery.PHONE if mobile else gallery.DESKTOP, mobile, level, extras)
+            except Exception as e:
+                out[name] = {"échec": f"{type(e).__name__}: {e}"[:300]}
+                problems.append(f"galerie, {name} : {out[name]['échec']}")
+        user = (ids["anime"], as_user("anime"), "anime", PASSWORDS["anime"])
+        for name, viewport, mobile in (("accueil-ordinateur", gallery.DESKTOP, False), ("accueil-telephone", gallery.PHONE, True)):
+            try:
+                out[name] = gallery.home(BASE, info.get("Id", ""), user, root / name, viewport, mobile)
+            except Exception as e:
+                out[name] = {"échec": f"{type(e).__name__}: {e}"[:300]}
+                problems.append(f"galerie, {name} : {out[name]['échec']}")
+    finally:
+        set_theme(ids["admin"], "dark")
+        cur = call("GET", f"/Plugins/{pid}/Configuration")
+        call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, cur))
+    found = {n: {k: v for k, v in r.items() if k in ("overlaps", "clipped", "wide") and v} for n, r in out.items() if isinstance(r, dict)}
+    log(f"galerie : {sum(x.get('tuiles', 0) for r in out.values() if isinstance(r, dict) for x in ([r] + [v for v in r.values() if isinstance(v, dict)]))} tuiles")
+    out["anomalies à juger"] = {n: f for n, f in found.items() if f}
+    return out
+
+
 # erreurs du navigateur sur l'accueil qui ne viennent pas de Reco+ : listées avec leur raison, jamais comptées comme les
 # siennes ; toute autre erreur (de Reco+ ou inconnue) est un problème. Ne rien ajouter ici sans l'avoir attribué.
 KNOWN_HOME_ERRORS = (
@@ -3004,6 +3063,11 @@ def run():
             res["téléphone"] = phone_check("navigateur, rangée à part sans HSS", users["action"], "action", OUT / "accueil-cartes-recoplus-telephone.jpg")
         except Exception as e:
             problems.append(f"navigateur, cartes Reco+ sans HSS : {type(e).__name__}: {e}")
+    if os.environ.get("SIM_GALLERY") and os.environ.get("SIM_BROWSER"):
+        try:
+            r["galerie"] = gallery_take()
+        except Exception as e:
+            problems.append(f"galerie : {type(e).__name__}: {e}")
     if os.environ.get("SIM_SHOTS"):
         try:
             r["captures"] = shots_take()
