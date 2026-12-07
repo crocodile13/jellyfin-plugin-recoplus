@@ -33,10 +33,14 @@ class PrCheck(unittest.TestCase):
         self.assertEqual([], pr_check.changelog_problems("Summary only", False))    # src/ inchangé
 
     def run_main(self, **env):
+        import contextlib
+        import io
         old = dict(os.environ)
         os.environ.update(env)
         try:
-            return pr_check.main(["pr_check.py"])
+            # sortie avalée : ses « ::error:: » d'exemple deviendraient des annotations de la PR
+            with contextlib.redirect_stdout(io.StringIO()):
+                return pr_check.main(["pr_check.py"])
         finally:
             os.environ.clear()
             os.environ.update(old)
