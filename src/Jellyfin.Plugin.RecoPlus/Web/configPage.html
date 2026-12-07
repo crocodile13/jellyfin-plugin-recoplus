@@ -195,6 +195,8 @@
                 #RecoPlusConfigPage .rp-pv-tag { position: absolute; top: .3em; left: .3em; background: var(--rp-onimage-bg); color: var(--rp-onimage-text); border-radius: var(--rp-r-s); padding: 0 .35em; font-size: .85em; }
                 #RecoPlusConfigPage .rp-pv-name { margin-top: .3em; font-weight: 600; }
                 #RecoPlusConfigPage .rp-pv-why { opacity: .65; margin-top: .15em; }
+                /* trois lignes au plus : un titre de mille caractères ne fait pas une colonne de toute la page */
+                #RecoPlusConfigPage .rp-pv-name, #RecoPlusConfigPage .rp-pv-why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 
                 /* journal (mode développeur) */
                 #RecoPlusConfigPage .rp-log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8em; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 65vh; overflow: auto; padding: .6em; border: var(--rp-rule); border-radius: var(--rp-r-m); margin-top: .8em; }

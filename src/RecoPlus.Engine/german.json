@@ -179,7 +179,7 @@
   "Décroissance": "Abklingen",
   "Délai sans nouvelle action (lecture terminée, vu, favori, note) avant de recalculer le compte : chaque action repousse le recalcul, pour regrouper les actions rapprochées (zapping, épisodes enchaînés, plusieurs favoris d'affilée).": "Wartezeit ohne neue Aktivität (Wiedergabe beendet, gesehen, Favorit, Bewertung), bevor das Konto neu berechnet wird: Jede Aktion verschiebt die Neuberechnung, um nahe Aktionen zusammenzufassen (Herumzappen, Binge-Watching, mehrere Favoriten hintereinander).",
   "Détaillés": "Ausführlich",
-  "Effacer": "Leeren",
+  "Effacer": "Löschen",
   "Effacer URL et jeton enregistrés": "Gespeicherte URL und Token löschen",
   "Effacer l'URL et le jeton enregistrés ?": "Gespeicherte URL und Token löschen?",
   "Effacer la clé Seerr enregistrée ?": "Gespeicherten Seerr-Schlüssel löschen?",

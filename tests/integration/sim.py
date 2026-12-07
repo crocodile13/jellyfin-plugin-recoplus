@@ -2498,13 +2498,27 @@ def shots_take():
     ids = {u["Name"]: u["Id"] for u in call("GET", "/Users")}
     pid = plugin_id("Reco+")
     made = []
-    for lang, value in (("en", "English"), ("fr", "French")):
-        cfg = call("GET", f"/Plugins/{pid}/Configuration")
-        cfg["Language"] = value
+    # captures publiques : les sections par défaut seulement ; celles ajoutées par les tests (pièges aux titres hostiles,
+    # titre en HTML) sont coupées le temps des captures (1.7.0 : un titre piégé de 1 000 caractères emplissait l'aperçu)
+    before = call("GET", f"/Plugins/{pid}/Configuration")
+    tested = [x for x in before.get("HomeSections") or [] if str(x.get("Id", "")).startswith("Perso") and x.get("Enabled")]
+    if tested:
+        cfg = dict(before)
+        cfg["HomeSections"] = [dict(x, Enabled=False) if x in tested else x for x in before.get("HomeSections") or []]
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
-        time.sleep(2)
-        made += shots.take(BASE, info.get("Id", ""), (ids["admin"], TOKEN, "admin", ADMIN_PASSWORD),
-                           (ids["anime"], as_user("anime"), "anime", PASSWORDS["anime"]), lang, out, log)
+        recompute()
+    try:
+        for lang, value in (("en", "English"), ("fr", "French")):
+            cfg = call("GET", f"/Plugins/{pid}/Configuration")
+            cfg["Language"] = value
+            call("POST", f"/Plugins/{pid}/Configuration", cfg)
+            time.sleep(2)
+            made += shots.take(BASE, info.get("Id", ""), (ids["admin"], TOKEN, "admin", ADMIN_PASSWORD),
+                               (ids["anime"], as_user("anime"), "anime", PASSWORDS["anime"]), lang, out, log)
+    finally:
+        cur = call("GET", f"/Plugins/{pid}/Configuration")
+        cur["HomeSections"], cur["Language"] = before.get("HomeSections"), before.get("Language")
+        call("POST", f"/Plugins/{pid}/Configuration", cur)
     return made
 
 
