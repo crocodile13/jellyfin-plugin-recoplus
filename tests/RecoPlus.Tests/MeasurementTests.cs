@@ -142,7 +142,7 @@ public class MeasurementTests
             {
                 st.Record("u", Rows(("PourToi", new[] { "a", "b" })), _ => true, Now);
                 st.Record("v", Rows(("Films", new[] { "c" })), _ => true, Now);
-                st.Forget("v");
+                st.ForgetUsers(new[] { "v" });   // écrit tout de suite (oubli demandé)
                 var snap = st.Snapshot();
                 snap["u"]["a"].Position = 99;                                    // copie : le registre ne bouge pas
                 Assert.Equal(1, st.Snapshot()["u"]["a"].Position);
