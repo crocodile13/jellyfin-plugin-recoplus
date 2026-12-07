@@ -144,6 +144,24 @@ SCROLL_JS = """(sel) => {
 }"""
 
 
+def load_all(page, rounds: int = 15) -> int:
+    """Home Screen Sections charge les sections par pages, au fil du défilement : descendre jusqu'en bas tant que de
+    nouvelles sections arrivent (un seul coup de molette laissait les dernières rangées jamais chargées), puis remonter.
+    Renvoie le nombre de sections."""
+    count = "() => document.querySelectorAll('.sections .verticalSection, .homeSectionsContainer .verticalSection').length"
+    last, same = -1, 0
+    for _ in range(rounds):
+        n = page.evaluate(count)
+        same = same + 1 if n == last else 0
+        if same >= 2:
+            break
+        last = n
+        page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
+        time.sleep(1.5)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    return last
+
+
 def _last_visible(page, sel: str) -> bool:
     return page.evaluate("""(sel) => {
       const cards = document.querySelectorAll(sel + ' .card');
@@ -215,6 +233,7 @@ def phone(url: str, server_id: str, user_id: str, token: str, name: str, passwor
         page = ctx.new_page()
         watch(page, errors)
         open_page(page, url, "home", name, password, HOME_READY)
+        load_all(page)
         res = _stable(page)
         rows = page.evaluate(RECO_ROWS_JS)
         res["page plus large que l'écran"] = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth + 1")
@@ -281,6 +300,7 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
             login = open_page(page, url, "home", name, password, HOME_READY, timeout=60000)
         except Exception:
             login = None   # rien d'affiché à temps : la suite constate ce que montre la page
+        load_all(page)
         res = _stable(page)
         page.mouse.wheel(0, 1500)
         time.sleep(12)                                   # titres montrés : envoyés par lots
