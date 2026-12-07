@@ -226,6 +226,19 @@ de la CI.
   apparaissait dans le catalogue de Jellyfin quelques minutes avant de pouvoir s'installer. La CI vérifie le format,
   l'ordre décroissant du catalogue, qu'il ne contient que des versions publiées et rien de plus récent que `meta.json`.
 - Publication automatique (`release.yml`) : release « Reco+ 1.x.y — Jellyfin A to B » (fenêtre lue dans `compat.json`).
+- **Charte des badges** (shields.io, style par défaut ; texte alternatif anglais qui dit le fait en entier ; aucun badge
+  de suivi ou de service tiers qui collecte) : un badge = un fait utile d'un coup d'œil, jamais une décoration, trois au
+  plus par endroit, le texte qui suit donne le détail. Seulement en tête du README (release, CI, Jellyfin, licence) et de
+  chaque release (fenêtre Jellyfin, catalogue, et un statut particulier s'il y en a un) ; ni commits, ni PR, ni wiki.
+  Couleurs à sens fixe, les mêmes que l'interface : bleu Jellyfin `00a4dc` = compatibilité ; bleu = information neutre
+  (licence, `catalogue: listed`) ; vert = état bon ou étape (CI, `release: first grouped`) ; orange = à prendre avec
+  précaution (`build: development (alpha)`, même sens que la pastille « expérimental » de la page) ; gris = absence sans
+  jugement (`catalogue: not listed`). Générés, jamais écrits à la main pour une nouvelle release : `release.yml` (fenêtre
+  de `compat.json`, au catalogue puisqu'il l'y ajoute).
+- **Versions de développement** : les 1.0.x (phase alpha, une version par changement) sont marquées « Pre-release » sur
+  GitHub, titre « (development build) », badges orange et gris et une phrase qui renvoie à la dernière version ; 1.1.0
+  porte le badge vert « first grouped release » (la borne). Rien de nouveau dans cette catégorie : pas de préversion
+  publique (voir la charte des numéros de version).
 - Une version publiée ne se modifie pas : une correction est une nouvelle version.
 - PR des contributeurs extérieurs : la CI et le test d'intégration les vérifient, **seul Marien** les valide et les
   merge (jamais moi, sauf demande explicite). Mes PR et celles de Marien : je merge moi-même une fois tout vert. PR de
