@@ -107,6 +107,11 @@ function typeToken(d, id, text, key = 'Enter') {
     if (key) { inp.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); }
 }
 
+await test('bulle d\'aide : au survol ou au clavier seulement, jamais retenue par le focus d\'un clic de souris', async () => {
+    assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);
+    assert.doesNotMatch(HTML, /\.rp-tip:focus \.rp-bubble/, 'le focus d\'un clic gardait la bulle ouverte');
+});
+
 await test('chaque réglage de la page existe côté serveur (aucune faute de nom)', async () => {
     const f = fieldsOf(HTML);
     assert.ok(f.length > 60, 'champs lus : ' + f.length);
