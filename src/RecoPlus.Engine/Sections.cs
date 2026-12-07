@@ -521,7 +521,9 @@ public sealed class HomeSection
             return false;
         }
 
-        return MinTmdbRating <= 0 || confident(rating ?? 0, votes ?? 0) >= Releases.MinRatingFor(MinTmdbRating, ageDays);
+        // indulgence pour un titre neuf : pas dans une liste « de tous les temps », où un titre doit avoir fait ses preuves
+        bool allTime = Source == SectionSource.List && List is HomeRows.Populaires or HomeRows.Meilleurs;
+        return MinTmdbRating <= 0 || confident(rating ?? 0, votes ?? 0) >= (allTime ? MinTmdbRating : Releases.MinRatingFor(MinTmdbRating, ageDays));
     }
 
     /// <summary>Votes minimum d'une série tirés de ceux d'un film (règle d'avant 1.5.0, cachée : le quart, arrondi).</summary>
