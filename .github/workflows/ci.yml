@@ -29,6 +29,7 @@ jobs:
           if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != 0000000000000000000000000000000000000000 ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             R="$BASE_SHA..$HEAD_SHA"
           fi
+          python3 -W error tools/test_privacy.py
           python3 tools/privacy.py "$R"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0

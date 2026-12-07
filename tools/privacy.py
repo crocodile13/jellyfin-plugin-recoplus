@@ -3,6 +3,10 @@
 - Mots privés (nom réel, adresse…) : lus dans le secret `PRIVACY_WORDS` du dépôt (séparés par des virgules ou des retours à
   la ligne), jamais écrits ici ni affichés : un mot trouvé est désigné par son numéro, avec les fichiers ou les commits en
   cause. Sans le secret (PR venue d'un fork, essai local) : cette partie est sautée, et le journal le dit.
+- Motifs publics de ce qui ne doit jamais être publié, dans les fichiers suivis et les messages des commits : clés
+  privées, clés SSH, jetons (GitHub, AWS, Google, Slack), JWT, adresse e-mail qui n'est ni masquée ni fictive, chemin
+  personnel (`/home/<nom>/`, `/Users/<nom>/…`, `C:\\Users\\<nom>`). Désignés par leur nom, avec le fichier et la ligne,
+  jamais par le texte trouvé (il peut être un secret).
 - Adresses des commits de la plage donnée (`base..tête`) : auteur et committer en adresse masquée (`…@users.noreply.github.com`,
   robots de GitHub). Une adresse personnelle publiée dans l'historique ne s'efface qu'en le réécrivant.
 
@@ -12,10 +16,50 @@ extérieur, ses adresses sont signalées sans faire échouer).
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 
 MASKED = ("@users.noreply.github.com", "noreply@github.com")
+# adresses permises dans un texte : masquées, fictives (RFC 2606), et le co-auteur des commits
+ALLOWED_MAIL = re.compile(r"@users\.noreply\.github\.com$|^noreply@(github|anthropic)\.com$|@example\.(com|org|net|invalid)$", re.I)
+PATTERNS = [
+    ("clé privée", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY")),
+    ("clé SSH", re.compile(r"\bssh-(?:rsa|ed25519|dss|ecdsa-sha2-nistp\d+) AAAA[0-9A-Za-z+/]{20,}")),
+    ("jeton GitHub", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})")),
+    ("clé AWS", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("clé Google", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    ("jeton Slack", re.compile(r"\bxox[abprs]-[0-9A-Za-z-]{10,}")),
+    ("JWT", re.compile(r"\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}")),
+    ("chemin personnel", re.compile(r"(?<![\w/])(?:/home/[a-z][a-z0-9_-]*/|/Users/[A-Za-z][^/\s\"']*/(?:Desktop|Documents|Downloads|Library|dev|src|Projects)\b|[A-Za-z]:\\\\Users\\\\[A-Za-z])")),
+]
+MAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+def leaks(text: str) -> list[str]:
+    """Noms des motifs trouvés dans un texte (jamais le texte lui-même)."""
+    found = [name for name, rx in PATTERNS if rx.search(text)]
+    if any(not ALLOWED_MAIL.search(m) for m in MAIL.findall(text)):
+        found.append("adresse e-mail non masquée")
+    return found
+
+
+def tracked_leaks() -> list[str]:
+    bad = []
+    for path in git("ls-files", "-z").split("\0"):
+        if not path or path == "tools/privacy.py":   # ses propres motifs
+            continue
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+        except OSError:
+            continue
+        if b"\0" in data[:8000]:
+            continue   # binaire
+        for n, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
+            for what in leaks(line):
+                bad.append(f"{what} : {path}:{n}")
+    return bad
 
 
 def git(*args: str) -> str:
@@ -32,6 +76,7 @@ def check(rng: str) -> list[str]:
     ws = words()
     if not ws:
         print("::notice::secret PRIVACY_WORDS absent : mots privés non vérifiés (seulement les adresses des commits)")
+    bad += tracked_leaks()
     for i, w in enumerate(ws, 1):
         found = subprocess.run(["git", "grep", "-l", "-I", "-i", "-F", "-e", w], capture_output=True, text=True).stdout.split()
         if found:
@@ -53,6 +98,8 @@ def check(rng: str) -> list[str]:
         for i, w in enumerate(ws, 1):
             if w.lower() in message.lower():
                 bad.append(f"commit {sha} : mot privé n°{i} dans le message")
+        for what in leaks(message):
+            bad.append(f"commit {sha} : {what} dans le message")
     return bad
 
 
