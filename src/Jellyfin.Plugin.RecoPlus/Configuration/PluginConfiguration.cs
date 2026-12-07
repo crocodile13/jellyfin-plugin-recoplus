@@ -224,7 +224,7 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
             {
                 s.SeriesSeasonDays = 60;
             }
-            else if (s.List == HomeRows.Populaires && s.ListCount == 40 && s.EraCorrection == 0)
+            else if (s.List == HomeRows.Populaires && s.ListCount == 40 && s.EraCorrection <= 0)
             {
                 (s.ListCount, s.EraCorrection) = (80, 0.5);
             }
