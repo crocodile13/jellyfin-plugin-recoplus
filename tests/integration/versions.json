@@ -1,0 +1,14 @@
+{
+  "plugins": {
+    "IAmParadox27/jellyfin-plugin-file-transformation": "3.0.3.0",
+    "IAmParadox27/jellyfin-plugin-pages": "3.0.3.0",
+    "IAmParadox27/jellyfin-plugin-home-sections": "3.0.4.0",
+    "n00bcodr/Jellyfin-Enhanced": "12.19.0.0",
+    "jellyfin/jellyfin-plugin-playbackreporting": "v19",
+    "IAmParadox27/jellyfin-plugin-media-bar": "3.0.2.0",
+    "CodeDevMLH/jellyfin-plugin-media-bar-enhanced": "v3.12.0.0"
+  },
+  "images": {
+    "seerr/seerr": "v3.5.2"
+  }
+}

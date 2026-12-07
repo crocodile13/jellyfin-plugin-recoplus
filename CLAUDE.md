@@ -636,6 +636,10 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   | Playback Reporting | base SQLite `PlaybackActivity` | v19 |
   | Media Bar Enhanced (CodeDevMLH ; ne pas confondre avec la barre d'IAmParadox27, sans cette option) | option « Personalized Recommendations » : `/Movies/Recommendations`, `/Users/{id}/Suggestions` | 3.12.0.0 |
   | Seerr | API v1 (demandes, listes de suivi, découverte, fiches) | v3.5.2 |
+- Test d'intégration : plugins tiers et Seerr aux versions verrouillées de `tests/integration/versions.json` sur les PR et
+  les pushs (une nouvelle version d'un autre projet ne casse pas une PR sans rapport), les dernières le lundi et à la main
+  (`LATEST`), le résumé du run disant quels verrous sont dépassés ; tout passe par `tests/integration/fetch.sh` (nouveaux
+  essais espacés : une 502 de GitHub faisait échouer un run). Monter un verrou = une PR, après un run du lundi vert.
 - `Plugin.TestedFrom` / `TestedTo` : intervalle testé (avertissement hors intervalle). `targetAbi` et les paquets
   restent sur la plus ancienne (`JellyfinVersion` du csproj) ; la CI compile aussi contre les derniers paquets 12.x.
 - Nouvelle version de Jellyfin : lire ses notes de version (changements d'API, de base de données, de plugins), CI
