@@ -1408,7 +1408,6 @@
   "L'administrateur note ce que tu vois, ouvres et demandes dans les rangées Reco+, pour améliorer les réglages ; rien ne quitte le serveur. Décoché : rien n'est noté pour ton compte.": "Der Administrator erfasst, was du in den Reco+-Reihen siehst, öffnest und anfragst, um die Einstellungen zu verbessern; nichts verlässt den Server. Abgewählt: Für dein Konto wird nichts erfasst.",
   "Classement de la liste": "Rangfolge der Liste",
   "ordre de TMDb filtré par les seuils": "TMDb-Reihenfolge, nach Schwellen gefiltert",
-  "public et note mêlés (rangs relatifs)": "Publikum und Bewertung gemischt (relative Ränge)",
   "Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.": "TMDb-Reihenfolge: die Liste, wie TMDb sie liefert, ohne was die Schwellen nicht besteht. Publikum und Bewertung gemischt: jeder Titel im Vergleich zu den anderen gelesenen Titeln eingestuft (Beliebtheit und verlässliche Bewertung), der beste Anteil behalten, ohne feste Schwelle. Danach in beiden Fällen der Geschmack des Kontos gemäß dem Geschmacksanteil.",
   "Part de la note face au public": "Anteil der Bewertung gegenüber dem Publikum",
   "Dans le classement « public et note mêlés » : 0 = le public seul (popularité TMDb), 1 = la note fiable seule. Par défaut : 40 %.": "In der Rangfolge „Publikum und Bewertung gemischt“: 0 = nur das Publikum (TMDb-Beliebtheit), 1 = nur die verlässliche Bewertung. Standard: 40 %.",
@@ -1460,5 +1459,11 @@
   "Rangée à part sans Home Screen Sections": "Eigene Reihe ohne Home Screen Sections",
   "Sans Home Screen Sections, une seule rangée de titres hors bibliothèque, choisis selon les goûts de chaque compte, s'ajoute à l'accueil de Jellyfin (taille de la section principale, onglet Accueil). Les autres sections et leurs réglages ne s'affichent pas : Home Screen Sections reste la vraie forme de l'accueil Reco+. Sans effet avec HSS. Coupée par défaut sur une nouvelle installation.": "Ohne Home Screen Sections wird der Jellyfin-Startseite eine einzige Reihe mit Titeln außerhalb der Bibliothek hinzugefügt, ausgewählt nach dem Geschmack jedes Kontos (Größe des Hauptabschnitts, Tab „Startseite“). Die anderen Abschnitte und ihre Einstellungen werden nicht angezeigt: Home Screen Sections bleibt die eigentliche Form der Reco+-Startseite. Ohne Wirkung mit HSS. Bei einer Neuinstallation standardmäßig aus.",
   "rangée à part coupée": "eigene Reihe aus",
-  "Home Screen Sections absent : les sections de l'onglet Accueil ne s'affichent pas (voir l'avertissement en haut de la page).": "Home Screen Sections nicht installiert: Die Abschnitte des Tabs „Startseite“ werden nicht angezeigt (siehe die Warnung oben auf der Seite)."
+  "Home Screen Sections absent : les sections de l'onglet Accueil ne s'affichent pas (voir l'avertissement en haut de la page).": "Home Screen Sections nicht installiert: Die Abschnitte des Tabs „Startseite“ werden nicht angezeigt (siehe die Warnung oben auf der Seite).",
+  "expérimental": "experimentell",
+  "Expérimental : {0}.": "Experimentell: {0}.",
+  "banc du 6 décembre 2026 : écarts petits et dans les deux sens": "Testlauf vom 6. Dezember 2026: kleine Unterschiede in beide Richtungen",
+  "en attente d'un second relevé TMDb qui confirme le gain": "wartet auf eine zweite TMDb-Erhebung, die den Gewinn bestätigt",
+  "actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques": "mit vorsichtigem Gewicht aktiv, nur an simulierten Konten gemessen; an echten Verläufen zu überprüfen",
+  "public et note mêlés en rangs relatifs (expérimental)": "Publikum und Bewertung in relativen Rängen gemischt (experimentell)"
 }

@@ -43,6 +43,8 @@
                 #RecoPlusConfigPage .rp-alert b { display: block; }
                 #RecoPlusConfigPage .rp-alert-big { font-size: 1.1em; padding: 1em 1.2em; border-left-width: 6px; }
                 #RecoPlusConfigPage .rp-alert-big b { font-size: 1.2em; margin-bottom: .3em; }
+                /* réglage expérimental (liste EXPERIMENTAL) : une pastille discrète, couleur d'avertissement du thème */
+                #RecoPlusConfigPage .rp-exp { display: inline-block; margin-left: .45em; padding: 0 .45em; border: 1px solid var(--rp-warn-text); border-radius: var(--rp-r-s); color: var(--rp-warn-text); font-size: .75em; line-height: 1.45; vertical-align: .1em; white-space: nowrap; }
                 #RecoPlusConfigPage .rp-tabs { display: flex; gap: .3em; flex-wrap: wrap; border-bottom: var(--rp-rule); margin: 1em 0; position: sticky; top: 0; z-index: 3; background: inherit; }
                 #RecoPlusConfigPage .rp-tab { background: none; border: none; color: inherit; padding: .7em 1em; cursor: pointer; border-bottom: 2px solid transparent; font: inherit; opacity: .75; }
                 #RecoPlusConfigPage .rp-tab.on { border-bottom-color: var(--rp-accent); opacity: 1; }
@@ -845,6 +847,20 @@
             var x = type === 'num' ? parseFloat(String(text).replace(',', '.')) : parseInt(text, 10);
             return isNaN(x) ? 0 : x;
         }
+        // Réglages expérimentaux : sans gain prouvé par une mesure (règle du moteur : « sans gain prouvé, coupé ou neutre »),
+        // gardés pour qui veut essayer. Une pastille à côté du libellé, la raison dans la bulle d'aide ; retirés de cette liste
+        // une fois mesurés (CLAUDE.md, charte : réglages expérimentaux). Une option expérimentale d'une liste le dit dans son
+        // libellé (« (expérimental) »).
+        var EXPERIMENTAL = {
+            SectionDiversity: 'banc du 6 décembre 2026 : écarts petits et dans les deux sens',
+            DiversityPercent: 'banc du 6 décembre 2026 : écarts petits et dans les deux sens',
+            QualityShare: 'en attente d\'un second relevé TMDb qui confirme le gain',
+            KeepShare: 'en attente d\'un second relevé TMDb qui confirme le gain',
+            WOrigin: 'actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques',
+        };
+        function markExp(f, at) {
+            if (EXPERIMENTAL[f[0]] && at) { at.appendChild(el('span', { 'class': 'rp-exp' }, t('expérimental'))); }
+        }
         function control(f, id) {
             var type = f[2], box, input, out = null;
             if (type === 'bool') {
@@ -878,11 +894,13 @@
                 input = el('input', a);
                 box.appendChild(input);
             }
+            markExp(f, type === 'bool' ? lab : box.querySelector('.selectLabel, .inputLabel'));
             return { box: box, input: input, out: out };
         }
         function tip(f) {
             var def = f[9] ? dec(t(f[9])) : '';
-            var text = t(f[3]) + (def ? ' ' + (f[2] === 'factor' ? tf('Valeur évaluée (×1) : {0}.', def) : tf('Par défaut : {0}.', def)) : '');
+            var text = t(f[3]) + (def ? ' ' + (f[2] === 'factor' ? tf('Valeur évaluée (×1) : {0}.', def) : tf('Par défaut : {0}.', def)) : '')
+                + (EXPERIMENTAL[f[0]] ? ' ' + tf('Expérimental : {0}.', t(EXPERIMENTAL[f[0]])) : '');
             var b = tpl(el('span', { 'class': 'rp-tip', tabindex: '0', role: 'note' }, '?'), text, 'aria-label');
             b.appendChild(tpl(el('span', { 'class': 'rp-bubble' }), text));
             return b;
@@ -899,6 +917,7 @@
             var lab = el('label', { 'class': 'checkboxContainer' });
             lab.appendChild(el('input', { type: 'checkbox', is: 'emby-checkbox', id: id + '_on' }));
             lab.appendChild(tpl(el('span'), t(f[1])));
+            markExp(f, lab);
             var range = el('input', { type: 'range', id: id, min: '0.25', max: String(f[6]), step: '0.05', value: '1', 'aria-label': tf('Force : {0}', t(f[1])) });
             var m = el('span', { 'class': 'rp-mult' });
             var sync = function () {
@@ -1319,7 +1338,7 @@
             ['EraCorrection', 'Correction de l\'époque', 'share', 'Compare chaque titre aux titres de son époque plutôt qu\'à tous : TMDb a surtout grandi après 2008, si bien qu\'un classique a moins de votes qu\'un film récent de même renommée. 0 = votes bruts, 100 % = chaque époque compte autant.', 0.05, 0, 1, 'src', '2', '0 (Populaires et Meilleurs : 50 %)', 'List:Populaires|Meilleurs'],
             ['TasteShare', 'Part des goûts', 'share', '0 = l\'ordre de TMDb (le même pour tous) ; 1 = les goûts du compte seuls, parmi les titres de la liste.', 0.05, 0, 1, 'src', '2', '60 %', 'List'],
             ['Rotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe.', 0.05, 0, 1, 'src', '2', '0 %', 'List'],
-            ['Ranking', 'Classement de la liste', 'enum:Tmdb=ordre de TMDb filtré par les seuils,Blend=public et note mêlés (rangs relatifs)', 'Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.', 0, 0, 0, 'src', '2', 'ordre de TMDb filtré par les seuils', 'List'],
+            ['Ranking', 'Classement de la liste', 'enum:Tmdb=ordre de TMDb filtré par les seuils,Blend=public et note mêlés en rangs relatifs (expérimental)', 'Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.', 0, 0, 0, 'src', '2', 'ordre de TMDb filtré par les seuils', 'List'],
             ['QualityShare', 'Part de la note face au public', 'share', 'Dans le classement « public et note mêlés » : 0 = le public seul (popularité TMDb), 1 = la note fiable seule. Par défaut : 40 %.', 0.05, 0, 1, 'src', '3', '40 %', 'List'],
             ['KeepShare', 'Part gardée', 'share', 'Dans le classement « public et note mêlés » : la part des titres lus gardée, les mieux classés d\'abord. De 10 % à 100 % ; par défaut : 70 %.', 0.05, 0.1, 1, 'src', '3', '70 %', 'List'],
             ['ListCount', 'Titres lus par sorte', 'int', 'Les N premiers de la liste TMDb, pour les films et pour les séries (plus avec le renouvellement : le tirage du jour s\'y fait).', 5, 5, 100, 'src', '2', '40', 'List'],

@@ -1408,7 +1408,6 @@
   "L'administrateur note ce que tu vois, ouvres et demandes dans les rangées Reco+, pour améliorer les réglages ; rien ne quitte le serveur. Décoché : rien n'est noté pour ton compte.": "El administrador anota lo que ves, abres y solicitas en las filas de Reco+, para mejorar los ajustes; nada sale del servidor. Desmarcado: no se anota nada de tu cuenta.",
   "Classement de la liste": "Clasificación de la lista",
   "ordre de TMDb filtré par les seuils": "orden de TMDb filtrado por los umbrales",
-  "public et note mêlés (rangs relatifs)": "público y nota mezclados (rangos relativos)",
   "Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.": "Orden de TMDb: la lista tal como la da TMDb, menos lo que no pasa los umbrales. Público y nota mezclados: cada título clasificado respecto a los demás títulos leídos (popularidad y nota fiable), se conserva la mejor parte, sin umbral fijo. Después, en ambos casos, los gustos de la cuenta según la parte de los gustos.",
   "Part de la note face au public": "Parte de la nota frente al público",
   "Dans le classement « public et note mêlés » : 0 = le public seul (popularité TMDb), 1 = la note fiable seule. Par défaut : 40 %.": "En la clasificación «público y nota mezclados»: 0 = solo el público (popularidad de TMDb), 1 = solo la nota fiable. Por defecto: 40 %.",
@@ -1460,5 +1459,11 @@
   "Rangée à part sans Home Screen Sections": "Fila aparte sin Home Screen Sections",
   "Sans Home Screen Sections, une seule rangée de titres hors bibliothèque, choisis selon les goûts de chaque compte, s'ajoute à l'accueil de Jellyfin (taille de la section principale, onglet Accueil). Les autres sections et leurs réglages ne s'affichent pas : Home Screen Sections reste la vraie forme de l'accueil Reco+. Sans effet avec HSS. Coupée par défaut sur une nouvelle installation.": "Sin Home Screen Sections, se añade a la pantalla de inicio de Jellyfin una sola fila de títulos fuera de la biblioteca, elegidos según los gustos de cada cuenta (tamaño de la sección principal, pestaña Inicio). Las demás secciones y sus ajustes no se muestran: Home Screen Sections sigue siendo la verdadera forma del inicio de Reco+. Sin efecto con HSS. Desactivada por defecto en una instalación nueva.",
   "rangée à part coupée": "fila aparte desactivada",
-  "Home Screen Sections absent : les sections de l'onglet Accueil ne s'affichent pas (voir l'avertissement en haut de la page).": "Home Screen Sections no está instalado: las secciones de la pestaña Inicio no se muestran (vea la advertencia en la parte superior de la página)."
+  "Home Screen Sections absent : les sections de l'onglet Accueil ne s'affichent pas (voir l'avertissement en haut de la page).": "Home Screen Sections no está instalado: las secciones de la pestaña Inicio no se muestran (vea la advertencia en la parte superior de la página).",
+  "expérimental": "experimental",
+  "Expérimental : {0}.": "Experimental: {0}.",
+  "banc du 6 décembre 2026 : écarts petits et dans les deux sens": "banco del 6 de diciembre de 2026: diferencias pequeñas y en ambos sentidos",
+  "en attente d'un second relevé TMDb qui confirme le gain": "a la espera de un segundo muestreo de TMDb que confirme la mejora",
+  "actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques": "activo con un peso prudente, medido solo en cuentas simuladas; por revisar con historiales reales",
+  "public et note mêlés en rangs relatifs (expérimental)": "público y nota mezclados en rangos relativos (experimental)"
 }
