@@ -2567,6 +2567,15 @@ def judge_journey(where: str, j: dict | None, cfg: dict) -> None:
         problems.append(f"{where} : rangées Reco+ perdues en quittant l'accueil puis en y revenant {back}")
 
 
+def rows_not_shown(uid: str, name: str, res: dict) -> list:
+    """Rangées Reco+ que Home Screen Sections sert au compte et qui ont des titres dans son aperçu, mais que le navigateur
+    n'affiche pas (une rangée servie et remplie doit se voir ; une vide est masquée par HSS, c'est voulu)."""
+    served = {x.get("Section") for x in call("GET", "/HomeScreen/Sections", query={"userId": uid}, token=as_user(name)).get("Items") or []}
+    filled = {"RecoPlus" + k for k in preview_cards(uid)}
+    shown = {x.get("cls") for x in res.get("rows") or []}
+    return sorted((served & filled) - shown)
+
+
 def phone_check(where: str, uid: str, name: str, shot) -> dict:
     """Accueil du compte sur un téléphone (`browser.phone`) : page pas plus large que l'écran, rangées Reco+ défilables
     au doigt, erreurs jugées comme celles de l'accueil."""
@@ -2694,6 +2703,9 @@ def browser_check():
             res["diagnostic"] = diag
         if label != "mode étendu remis" and res.get("sections"):
             judge_journey(f"navigateur, {label}", res.get("parcours"), cfg)
+            res["rangées servies non affichées"] = rows_not_shown(uid, name, res)
+            if res["rangées servies non affichées"]:
+                problems.append(f"navigateur, {label} : rangées servies par HSS avec des titres mais absentes de l'accueil {res['rangées servies non affichées']}")
         out[label] = res
         log(f"navigateur, {label} : {res.get('sections')} sections, {res.get('reco')} rangées Reco+, {res.get('ext')} cartes hors bibliothèque, "
             f"erreurs de Reco+ ou inconnues {len(ours)}, connues d'ailleurs {sum(known.values())}")
