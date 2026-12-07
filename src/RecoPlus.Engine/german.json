@@ -301,7 +301,7 @@
   "Langue de l'interface": "Sprache der Oberfläche",
   "Langue originale": "Originalsprache",
   "Langue, rythme et classifications": "Sprache, Tempo und Altersfreigaben",
-  "Langues : part minimale des titres aimés (%)": "Sprachen: Mindestanteil der gemochten Titel (%)",
+  "Langues : part minimale des titres aimés": "Sprachen: Mindestanteil der gemochten Titel",
   "Langues d'origine": "Originalsprachen",
   "Langues d'origine qui pèsent dans les titres aimés : titres bien notés dans ces langues.": "Originalsprachen, die bei den gemochten Titeln ins Gewicht fallen: gut bewertete Titel in diesen Sprachen.",
   "Le bonus de nouveauté décroît sur cette durée après l'ajout.": "Der Neuheitsbonus nimmt über diesen Zeitraum nach der Aufnahme ab.",
@@ -550,7 +550,7 @@
   "Recommandations prêtes : {0} compte(s) sur {1}.": "Empfehlungen bereit: {0} Konto/Konten von {1}.",
   "Recommande aussi des titres absents de la bibliothèque. Contrôle parental du compte respecté, avec les règles de Jellyfin (classification du pays choisi, titres non classés et étiquettes bloquées selon le compte).": "Empfiehlt auch Titel, die in der Bibliothek fehlen. Die Jugendschutzkontrolle des Kontos wird beachtet, mit den Regeln von Jellyfin (Altersfreigabe des gewählten Landes, Titel ohne Freigabe und gesperrte Tags je nach Konto).",
   "Recul : {0} j. Entre parenthèses : titres comptés.": "Abstand: {0} T. In Klammern: gezählte Titel.",
-  "Rejoue l'historique : chaque fois qu'un compte a commencé un nouveau titre, à quel rang ce titre figurait-il dans les recommandations calculées juste avant, avec seulement ce qui était connu alors ? Chaque cas pèse selon l'historique déjà connu du compte, et les comptes sont équilibrés. Chaque méthode est refaite sans un groupe de comptes et mesurée sur ce groupe, pour chaque groupe (validation croisée ; par défaut, la racine carrée du nombre de comptes en groupes), à chaque étape de son chemin vers le réglage appris ; on garde l'étape la plus prudente qui fait presque aussi bien que la meilleure. Un réglage n'est recommandé que si son gain se retrouve, de façon sûre et d'au moins le gain minimal (1 % par défaut), chez des comptes qui n'ont pas servi à le choisir (en dessous, rien ne se verrait). Rien n'est appliqué sans votre clic ; les onglets Listes et Général n'entrent pas en jeu. Visible aussi dans Tâches planifiées.": "Spielt den Verlauf nach: Jedes Mal, wenn ein Konto einen neuen Titel begonnen hat, auf welchem Rang stand dieser Titel in den kurz zuvor berechneten Empfehlungen, nur mit dem, was damals bekannt war? Jeder Fall wiegt nach dem bereits bekannten Verlauf des Kontos, und die Konten werden ausgeglichen. Jede Methode wird ohne eine Gruppe von Konten neu berechnet und an dieser Gruppe gemessen, für jede Gruppe (Kreuzvalidierung; standardmäßig die Quadratwurzel der Zahl der Konten als Gruppen), bei jedem Schritt ihres Weges zu den gelernten Einstellungen; behalten wird der vorsichtigste Schritt, der fast so gut ist wie der beste. Einstellungen werden nur empfohlen, wenn ihr Gewinn sich verlässlich und mindestens im Umfang des Mindestgewinns (standardmäßig 1 %) bei Konten wiederfindet, die nicht zu ihrer Wahl gedient haben (darunter wäre nichts sichtbar). Nichts wird ohne Ihren Klick übernommen; die Reiter Listen und Allgemein spielen nicht mit. Auch unter Geplante Aufgaben sichtbar.",
+  "Rejoue l'historique : chaque fois qu'un compte a commencé un nouveau titre, à quel rang figurait-il dans les recommandations calculées juste avant, avec ce qui était connu alors ? Un réglage n'est recommandé que si son gain se retrouve, de façon sûre et d'au moins le gain minimal, chez des comptes qui n'ont pas servi à le choisir ; rien n'est appliqué sans votre clic (seuls les réglages de l'onglet Moteur sont en jeu, détail dans la documentation).": "Spielt den Verlauf nach: Jedes Mal, wenn ein Konto einen neuen Titel begonnen hat, auf welchem Rang stand er in den kurz zuvor berechneten Empfehlungen, mit dem damals Bekannten? Einstellungen werden nur empfohlen, wenn ihr Gewinn sich verlässlich und mindestens im Umfang des Mindestgewinns bei Konten wiederfindet, die nicht zu ihrer Wahl gedient haben; nichts wird ohne Ihren Klick übernommen (nur die Einstellungen des Reiters Engine spielen mit, Einzelheiten in der Dokumentation).",
   "Rejoue l'historique pour proposer un réglage du moteur. N'applique rien : le résultat s'affiche sur la page du plugin.": "Spielt den Verlauf nach, um Einstellungen der Engine vorzuschlagen. Übernimmt nichts: Das Ergebnis erscheint auf der Seite des Plugins.",
   "Relier Seerr": "Seerr verbinden",
   "Remettre les réglages du moteur par défaut": "Einstellungen der Engine auf Standard zurücksetzen",
@@ -794,7 +794,6 @@
   "chinois": "Chinesisch",
   "clé d'API Seerr non définie": "Seerr-API-Schlüssel nicht gesetzt",
   "clé d'API refusée": "API-Schlüssel abgelehnt",
-  "communauté": "Community",
   "compte non lié à Seerr": "Konto nicht mit Seerr verknüpft",
   "conforme": "konform",
   "connecté (v{0}) — {1} comptes liés, {2} demandes, {3} titres en liste de suivi": "verbunden (v{0}) — {1} verknüpfte Konten, {2} Anfragen, {3} Titel auf Merklisten",
@@ -1466,5 +1465,6 @@
   "en attente d'un second relevé TMDb qui confirme le gain": "wartet auf eine zweite TMDb-Erhebung, die den Gewinn bestätigt",
   "actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques": "mit vorsichtigem Gewicht aktiv, nur an simulierten Konten gemessen; an echten Verläufen zu überprüfen",
   "public et note mêlés en rangs relatifs (expérimental)": "Publikum und Bewertung in relativen Rängen gemischt (experimentell)",
-  "(section supprimée)": "(Abschnitt gelöscht)"
+  "(section supprimée)": "(Abschnitt gelöscht)",
+  "section supprimée ({0})": "gelöschter Abschnitt ({0})"
 }
