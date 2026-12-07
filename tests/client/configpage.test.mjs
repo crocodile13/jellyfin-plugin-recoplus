@@ -479,10 +479,22 @@ await test('usages : une section, sinon leurs valeurs propres ou Jellyfin ; une 
     assert.match(why.textContent, /n'existe plus : Jellyfin répond/);
     await submit(d);
     assert.equal(saved.at(-1).SuggestionsSection, 'Jellyfin');
+    // valeur enregistrée qui vise une section déjà supprimée : la liste le montre, la valeur est gardée (même après une
+    // reconstruction des listes), Jellyfin répond, c'est dit ; enregistrer sans rien toucher ne la change pas
     const again = await open({ ...cfg, MovieRecsSection: 'Perso9' });
     await wait(50);
-    assert.equal(again.d.getElementById('rp_c_MovieRecsSection').value, 'Jellyfin');
-    assert.ok(!again.d.getElementById('rp_c_MovieRecsSection').closest('.rp-usage').querySelector('.rp-usage-why').classList.contains('rp-hidden'));
+    const mr = again.d.getElementById('rp_c_MovieRecsSection');
+    assert.equal(mr.value, 'Perso9');
+    assert.equal(mr.selectedOptions[0].textContent, '(section supprimée)');
+    assert.ok(!mr.closest('.rp-usage').querySelector('.rp-usage-why').classList.contains('rp-hidden'));
+    setv(again.d, sec(again.d, 'Suite', 'Title'), 'Renommée', 'input');   // reconstruit les listes des usages
+    assert.equal(mr.value, 'Perso9');
+    await submit(again.d);
+    assert.equal(again.saved.at(-1).MovieRecsSection, 'Perso9');
+    // un autre choix fait disparaître l'option
+    mr.value = 'ParceQue'; mr.dispatchEvent(new again.w.Event('change', { bubbles: true }));
+    setv(again.d, sec(again.d, 'Suite', 'Title'), 'Renommée 2', 'input');
+    assert.ok(![...mr.options].some((o) => o.value === 'Perso9'));
     void w;
 });
 

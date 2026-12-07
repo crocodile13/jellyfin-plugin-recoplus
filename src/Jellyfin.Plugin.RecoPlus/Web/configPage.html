@@ -1895,7 +1895,7 @@
         }
 
         // menus des usages : les sections (par leur titre) avant les valeurs propres à l'usage ; une section supprimée depuis :
-        // Jellyfin répond à sa place, et la carte de l'usage le dit
+        // une option « (section supprimée) » garde la valeur, Jellyfin répond à sa place, et la carte de l'usage le dit
         function usageOptions() {
             [['SuggestionsSection', 'PourToi'], ['MovieRecsSection', 'ParceQue']].forEach(function (u) {
                 var sel = $('#' + idOf(u[0]));
@@ -1906,8 +1906,16 @@
                 SECS.forEach(function (c) { var o = el('option', { value: c.Id, 'data-section': '1' }, secTitle(c)); sel.insertBefore(o, u[0] === 'SuggestionsSection' ? first : null); });
                 var jf = sel.querySelector('option[value="Jellyfin"]');
                 if (jf) { sel.appendChild(jf); }
+                // valeur enregistrée qui vise une section déjà supprimée : une option « (section supprimée) » la garde (enregistrer
+                // sans rien toucher ne la change pas ; le serveur fait répondre Jellyfin à sa place), jusqu'à un autre choix ou
+                // la recréation de la section ; une section supprimée pendant l'édition fait repasser l'usage à Jellyfin
+                var loading = sel.__want !== undefined && sel.__want !== null;
+                var gone = sel.querySelector('option[data-missing]');
+                if (gone && (gone.value !== cur || SECS.some(function (c) { return c.Id === gone.value; }))) { gone.remove(); gone = null; }
                 var known = Array.prototype.some.call(sel.options, function (o) { return o.value === cur; });
+                if (!known && cur && loading) { sel.appendChild(el('option', { value: cur, 'data-missing': '1' }, t('(section supprimée)'))); known = true; }
                 sel.value = known ? cur : 'Jellyfin';
+                known = !sel.querySelector('option[data-missing]') && known;
                 var why = sel.closest('.rp-usage') && sel.closest('.rp-usage').querySelector('.rp-usage-why');
                 if (why) { why.textContent = known ? '' : t('La section choisie n\'existe plus : Jellyfin répond à sa place.'); why.classList.toggle('rp-hidden', known); }
                 sel.__want = null;
