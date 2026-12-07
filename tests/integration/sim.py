@@ -2567,14 +2567,23 @@ def judge_journey(where: str, j: dict | None, cfg: dict) -> None:
         problems.append(f"{where} : rangées Reco+ perdues en quittant l'accueil puis en y revenant {back}")
 
 
-def rows_not_shown(uid: str, name: str, res: dict, extended: bool) -> list:
-    """Rangées Reco+ que Home Screen Sections sert au compte et qui ont des titres dans son aperçu, mais que le navigateur
-    n'affiche pas (une rangée servie et remplie doit se voir ; une vide est masquée par HSS, c'est voulu). Mode étendu
-    coupé : seuls les titres de la bibliothèque comptent (l'aperçu peut garder ceux d'avant jusqu'au prochain calcul)."""
+def filled_rows(uid: str, extended: bool) -> set:
+    """Rangées Reco+ qui ont des titres dans l'aperçu du compte. Mode étendu coupé : seuls les titres de la bibliothèque
+    comptent (l'aperçu peut garder ceux d'avant jusqu'au prochain calcul)."""
+    return {"RecoPlus" + k for k, row in preview_cards(uid).items() if extended or local_cards(row)}
+
+
+def rows_not_shown(uid: str, name: str, res: dict, extended: bool, before: set) -> list:
+    """Rangées Reco+ que Home Screen Sections sert au compte et qui ont des titres dans son aperçu avant et après le passage
+    du navigateur, mais qu'il n'affiche pas (une rangée servie et remplie doit se voir ; une vide est masquée par HSS, c'est
+    voulu). Une rangée remplie d'un côté seulement (recalcul pendant le passage) n'est pas jugée : elle est dite à part."""
     served = {x.get("Section") for x in call("GET", "/HomeScreen/Sections", query={"userId": uid}, token=as_user(name)).get("Items") or []}
-    filled = {"RecoPlus" + k for k, row in preview_cards(uid).items() if extended or local_cards(row)}
+    after = filled_rows(uid, extended)
     shown = {x.get("cls") for x in res.get("rows") or []}
-    return sorted((served & filled) - shown)
+    changed = sorted(((before ^ after) & served) - shown)
+    if changed:
+        res["rangées non jugées (aperçu changé pendant le passage)"] = changed
+    return sorted((served & before & after) - shown)
 
 
 def phone_check(where: str, uid: str, name: str, shot) -> dict:
@@ -2678,6 +2687,7 @@ def browser_check():
             else:
                 call("POST", f"/Plugins/{pid}/Configuration", cfg)
                 time.sleep(3)
+        before = filled_rows(uid, ext)
         errors: list = []
         try:
             res = browser.home(BASE, info.get("Id", ""), uid, as_user(name), name, PASSWORDS[name],
@@ -2704,7 +2714,7 @@ def browser_check():
             res["diagnostic"] = diag
         if label != "mode étendu remis" and res.get("sections"):
             judge_journey(f"navigateur, {label}", res.get("parcours"), cfg)
-            res["rangées servies non affichées"] = rows_not_shown(uid, name, res, ext)
+            res["rangées servies non affichées"] = rows_not_shown(uid, name, res, ext, before)
             if res["rangées servies non affichées"]:
                 problems.append(f"navigateur, {label} : rangées servies par HSS avec des titres mais absentes de l'accueil {res['rangées servies non affichées']}")
         out[label] = res
