@@ -2506,7 +2506,9 @@ def shots_take():
         cfg = dict(before)
         cfg["HomeSections"] = [dict(x, Enabled=False) if x in tested else x for x in before.get("HomeSections") or []]
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
-        recompute()
+    # toujours recalculé : l'aperçu lit le dernier calcul, qui peut dater des sections que les tests ont déjà retirées
+    # (captures de sim-shots-170 : la rangée piégée encore dans l'aperçu)
+    recompute()
     try:
         for lang, value in (("en", "English"), ("fr", "French")):
             cfg = call("GET", f"/Plugins/{pid}/Configuration")

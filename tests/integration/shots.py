@@ -257,6 +257,14 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
                 page.click("#rpPreviewBtn")
                 page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
                 time.sleep(4)
+                # page parcourue jusqu'en bas : chaque affiche chargée et chaque rangée dessinée avant la capture de la page
+                # entière (sim-shots-170 : rien de peint sous le premier écran)
+                height = page.evaluate("document.documentElement.scrollHeight")
+                for y in range(0, height + 900, 800):
+                    page.evaluate(f"window.scrollTo(0, {y})")
+                    time.sleep(0.3)
+                page.evaluate("() => Promise.all([...document.querySelectorAll('#rpPreviewCards img')].map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 10000); })))")
+                time.sleep(1)
             name = f"config-{label}-{lang}.png"
             # page entière découpée à la position de la page Reco+ : la barre fixe de Jellyfin reste au-dessus, hors cadre
             page.evaluate("window.scrollTo(0, 0)")
