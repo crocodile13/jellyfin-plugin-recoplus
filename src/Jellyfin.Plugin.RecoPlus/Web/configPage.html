@@ -1312,6 +1312,7 @@
             ['Window', 'Période', 'enum:Week=tendances de la semaine,Day=tendances du jour', 'Semaine : plus stable, ce qui dure. Jour : ce qui buzze aujourd\'hui, change vite.', 0, 0, 0, 'src', '2', 'semaine', 'List:Tendances'],
             ['ReleasedDays', 'Sorties depuis (jours)', 'int', 'Films : sortis dans le pays du compte (salle, vidéo à la demande ou télévision) depuis ce nombre de jours ; sans date pour ce pays, la date de sortie TMDb. Séries : première diffusion depuis ce nombre de jours.', 1, 1, 365, 'src', '2', '60', 'List:Sorties'],
             ['SeriesSeasonDays', 'Séries reculées sans saison de moins de (jours)', 'int', 'Une série dont la saison en cours a commencé il y a plus longtemps recule dans la liste (sa place compte double), sans en être retirée : les nouvelles séries et les nouvelles saisons passent devant les séries anciennes toujours très consultées. 0 = aucun recul.', 5, 0, 365, 'src', '2', '0 (Tendances : 60)', 'List'],
+            ['EraCorrection', 'Correction de l\'époque', 'share', 'Compare chaque titre aux titres de son époque plutôt qu\'à tous : TMDb a surtout grandi après 2008, si bien qu\'un classique a moins de votes qu\'un film récent de même renommée. 0 = votes bruts, 100 % = chaque époque compte autant.', 0.05, 0, 1, 'src', '2', '0 (Populaires et Meilleurs : 50 %)', 'List:Populaires|Meilleurs'],
             ['TasteShare', 'Part des goûts', 'share', '0 = l\'ordre de TMDb (le même pour tous) ; 1 = les goûts du compte seuls, parmi les titres de la liste.', 0.05, 0, 1, 'src', '2', '60 %', 'List'],
             ['Rotation', 'Renouvellement chaque jour', 'share', 'Chaque jour, un nouveau tirage parmi les titres lus : les mieux placés sortent le plus souvent, ceux du fond de temps en temps ; la même liste toute la journée. 0 = ordre fixe.', 0.05, 0, 1, 'src', '2', '0 %', 'List'],
             ['Ranking', 'Classement de la liste', 'enum:Tmdb=ordre de TMDb filtré par les seuils,Blend=public et note mêlés (rangs relatifs)', 'Ordre de TMDb : la liste telle que TMDb la donne, moins ce qui ne passe pas les seuils. Public et note mêlés : chaque titre classé par rapport aux autres titres lus (popularité et note fiable), la meilleure part gardée, sans seuil fixe. Puis, dans les deux cas, les goûts du compte selon la part des goûts.', 0, 0, 0, 'src', '2', 'ordre de TMDb filtré par les seuils', 'List'],
@@ -1443,7 +1444,7 @@
             if (!cond) { return true; }
             if (cond === 'Split') { return c.Kind === 'Split'; }
             var p = cond.split(':');
-            return c.Source === p[0] && (!p[1] || c.List === p[1]);
+            return c.Source === p[0] && (!p[1] || p[1].split('|').indexOf(c.List) >= 0);   // « List:A|B » : l'une de ces listes
         }
         // réglage sans effet dans cette section : grisé, avec la raison (valeur gardée et enregistrée)
         // réglage propre aux films ou aux séries dans une section d'une seule sorte

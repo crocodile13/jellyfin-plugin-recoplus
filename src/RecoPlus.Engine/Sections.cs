@@ -120,6 +120,12 @@ public sealed class HomeSection
     /// </summary>
     public int SeriesSeasonDays { get; set; }
 
+    /// <summary>
+    /// Listes « de tous les temps » (les plus populaires, les mieux notées) : force de la correction de l'époque des votes
+    /// TMDb (<see cref="Eras"/>), 0 = votes bruts, 1 = chaque époque compte autant.
+    /// </summary>
+    public double EraCorrection { get; set; }
+
     /// <summary>Liste du moment : ses seuils TMDb (popularité, votes, note) valent aussi pour les titres de la bibliothèque.</summary>
     public bool LibraryThresholds { get; set; }
 
@@ -321,6 +327,7 @@ public sealed class HomeSection
         ListCount = Math.Clamp(ListCount, 5, 100),
         ReleasedDays = Math.Clamp(ReleasedDays, 1, 365),
         SeriesSeasonDays = Math.Clamp(SeriesSeasonDays, 0, 365),
+        EraCorrection = Unit(EraCorrection),
         LibraryThresholds = LibraryThresholds,
         NewDays = Math.Clamp(NewDays, 1, 3650),
         NewTopPercent = Math.Clamp(NewTopPercent, 1, 100),
@@ -545,11 +552,13 @@ public sealed class HomeSection
             case HomeRows.Populaires:
                 ListPreset(s, id, 0.6, 0.6, 0, 1000, 6.5, 0.3);
                 s.ListCount = 80;
+                s.EraCorrection = 0.5;   // à mi-chemin : les classiques entrent sans chasser les films récents
                 break;
             // les mieux notés de tous les temps : très sélectifs (5 000 votes pour un film, le quart pour une série, note 8),
             // renouvelés chaque jour dans ce réservoir, un peu orientés par les goûts ; films et séries ensemble
             case HomeRows.Meilleurs:
                 ListPreset(s, id, 0.4, 0.5, 0, 5000, 8, 0.2);
+                s.EraCorrection = 0.5;
                 break;
             case HomeRows.Sorties:
                 ListPreset(s, id, 0.3, 0.3, 10, 100, 6.5, 0.1);

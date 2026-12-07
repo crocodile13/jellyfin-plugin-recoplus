@@ -1448,5 +1448,8 @@
   "Séries reculées sans saison de moins de (jours)": "Serien ohne Staffel jünger als (Tage) zurückgestuft",
   "Une série dont la saison en cours a commencé il y a plus longtemps recule dans la liste (sa place compte double), sans en être retirée : les nouvelles séries et les nouvelles saisons passent devant les séries anciennes toujours très consultées. 0 = aucun recul.": "Eine Serie, deren laufende Staffel früher begonnen hat, rückt in der Liste nach hinten (ihr Platz zählt doppelt), ohne entfernt zu werden: neue Serien und neue Staffeln kommen vor alten, noch viel aufgerufenen Serien. 0 = kein Zurückstufen.",
   "0 (Tendances : 60)": "0 (Trends: 60)",
-  "à venir : pas encore sorties": "demnächst: noch nicht erschienen"
+  "à venir : pas encore sorties": "demnächst: noch nicht erschienen",
+  "Correction de l'époque": "Korrektur der Epoche",
+  "Compare chaque titre aux titres de son époque plutôt qu'à tous : TMDb a surtout grandi après 2008, si bien qu'un classique a moins de votes qu'un film récent de même renommée. 0 = votes bruts, 100 % = chaque époque compte autant.": "Vergleicht jeden Titel mit den Titeln seiner Epoche statt mit allen: TMDb ist vor allem nach 2008 gewachsen, daher hat ein Klassiker weniger Stimmen als ein neuer Film gleichen Rangs. 0 = rohe Stimmen, 100 % = jede Epoche zählt gleich viel.",
+  "0 (Populaires et Meilleurs : 50 %)": "0 (Beliebteste und Beste: 50 %)"
 }

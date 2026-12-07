@@ -63,6 +63,12 @@ Marien (crocodile13). Dépôt public : jamais de donnée réelle de visionnage, 
     Nouvelles sorties : une lecture dans la langue des pays des comptes (`LocalLanguages`, `original` de
     `SeerrClient.ListAsync`) ; lectures en plus fusionnées par `Exploration.Merge` (un titre de chacune pour deux de la
     liste générale). Seerr ne prend pas de pays pour la découverte (`region` = réglage du compte Seerr ou du serveur).
+    Correction de l'époque (`Eras.cs`, réglage `EraCorrection` des listes « de tous les temps », 50 % pour Populaires et
+    Meilleurs) : les votes TMDb viennent surtout d'après 2008 ; référence de chaque tranche de dates (médiane des votes de
+    ses 20 plus votés, une page de découverte par tranche, en cache), interpolée en logarithme selon l'année ; votes
+    divisés par (référence / plus haute) ^ force. Populaires : liste générale plus 40 par tranche, par votes corrigés ;
+    Meilleurs : une lecture par tranche, minimum de votes abaissé du facteur, puis par note. Ne pas confondre avec la
+    décennie dans les goûts (`FeatDecade`, ressemblance entre titres).
   - `Origin.cs` : origine du titre (« l:fr » langue originale, « c:france » pays de production) ; familiarité du compte
     = ses titres aimés de cette origine + `OriginPrior` titres fictifs pour chaque origine de son pays (`Dataset.HomeOrigins`,
     aucune en international) ; ingrédient du goût `WOrigin` = écart à la moyenne des candidats. **Choix de Marien :

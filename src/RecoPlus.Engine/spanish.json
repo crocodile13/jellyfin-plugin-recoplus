@@ -1448,5 +1448,8 @@
   "Séries reculées sans saison de moins de (jours)": "Series relegadas sin temporada de menos de (días)",
   "Une série dont la saison en cours a commencé il y a plus longtemps recule dans la liste (sa place compte double), sans en être retirée : les nouvelles séries et les nouvelles saisons passent devant les séries anciennes toujours très consultées. 0 = aucun recul.": "Una serie cuya temporada actual empezó hace más tiempo baja en la lista (su puesto cuenta el doble), sin ser retirada: las series nuevas y las temporadas nuevas pasan delante de las series antiguas aún muy consultadas. 0 = sin relegar.",
   "0 (Tendances : 60)": "0 (Tendencias: 60)",
-  "à venir : pas encore sorties": "próximamente: aún no estrenadas"
+  "à venir : pas encore sorties": "próximamente: aún no estrenadas",
+  "Correction de l'époque": "Corrección de la época",
+  "Compare chaque titre aux titres de son époque plutôt qu'à tous : TMDb a surtout grandi après 2008, si bien qu'un classique a moins de votes qu'un film récent de même renommée. 0 = votes bruts, 100 % = chaque époque compte autant.": "Compara cada título con los de su época en lugar de con todos: TMDb creció sobre todo después de 2008, así que un clásico tiene menos votos que una película reciente de igual renombre. 0 = votos brutos, 100 % = cada época cuenta lo mismo.",
+  "0 (Populaires et Meilleurs : 50 %)": "0 (Populares y Mejor valorados: 50 %)"
 }
