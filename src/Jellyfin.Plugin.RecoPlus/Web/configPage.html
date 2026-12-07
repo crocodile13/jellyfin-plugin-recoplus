@@ -110,9 +110,11 @@
                 #RecoPlusConfigPage .rp-factorcell { min-width: 0; }
                 /* aide au survol (et au toucher / clavier : focus) */
                 #RecoPlusConfigPage .rp-tip { position: absolute; top: 0; right: 0; width: 1.35em; height: 1.35em; border-radius: 50%; border: 1px solid var(--rp-mute); color: var(--rp-mute); font-size: .78em; line-height: 1.3em; text-align: center; cursor: help; user-select: none; z-index: 1; }
-                #RecoPlusConfigPage .rp-tip:hover, #RecoPlusConfigPage .rp-tip:focus { z-index: 50; color: var(--jf-palette-primary-contrastText, #fff); border-color: var(--rp-accent); background: var(--rp-accent); outline: none; }
+                #RecoPlusConfigPage .rp-tip:hover, #RecoPlusConfigPage .rp-tip:focus-visible { z-index: 50; color: var(--jf-palette-primary-contrastText, #fff); border-color: var(--rp-accent); background: var(--rp-accent); outline: none; }
                 #RecoPlusConfigPage .rp-tip .rp-bubble { display: none; position: absolute; right: 0; top: 1.7em; width: min(24em, 80vw); background: var(--rp-paper); color: var(--rp-paper-text); border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .7em .85em; font-size: 1.15em; line-height: 1.4; text-align: left; box-shadow: var(--rp-shadow); white-space: normal; cursor: auto; }
-                #RecoPlusConfigPage .rp-tip:hover .rp-bubble, #RecoPlusConfigPage .rp-tip:focus .rp-bubble { display: block; }
+                /* au survol, ou au clavier (focus-visible) : un clic de souris donne le focus au « ? », la bulle restait ouverte
+                   après le départ de la souris jusqu'au clic suivant */
+                #RecoPlusConfigPage .rp-tip:hover .rp-bubble, #RecoPlusConfigPage .rp-tip:focus-visible .rp-bubble { display: block; }
                 /* réglage sans effet dans la configuration actuelle : grisé, raison dessous (ou une fois en tête de boîte) */
                 #RecoPlusConfigPage .rp-off > :not(.rp-why):not(.rp-tip) { opacity: .4; }
                 #RecoPlusConfigPage .rp-off input, #RecoPlusConfigPage .rp-off select { cursor: not-allowed; }
