@@ -1,0 +1,48 @@
+name: Pull request
+
+# Titre `type(domaine): résumé` et ligne `Changelog:` de la description (tools/pr_check.py, charte du nommage dans
+# CLAUDE.md et CONTRIBUTING.md), puis l'étiquette de son type. À part de la CI : se relance quand le titre ou la
+# description change, sans tout recompiler.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # l'étiquette du type (refusée par GitHub pour une PR d'un fork : sautée)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Title and changelog line
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          EXTERNAL: ${{ github.event.pull_request.head.repo.full_name != github.repository && '1' || '' }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -W error tools/test_pr_check.py
+          python3 tools/pr_check.py "$BASE_SHA..$HEAD_SHA"
+
+      - name: Label from the type
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          case "${PR_TITLE%%(*}" in
+            feat) L=enhancement ;; fix) L=bug ;; security) L=security ;; perf) L=performance ;; docs) L=documentation ;;
+            ci) L=ci ;; test) L=tests ;; refactor) L=refactor ;; build) L=build ;; chore) L=chore ;; *) L="" ;;
+          esac
+          if [ -n "$L" ]; then gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --add-label "$L"; fi

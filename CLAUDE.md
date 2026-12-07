@@ -223,16 +223,27 @@ de la CI.
     1.1.0. Le catalogue (`manifest.json`) ne liste que la série groupée (depuis 1.5.0) ; les 1.0.x restent dans les
     releases GitHub (le test de montée de version les y télécharge) ;
   - pas de préversion publique : les essais passent par les branches `sim-*` et les PR ;
-  - texte du catalogue (`meta.json`, en anglais) : « 1.MINEUR.CORRECTIF (Jellyfin A to B): » puis ce qui change pour un
-    administrateur, les corrections, et ce que devient sa configuration (réglages gardés, retour en arrière).
-- Monter une version : `Version`, `AssemblyVersion`, `FileVersion` du csproj, `meta.json` (version, changelog en
-  anglais commençant par « 1.MINEUR.CORRECTIF » puis la fenêtre Jellyfin) et une rubrique en tête de `CHANGELOG.md`.
-  **`manifest.json` ne se touche pas** : la publication y ajoute l'entrée (changelog et `targetAbi` de `meta.json`,
-  adresse, somme, date) une fois le zip publié. Avant 1.3.0, la PR de version ajoutait l'entrée vide : la version
-  apparaissait dans le catalogue de Jellyfin quelques minutes avant de pouvoir s'installer. La CI vérifie le format,
-  l'ordre décroissant du catalogue, qu'il ne contient que des versions publiées et rien de plus récent que `meta.json`.
-- Publication automatique (`release.yml`) : release « Reco+ 1.x.y », notes ouvertes par le badge de la fenêtre Jellyfin
-  (lue dans `compat.json`).
+  - texte du catalogue (`meta.json`, en anglais, Markdown : Jellyfin le rend avec `MarkdownBox` dès 12.2) : une ligne
+    « 1.MINEUR.CORRECTIF (Jellyfin A to B): » et le résumé, puis 3 à 6 points courts, puis « Settings are kept » et le
+    lien des notes complètes ; environ 80 mots (l'administrateur le lit avant de mettre à jour).
+- Monter une version : `Version`, `AssemblyVersion`, `FileVersion` du csproj, `meta.json` (version, texte du catalogue)
+  et, dans `CHANGELOG.md`, la section « Unreleased » renommée `## [1.x.y] - AAAA-MM-JJ` (une phrase « Jellyfin A to B.
+  résumé » en tête) avec sa référence de comparaison en bas, et une section « Unreleased » vide au-dessus.
+  **`manifest.json` ne se touche pas** : la publication y ajoute l'entrée (texte du catalogue et `targetAbi` de
+  `meta.json`, adresse, somme, date) une fois le zip publié. Avant 1.3.0, la PR de version ajoutait l'entrée vide : la
+  version apparaissait dans le catalogue de Jellyfin quelques minutes avant de pouvoir s'installer. La CI vérifie le
+  format, l'ordre décroissant du catalogue, qu'il ne contient que des versions publiées et rien de plus récent que
+  `meta.json`, et la section datée de la version dans `CHANGELOG.md` (`tools/changelog.py check`).
+- Publication automatique (`release.yml`) : release « Reco+ 1.x.y » ; notes composées par `tools/changelog.py notes` :
+  badge de la fenêtre Jellyfin (`compat.json`), section de la version dans `CHANGELOG.md`, lien de comparaison.
+- **Charte des notes de version** : `CHANGELOG.md` au format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) —
+  « Unreleased » en tête, rempli à partir des lignes `Changelog:` des PR mergées (`tools/changelog.py collect`, relu ;
+  une seule source, pas de conflit entre PR parallèles), versions datées, rubriques Added / Changed /
+  Fixed / Security et Upgrading (réglages gardés, retour en arrière), références de comparaison en bas ; la release GitHub
+  reprend la section de sa version ; le catalogue a son texte court (ci-dessus). Écrit pour un administrateur : ce qu'il
+  voit, pas comment c'est fait. Ton neutre et professionnel, sans émojis ni effets. Les versions publiées gardent leur
+  texte du catalogue (`manifest.json` intouchable) ; leurs notes GitHub et le CHANGELOG ont été mis à ce format le
+  2026-12-07.
 - **Charte des badges** (shields.io, style par défaut ; texte alternatif anglais qui dit le fait en entier ; aucun badge
   de suivi ou de service tiers qui collecte) : un badge = un fait utile d'un coup d'œil, que rien d'autre au même endroit
   ne dit déjà (ni le titre, ni un libellé de GitHub comme « Latest » ou « Pre-release ») ; jamais une décoration, trois au
@@ -259,6 +270,15 @@ de la CI.
   `gate` : seulement si `assets/screenshots/VERSION` n'est pas la dernière release), commit direct du bot sur `main`.
   À la main : pousser une branche `sim-*` (`SIM_SHOTS`, artifact `integration-12.4-eco`, dossier `shots/`).
 - Commits, titres et descriptions de PR : anglais. Auteur : `crocodile13 <134718087+crocodile13@users.noreply.github.com>`.
+- **Nommage des PR et des commits** ([Conventional Commits](https://www.conventionalcommits.org/)) : `type(domaine):
+  résumé`, minuscule après les deux-points, 72 caractères au plus. Types : `feat`, `fix`, `perf`, `security`, `refactor`,
+  `test`, `ci`, `docs`, `build`, `chore` ; domaines : `engine`, `home`, `config-page`, `user-page`, `seerr`, `hss`,
+  `lists`, `calibration`, `i18n`, `integration`, `ci`, `release`, `docs`, `deps`, `repo` (liste de `tools/pr_check.py`,
+  CONTRIBUTING et le modèle de PR la répètent : les changer ensemble). Description : se termine par `Changelog: …` (une
+  phrase pour l'administrateur, que `collect` range dans « Unreleased ») ou `Changelog: none` ; exigée quand `src/`
+  change.
+  Vérifié par `.github/workflows/pr.yml` (relancé quand le titre change), qui pose aussi l'étiquette du type ; robots
+  exemptés ; contributeur extérieur : avertissement seulement. Les titres d'avant le 2026-12-07 restent tels quels.
 
 ## Conventions
 

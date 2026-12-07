@@ -71,7 +71,7 @@ Les nouvelles versions sont ensuite installées par la tâche planifiée **Mettr
 4. Avec Seerr : renseignez son adresse et sa clé d'API dans l'onglet **Seerr**, cliquez sur **Tester**, puis activez le **Mode étendu** pour recevoir des suggestions hors bibliothèque.
 5. Vérifiez le résultat dans l'onglet **Aperçu** : les rangées de chaque utilisateur, en affiches, avec la raison de chaque proposition.
 
-Les réglages se présentent sur trois niveaux — **essentiels** (par défaut), **avancés** et **experts** — sélectionnables à droite des onglets. Une aide s'affiche au survol du **?** placé à côté de chaque réglage.
+Les réglages se présentent sur trois niveaux — **basiques** (par défaut), **avancés** et **experts** — sélectionnables à droite des onglets. Une aide s'affiche au survol du **?** placé à côté de chaque réglage.
 
 ## Fonctionnalités
 

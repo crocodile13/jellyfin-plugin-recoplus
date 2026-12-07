@@ -71,7 +71,7 @@ New versions are then installed by Jellyfin's **Update Plugins** scheduled task 
 4. With Seerr: enter its address and API key on the **Seerr** tab, click **Test**, then turn on **Extended mode** to receive suggestions from outside the library.
 5. Check the result on the **Preview** tab: each user's rows as posters, with the reason for every suggestion.
 
-Settings come in three levels — **essential** (default), **advanced** and **expert** — selectable at the right of the tabs. Help appears when hovering over the **?** next to each setting.
+Settings come in three levels — **basic** (default), **advanced** and **expert** — selectable at the right of the tabs. Help appears when hovering over the **?** next to each setting.
 
 ## Features
 
