@@ -40,6 +40,20 @@ public class ErasTests
         Assert.Equal(Math.Sqrt(8_000.0 * 12_000) / 20_000, Eras.Factor(Refs, 1990, 1), 9);
         // aucune marche : deux années voisines ont des facteurs voisins
         Assert.True(Math.Abs(Eras.Factor(Refs, 1989, 1) - Eras.Factor(Refs, 1990, 1)) < 0.02);
+        // après l'époque la plus votée (2015 ici), aucune correction : une série de 2026 n'a pas encore fait ses preuves
+        Assert.Equal(1.0, Eras.Factor(Refs, 2016, 1), 9);
+        Assert.Equal(1.0, Eras.Factor(Refs, 2026, 1), 9);
+    }
+
+    [Fact]
+    public void NoRatingGraceForANewTitleInAnAllTimeList()
+    {
+        // 7,6 sur 300 votes au bout de quinze jours : passe dans Tendances (note minimale 6 abaissée), jamais parmi les mieux
+        // notés de tous les temps (note 8, sans indulgence)
+        var best = HomeSection.Preset(HomeRows.Meilleurs).Sanitized();
+        Assert.False(best.PassesTmdb(true, 5_000, 7.8, 15, Releases.ConfidentRating));
+        var trend = HomeSection.Preset(HomeRows.Tendances).Sanitized();
+        Assert.True(trend.PassesTmdb(true, 52, 5.8, 5, Releases.ConfidentRating));
     }
 
     [Fact]

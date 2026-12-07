@@ -45,8 +45,10 @@ public static class Eras
     /// <summary>
     /// Facteur d'un titre sorti l'année <paramref name="year"/> : (référence de son année / plus haute référence) ^
     /// <paramref name="strength"/>, entre 0 et 1 ; la référence d'une année entre deux milieux d'époque est interpolée
-    /// (en logarithme), avant le premier ou après le dernier celle de l'époque la plus proche. 1 (aucune correction) sans
-    /// année, sans référence ou à force nulle.
+    /// (en logarithme), avant le premier milieu celle de la première époque. Seules les époques antérieures à la plus votée
+    /// sont relevées : après elle, peu de votes veut dire « trop récent pour avoir fait ses preuves », pas « avant l'essor
+    /// de TMDb » (intégration du 7 décembre 2026 : des séries de 2026 entraient parmi les mieux notées de tous les temps).
+    /// 1 (aucune correction) sans année, sans référence, à force nulle, ou à partir de l'époque la plus votée.
     /// </summary>
     public static double Factor(IReadOnlyList<Reference> refs, int? year, double strength)
     {
@@ -57,14 +59,16 @@ public static class Eras
         }
 
         double max = r.Max(x => x.Votes);
+        double peak = r.First(x => x.Votes == max).MidYear;
+        if (y >= peak)
+        {
+            return 1;
+        }
+
         double logRef;
         if (y <= r[0].MidYear)
         {
             logRef = Math.Log(r[0].Votes);
-        }
-        else if (y >= r[^1].MidYear)
-        {
-            logRef = Math.Log(r[^1].Votes);
         }
         else
         {
