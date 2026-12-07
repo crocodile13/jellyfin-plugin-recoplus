@@ -2500,15 +2500,20 @@ def shots_take():
     made = []
     # captures publiques : les sections par défaut seulement ; celles ajoutées par les tests (pièges aux titres hostiles,
     # titre en HTML) sont coupées le temps des captures (1.7.0 : un titre piégé de 1 000 caractères emplissait l'aperçu)
+    # les titres piégés de la bibliothèque (HOSTILE) sont écartés partout par les étiquettes qu'eux seuls portent
     before = call("GET", f"/Plugins/{pid}/Configuration")
     tested = [x for x in before.get("HomeSections") or [] if str(x.get("Id", "")).startswith("Perso") and x.get("Enabled")]
-    if tested:
-        cfg = dict(before)
-        cfg["HomeSections"] = [dict(x, Enabled=False) if x in tested else x for x in before.get("HomeSections") or []]
-        call("POST", f"/Plugins/{pid}/Configuration", cfg)
+    cfg = dict(before)
+    cfg["HomeSections"] = [dict(x, Enabled=False) if x in tested else x for x in before.get("HomeSections") or []]
+    cfg["ExcludedTags"] = list(before.get("ExcludedTags") or []) + [t for h in HOSTILE for t in h["tags"]]
+    call("POST", f"/Plugins/{pid}/Configuration", cfg)
     # toujours recalculé : l'aperçu lit le dernier calcul, qui peut dater des sections que les tests ont déjà retirées
-    # (captures de sim-shots-170 : la rangée piégée encore dans l'aperçu)
+    # (captures de sim-shots-170 : la rangée piégée encore dans l'aperçu) ; les étiquettes écartées sont remises aussitôt
+    # (le calcul les a déjà appliquées) pour que l'onglet Accueil capturé montre les filtres d'origine
     recompute()
+    cur = call("GET", f"/Plugins/{pid}/Configuration")
+    cur["ExcludedTags"] = before.get("ExcludedTags")
+    call("POST", f"/Plugins/{pid}/Configuration", cur)
     try:
         for lang, value in (("en", "English"), ("fr", "French")):
             cfg = call("GET", f"/Plugins/{pid}/Configuration")
@@ -2519,7 +2524,8 @@ def shots_take():
                                (ids["anime"], as_user("anime"), "anime", PASSWORDS["anime"]), lang, out, log)
     finally:
         cur = call("GET", f"/Plugins/{pid}/Configuration")
-        cur["HomeSections"], cur["Language"] = before.get("HomeSections"), before.get("Language")
+        for k in ("HomeSections", "Language", "ExcludedTags"):
+            cur[k] = before.get(k)
         call("POST", f"/Plugins/{pid}/Configuration", cur)
     return made
 
