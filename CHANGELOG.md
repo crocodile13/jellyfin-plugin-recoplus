@@ -1,50 +1,254 @@
 # Changelog
 
-Reco+ versions, newest first. Each line is the changelog shown by Jellyfin's plugin catalogue.
-Compatibility: see the Jellyfin range of each version below (`targetAbi` in `manifest.json`).
+Notable changes to Reco+, newest first, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
+Versions are numbered `1.MINOR.PATCH` (the plugin catalogue adds a fourth number, always 0): a minor version brings
+features or visible changes, a patch version fixes; every update keeps your settings. Each version states the Jellyfin
+versions it supports. 1.0.1 to 1.0.55 were the development phase (alpha), one build per change; grouped releases
+started with 1.1.0. Jellyfin's plugin catalogue lists the grouped releases; the 1.0.x builds remain on GitHub as
+pre-releases.
 
-Versions are numbered `1.minor.patch.0`: a minor version brings features or visible changes, a patch version fixes,
-and every update keeps your settings. 1.0.1 to 1.0.55 were the development phase (alpha), with one version per
-change; grouped releases started with 1.1.0. Jellyfin's plugin catalogue lists the grouped releases; the 1.0.x builds
-remain on GitHub.
+## [Unreleased]
 
-## 1.6.0 — Clearer section cards, edit several sections at once, better current lists
+### Added
+- Home activity measurement, off by default: what each section shows, what is opened and requested, by position and
+  by section settings, in a table on the Status tab, with a pseudonymised export. Erase the data of chosen accounts or
+  of all of them at once; each user may refuse to be measured on their Reco+ page.
+- "Best rated of all time" default section: the best rated titles among those with many votes. On for a new
+  installation; added switched off by an update, so the home screen does not change.
+- Era correction for the all-time lists: a classic is compared with the titles of its own era rather than with recent
+  ones, which have far more TMDb votes (strength 50 % for "Most popular" and "Best rated", adjustable per section).
+- Current lists can rank their titles by audience and rating blended, in relative ranks (experimental; TMDb's own
+  order stays the default).
+- Diversity within each section: titles too close to each other move down inside a section, after its filters, at a
+  strength set per section (experimental, off by default).
+- The settings page warns at the top of every tab when Home Screen Sections, File Transformation (which Home Screen
+  Sections and Plugin Pages need) or Plugin Pages (while the user page is on) is missing, with where to get it.
 
-- **1.6.0** (Jellyfin 12.2–12.4) — Clearer section cards and settings, edit several sections at once, better current lists. Each section card groups its settings in titled frames (source, movies or series, display, order, filters, titles outside the library), with the top-of-list composition, anchoring, years and rating, TMDb thresholds and each filter's include and exclude fields in their own frame; an opened card says how many more settings the advanced and expert levels show, with a link to show them. "Edit several sections" lets you tick sections and change what they share at once: common values are shown, different ones are marked, only what you touch is applied, and filters add or remove values without erasing the others. "Add a section" starts from a blank template too. Every box folds by its title. Ignored accounts and the accounts' country are chosen by name in a type-and-Enter field, on the settings page and on each user's page; single-country settings are dropdowns. The "essential" level is now "basic", help texts say the effect first, and labels on two or three lines no longer overlap. Current lists: Trending keeps what people actually watch (TMDb popularity 25 and rating 6, no vote minimum; measured against the box office, 9 of 11 hits instead of 6), Upcoming shows more of the most anticipated titles, and a title not released yet only appears in Upcoming (a 2027 film could lead Trending). Security: every data file the plugin reads is size-bounded, including Home Screen Sections' file. Your settings are kept; Trending and Upcoming thresholds still at the old defaults move to the new ones, values you changed stay. Going back to 1.5.0 keeps your settings.
+### Changed
+- Trending: a series whose current season started more than 60 days ago moves down, without leaving the list.
+- Most popular of all time reads 80 titles per kind and adds an animation and family read.
+- New releases add a read in the languages of the accounts' countries.
+- A title less than 30 days old may pass the minimum rating with up to 0.5 less, as its votes are still coming in.
+- Titles outside the library show on the home screen at once, as Reco+ cards, each replaced in place by Jellyfin
+  Enhanced's card as soon as its record arrives (before, the row waited for every record).
+- Without Home Screen Sections, the single row of titles outside the library is a setting ("Standalone row without
+  Home Screen Sections"), off on a new installation. It holds the titles found from the account's tastes at the main
+  section's size, scrolls like Jellyfin's rows, and its posters open the title on Seerr, or on TMDb without a public
+  Seerr address.
+- Settings page: settings that depend on movies or series are greyed with the reason in a section of one kind; "Edit
+  several sections" shows each section as a single checkbox; the weights of the country detection clues can be set at
+  the expert level; clearer help texts.
 
-## 1.5.0 — Every home row is a section, clearer settings page
+### Fixed
+- Without Home Screen Sections, leaving the Home tab raised an error in the browser (reported and fixed by tekac).
+- The standalone row could not be scrolled with a mouse, and held every title outside the library (98 in a test)
+  instead of the main section's size.
+- A request cut off by a browser tab closing while it sent the titles shown was logged as a server error; it now gets
+  a plain 400 answer.
 
-- **1.5.0** (Jellyfin 12.2–12.4) — Every home row is now an ordinary section. The Home tab shows one card per section, folded on one summary line and opened with a click; the order of the cards is the priority order. The rows Reco+ creates by default can be switched off, edited, duplicated, deleted and added back from a template, like any section you add. Every section offers the same settings: its source (the account's ranking, the library's new arrivals, a current TMDb list) with the settings of that source, movies, series, both or two rows, filters that include or exclude genres, tags, people, studios, countries, languages and libraries (one field per filter: type, press Enter), years and rating, separate minimum TMDb votes for movies and for series, order, share of taste and daily renewal, library titles, titles outside the library or both with their mixing, size, and whether it may repeat titles already shown higher up. "Because you liked …" is no longer a special row: any section can be anchored on a liked title. At the top of the Home tab, each use of Jellyfin that Reco+ fills (suggestions read by banners such as Media Bar Enhanced, the movies' Suggestions tab, "More like this") has its own card and settings, and a box holds what applies to every section, including genres and tags excluded everywhere (now also in "More like this"). The Lists tab is gone: everything is in the Home tab. Clearer settings page across every tab: shares are set with sliders showing their value, every dropdown has a visible label, account lists are sorted, each engine factor has its own settings right under it ("seen together" can be switched off where its settings are), developer mode moves to a Diagnostics box on the Status tab, and the page uses the Jellyfin theme's colours. The dashboard menu entry uses Jellyfin's own icon. Fixes: deleting a section placed second could leave Home Screen Sections showing an empty home; the current lists status said "Seerr unavailable" when Seerr was simply turned off. Your settings are kept and your home screen is unchanged after the update. Going back to an earlier version keeps your settings, except the home rows, which it shows with its own defaults. The catalogue now lists the grouped releases from 1.1.0 on; the 1.0.x development builds remain on GitHub.
+### Upgrading
+- Settings are kept. "Best rated of all time" is added switched off; the standalone row keeps its current state;
+  Trending's series rule and Most popular's 80 titles apply only where those settings were still at their defaults.
 
-## 1.4.0 — Custom home sections, row switches, a section for each Jellyfin usage
+## [1.6.0] - 2026-12-04
 
-- **1.4.0** (Jellyfin 12.2–12.4) — add your own home sections. "Add a section" (Home tab) builds a row entirely to your liking: where its titles come from (the account's ranking, the library's new arrivals, a current TMDb list), movies, series, both or two rows, library titles, titles outside the library or both, filters (genres, excluded genres, libraries, years, rating, countries, original language, studios, people, tags), order (taste, recently added or released, best rated, daily shuffle) and size. The existing rows are preset sections of the same kind, and a priority order decides which section gets a title that would suit several. Every row, For you included, can be switched off: it is no longer offered to Home Screen Sections nor computed. Suggestions (banners such as Media Bar Enhanced) and the movies' Suggestions tab each read the section you choose, or Jellyfin's own answers, with library titles only. Hiding or switching off For you no longer makes the account's best titles vanish from the home screen, and its pinned titles (new episodes, next part of a saga, an arrived request) move to the following rows. Clearer Home tab and "What Reco+ replaces in Jellyfin" box; the dashboard menu icon matches the icons around it. Fixes: the option to let titles watched long ago come back in the current lists had no effect; account data files could be written over each other, and a deleted account is now forgotten at once; with exploration settings pushed to their maximums, a full computation's Seerr exploration stops after 8 minutes and carries on at the next one, instead of running for half an hour. Security: the Seerr key and the webhook token are tied to the address they were entered for (an address changed later never receives them), a write failure in the plugin's data folder raises an alert, oversized requests are refused, log masking is hardened. Your settings are kept: the former replacement switches move to the new choices, and without custom sections the home screen is unchanged.
+Jellyfin 12.2 to 12.4. Clearer section cards and settings, edit several sections at once, better current lists.
 
-## 1.3.0 — Selective current lists, clearer settings page
+### Added
+- "Edit several sections": tick sections and change what they share at once. Common values are shown, different ones
+  are marked, only what you touch is applied, and filters add or remove values without erasing the others.
+- "Add a section" can start from a blank template.
+- Ignored accounts and the accounts' country are chosen by name in a type-and-Enter field, on the settings page and on
+  each user's page.
 
-- **1.3.0** (Jellyfin 12.2–12.4) — the current lists (Trending, Most popular of all time, New releases) are much more selective. Their minimum votes and ratings now come from a survey of 2,800 titles of TMDb's lists: 300 votes and 6/10 for Trending, 1,000 votes and 6.5/10 for Most popular of all time, 100 votes and 6.5/10 for New releases (20 votes let almost any title through). Trending and Most popular of all time get a minimum rating. A series needs a quarter of the votes, since TMDb counts about four times fewer for series. Upcoming titles, which have neither votes nor rating yet, no longer have a minimum-votes setting that could empty the row. Values still at the old defaults move to the new ones; values you changed stay. Settings page: each current list has its own block (what is read, order, filters), the shared filter rules are explained once, and long ranking factor names no longer spill out of their row.
+### Changed
+- Each section card groups its settings in titled frames (source, movies or series, display, order, filters, titles
+  outside the library), with the top-of-list composition, anchoring, years and rating, TMDb thresholds and each
+  filter's include and exclude fields in their own frame. An opened card says how many more settings the advanced and
+  expert levels show, with a link to show them.
+- Every box folds by its title; single-country settings are dropdowns; the "essential" level is now "basic"; help
+  texts say the effect first.
+- Trending keeps what people actually watch (TMDb popularity 25 and rating 6, no vote minimum; measured against the
+  box office: 9 of 11 hits instead of 6). Upcoming shows more of the most anticipated titles.
 
-## 1.2.0 — New releases, country of each account, title origin, user page, daily lists
+### Fixed
+- A title not released yet only appears in Upcoming (a 2027 film could lead Trending).
+- Labels on two or three lines no longer overlap.
 
-- **1.2.0** (Jellyfin 12.2–12.4) — a New releases row shows what has just come out in each account's country (theaters, digital, TV), movies and series. Each account's country is detected (browser time zone and languages, Jellyfin language, usual subtitles) or chosen: one country, several, or international. A new Title origin factor gently lifts titles in a language and from a country familiar to the account. With the Plugin Pages plugin, every user gets a Reco+ page to set their country and titles outside the library. Popular becomes Most popular of all time (TMDb's most voted titles), and every current list renews each day (adjustable). A title you requested goes on top of For you and of banners such as Media Bar Enhanced for 3 days when it arrives, then takes its normal place. Fixes: Popular and New releases only listed titles in the server's language (Seerr filter); switching extended mode back on now recomputes at once; the settings page uses Jellyfin's own look, the full width and no folded sections. Security: Seerr and the webhook never follow redirects, Seerr answers are size-limited, the secrets file is private.
+### Security
+- Every data file the plugin reads is size-bounded, including Home Screen Sections' file.
 
-## 1.1.3 — Fixes
+### Upgrading
+- Settings are kept; Trending and Upcoming thresholds still at the old defaults move to the new ones, values you
+  changed stay. Going back to 1.5.0 keeps your settings.
 
-- **1.1.3** (Jellyfin 12.2–12.4) — rows were missing for some accounts. An account that had saved its own Home Screen Sections choice never saw the Reco+ rows added to the Home Screen Sections table afterwards (Trending, Popular…): they are now ticked for it once, and stay unticked if it unticks them. The Preview tab says which rows Home Screen Sections does not show to an account. A row with no title from the library (Upcoming, or a current list whose library titles the account has already watched) stayed empty: its titles outside the library are now shown.
+## [1.5.0] - 2026-12-02
 
-## 1.1.2 — Fixes
+Jellyfin 12.2 to 12.4. Every home row is a section; clearer settings page.
 
-- **1.1.2** (Jellyfin 12.2–12.4) — calibration no longer runs out of memory on larger servers — each case keeps only what that account's ranking reads, and the calibration caches have a size limit (measured on a MovieLens server: peak memory 4.3 GB → 1.2 GB, 54 → 13 minutes, same result). The options of the settings level selector are readable again when the list is open. Security: the Seerr API key and the Gotify token are no longer sent along when Seerr or the webhook answer with a redirect (the error now names the address to save instead), and Seerr answers are size-limited.
+### Added
+- Every home row is an ordinary section, with one card per section on the Home tab, folded on one summary line; the
+  order of the cards is the priority order. The rows Reco+ creates by default can be switched off, edited,
+  duplicated, deleted and added back from a template.
+- Every section offers the same settings: its source (the account's ranking, the library's new arrivals, a current
+  TMDb list) with that source's settings; movies, series, both or two rows; filters that include or exclude genres,
+  tags, people, studios, countries, languages and libraries; years and rating; separate minimum TMDb votes for movies
+  and series; order, share of taste and daily renewal; library titles, titles outside the library or both, with their
+  mixing; size; and whether it may repeat titles already shown higher up.
+- Any section can be anchored on a liked title ("Because you liked …" is no longer a special row).
+- Each use of Jellyfin that Reco+ fills (suggestions read by banners such as Media Bar Enhanced, the movies'
+  Suggestions tab, "More like this") has its own card and settings at the top of the Home tab, next to a box for what
+  applies to every section, including genres and tags excluded everywhere (now also in "More like this").
 
-## 1.1.1 — Fix
+### Changed
+- The Lists tab is gone: everything is on the Home tab.
+- Settings page: shares are set with sliders showing their value, every dropdown has a visible label, account lists
+  are sorted, each engine factor has its settings right under it ("seen together" can be switched off), developer
+  mode moves to a Diagnostics box on the Status tab, and the page uses the Jellyfin theme's colours.
+- The dashboard menu entry uses Jellyfin's own icon.
+- The catalogue lists the grouped releases from 1.1.0 on; the 1.0.x development builds remain on GitHub.
 
-- **1.1.1** (Jellyfin 12.2–12.4) — "Recompute now" clicked while a full computation was already running was silently ignored, so new settings (or a Seerr connection just saved) only applied at the next computation. The request now waits and runs right after the current computation.
+### Fixed
+- Deleting a section placed second could leave Home Screen Sections showing an empty home.
+- The current lists status said "Seerr unavailable" when Seerr was simply turned off.
 
-## 1.1.0 — 1.1 series
+### Upgrading
+- Settings are kept and the home screen is unchanged after the update. Going back to an earlier version keeps your
+  settings, except the home rows, which it shows with its own defaults.
 
-- **1.1.0** (Jellyfin 12.2–12.4) — start of the 1.1 series. From now on a version groups a coherent set of changes (1.minor.patch: features in a minor version, fixes in a patch) instead of one version per change, so updates are fewer and each says more. Same features as 1.0.55 — German and Spanish interface, visual preview, discovery boldness slider, reasons on title pages, three settings levels, honest calibration gains; the full history is in CHANGELOG.md. The catalogue no longer lists 1.0.36, which was never released.
+## [1.4.0] - 2026-12-01
 
-## 1.0.43 – 1.0.55 (development phase) — Settings levels, reasons, discovery boldness, German and Spanish, visual preview
+Jellyfin 12.2 to 12.4. Custom home sections, row switches, a section for each Jellyfin usage.
+
+### Added
+- "Add a section" (Home tab) builds a row entirely to your liking: where its titles come from (the account's ranking,
+  the library's new arrivals, a current TMDb list), movies, series, both or two rows, library titles, titles outside
+  the library or both, filters (genres, excluded genres, libraries, years, rating, countries, original language,
+  studios, people, tags), order (taste, recently added or released, best rated, daily shuffle) and size. The existing
+  rows are preset sections of the same kind; a priority order decides which section gets a title that would suit
+  several.
+- Every row, For you included, can be switched off: it is then neither offered to Home Screen Sections nor computed.
+- Suggestions (banners such as Media Bar Enhanced) and the movies' Suggestions tab each read the section you choose,
+  or Jellyfin's own answers, with library titles only.
+
+### Changed
+- Hiding or switching off For you no longer makes the account's best titles vanish from the home screen; its pinned
+  titles (new episodes, next part of a saga, an arrived request) move to the following rows.
+- Clearer Home tab and "What Reco+ replaces in Jellyfin" box; the dashboard menu icon matches the icons around it.
+
+### Fixed
+- The option letting titles watched long ago come back in the current lists had no effect.
+- Account data files could be written over each other; a deleted account is now forgotten at once.
+- With exploration settings at their maximums, a full computation's Seerr exploration stops after 8 minutes and
+  carries on at the next one, instead of running for half an hour.
+
+### Security
+- The Seerr key and the webhook token are tied to the address they were entered for: an address changed later never
+  receives them.
+- A write failure in the plugin's data folder raises an alert; oversized requests are refused; log masking is
+  hardened.
+
+### Upgrading
+- Settings are kept: the former replacement switches move to the new choices, and without custom sections the home
+  screen is unchanged.
+
+## [1.3.0] - 2026-11-27
+
+Jellyfin 12.2 to 12.4. Selective current lists, clearer settings page.
+
+### Changed
+- The current lists (Trending, Most popular of all time, New releases) are much more selective. Their minimum votes
+  and ratings come from a survey of 2,800 titles of TMDb's lists: 300 votes and 6/10 for Trending, 1,000 votes and
+  6.5/10 for Most popular of all time, 100 votes and 6.5/10 for New releases (20 votes let almost any title through).
+  Trending and Most popular of all time get a minimum rating. A series needs a quarter of the votes, as TMDb counts
+  about four times fewer for series.
+- Upcoming titles, which have neither votes nor rating yet, no longer have a minimum-votes setting that could empty
+  the row.
+- Settings page: each current list has its own block (what is read, order, filters), the shared filter rules are
+  explained once.
+
+### Fixed
+- Long ranking factor names no longer spill out of their row.
+
+### Upgrading
+- Values still at the old defaults move to the new ones; values you changed stay.
+
+## [1.2.0] - 2026-11-27
+
+Jellyfin 12.2 to 12.4. New releases, country of each account, title origin, user page, daily lists.
+
+### Added
+- A New releases row shows what has just come out in each account's country (theaters, digital, TV), movies and
+  series.
+- Each account's country is detected (browser time zone and languages, Jellyfin language, usual subtitles) or chosen:
+  one country, several, or international.
+- Title origin factor: gently lifts titles in a language and from a country familiar to the account.
+- With the Plugin Pages plugin, every user gets a Reco+ page to set their country and titles outside the library.
+
+### Changed
+- Popular becomes Most popular of all time (TMDb's most voted titles), and every current list renews each day
+  (adjustable).
+- A title you requested goes on top of For you and of banners such as Media Bar Enhanced for 3 days when it arrives,
+  then takes its normal place.
+
+### Fixed
+- Popular and New releases only listed titles in the server's language (Seerr filter).
+- Switching extended mode back on now recomputes at once.
+- The settings page uses Jellyfin's own look, the full width and no folded sections.
+
+### Security
+- Seerr and the webhook never follow redirects; Seerr answers are size-limited; the secrets file is private.
+
+## [1.1.3] - 2026-11-26
+
+Jellyfin 12.2 to 12.4. Fixes.
+
+### Fixed
+- An account that had saved its own Home Screen Sections choice never saw the Reco+ rows added to the Home Screen
+  Sections table afterwards (Trending, Popular…): they are now ticked for it once, and stay unticked if it unticks
+  them. The Preview tab says which rows Home Screen Sections does not show to an account.
+- A row with no title from the library (Upcoming, or a current list whose library titles the account has already
+  watched) stayed empty: its titles outside the library are now shown.
+
+## [1.1.2] - 2026-11-26
+
+Jellyfin 12.2 to 12.4. Fixes.
+
+### Fixed
+- Calibration no longer runs out of memory on larger servers: each case keeps only what that account's ranking reads,
+  and the calibration caches have a size limit (measured on a MovieLens server: peak memory 4.3 GB to 1.2 GB, 54 to 13
+  minutes, same result).
+- The options of the settings level selector are readable again when the list is open.
+
+### Security
+- The Seerr API key and the Gotify token are no longer sent along when Seerr or the webhook answer with a redirect
+  (the error now names the address to save instead); Seerr answers are size-limited.
+
+## [1.1.1] - 2026-11-24
+
+Jellyfin 12.2 to 12.4. Fix.
+
+### Fixed
+- "Recompute now" clicked while a full computation was running was silently ignored, so new settings (or a Seerr
+  connection just saved) only applied at the next computation. The request now waits and runs right after the
+  current computation.
+
+## [1.1.0] - 2026-11-24
+
+Jellyfin 12.2 to 12.4. Start of the 1.1 series.
+
+### Changed
+- A version now groups a coherent set of changes (1.minor.patch: features in a minor version, fixes in a patch)
+  instead of one version per change, so updates are fewer and each says more.
+- Same features as 1.0.55: German and Spanish interface, visual preview, discovery boldness slider, reasons on title
+  pages, three settings levels, honest calibration gains.
+- The catalogue no longer lists 1.0.36, which was never released.
+
+## Development builds (1.0.1 to 1.0.55)
+
+Pre-releases of the alpha phase, one build per change, kept for history.
+
+### 1.0.43 – 1.0.55 (development phase) — Settings levels, reasons, discovery boldness, German and Spanish, visual preview
 
 Jellyfin 12.2 and later 12.x.
 
@@ -62,7 +266,7 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.44** (2026-11-23) — titles in a Seerr watchlist were proposed again as outside-library recommendations when their details were not cached yet (each account's requests and watchlist are now always excluded); a later part of a saga outside the library is only proposed once every earlier part, in the library or not, is seen (no more part 5 to someone at part 2); a suggestion found from a title the account only requested now says "Because you're waiting for X" instead of "Because you liked X"; accounts without any known taste no longer get random "little-known gems" from all of TMDb.
 - **1.0.43** (2026-11-23) — settings could not be saved after enabling extended mode (issue #44) or after applying a coordinate-search calibration — a re-enabled field failed the browser's validation silently; the page no longer blocks and the server keeps every value in range; titles pinned at the top (new episodes, next part of a saga) now respect the list filters; a new episode triggers a recomputation like other additions; "More like this" puts the next part first from the same sagas as the rest of the plugin (TMDb collections, name rule); free mix no longer favours library titles for brand-new accounts; deleted Jellyfin accounts are forgotten; a failed computation and an unreadable watch history now raise an alert; the first-play register is bounded.
 
-## 1.0.33 – 1.0.42 (development phase) — Sagas, TMDb agreement, automatic updates, current TMDb lists, split rows
+### 1.0.33 – 1.0.42 (development phase) — Sagas, TMDb agreement, automatic updates, current TMDb lists, split rows
 
 Jellyfin 12.2 and later 12.x.
 
@@ -76,7 +280,7 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.34** (2026-10-27) — TMDb agreement for library titles — for each account, the TMDb recommendations of its most liked titles (through Seerr, cached) give a bonus to the library titles TMDb links to them, weighted by taste and position, worldwide hits damped, still reserved to titles that already fit the account (on by default, General tab, Sources; status on the State tab); new "Effect of the recommendations" on the State tab: what accounts do with the library titles offered in their rows — started within 7 days, finished within 30, by row and by position — and the share of recently started titles that had been offered, measured from the watch history alone. A Like on a watchlisted title counts as a review again once the title is watched (movie seen or half watched, series half watched).
 - **1.0.33** (2026-10-27) — sagas everywhere and from better clues — one volume per saga, the first one not yet seen, in every home row (not only "For you"); sagas are recognised from the movie's TMDb collection (a new part counts even before Jellyfin files it), from Jellyfin collections and from the name (a movie continuing a series comes after the series); collections that mix several TMDb collections (a director, "Marvel") are thematic groups, never a saga; a sequel whose start is missing from the library comes last; "Because you liked X" only starts from titles actually watched; a Jellyfin Like on a watchlisted title (Seerr / Jellyfin Enhanced watchlist) counts as an intent, not a review; the preview shows the real "For you" row and hides empty rows.
 
-## 1.0.25 – 1.0.32 (development phase) — English interface, learned choice model, requests and watchlists
+### 1.0.25 – 1.0.32 (development phase) — English interface, learned choice model, requests and watchlists
 
 Jellyfin 12.2 and later 12.x.
 
@@ -89,7 +293,7 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.26** (2026-10-21) — calibration — default method is now the learned choice model (about a minute) instead of automatic, which also runs the coordinate search and the neural network (up to an hour of CPU); automatic is still available.
 - **1.0.25** (2026-10-21) — interface en français et en anglais — page de configuration, rangées et cartes de l'accueil, notifications, tâches planifiées. Réglage « Langue de l'interface » (onglet Général) : celle de Jellyfin (par défaut : la langue de l'interface de chacun, sinon celle du serveur), français ou anglais. Titres des rangées laissés par défaut traduits pour chacun ({titre} ou {title}). Langue TMDb et pays des classifications vides par défaut = ceux des métadonnées de Jellyfin. Page réorganisée en trois niveaux : de base, avancé (onglets Moteur et Calibrage, toujours visibles) et mode développeur (journal, export et réglages statistiques du calibrage, détails de diagnostic). Par défaut, chaque rangée d'accueil mélange bibliothèque et Seerr (mode étendu activé), et 40 titres hors bibliothèque par compte. Correction : option « communauté » de la note utilisée qui s'affichait mal. README refait (présentation classique), détail dans docs/how-it-works.
 
-## 1.0.13 – 1.0.24 (development phase) — Wider exploration, sturdier calibration
+### 1.0.13 – 1.0.24 (development phase) — Wider exploration, sturdier calibration
 
 Jellyfin 12.2 and later 12.x.
 
@@ -106,7 +310,7 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.14** (2026-10-20) — fiabilité et optimisations — un délai dépassé chez Seerr ne fait plus échouer le calcul ni ne coupe les recalculs automatiques ; « Plus comme ceci » fonctionne dès le démarrage (vecteurs construits à la demande) ; appels Seerr en parallèle (4 à la fois) au lieu d'un par un ; fiches introuvables mémorisées (404 : 7 jours, autre échec : 1 h) au lieu d'être redemandées à chaque calcul ; listes TMDb non mises en cache si Seerr ne répond pas ; caches écrits seulement s'ils ont changé (listes recalculées compte par compte : au plus toutes les 5 min et à l'arrêt) ; droits d'accès lus en identifiants seulement ; suggestions : seule la page demandée est relue ; fuseau horaire résolu une fois ; résumés des titres Seerr plus stockés ni envoyés. Sécurité : la clé Seerr et le jeton du webhook enregistrés ne sont envoyés qu'à l'URL enregistrée (boutons Tester).
 - **1.0.13** (2026-10-20) — recalculs plus sobres — plus de recalcul nocturne par défaut (tâche « Recalcul des recommandations » sans déclencheur), ni au démarrage (seuls les comptes sans liste sont calculés, un par un ; tous d'un coup seulement s'il n'y a aucune liste), ni à l'enregistrement des réglages, ni à l'application d'un calibrage (bouton « Recalculer maintenant », sinon chaque compte à sa prochaine activité) ; un compte est recalculé une fois son activité calmée, chaque action repoussant le délai, et au plus une fois toutes les 15 minutes (nouveau réglage) ; les ajouts à la bibliothèque relancent un recalcul complet au plus une fois par heure.
 
-## 1.0.1 – 1.0.12 (development phase) — First releases: home rows, extended mode
+### 1.0.1 – 1.0.12 (development phase) — First releases: home rows, extended mode
 
 Jellyfin 12.2 and later 12.x.
 
@@ -122,3 +326,14 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.3** (2026-10-19) — page de configuration repensée — l'essentiel visible, l'avancé replié, une aide au survol (?) pour chaque réglage avec sa valeur par défaut ; chaque facteur de classement (favoris, demandes, abandons, ressemblances, vus ensemble, nouveauté, popularité, note, accord TMDb, diversité, caractéristiques de contenu) s'active ou se coupe et se règle en force (×0,25 à ×3) ; nouvel onglet Listes : part de hasard du jour, minimums de films et de séries, genres exclus, note et année minimales ; comptes ignorés ; mode étendu : mélange libre selon le classement du moteur ; le nom de la rangée suit son titre.
 - **1.0.2** (2026-10-19) — mode étendu mélangé dans la rangée « Pour toi » de Home Screen Sections (un titre hors bibliothèque toutes les N cartes, réglable), avec les cartes, la fiche et le bouton Demander de Jellyfin Enhanced et l'état Seerr du moment ; sans HSS, rangée à part sans barre de défilement ; l'option « Sur l'accueil » est enfin respectée.
 - **1.0.1** (2026-10-19) — historique lu en une seule requête légère (corrige la saturation mémoire de Jellyfin causée par les requêtes favoris par compte) ; demandes = signal de court terme, en tête seulement après une arrivée récente ; calculs visibles dans Tâches planifiées ; tests Seerr/webhook avec les valeurs saisies ; un seul bouton Enregistrer ; page réorganisée en onglets ; Jellyseerr → Seerr.
+
+[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.6.0.0...HEAD
+[1.6.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.5.0.0...v1.6.0.0
+[1.5.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.4.0.0...v1.5.0.0
+[1.4.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.3.0.0...v1.4.0.0
+[1.3.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.2.0.0...v1.3.0.0
+[1.2.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.1.3.0...v1.2.0.0
+[1.1.3]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.1.2.0...v1.1.3.0
+[1.1.2]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.1.1.0...v1.1.2.0
+[1.1.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.1.0.0...v1.1.1.0
+[1.1.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.0.55.0...v1.1.0.0

@@ -58,6 +58,9 @@ jobs:
           # published) or the previous one (release pending), never a newer one.
           echo "$META" | grep -qE '^1\.[0-9]+\.[0-9]+\.0$'
           jq -e --arg p "${META%.0}" '.changelog | startswith($p)' meta.json > /dev/null
+          # CHANGELOG.md (Keep a Changelog) : section Unreleased, section datée de la version et sa référence de comparaison
+          python3 -W error tools/test_changelog.py
+          python3 tools/changelog.py check "$META"
           python3 - "$META" <<'PY'
           import json, sys
           meta = sys.argv[1]
