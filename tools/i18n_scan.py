@@ -1,0 +1,222 @@
+"""Where the texts of the interface are written in the sources: every string literal of the C# and JavaScript code and
+every text node and translated attribute of the HTML pages, outside comments, with its position and decoded value.
+
+A small lexer, not a pattern search: C# interpolated strings hold code with strings of their own, JavaScript regular
+expressions may hold quotes, and a comment that quotes a text is not a use of it. `tools/i18n.py` uses it to find the
+keys that no code uses and, for the switch of the source language, to rewrite each use in place.
+"""
+from __future__ import annotations
+
+import html
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+# attributes that translateDom translates (configPage.html, userPage.html)
+ATTRS = ("title", "placeholder", "aria-label", "data-tpl")
+
+
+@dataclass(frozen=True)
+class Lit:
+    """One text in a source file: `raw` is src[start:end] (quotes included for a string literal)."""
+    path: str
+    start: int
+    end: int
+    kind: str      # "cs", "js", "text" (HTML text node), "attr" (HTML attribute value)
+    quote: str     # quote character of a string literal or an attribute ('"' or "'"), "" for a text node
+    value: str     # decoded text
+
+
+JS_ESC = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0"}
+
+
+def _decode(body: str, verbatim: bool = False) -> str:
+    if verbatim:
+        return body.replace('""', '"')
+    out, i = [], 0
+    while i < len(body):
+        c = body[i]
+        if c == "\\" and i + 1 < len(body):
+            n = body[i + 1]
+            if n == "u" and re.fullmatch(r"[0-9a-fA-F]{4}", body[i + 2:i + 6] or ""):
+                out.append(chr(int(body[i + 2:i + 6], 16)))
+                i += 6
+                continue
+            out.append(JS_ESC.get(n, n))
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _string(src: str, i: int, q: str) -> int:
+    """End (exclusive) of the escaped string literal starting at src[i] == q."""
+    j = i + 1
+    while j < len(src):
+        if src[j] == "\\":
+            j += 2
+            continue
+        if src[j] == q:
+            return j + 1
+        if src[j] == "\n":
+            raise ValueError(f"unterminated string at {i}")
+        j += 1
+    raise ValueError(f"unterminated string at {i}")
+
+
+def scan_cs(src: str, path: str = "", start: int = 0, stop: int | None = None, out: list | None = None) -> list[Lit]:
+    """String literals of C# code src[start:stop] (regular, verbatim, interpolated with their nested code)."""
+    out = [] if out is None else out
+    i, stop = start, len(src) if stop is None else stop
+    while i < stop:
+        c = src[i]
+        if src.startswith("//", i):
+            i = src.find("\n", i)
+            i = stop if i < 0 else i
+        elif src.startswith("/*", i):
+            i = src.index("*/", i) + 2
+        elif c == "'":
+            i = _string(src, i, "'")                      # char literal: '"', '\''
+        elif src.startswith('@"', i) or src.startswith('@$"', i) or src.startswith('$@"', i):
+            q = src.index('"', i)
+            j = q + 1
+            while True:
+                j = src.index('"', j)
+                if src.startswith('""', j):
+                    j += 2
+                    continue
+                break
+            if "$" not in src[i:q]:
+                out.append(Lit(path, i, j + 1, "cs", '"', _decode(src[q + 1:j], verbatim=True)))
+            i = j + 1
+        elif src.startswith('$"', i):
+            i = _interpolated(src, i + 1, path, out)
+        elif c == '"':
+            j = _string(src, i, '"')
+            out.append(Lit(path, i, j, "cs", '"', _decode(src[i + 1:j - 1])))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def _interpolated(src: str, q: int, path: str, out: list) -> int:
+    """Skips the interpolated string whose quote is src[q]; its {expressions} are scanned as code."""
+    j = q + 1
+    while True:
+        c = src[j]
+        if c == "\\":
+            j += 2
+        elif src.startswith("{{", j) or src.startswith("}}", j):
+            j += 2
+        elif c == "{":
+            depth, k = 1, j + 1
+            while depth:
+                if src[k] == '"' or src.startswith('$"', k):
+                    k = _interpolated(src, k + 1, path, out) if src[k] == "$" else _skip_cs_string(src, k, path, out)
+                    continue
+                depth += {"{": 1, "}": -1}.get(src[k], 0)
+                k += 1
+            j = k
+        elif c == '"':
+            return j + 1
+        else:
+            j += 1
+
+
+def _skip_cs_string(src: str, k: int, path: str, out: list) -> int:
+    j = _string(src, k, '"')
+    out.append(Lit(path, k, j, "cs", '"', _decode(src[k + 1:j - 1])))
+    return j
+
+
+REGEX_BEFORE = set("(,=:[!&|?{};+-*%<>~^") | {""}
+
+
+def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, out: list | None = None) -> list[Lit]:
+    """String literals of JavaScript src[start:stop]; comments and regular expressions skipped."""
+    out = [] if out is None else out
+    i, stop = start, len(src) if stop is None else stop
+    prev = ""        # last significant character, to tell a regular expression from a division
+    while i < stop:
+        c = src[i]
+        if c in " \t\r\n":
+            i += 1
+            continue
+        if src.startswith("//", i):
+            n = src.find("\n", i)
+            i = stop if n < 0 or n > stop else n
+            continue
+        if src.startswith("/*", i):
+            i = src.index("*/", i) + 2
+            continue
+        if c in "'\"":
+            j = _string(src, i, c)
+            out.append(Lit(path, i, j, "js", c, _decode(src[i + 1:j - 1])))
+            i, prev = j, "s"
+            continue
+        if c == "`":
+            raise ValueError(f"{path}: template literal at {i} (not handled)")
+        if c == "/" and (prev in REGEX_BEFORE or re.search(r"\b(return|typeof|case)\s*$", src[max(0, i - 12):i])):
+            j, cls = i + 1, False
+            while src[j] != "/" or cls:
+                if src[j] == "\\":
+                    j += 1
+                elif src[j] == "[":
+                    cls = True
+                elif src[j] == "]":
+                    cls = False
+                j += 1
+            i, prev = j + 1, "r"
+            continue
+        prev = c if not (c.isalnum() or c in "_$") else "w"
+        i += 1
+    return out
+
+
+TAG = re.compile(r"<(/?)([a-zA-Z][\w-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+))?)*)\s*/?>", re.S)
+ATTR = re.compile(r"([^\s=>/]+)(?:\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+))?")
+
+
+def scan_html(src: str, path: str = "") -> list[Lit]:
+    """Text nodes and translated attributes of the markup; <script> scanned as JavaScript, <style> and comments skipped."""
+    out: list[Lit] = []
+    i = 0
+    while i < len(src):
+        lt = src.find("<", i)
+        end = len(src) if lt < 0 else lt
+        if src[i:end].strip():
+            out.append(Lit(path, i, end, "text", "", html.unescape(src[i:end])))
+        if lt < 0:
+            break
+        if src.startswith("<!--", lt):
+            i = src.index("-->", lt) + 3
+            continue
+        m = TAG.match(src, lt)
+        if not m:
+            i = lt + 1
+            continue
+        name = m.group(2).lower()
+        for a in ATTR.finditer(m.group(3)):
+            v = a.group(2)
+            if a.group(1).lower() in ATTRS and v and v[0] in "\"'":
+                s = m.start(3) + a.start(2)
+                out.append(Lit(path, s, s + len(v), "attr", v[0], html.unescape(v[1:-1])))
+        i = m.end()
+        if not m.group(1) and name in ("script", "style"):
+            close = src.lower().index(f"</{name}", i)
+            if name == "script":
+                scan_js(src, path, i, close, out)
+            i = close
+    return out
+
+
+def scan_file(p: Path, root: Path) -> list[Lit]:
+    src = p.read_text(encoding="utf-8")
+    rel = str(p.relative_to(root))
+    if p.suffix == ".cs":
+        return scan_cs(src, rel)
+    if p.suffix == ".js":
+        return scan_js(src, rel)
+    return scan_html(src, rel)
