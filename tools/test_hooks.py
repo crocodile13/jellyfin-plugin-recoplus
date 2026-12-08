@@ -119,7 +119,7 @@ class Bash(unittest.TestCase):
         self.assertIn("Co-Authored-By", " ".join(self.blocked(GOOD_COMMIT.replace("Co-Authored-By: Claude <noreply@anthropic.com>", ""))))
         self.assertTrue(self.blocked(GOOD_COMMIT.replace("fix(home): rows", "Fix rows")))
         self.assertTrue(self.blocked('git commit -m "fix(home): ' + "x" * 80 + '"'))
-        with on_branch("work", mail="someone@gmail.com"):
+        with on_branch("work", mail="someone@example.com"):
             self.assertIn("adresse", " ".join(hooks.bash_problems(GOOD_COMMIT)))
         self.assertEqual([], self.blocked('git commit -m "$T"'))   # message en variable : non lisible, pas de faux refus
 
