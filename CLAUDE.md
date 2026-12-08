@@ -18,6 +18,7 @@ ligne : « est-ce vrai partout, et l'oublier me ferait-il me tromper ? » Sinon,
 | Quoi | Où |
 |---|---|
 | Ce qui peut se vérifier automatiquement | un test, un lint, la CI (ici au plus une ligne qui le nomme) |
+| Les règles du code et ce qui vérifie chacune | `docs/code-charter.md` (une règle sans contrôle y est marquée « not yet ») |
 | Ce qui doit tenir au moment d'agir (commande, modification d'un fichier) | un hook Claude Code : `tools/hooks.py` (`.claude/settings.json`), blocage ou rappel du domaine |
 | Le pourquoi d'un bout de code, un piège local | un commentaire juste à côté du code |
 | Détail du moteur, des sections, de la page, des plugins voisins, mesures de référence | `docs/notes-dev.md`, lu avant d'y toucher |

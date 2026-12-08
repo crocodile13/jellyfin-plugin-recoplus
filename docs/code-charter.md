@@ -1,0 +1,86 @@
+# Code charter
+
+The rules the code of Reco+ follows, each with what checks it. A rule nothing checks is a wish: those are marked
+**not yet**, with the item that will check them. When a rule changes, its check changes in the same pull request.
+
+Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** (some cases checked), **not yet**.
+
+## Structure and size
+
+| Rule | Check |
+|---|---|
+| A code file holds at most 600 lines, a function at most 80. Today's offenders are listed and may only shrink. | **checked**: `tools/health.py check` (CI); the hook says "split before adding" before an edit of an over-budget file |
+| One domain per file; a file that mixes domains is split, not extended. | **partly**: size budget; the settings page moves to one ES module per domain |
+| No dead code, no ghost setting: what is removed leaves no caller, no translation, no test. | **partly**: unused translations fail CI (`tools/i18n.py`); linters for the rest: **not yet** (ESLint, ruff, .NET analyzers) |
+
+## One source of truth
+
+| Rule | Check |
+|---|---|
+| A fact is written once: the Jellyfin window (`compat.json`), the sections, the titles, a translation key. | **checked** for the window (`tools/compat.py`), translations (`tools/i18n.py`), repeated code (jscpd) |
+| A setting is defined once (type, bounds, default). | **not yet**: today in C# and again in the page; one definition served to the page is planned |
+| A value derived from another is computed from it, never hard-coded. | review |
+
+## State and dependencies
+
+| Rule | Check |
+|---|---|
+| Shared state has one owner; others change it only through the owner's functions. | **partly**: by convention; enforced by the language once the page is in ES modules (an import cannot be reassigned) |
+| What depends on what is derived from the code (signals), never listed by hand; a change refreshes only what depends on it, the rest is updated in place. | **partly**: common settings' greying runs on signals; section cards next; then the dependency map and its tests generated from the signals graph |
+| A cache says what invalidates it; memory is bounded everywhere. | review |
+
+## The outside is hostile
+
+| Rule | Check |
+|---|---|
+| Seerr, TMDb, other plugins, metadata, requests and files: timeouts, size bounds before reading, types and formats checked, bounded regular expressions, no redirect followed with a secret. | **partly**: CodeQL; integration with a malicious Seerr, hostile metadata and damaged plugin files |
+| Text from outside is inserted as text (`textContent`), never as HTML. | **checked**: jsdom tests (no `innerHTML` with data), integration (hostile titles on screen) |
+| Nothing at startup throws on stored data; an update never loses a setting. | **checked**: upgrade tests from every published series, migration tests on real XML of older versions |
+
+## Correctness
+
+| Rule | Check |
+|---|---|
+| The engine is deterministic (same inputs, same lists) and the Python prototype computes the same (1e-9). | **checked**: `golden.py` and the C# parity tests (CI) |
+| Every behavior has a test; every defect found has a test that fails without its fix. | review (the fix is shown failing before it is committed) |
+| A test acts as a user (type, scroll, leave and come back, phone); a test that cannot prove its claim says so. | **partly**: browser journeys and the gallery in integration |
+| Two linked conditions: test one, say which. Errors filtered (`catch … when`), never swallowed wholesale. | review; .NET analyzers: **not yet** |
+
+## Performance
+
+| Rule | Check |
+|---|---|
+| An optimization is kept only with a measured gain (before/after, same conditions); otherwise reverted. | review (numbers in the pull request) |
+| The full computation stays within its bounds (time, memory) on the bench. | **checked**: integration bench |
+
+## Language, naming, comments
+
+| Rule | Check |
+|---|---|
+| English everywhere (code, comments, tests, docs, commits); French is a translation. | **checked**: comments (`tools/english.py`, domains still pending listed), interface texts (`tools/i18n.py`), commits and PRs (`tools/pr_check.py`) |
+| A comment says why, next to the code it explains; no comment that repeats the code. | review |
+| A method is not named after a type it returns; names say what, not how. | review; analyzers: **not yet** |
+
+## Style and dependencies
+
+| Rule | Check |
+|---|---|
+| Warnings are errors (C#); nullable references enabled. | **checked**: build |
+| One style per language, applied by a tool. | **not yet**: ESLint, ruff, `.editorconfig` with the .NET code style in the build |
+| Every dependency pinned and watched. | **partly**: actions by SHA (zizmor), NuGet (Dependabot); dev tools (jsdom, jscpd, Playwright, esbuild) **not yet** in a lock file |
+
+## Security and privacy
+
+| Rule | Check |
+|---|---|
+| Secrets in their own store, bound to the address they were typed for, never shown (last 4 characters at most). | review; CodeQL |
+| Nothing personal or private in anything published. | **checked**: `tools/privacy.py` (CI), git pre-commit hook |
+
+## Interface
+
+| Rule | Check |
+|---|---|
+| Jellyfin's components and theme first; our CSS is layout only. | review |
+| A setting without effect is greyed with its reason; an experimental one carries its badge. | **partly**: jsdom tests per rule; generated tests per dependency **not yet** |
+| Accessible names, AA contrast, everything by keyboard. | **partly**: keyboard journeys in integration; contrast and names with axe-core **not yet** |
+| No overlap, nothing wider than a phone screen. | **checked**: the gallery (sim branches) |
