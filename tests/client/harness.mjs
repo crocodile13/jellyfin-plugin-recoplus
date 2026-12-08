@@ -8,7 +8,7 @@ const only = process.env.TEST_ONLY ? new RegExp(process.env.TEST_ONLY) : null;
 let failures = 0;
 
 // fichier du dépôt (chemin depuis sa racine), lu comme texte
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
+export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 export const repoText = (path) => readFileSync(join(ROOT, path), 'utf8');
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
