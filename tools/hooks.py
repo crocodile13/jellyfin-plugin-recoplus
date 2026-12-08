@@ -450,9 +450,22 @@ SESSION = """Début de session (CLAUDE.md, « Versions de Jellyfin », « Livrai
 - arbre des tâches (mémoire task-tree) relu et tenu à jour ; dire pour chaque changement la version où il part."""
 
 
+def protection_gaps() -> list[str]:
+    """Local protections that a fresh clone lacks until set up, said at once instead of missing in silence."""
+    gaps = []
+    if git("config", "core.hooksPath") != ".githooks":
+        gaps.append("git pre-commit hook off: run `git config core.hooksPath .githooks` (commits are not checked before they exist)")
+    common = git("rev-parse", "--git-common-dir")
+    words = Path(common if Path(common).is_absolute() else ROOT / common) / "privacy-words"
+    if not words.is_file():
+        gaps.append("no .git/privacy-words: private words are not checked before a commit (ask the maintainer for the list)")
+    return gaps
+
+
 def session(data: dict) -> None:
     save_state({"session": data.get("session_id", ""), "given": [], "files": {}})
-    reply("SessionStart", context=SESSION)
+    gaps = protection_gaps()
+    reply("SessionStart", context=SESSION + ("\n\nMissing protections:\n- " + "\n- ".join(gaps) if gaps else ""))
 
 
 def main(argv: list[str]) -> int:
