@@ -16,6 +16,11 @@ class Measure(unittest.TestCase):
         js = "function a() {\n  var r = /[}]/g; // }\n  return '}';\n}\nfunction b() { return `${1}`; }\n"
         self.assertEqual([("a", 4), ("b", 1)], health.functions_js(js))
 
+    def test_scripts_of_a_page_any_case_any_attributes(self):
+        page = '<div>\n<SCRIPT type="text/javascript">\nfunction a() {\n}\n</script >\n</div>'
+        (span,) = health.scripts(page)
+        self.assertEqual("\nfunction a() {\n}\n", page[span[0]:span[1]])
+
     def test_python_functions_and_methods(self):
         py = "def f():\n    return 1\n\nclass C:\n    def m(self):\n        x = 1\n        return x\n"
         self.assertEqual([("f", 2), ("C.m", 3)], health.functions_py(py))
