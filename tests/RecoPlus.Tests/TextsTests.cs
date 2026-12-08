@@ -169,7 +169,8 @@ public class TextsTests
     {
         var res = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in Directory.EnumerateFiles(Path.Join(Root(), "src"), "*.cs", SearchOption.AllDirectories)
-                     .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+                     .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                     .Where(f => Path.GetFileName(f) != "PluginConfiguration.Legacy.cs"))   // titles written by 1.x, compared as data
         {
             var lines = File.ReadAllLines(file);
             for (int i = 0; i < lines.Length; i++)
@@ -215,8 +216,8 @@ public class TextsTests
             texts.TryAdd(name, "exécution");
         }
 
-        // an English key, or (until each server text is switched) a French text of 1.7 that the reverse dictionary knows
-        var missing = texts.Where(kv => Texts.KeyOf(kv.Key) is null).Select(kv => kv.Value + " « " + kv.Key + " »").ToList();
+        // an English key (a French text of 1.7 would still render, through the reverse dictionary, but the code is English)
+        var missing = texts.Where(kv => Texts.KeyOf(kv.Key) != kv.Key).Select(kv => kv.Value + " « " + kv.Key + " »").ToList();
         Assert.True(missing.Count == 0, "untranslated:\n" + string.Join("\n", missing));
     }
 }

@@ -85,7 +85,7 @@ public sealed class CalibrationService
         }
         catch (OperationCanceledException)
         {
-            Error = Texts.Pack("interrompu");
+            Error = Texts.Pack("interrupted");
             throw;
         }
         catch (Exception ex)

@@ -42,7 +42,7 @@ public sealed class JellyfinEnhancedReader
     }
 
     /// <summary>État lisible (page de configuration ; emballé : <see cref="Texts.Pack"/>).</summary>
-    public string State { get; private set; } = "non lu";
+    public string State { get; private set; } = "not read";
 
     /// <summary>Retours explicites de chaque compte (clé : identifiant en « N »).</summary>
     public Dictionary<string, ExplicitFeedback> ReadAll(IEnumerable<Guid> users)
@@ -50,7 +50,7 @@ public sealed class JellyfinEnhancedReader
         var res = new Dictionary<string, ExplicitFeedback>(StringComparer.Ordinal);
         if (!Directory.Exists(_base))
         {
-            State = "Jellyfin Enhanced absent : masquages et avis non pris en compte";
+            State = "Jellyfin Enhanced missing: hidden titles and reviews not taken into account";
             return res;
         }
 
@@ -125,8 +125,8 @@ public sealed class JellyfinEnhancedReader
         }
 
         State = errors > 0
-            ? Texts.Pack("lu : {0} titres masqués, {1} avis notés, {2} fichier(s) illisible(s)", hidden, ratings, errors)
-            : Texts.Pack("lu : {0} titres masqués, {1} avis notés", hidden, ratings);
+            ? Texts.Pack("read: {0} hidden titles, {1} star reviews, {2} unreadable file(s)", hidden, ratings, errors)
+            : Texts.Pack("read: {0} hidden titles, {1} star reviews", hidden, ratings);
         return res;
     }
 

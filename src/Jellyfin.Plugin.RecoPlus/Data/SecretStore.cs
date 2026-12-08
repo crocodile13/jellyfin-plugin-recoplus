@@ -166,7 +166,7 @@ public sealed class SecretStore
     public string Describe(string name)
     {
         var v = Get(name);
-        return v is null ? "non défini" : Texts.Pack("défini (…{0})", v.Length > 4 ? v[^4..] : "****");
+        return v is null ? "not set" : Texts.Pack("set (…{0})", v.Length > 4 ? v[^4..] : "****");
     }
 
     private void Load()

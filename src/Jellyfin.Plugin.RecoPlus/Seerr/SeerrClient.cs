@@ -164,12 +164,12 @@ public sealed class SeerrClient
     {
         if (!Uri.TryCreate(baseUrl.TrimEnd('/') + "/", UriKind.Absolute, out var b) || (b.Scheme != "http" && b.Scheme != "https"))
         {
-            throw new SeerrException("URL Seerr invalide (attendu : http(s)://hôte:port)");
+            throw new SeerrException("Invalid Seerr URL (expected: http(s)://host:port)");
         }
 
         if (string.IsNullOrWhiteSpace(apiKey))
         {
-            throw new SeerrException("clé d'API Seerr non définie");
+            throw new SeerrException("Seerr API key not set");
         }
 
         _http = http;
@@ -186,7 +186,7 @@ public sealed class SeerrClient
         if ((int)res.StatusCode is >= 300 and < 400)
         {
             var to = res.Headers.Location is { } l ? (l.IsAbsoluteUri ? l.GetLeftPart(UriPartial.Path) : l.OriginalString.Split('?')[0]) : "?";
-            throw new SeerrException(Texts.Pack("Seerr redirige vers {0} : enregistrez cette adresse comme URL de Seerr", to), res.StatusCode);
+            throw new SeerrException(Texts.Pack("Seerr redirects to {0}: save this address as the Seerr URL", to), res.StatusCode);
         }
     }
 
@@ -204,7 +204,7 @@ public sealed class SeerrClient
         var body = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         if (!res.IsSuccessStatusCode)
         {
-            throw new SeerrException(Texts.Pack("Seerr a répondu {0} sur {1}", (int)res.StatusCode, path.Split('?')[0]), res.StatusCode);
+            throw new SeerrException(Texts.Pack("Seerr answered {0} on {1}", (int)res.StatusCode, path.Split('?')[0]), res.StatusCode);
         }
 
         try
@@ -214,7 +214,7 @@ public sealed class SeerrClient
         }
         catch (JsonException)
         {
-            throw new SeerrException(Texts.Pack("réponse non JSON sur {0} (mauvaise URL ?)", path.Split('?')[0]));
+            throw new SeerrException(Texts.Pack("non-JSON response on {0} (wrong URL?)", path.Split('?')[0]));
         }
     }
 
@@ -243,7 +243,7 @@ public sealed class SeerrClient
         var me = await Get("api/v1/auth/me", ct).ConfigureAwait(false);
         if (Int(me, "id") == 0)
         {
-            throw new SeerrException("clé d'API refusée");
+            throw new SeerrException("API key rejected");
         }
 
         return Str(st, "version");
@@ -542,10 +542,10 @@ public sealed class SeerrClient
 
         throw (int)res.StatusCode switch
         {
-            403 => new SeerrException(msg.Length > 0 ? Texts.Pack("demande refusée par Seerr (droits ou quota) : {0}", msg) : "demande refusée par Seerr (droits ou quota)", res.StatusCode),
-            409 => new SeerrException("déjà demandé", res.StatusCode),
-            202 => new SeerrException("rien à demander (saisons déjà disponibles)", res.StatusCode),
-            _ => new SeerrException(msg.Length > 0 ? Texts.Pack("Seerr a répondu {0} : {1}", (int)res.StatusCode, msg) : Texts.Pack("Seerr a répondu {0}", (int)res.StatusCode), res.StatusCode),
+            403 => new SeerrException(msg.Length > 0 ? Texts.Pack("request refused by Seerr (permissions or quota): {0}", msg) : "request refused by Seerr (permissions or quota)", res.StatusCode),
+            409 => new SeerrException("already requested", res.StatusCode),
+            202 => new SeerrException("nothing to request (seasons already available)", res.StatusCode),
+            _ => new SeerrException(msg.Length > 0 ? Texts.Pack("Seerr answered {0}: {1}", (int)res.StatusCode, msg) : Texts.Pack("Seerr answered {0}", (int)res.StatusCode), res.StatusCode),
         };
     }
 

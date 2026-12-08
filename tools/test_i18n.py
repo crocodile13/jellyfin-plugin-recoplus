@@ -45,8 +45,8 @@ class Inventory(unittest.TestCase):
         texts = i18n.source_texts()
         self.assertEqual([], i18n.unused(d, texts))
         self.assertEqual([], i18n.out_of_step(d))
-        pages = [x for x in i18n.still_french(d, texts) if not x.path.endswith(".cs")]
-        self.assertEqual([], [f"{x.path}: {x.value}" for x in pages], "the pages are switched: no French key left in them")
+        stray = [x for x in i18n.still_french(d, texts) if x.path not in i18n.DATA]
+        self.assertEqual([], [f"{x.path}: {x.value}" for x in stray], "the code is English: a French key only in the data files")
 
 
 class Scan(unittest.TestCase):
