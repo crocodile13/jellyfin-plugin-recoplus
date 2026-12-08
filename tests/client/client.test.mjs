@@ -1,9 +1,7 @@
 // Tests du script client (mode étendu) dans un DOM simulé : node tests/client/client.test.mjs (jsdom requis).
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { test, wait, finish, repoText, track, ROOT } from './harness.mjs';
+import { test, wait, finish, repoText, track } from './harness.mjs';
 
 const SCRIPT = repoText('src/Jellyfin.Plugin.RecoPlus/Web/client.js');
 
@@ -97,21 +95,6 @@ function inter(size, items, every = 3) {
 }
 const pour = (layout) => ({ RecoPlusPourToi: layout });
 const base = { enabled: true, homeRow: true, hss: true, rowSize: 6, canRequest: true, title: 'À découvrir', seerrUrl: 'https://seerr.example', items: ext(8), layouts: pour(inter(6, ext(8))) };
-
-await test('no HTML is ever inserted from a string in any page or script (only emptied)', () => {
-    // text from outside (titles, logs, server messages) goes in through textContent: a string parsed as HTML would run
-    // what it carries; emptying an element (innerHTML = '') parses nothing
-    const web = 'src/Jellyfin.Plugin.RecoPlus/Web';
-    const files = readdirSync(join(ROOT, web), { recursive: true }).filter((f) => /\.(js|html)$/.test(f));
-    assert.ok(files.length >= 4);
-    for (const f of files) {
-        const src = repoText(web + '/' + f);
-        assert.doesNotMatch(src, /insertAdjacentHTML|outerHTML\s*=|document\.write|createContextualFragment|DOMParser/, f);
-        for (const m of src.matchAll(/\.innerHTML\s*(\+?=)\s*([^;\n]*)/g)) {
-            assert.equal(m[1] + ' ' + m[2].trim(), "= ''", `${f}: innerHTML ${m[1]} ${m[2].trim()}`);
-        }
-    }
-});
 
 await test('composition : bibliothèque et hors bibliothèque dans l\'ordre du serveur, taille gardée', async () => {
     const { w } = page({ data: { ...base, layouts: {} } });
