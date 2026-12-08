@@ -9,6 +9,20 @@ pre-releases.
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-08
+
+Jellyfin 12.2 to 12.4. Fixes for the home screen after an update and for the settings page.
+
+### Fixed
+- After an update or a restart, accounts that opened their home screen early no longer miss the Reco+ rows until
+  Jellyfin restarts again. (#150)
+- Home screen: rows made only of titles outside the library (Upcoming, often New releases) no longer disappear after
+  leaving the home screen and coming back. (#151)
+- Settings page: an open page no longer keeps a processor core busy; it no longer rebuilds every filter's suggestions
+  every five seconds, and pauses while its browser tab is hidden. (#149)
+- Settings page: readable on a phone; section card headers wrap and fields stay inside their frames. (#158)
+- Settings page: a help bubble closes as soon as the mouse leaves its "?", instead of staying open after a click. (#147)
+
 ## [1.7.0] - 2026-12-07
 
 Jellyfin 12.2 to 12.4. Home activity measurement, a "Best rated of all time" section, fairer current lists, and a
@@ -338,7 +352,8 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.2** (2026-10-19) — mode étendu mélangé dans la rangée « Pour toi » de Home Screen Sections (un titre hors bibliothèque toutes les N cartes, réglable), avec les cartes, la fiche et le bouton Demander de Jellyfin Enhanced et l'état Seerr du moment ; sans HSS, rangée à part sans barre de défilement ; l'option « Sur l'accueil » est enfin respectée.
 - **1.0.1** (2026-10-19) — historique lu en une seule requête légère (corrige la saturation mémoire de Jellyfin causée par les requêtes favoris par compte) ; demandes = signal de court terme, en tête seulement après une arrivée récente ; calculs visibles dans Tâches planifiées ; tests Seerr/webhook avec les valeurs saisies ; un seul bouton Enregistrer ; page réorganisée en onglets ; Jellyseerr → Seerr.
 
-[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.0.0...HEAD
+[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.1.0...HEAD
+[1.7.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.0.0...v1.7.1.0
 [1.7.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.6.0.0...v1.7.0.0
 [1.6.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.5.0.0...v1.6.0.0
 [1.5.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.4.0.0...v1.5.0.0

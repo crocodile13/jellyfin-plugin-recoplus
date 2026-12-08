@@ -1,6 +1,6 @@
 {
   "category": "General",
-  "changelog": "1.7.0 (Jellyfin 12.2 to 12.4): home activity measurement, a \"Best rated of all time\" section and fairer current lists.\n\n- Home activity measurement, off by default, with erase and pseudonymised export\n- \"Best rated of all time\" section; all-time lists corrected for the era\n- Titles outside the library appear at once\n- Warnings when Home Screen Sections, File Transformation or Plugin Pages is missing\n- Fixes for the home screen without Home Screen Sections and for the settings page\n\nSettings are kept. Full notes: https://github.com/crocodile13/jellyfin-plugin-recoplus/releases/tag/v1.7.0.0",
+  "changelog": "1.7.1 (Jellyfin 12.2 to 12.4): fixes for the home screen after an update and for the settings page.\n\n- Reco+ rows no longer go missing for some accounts after an update or a restart\n- Rows of titles outside the library stay after leaving the home screen and coming back\n- The settings page no longer keeps a processor core busy\n- The settings page is readable on a phone\n- Help bubbles close as soon as the mouse leaves them\n\nSettings are kept. Full notes: https://github.com/crocodile13/jellyfin-plugin-recoplus/releases/tag/v1.7.1.0",
   "description": "Personal recommendations that replace Jellyfin's own.",
   "guid": "6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8",
   "imagePath": "thumb.png",
@@ -9,7 +9,7 @@
   "owner": "crocodile13",
   "targetAbi": "12.2.0.0",
   "timestamp": "2026-10-21T00:00:00.0000000Z",
-  "version": "1.7.0.0",
+  "version": "1.7.1.0",
   "status": "Active",
   "autoUpdate": true,
   "assemblies": [
