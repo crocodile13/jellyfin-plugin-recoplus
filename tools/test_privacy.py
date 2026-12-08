@@ -60,6 +60,30 @@ class Leaks(unittest.TestCase):
             self.assertEqual(b"nothing", privacy.file_text(plain))
             self.assertIsNone(privacy.file_text(os.path.join(d, "missing")))
 
+    def test_staged_content_is_checked_where_the_commit_is_made(self):
+        import subprocess
+        import tempfile
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                os.chdir(d)
+                subprocess.run(["git", "init", "-q"], check=True)
+                os.symlink(j("/ho", "me/", "someone/dev/node_modules"), "node_modules")
+                with open("ok.txt", "w", encoding="utf-8") as f:
+                    f.write("nothing personal")
+                subprocess.run(["git", "add", "node_modules", "ok.txt"], check=True)
+                bad = privacy.staged_leaks()
+                self.assertTrue(any("node_modules" in b for b in bad), bad)
+                self.assertFalse(any("ok.txt" in b for b in bad))
+                os.environ["PRIVACY_WORDS"] = j("zz", "qx", "unlikelyword")
+                with open("ok.txt", "w", encoding="utf-8") as f:
+                    f.write("hello " + j("zz", "qx", "unlikelyword"))
+                subprocess.run(["git", "add", "ok.txt"], check=True)
+                self.assertTrue(any("mot privé n°1 dans : ok.txt" == b for b in privacy.staged_leaks()))
+            finally:
+                os.environ.pop("PRIVACY_WORDS", None)
+                os.chdir(here)
+
     def test_words_are_never_printed(self):
         os.environ["PRIVACY_WORDS"] = j("zz", "qx", "unlikelyword")
         try:

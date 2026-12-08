@@ -1,0 +1,5 @@
+#!/bin/sh
+# Nothing personal or private in a commit: the staged content as git stores it (a link by its target), checked by
+# tools/privacy.py against its patterns and the private words (.git/privacy-words, local only). Enabled once per clone:
+#   git config core.hooksPath .githooks
+exec python3 tools/privacy.py --staged
