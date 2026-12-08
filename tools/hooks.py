@@ -38,7 +38,10 @@ le lire, ne jamais l'exécuter localement (la CI le fait isolée)."""
 
 # ---- rappels : un commun à tout le code, puis un par domaine (sans répéter le commun)
 
-COMMON = """Règles communes à tout le code (CLAUDE.md, « Travail propre », « Conventions ») :
+COMMON = """Règles communes à tout le code (docs/code-charter.md : chaque règle et ce qui la vérifie ; CLAUDE.md) :
+- Size: a file at most 600 lines, a function at most 80 (tools/health.py); split before adding to a big file.
+- State: one owner per shared state, changed only through its functions; what depends on what derived (signals), a
+  change refreshes only what depends on it.
 - English by default for everything new: code, comments, test names, docs, files, commits, PRs (French is a translation
   only; existing French text is being switched for 1.8.0).
 - Réutiliser avant d'écrire : chercher (grep) la fonction, la classe, le composant ou la règle CSS qui le fait déjà ; jamais
