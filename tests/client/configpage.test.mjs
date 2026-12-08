@@ -1342,6 +1342,17 @@ await test('après Enregistrer : recalculer et voir l\'aperçu, qui s\'affiche �
     assert.equal(previews.length, 1, 'aperçu affiché une fois le calcul fini');
 });
 
+await test('état relu toutes les 5 s : les champs à jetons ne sont pas refaits quand rien n\'a changé', async () => {
+    // une page ouverte et inactive occupait un cœur entier sur une vraie bibliothèque (chaque relecture refaisait la liste de
+    // propositions de chaque filtre de chaque section)
+    const { d } = await open(cfg, { ...FACETS, '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
+    await wait(100);
+    let calls = 0;
+    d.querySelectorAll('.rp-tokens').forEach((x) => { const f = x.__refresh; x.__refresh = () => { calls++; f(); }; });
+    await wait(5300);
+    assert.equal(calls, 0, 'aucun champ à jetons refait par la relecture de l\'état');
+});
+
 // ---- champs à jetons (plusieurs valeurs libres ou proposées) : un seul composant pour chaque filtre de liste
 await test('jetons : frappe caractère par caractère puis Entrée, propositions, retrait par clic et Retour arrière, valeur inconnue gardée', async () => {
     const { d, w, saved } = await open(cfg, FACETS);
