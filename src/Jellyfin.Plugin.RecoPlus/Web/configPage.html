@@ -540,6 +540,8 @@
         var page = document.querySelector('#RecoPlusConfigPage');
         var timer = null;
         var lastCfg = null;
+        // the configuration last loaded or saved (what "Save" compares with, the language before saving)
+        function setLastCfg(cfg) { lastCfg = cfg; }
 
         // ---- language: the English text is the key; the server gives the chosen language (plugin setting, otherwise the
         // Jellyfin interface language) and the dictionary English key → language (empty in English). A key may carry a
@@ -817,7 +819,9 @@
             ['Webhook', 'Type', 'enum:None=none,Ntfy=ntfy,Gotify=Gotify,Discord=Discord,Json=Generic JSON', 'Format of the message sent when a part of Reco+ is disabled or comes back.', 0, 0, 0, 'notif', 'c']
         ];
 
-        var genres = [], users = [];
+        var genres = [];
+        var users = [];
+        function loadGenres() { return api('GET', 'Genres').then(function (g) { genres = Array.isArray(g) ? g : []; refreshTokens(); }, function () { genres = []; }); }
         var SOURCE_ORDER = ['related', 'saga', 'people', 'cross', 'keyword', 'gems', 'genre', 'studio', 'language', 'top', 'list'];
         var SOURCE_NAMES = { list: 'Current lists (trending, most popular, new releases, upcoming)', related: 'Close to liked titles', saga: 'Sagas', people: 'Creators', cross: 'Crossings', keyword: 'Themes', gems: 'Hidden gems', genre: 'Genres', studio: 'Studios and networks', language: 'Original languages', top: 'Top rated' };
 
@@ -1042,6 +1046,7 @@
         function touch(id) { var x = fieldSig(id); if (x) { x.set(x.peek() + 1); } }
         function touchAll() { var S = sig(); if (S) { S.batch(function () { Object.keys(FIELD_SIG).forEach(touch); }); } }
         var SECS_SIG = null, STATUS_SIG = null;
+        function sharedSignals(S) { SECS_SIG = SECS_SIG || S.signal('sections', 0); STATUS_SIG = STATUS_SIG || S.signal('countries', 0); }
         function secsRead() { if (SECS_SIG) { SECS_SIG.get(); } return SECS; }
         function secsTouch() { if (SECS_SIG) { SECS_SIG.set(SECS_SIG.peek() + 1); } }
         function statusTouch() { if (STATUS_SIG) { STATUS_SIG.set(STATUS_SIG.peek() + 1); } }
@@ -1244,8 +1249,7 @@
             var S = sig();
             if (COMMON || !S) { return; }
             holders();
-            SECS_SIG = SECS_SIG || S.signal('sections', 0);
-            STATUS_SIG = STATUS_SIG || S.signal('countries', 0);
+            sharedSignals(S);
             var whyOf = new Map();
             COMMON = S.scope(function () {
                 F.forEach(function (f, k) {
@@ -1311,7 +1315,7 @@
         }
         function refreshTokens() { page.querySelectorAll('.rp-tokens').forEach(function (x) { if (x.__refresh) { x.__refresh(); } }); }
         function fill(cfg) {
-            lastCfg = cfg;
+            setLastCfg(cfg);
             F.forEach(function (f) {
                 var e = $('#' + fid(f)), v = src(cfg, f)[f[0]];
                 if (f[2] === 'tokens') {
@@ -1397,6 +1401,13 @@
         // (NextCustomId, never reused). Every section has the same possible settings; the unknown values of a
         // section are kept as they are. Templates and default sections: sent by the server (RecoPlus/Sections/Presets).
         var SECS = [], SAVED_KIND = {}, NEXT = 1, facets = null, PRESETS = [], BLANK = null;
+        // the sections are replaced as a whole only here; a new section's id is never reused (NextCustomId)
+        function setSecs(list) { SECS = list; }
+        function newSectionId() { return 'Perso' + NEXT++; }
+        // data read once from the server: the library's facets, the default sections, the blank template
+        function loadFacets() { return api('GET', 'Facets').then(function (f) { facets = f && typeof f === 'object' ? f : null; renderSections(); refreshTokens(); }, function () { facets = null; }); }
+        function loadPresets() { return api('GET', 'Sections/Presets').then(function (l) { PRESETS = Array.isArray(l) ? l : []; }, function () { PRESETS = []; }); }
+        function loadBlank() { return api('GET', 'Sections/Blank').then(function (b) { BLANK = b && typeof b === 'object' ? b : null; }, function () { BLANK = null; }); }
         var SEC_ENUMS = { Source: ['Ranking', 'New', 'List'], Kind: ['Both', 'Movies', 'Series', 'Split'], Content: ['Local', 'Seerr', 'Mix'],
             OrderBy: ['Taste', 'Added', 'Released', 'Rating', 'Random'], Window: ['Week', 'Day'], MixMode: ['Interleave', 'Score'], Ranking: ['Tmdb', 'Blend'] };
         var SEC_LISTS = ['Genres', 'ExcludeGenres', 'People', 'ExcludePeople', 'Studios', 'ExcludeStudios', 'Tags', 'ExcludeTags', 'Countries', 'ExcludeCountries', 'Languages', 'ExcludeLanguages', 'Libraries', 'ExcludeLibraries'];
@@ -1935,7 +1946,7 @@
                 var dup = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); dup.appendChild(el('span', {}, t('Duplicate')));
                 dup.addEventListener('click', function () {
                     var cp = copy(c);
-                    cp.Id = 'Perso' + NEXT++;
+                    cp.Id = newSectionId();
                     cp.Title = tf('{0} (copy)', (c.Title || '').trim() || secDefaultTitle(c));
                     SECS.splice(SECS.indexOf(c) + 1, 0, cp);
                     secReveal(cp.Id);
@@ -1944,7 +1955,7 @@
                 var del = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); del.appendChild(el('span', {}, t('Delete')));
                 del.addEventListener('click', function () {
                     if (!window.confirm(tf('Delete the section “{0}”? It also leaves Home Screen Sections.', secTitle(c)))) { return; }
-                    SECS = SECS.filter(function (x) { return x.Id !== c.Id; });
+                    setSecs(SECS.filter(function (x) { return x.Id !== c.Id; }));
                     secChanged(c, 'all');
                 });
                 head.appendChild(dup);
@@ -2010,7 +2021,7 @@
         function secAdd() {
             var p = preset($('#rpSectionFrom').value);
             if (!p) { return; }
-            p.Id = 'Perso' + NEXT++;
+            p.Id = newSectionId();
             p.Enabled = true;
             SECS.push(p);
             secReveal(p.Id);
@@ -2018,7 +2029,7 @@
         }
         function secReset() {
             if (!PRESETS.length || !window.confirm(t('Restore the default sections? Added sections and section settings are replaced by the original ones.'))) { return; }
-            SECS = PRESETS.map(function (p) { return secNormalize(copy(p)); });
+            setSecs(PRESETS.map(function (p) { return secNormalize(copy(p)); }));
             secChanged(null, 'all');
         }
 
@@ -2051,7 +2062,7 @@
         }
 
         function sectionsFill(cfg) {
-            SECS = (cfg.HomeSections || []).filter(function (c) { return c && typeof c.Id === 'string'; }).map(function (c) { return secNormalize(copy(c)); });
+            setSecs((cfg.HomeSections || []).filter(function (c) { return c && typeof c.Id === 'string'; }).map(function (c) { return secNormalize(copy(c)); }));
             SAVED_KIND = {};
             SECS.forEach(function (c) { SAVED_KIND[c.Id] = c.Kind; });
             var max = SECS.reduce(function (m, c) { return /^Perso\d+$/.test(c.Id) ? Math.max(m, parseInt(c.Id.slice(5), 10) || 0) : m; }, 0);
@@ -2234,10 +2245,10 @@
         function load() {
             Dashboard.showLoadingMsg();
             ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { fill(cfg); Dashboard.hideLoadingMsg(); });
-            api('GET', 'Genres').then(function (g) { genres = Array.isArray(g) ? g : []; refreshTokens(); }, function () { genres = []; });
-            api('GET', 'Facets').then(function (f) { facets = f && typeof f === 'object' ? f : null; renderSections(); refreshTokens(); }, function () { facets = null; });
-            api('GET', 'Sections/Presets').then(function (l) { PRESETS = Array.isArray(l) ? l : []; }, function () { PRESETS = []; });
-            api('GET', 'Sections/Blank').then(function (b) { BLANK = b && typeof b === 'object' ? b : null; }, function () { BLANK = null; });
+            loadGenres();
+            loadFacets();
+            loadPresets();
+            loadBlank();
             refresh();
         }
         function say(id, ok, text) { var e = $('#' + id); e.className = 'rp-result ' + (ok === null ? 'mute' : (ok ? 'ok' : 'ko')); e.textContent = text; }
@@ -2450,7 +2461,7 @@
                 var forUrl = { SeerrApiKey: '#rp_c_SeerrUrl', WebhookToken: '#rpHookUrl' };
                 secrets.forEach(function (p) { chain = chain.then(function () { return api('POST', 'Secret', { Name: p[0], Value: $(p[1]).value, For: forUrl[p[0]] ? $(forUrl[p[0]]).value : '' }); }); });
                 chain.then(function () { return ApiClient.getPluginConfiguration(pluginId); })
-                    .then(function (cfg) { langBefore = cfg.Language || 'System'; read(cfg); lastCfg = cfg; return ApiClient.updatePluginConfiguration(pluginId, cfg); })
+                    .then(function (cfg) { langBefore = cfg.Language || 'System'; read(cfg); setLastCfg(cfg); return ApiClient.updatePluginConfiguration(pluginId, cfg); })
                     .then(function (r) {
                         secrets.forEach(function (p) { $(p[1]).value = ''; });
                         Dashboard.processPluginConfigurationUpdateResult(r);
