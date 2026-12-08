@@ -149,6 +149,16 @@ class Bash(unittest.TestCase):
         with on_branch("work"), mock.patch.object(hooks, "merge_problems", side_effect=RuntimeError("offline")):
             self.assertIn("prudence", " ".join(hooks.bash_problems("gh pr merge 151 --rebase")))
 
+    def test_a_rerun_replaces_the_old_failure(self):
+        answers = {
+            ("pr", "view"): {"author": {"login": "crocodile13"}},
+            ("pr", "checks"): [{"name": "eco", "bucket": "fail", "startedAt": "2026-12-07T18:37:38Z"},
+                               {"name": "eco", "bucket": "pass", "startedAt": "2026-12-08T11:05:40Z"}],
+            ("api",): [],
+        }
+        with mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]):
+            self.assertEqual([], hooks.merge_problems("146"))
+
     def test_merge_problems_reads_author_checks_and_alerts(self):
         answers = {
             ("pr", "view"): {"author": {"login": "tekac"}},

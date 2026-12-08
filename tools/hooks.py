@@ -236,7 +236,12 @@ def merge_problems(n: str) -> list[str]:
     pr = gh_json("pr", "view", n, "-R", REPO, "--json", "author,state,mergeable")
     if (pr.get("author") or {}).get("login") not in OWNERS:
         bad.append(f"PR #{n} d'un contributeur extérieur : seul le mainteneur la valide et la fusionne")
-    checks = gh_json("pr", "checks", n, "-R", REPO, "--json", "name,bucket")
+    # each check as of its latest run: a rerun after a fix replaces the old failure, which GitHub still lists beside it
+    latest: dict[str, dict] = {}
+    for c in gh_json("pr", "checks", n, "-R", REPO, "--json", "name,bucket,startedAt"):
+        if c.get("name") not in latest or (c.get("startedAt") or "") > (latest[c["name"]].get("startedAt") or ""):
+            latest[c.get("name")] = c
+    checks = list(latest.values())
     pending = [c["name"] for c in checks if c.get("bucket") == "pending"]
     failed = [c["name"] for c in checks if c.get("bucket") in ("fail", "cancel")]
     if pending:
