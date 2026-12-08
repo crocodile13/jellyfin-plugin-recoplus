@@ -25,7 +25,7 @@ LAYOUT_JS = """() => {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
   const label = (e) => ((e.closest('.rp-field, .rp-box, .rp-section') || e).textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 60);
   const root = document.querySelector('#RecoPlusConfigPage') || document.body;
-  const out = { overlaps: [], clipped: [], overflow: [], squeezed: [], wide: document.documentElement.scrollWidth > window.innerWidth + 1 };
+  const out = { overlaps: [], clipped: [], overflow: [], squeezed: [], orphans: [], wide: document.documentElement.scrollWidth > window.innerWidth + 1 };
   const fields = [...root.querySelectorAll('.rp-field')].filter(vis);
   for (let i = 0; i < fields.length; i++) {
     const a = fields[i].getBoundingClientRect();
@@ -51,6 +51,16 @@ LAYOUT_JS = """() => {
     const r = e.getBoundingClientRect(), fs = parseFloat(getComputedStyle(e).fontSize) || 16;
     if (r.width < fs * 1.2 && r.height > fs * 4) { out.squeezed.push(label(e)); }
   }
+  // an icon (a mark of one or two characters) alone on its line, its text wrapped below it, in a wrapping flex row
+  // (Status tab on a phone, 2026-12-08: "✔" above "Recommendations ready…")
+  for (const e of root.querySelectorAll('*')) {
+    const cs = getComputedStyle(e);
+    if (cs.display !== 'flex' || cs.flexWrap !== 'wrap' || e.children.length < 2 || !vis(e)) { continue; }
+    const [mark, text] = e.children;
+    if ((mark.textContent || '').trim().length > 2 || !(text.textContent || '').trim()) { continue; }
+    if (text.getBoundingClientRect().top >= mark.getBoundingClientRect().bottom - 1) { out.orphans.push(label(e)); }
+  }
+  out.orphans = [...new Set(out.orphans)].slice(0, 20);
   out.overlaps = out.overlaps.slice(0, 20); out.clipped = [...new Set(out.clipped)].slice(0, 20);
   out.overflow = [...new Set(out.overflow)].slice(0, 20); out.squeezed = [...new Set(out.squeezed)].slice(0, 20);
   return out;
