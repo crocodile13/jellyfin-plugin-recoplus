@@ -190,9 +190,11 @@ def main() -> int:
     report["configuration"] = {"changé": diff[:30]}
     if lost:
         problems.append(f"mise à jour depuis {FROM} : réglages changés {lost[:8]}")
-    # 1.7.0 : rangée à part sans HSS coupée sur une nouvelle installation, gardée par une mise à jour (accueil inchangé)
-    if new_cfg.get("StandaloneRow") is not True:
-        problems.append(f"mise à jour depuis {FROM} : rangée à part sans HSS pas gardée (StandaloneRow = {new_cfg.get('StandaloneRow')})")
+    # 1.7.0 : rangée à part sans HSS coupée sur une nouvelle installation, gardée par une mise à jour (accueil inchangé) :
+    # allumée depuis une version qui ne connaissait pas le réglage (elle montrait la rangée), sinon la valeur d'avant
+    want = old["config"].get("StandaloneRow", True)
+    if new_cfg.get("StandaloneRow") is not want:
+        problems.append(f"mise à jour depuis {FROM} : rangée à part sans HSS pas gardée (StandaloneRow = {new_cfg.get('StandaloneRow')}, attendu {want})")
     if "OverrideSuggestions" in old["config"]:
         want = "Jellyfin" if old["config"].get("OverrideSuggestions") is False else "PourToi"
         if new_cfg.get("SuggestionsSection") != want:
