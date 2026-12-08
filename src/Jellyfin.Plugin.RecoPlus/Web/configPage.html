@@ -577,14 +577,7 @@
         });
       }
       function el(tag, attrs, text) {
-        var e = document.createElement(tag);
-        Object.keys(attrs || {}).forEach(function(k) {
-          e.setAttribute(k, attrs[k]);
-        });
-        if (text !== void 0 && text !== null) {
-          e.textContent = text;
-        }
-        return e;
+        return window.RecoPlusUi.el(tag, attrs, text);
       }
       function $(s) {
         return page.querySelector(s);
@@ -3776,8 +3769,11 @@
         wire();
       }, function() {
         var form = page.querySelector("#rpForm");
+        var p = document.createElement("p");
+        p.className = "rp-badcode ko";
+        p.textContent = t("Page components could not be loaded: reload the page.");
         if (form) {
-          form.before(el("p", { "class": "rp-badcode ko" }, t("Page components could not be loaded: reload the page.")));
+          form.before(p);
         }
       });
       page.__rpReady = ready;
