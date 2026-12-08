@@ -1,4 +1,4 @@
-"""Variantes issues de la littérature, évaluées sur la liste affichée, contre le réglage retenu."""
+"""Variants from the literature, evaluated on the displayed list, against the chosen setting."""
 import sys, itertools, pickle, random
 import numpy as np
 with open('grid_rank.py') as f:

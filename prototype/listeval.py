@@ -1,6 +1,6 @@
-"""Évaluation sur la LISTE réellement affichée (diversité + règle de saga), pas seulement sur le score brut.
-Une saga compte comme touchée si le titre adopté OU un volet de la même saga est proposé
-(variante « stricte » : seul le titre exact compte)."""
+"""Evaluation on the list REALLY displayed (diversity + saga rule), not only on the raw score.
+A saga counts as hit if the adopted title OR a part of the same saga is proposed
+("strict" variant: only the exact title counts)."""
 import sys
 from collections import defaultdict
 import numpy as np

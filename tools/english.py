@@ -9,6 +9,7 @@ Exit code 1 when a comment outside PENDING reads as French (checked in CI).
 """
 from __future__ import annotations
 
+import ast
 import io
 import re
 import sys
@@ -28,7 +29,6 @@ PENDING = (
     "tests/client/",
     "tests/integration/",
     "tools/",
-    "prototype/",
     "build.sh",
 )
 # words of French that English does not use (« on », « plus », « a » are left out: English has them too)
@@ -47,10 +47,15 @@ def french(text: str) -> bool:
 
 
 def hash_comments(src: str, python: bool) -> list[tuple[int, str]]:
-    """(line, text) of the # comments of a Python file (tokenized: a # inside a string is no comment) or of a YAML or
-    shell file (a # at the start of a line or after a space, outside quotes)."""
+    """(line, text) of the # comments and docstrings of a Python file (tokenized: a # inside a string is no comment) or of
+    the # comments of a YAML or shell file (at the start of a line or after a space, outside quotes)."""
     if python:
-        return [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.COMMENT]
+        found = [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.COMMENT]
+        # docstrings are the documentation of a Python module, class or function
+        for node in ast.walk(ast.parse(src)):
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and (doc := ast.get_docstring(node)):
+                found.append((node.body[0].lineno, doc))
+        return sorted(found)
     out = []
     for n, line in enumerate(src.splitlines(), 1):
         quote = ""

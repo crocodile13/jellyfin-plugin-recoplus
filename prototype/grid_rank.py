@@ -1,10 +1,10 @@
-"""Grille du moteur à bonus réservés au haut du classement, évaluée sur la liste affichée (saga + MMR)."""
+"""Grid of the engine with bonuses kept for the top of the ranking, evaluated on the displayed list (saga + MMR)."""
 import sys, itertools, pickle
 import numpy as np
 with open('listeval.py') as f:
     exec(f.read())
 P = dict(EN.DEFAULTS, half_life=90)
-for u, target, t0, ctx, cands in cache:                      # signaux calculés une seule fois (P fixe)
+for u, target, t0, ctx, cands in cache:                      # signals computed once (fixed P)
     ctx.P = P
     ctx.sig = {uu: {tid: EN.signal(x, ds.titles[tid].kind, ds.titles[tid].n_episodes, ctx.now, P)
                     for tid, x in h.items()} for uu, h in ctx.hist.items()}
@@ -19,14 +19,14 @@ def fast_lists(W, mmr=0.3, k=20):
         s = FAST.scores(ctx, u, W)
         order = ci[np.argsort(-s[ci], kind="stable")][: k * 8]
         pool = list(order); chosen = []
-        while pool and len(chosen) < k:                       # MMR sur la matrice de similarité
+        while pool and len(chosen) < k:                       # MMR on the similarity matrix
             if chosen:
                 pen = FAST.S[np.ix_(pool, chosen)].max(axis=1)
             else:
                 pen = np.zeros(len(pool))
             j = int(np.argmax(s[pool] - mmr * pen)); chosen.append(pool.pop(j))
         ranked = [FAST.ids[i] for i in chosen] + [FAST.ids[i] for i in pool]
-        sc = {c: (len(ranked) - i) for i, c in enumerate(ranked)}   # ordre MMR figé, puis règle de saga
+        sc = {c: (len(ranked) - i) for i, c in enumerate(ranked)}   # MMR order fixed, then saga rule
         out.append((u, target, EN.rec_engine(ctx, FAST.vec, u, ranked, k, W, mmr=0.0, saga=True, sc=sc)))
     return out
 
