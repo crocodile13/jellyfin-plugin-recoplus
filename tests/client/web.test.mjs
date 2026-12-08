@@ -1,0 +1,22 @@
+// Checks over every page and script of Web/ read as text (no DOM): node tests/client/web.test.mjs
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test, finish, repoText, ROOT } from './harness.mjs';
+
+await test('no HTML is ever inserted from a string in any page or script (only emptied)', () => {
+    // text from outside (titles, logs, server messages) goes in through textContent: a string parsed as HTML would run
+    // what it carries; emptying an element (innerHTML = '') parses nothing
+    const web = 'src/Jellyfin.Plugin.RecoPlus/Web';
+    const files = readdirSync(join(ROOT, web), { recursive: true }).filter((f) => /\.(js|html)$/.test(f));
+    assert.ok(files.length >= 4);
+    for (const f of files) {
+        const src = repoText(web + '/' + f);
+        assert.doesNotMatch(src, /insertAdjacentHTML|outerHTML\s*=|document\.write|createContextualFragment|DOMParser/, f);
+        for (const m of src.matchAll(/\.innerHTML\s*(\+?=)\s*([^;\n]*)/g)) {
+            assert.equal(m[1] + ' ' + m[2].trim(), "= ''", `${f}: innerHTML ${m[1]} ${m[2].trim()}`);
+        }
+    }
+});
+
+finish();
