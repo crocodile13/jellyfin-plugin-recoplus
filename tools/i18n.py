@@ -5,7 +5,8 @@ French source text):
 - collisions: several French keys with the same English text. Once English is the key they would merge; harmless when
   German and Spanish agree too, otherwise they need a context (gender agreement: « coupé » / « coupée » → "off"), or
   they reveal two wordings of one setting that the charter wants unified;
-- keys found nowhere in the sources: leftovers of removed or renamed texts (216 removed on 2026-12-08);
+- keys no code uses (tools/i18n_scan.py: string literals, HTML text and translated attributes, comments excluded):
+  leftovers of removed or renamed texts (216 removed on 2026-12-08, then 32 that only a comment or a longer text held);
 - dictionaries out of step (a key missing in one language).
 
 `compare BEFORE AFTER` checks two snapshots of the settings page taken with
@@ -21,6 +22,8 @@ import collections
 import json
 import sys
 from pathlib import Path
+
+import i18n_scan
 
 ROOT = Path(__file__).resolve().parent.parent
 DICTS = {lang: ROOT / "src" / "RecoPlus.Engine" / f"{name}.json" for lang, name in (("en", "english"), ("de", "german"), ("es", "spanish"))}
@@ -47,15 +50,28 @@ def collisions(d: dict[str, dict[str, str]]) -> list[dict]:
     return out
 
 
-def source_text() -> str:
+def source_texts() -> list[i18n_scan.Lit]:
+    """Every text written in the sources (string literals, HTML text nodes and translated attributes), comments excluded."""
     files = sorted({p for pat in SOURCES for p in ROOT.glob(pat) if "/obj/" not in str(p) and "/bin/" not in str(p)})
-    return "\n".join(p.read_text(encoding="utf-8") for p in files)
+    return [lit for p in files for lit in i18n_scan.scan_file(p, ROOT)]
 
 
-def unused(d: dict[str, dict[str, str]], text: str) -> list[str]:
-    """Keys found nowhere in the sources (leftovers of removed or renamed texts), except those built at run time."""
-    norm = text.replace("\\'", "'").replace('\\"', '"')
-    return [k for k in d["en"] if k not in RUNTIME and k not in norm and k.replace("'", "\\'") not in text]
+def uses(lit: i18n_scan.Lit, keys) -> list[str]:
+    """Keys a text of the sources is: the whole text (an HTML text node trimmed, as translateDom reads it), or each option
+    label of a setting list `enum:Value=label,…` (configPage.html, translated option by option)."""
+    v = lit.value.strip() if lit.kind == "text" else lit.value
+    if v in keys:
+        return [v]
+    if lit.kind == "js" and v.startswith("enum:"):
+        return [kv[1] for kv in (o.split("=", 1) for o in v[5:].split(",")) if len(kv) == 2 and kv[1] in keys]
+    return []
+
+
+def unused(d: dict[str, dict[str, str]], texts: list[i18n_scan.Lit]) -> list[str]:
+    """Keys no code uses (leftovers of removed or renamed texts; a key only quoted in a comment or only part of a longer
+    text counts as unused), except those built at run time."""
+    used = {k for lit in texts for k in uses(lit, d["en"])}
+    return [k for k in d["en"] if k not in RUNTIME and k not in used]
 
 
 def out_of_step(d: dict[str, dict[str, str]]) -> list[str]:
@@ -66,13 +82,13 @@ def out_of_step(d: dict[str, dict[str, str]]) -> list[str]:
 def inventory() -> int:
     d = load()
     col = collisions(d)
-    leftovers = unused(d, source_text())
+    leftovers = unused(d, source_texts())
     step = out_of_step(d)
     print(f"keys: {len(d['en'])} (de {len(d['de'])}, es {len(d['es'])})")
     print(f"collisions: {len(col)} ({sum(c['lossless'] for c in col)} lossless)")
     for c in col:
         print(f"  {c['en']!r} <= {c['fr']} | de {c['de']} | es {c['es']}{'' if c['lossless'] else '  -> needs a context or one wording'}")
-    print(f"keys found nowhere in the sources: {len(leftovers)}")
+    print(f"keys no code uses: {len(leftovers)}")
     for k in leftovers:
         print(f"  {k!r}")
     for s in step:
