@@ -1432,16 +1432,16 @@ def config_page_check(users):
                 page.wait_for_selector("#RecoPlusConfigPage .rp-tab", state="attached", timeout=90000)
                 time.sleep(3)
                 labels = dict(page.evaluate("() => [...document.querySelectorAll('#RecoPlusConfigPage .rp-tab')].map(b => [b.dataset.tab, b.textContent.trim()])"))
-                want = {"etat": tr["État"], "general": tr["Général"], "accueil": tr["Accueil"], "apercu": tr["Aperçu"]}
+                want = {"etat": tr["Status"], "general": tr["General"], "accueil": tr["Home"], "apercu": tr["Preview"]}
                 add = page.evaluate("() => (document.querySelector('#rpSectionAdd') || {}).textContent || ''").strip()
                 wrong = {k: labels.get(k) for k, v in want.items() if labels.get(k) != v}
                 if "listes" in labels:   # onglet Listes dissous en 1.5.0 (réglages dans l'onglet Accueil et les sections)
                     wrong["onglet Listes"] = labels["listes"]
-                if add != tr["Ajouter une section"]:
+                if add != tr["Add a section"]:
                     wrong["#rpSectionAdd"] = add
                 rows = preview_cards(next(iter(users.values())) if not users.get("cinephile") else users["cinephile"], lang="fr")
                 pt = next((r["Title"] for k, r in rows.items() if k == "PourToi"), None)
-                if pt is not None and not ((sec_get(original, "PourToi") or {}).get("Title") or "") and pt != tr["Pour toi"]:
+                if pt is not None and not ((sec_get(original, "PourToi") or {}).get("Title") or "") and pt != tr["For you"]:
                     wrong["rangée Pour toi"] = pt
                 out[f"langue {lang_name}"] = wrong or "page et rangées traduites"
                 if wrong:
