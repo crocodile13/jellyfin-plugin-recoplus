@@ -25,7 +25,7 @@ LAYOUT_JS = """() => {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
   const label = (e) => ((e.closest('.rp-field, .rp-box, .rp-section') || e).textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 60);
   const root = document.querySelector('#RecoPlusConfigPage') || document.body;
-  const out = { overlaps: [], clipped: [], wide: document.documentElement.scrollWidth > window.innerWidth + 1 };
+  const out = { overlaps: [], clipped: [], overflow: [], squeezed: [], wide: document.documentElement.scrollWidth > window.innerWidth + 1 };
   const fields = [...root.querySelectorAll('.rp-field')].filter(vis);
   for (let i = 0; i < fields.length; i++) {
     const a = fields[i].getBoundingClientRect();
@@ -38,7 +38,21 @@ LAYOUT_JS = """() => {
   for (const e of root.querySelectorAll('label, .selectLabel, .inputLabel, button, .rp-chip, h3, .rp-tab')) {
     if (vis(e) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') { out.clipped.push(label(e)); }
   }
+  // a field sticking out of its frame on the right (phone gallery of 2026-12-08: columns of at least 280 px in a narrower
+  // sub-frame) ; the frame is the nearest fieldset, sub-frame, section card or box
+  for (const f of fields) {
+    const frame = f.parentElement && f.parentElement.closest('fieldset, .rp-subgroup, .rp-section, .rp-box');
+    if (!frame) { continue; }
+    if (f.getBoundingClientRect().right > frame.getBoundingClientRect().right + 2) { out.overflow.push(label(f)); }
+  }
+  // text squeezed to a column narrower than a letter, several lines high (a section summary rendered one letter per line)
+  for (const e of root.querySelectorAll('span, div, label, li, p, legend, h3, h4, h5, button')) {
+    if (!vis(e) || e.children.length || (e.textContent || '').trim().length < 4) { continue; }
+    const r = e.getBoundingClientRect(), fs = parseFloat(getComputedStyle(e).fontSize) || 16;
+    if (r.width < fs * 1.2 && r.height > fs * 4) { out.squeezed.push(label(e)); }
+  }
   out.overlaps = out.overlaps.slice(0, 20); out.clipped = [...new Set(out.clipped)].slice(0, 20);
+  out.overflow = [...new Set(out.overflow)].slice(0, 20); out.squeezed = [...new Set(out.squeezed)].slice(0, 20);
   return out;
 }"""
 

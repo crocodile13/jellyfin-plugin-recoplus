@@ -2561,9 +2561,20 @@ def gallery_take() -> dict:
         set_theme(ids["admin"], "dark")
         cur = call("GET", f"/Plugins/{pid}/Configuration")
         call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, cur))
-    found = {n: {k: v for k, v in r.items() if k in ("overlaps", "clipped", "wide") and v} for n, r in out.items() if isinstance(r, dict)}
-    log(f"galerie : {sum(x.get('tuiles', 0) for r in out.values() if isinstance(r, dict) for x in ([r] + [v for v in r.values() if isinstance(v, dict)]))} tuiles")
-    out["anomalies à juger"] = {n: f for n, f in found.items() if f}
+    # anomalies of each page of each combination (the report is combination → tab → measures; reading only the first
+    # level found nothing, ever): a field out of its frame, text squeezed to a letter per line or a page wider than the
+    # screen fail the run; overlaps and clipped text are listed to be judged on the tiles
+    pages = {f"{n}, {tab}": m for n, r in out.items() if isinstance(r, dict)
+             for tab, m in ([("", r)] + [(t, v) for t, v in r.items() if isinstance(v, dict)]) if "tuiles" in m}
+    for where, m in pages.items():
+        for kind, what in (("overflow", "field out of its frame"), ("squeezed", "text squeezed to a letter per line")):
+            if m.get(kind):
+                problems.append(f"galerie, {where.rstrip(', ')} : {what} {m[kind][:5]}")
+        if m.get("wide"):
+            problems.append(f"galerie, {where.rstrip(', ')} : page wider than the screen")
+    found = {w.rstrip(", "): {k: m[k] for k in ("overlaps", "clipped") if m.get(k)} for w, m in pages.items()}
+    log(f"galerie : {sum(m.get('tuiles', 0) for m in pages.values())} tuiles")
+    out["anomalies à juger"] = {w: f for w, f in found.items() if f}
     return out
 
 
