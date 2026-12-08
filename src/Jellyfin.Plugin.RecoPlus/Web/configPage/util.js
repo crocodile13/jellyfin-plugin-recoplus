@@ -27,12 +27,8 @@ function loadUi() {
     });
 }
 
-function el(tag, attrs, text) {
-    var e = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
-    if (text !== undefined && text !== null) { e.textContent = text; }
-    return e;
-}
+// an element with its attributes and its text (never HTML): the shared one of ui.js, loaded before the page is built
+function el(tag, attrs, text) { return window.RecoPlusUi.el(tag, attrs, text); }
 function $(s) { return page.querySelector(s); }
 
 // a setting control (checkbox, list, slider, field), built in the same place for the common settings and the

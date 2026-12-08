@@ -213,8 +213,12 @@ function wire() {
 // startup: the language first (the texts built depend on it), then the page; pageshow waits
 var ready = Promise.all([loadLanguage(), loadUi()]).then(function () { translateDom(page); build(); tagExp(page); wire(); }, function () {
     // shared components unreadable (server unreachable): said, rather than a half-built page
+    // (ui.js, hence el, may be the part missing)
     var form = page.querySelector('#rpForm');
-    if (form) { form.before(el('p', { 'class': 'rp-badcode ko' }, t('Page components could not be loaded: reload the page.'))); }
+    var p = document.createElement('p');
+    p.className = 'rp-badcode ko';
+    p.textContent = t('Page components could not be loaded: reload the page.');
+    if (form) { form.before(p); }
 });
 page.__rpReady = ready;
 page.addEventListener('pageshow', function () {
