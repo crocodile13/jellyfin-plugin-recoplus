@@ -54,6 +54,7 @@ cd prototype && python golden.py ../tests/RecoPlus.Tests/golden.json
 cd tools/reco-export && python test_reco_export.py
 python3 tools/compat.py check                                  # fenêtre Jellyfin partout où elle est répétée
 python3 tools/privacy.py "origin/main..HEAD"                   # rien de personnel (PRIVACY_WORDS pour les mots privés)
+git config core.hooksPath .githooks                            # une fois par clone : commit refusé s'il publierait du personnel
 python3 tools/changelog.py collect                             # lignes « Changelog: » des PR mergées depuis la release
 ```
 
