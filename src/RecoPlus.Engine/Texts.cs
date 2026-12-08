@@ -9,39 +9,57 @@ using System.Text.Json.Nodes;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Textes affichés, en français (langue source), anglais, allemand ou espagnol. Le texte français sert de clé : les
-/// dictionnaires <c>english.json</c>, <c>german.json</c>, <c>spanish.json</c> (ressources incorporées ; jamais « .de. »
-/// dans le nom, MSBuild en ferait un assembly satellite) donnent ses traductions ; un texte absent d'un dictionnaire
-/// allemand ou espagnol se rabat sur l'anglais, et un texte absent de l'anglais reste tel quel. Un message qui dépend de valeurs est un modèle à paramètres {0}, {1}… Pour être traduit au moment de
-/// l'affichage (dans la langue de celui qui le lit, pas celle du serveur au moment où il a été produit), il est gardé
-/// « emballé » (<see cref="Pack"/>) : modèle et paramètres, rendus par <see cref="Render"/>. Un paramètre peut être
-/// lui-même un message emballé (imbrication sans limite) ou un libellé à traduire (<see cref="Translatable"/>).
+/// Displayed texts, in English (the source language), French, German or Spanish. The English text is the key: the
+/// dictionaries <c>french.json</c>, <c>german.json</c>, <c>spanish.json</c> (embedded resources; never ".de." in the
+/// name, MSBuild would make a satellite assembly of it) give its translations; a text missing from a dictionary falls
+/// back to English. A key may carry a context after <see cref="Context"/> ("on|feminine"): two texts English writes
+/// alike and another language does not (French agreement); the context is dropped in English. A message that depends on
+/// values is a template with parameters {0}, {1}… To be translated when displayed (in the language of its reader, not the
+/// server's when it was produced), it is kept "packed" (<see cref="Pack"/>): template and parameters, rendered by
+/// <see cref="Render"/>. A parameter may itself be a packed message (nested without limit) or a label to translate
+/// (<see cref="Translatable"/>). Up to 1.7, French was the source language: a French key still found (a packed message
+/// written to a file by an older version) is read through the reverse of <c>french.json</c>.
 /// </summary>
 public static class Texts
 {
-    /// <summary>Marque d'un message emballé ; suivie d'un tableau JSON [modèle, paramètres…].</summary>
+    /// <summary>Mark of a packed message; followed by a JSON array [template, parameters…].</summary>
     private const char Mark = '\u0001';
+
+    /// <summary>Separates a key from its context ("on|feminine").</summary>
+    public const char Context = '|';
 
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>Langues de l'interface : le français (source), puis celles qui ont un dictionnaire.</summary>
-    public static IReadOnlyList<string> Languages { get; } = new[] { "fr", "en", "de", "es" };
+    /// <summary>Languages of the interface: English (source), then those with a dictionary.</summary>
+    public static IReadOnlyList<string> Languages { get; } = new[] { "en", "fr", "de", "es" };
 
     private static readonly Dictionary<string, Lazy<IReadOnlyDictionary<string, string>>> Dicts = new(StringComparer.Ordinal)
     {
-        ["en"] = new(() => Load("RecoPlus.Engine.english.json")),
+        ["fr"] = new(() => Load("RecoPlus.Engine.french.json")),
         ["de"] = new(() => Load("RecoPlus.Engine.german.json")),
         ["es"] = new(() => Load("RecoPlus.Engine.spanish.json")),
     };
 
-    /// <summary>Dictionnaire français → anglais.</summary>
-    public static IReadOnlyDictionary<string, string> English => Dicts["en"].Value;
+    // French text of 1.7 and before → its English key (texts no key of which is also a French text: checked by a test)
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> Legacy = new(() =>
+    {
+        var d = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (en, fr) in Dicts["fr"].Value)
+        {
+            d.TryAdd(fr, en);
+        }
 
-    /// <summary>Dictionnaire français → <paramref name="lang"/> (vide en français, langue source, ou langue inconnue).</summary>
+        return d;
+    });
+
+    /// <summary>Every text of the interface (English keys, contexts included).</summary>
+    public static IEnumerable<string> Keys => Dicts["fr"].Value.Keys;
+
+    /// <summary>Dictionary English key → <paramref name="lang"/> (empty in English, the source language, or an unknown language).</summary>
     public static IReadOnlyDictionary<string, string> Dictionary(string lang)
         => Dicts.TryGetValue(lang, out var d) ? d.Value : new Dictionary<string, string>(StringComparer.Ordinal);
 
-    /// <summary>Langue de l'interface d'après un code quelconque (fr-FR, de-AT, es-419, pt…) : l'anglais pour une langue sans dictionnaire.</summary>
+    /// <summary>Language of the interface from any code (fr-FR, de-AT, es-419, pt…): English for a language without a dictionary.</summary>
     public static string Normalize(string? lang)
     {
         var l = string.IsNullOrWhiteSpace(lang) ? string.Empty : lang.Trim();
@@ -49,24 +67,30 @@ public static class Texts
         return two is "fr" or "de" or "es" && (l.Length == 2 || l[2] is '-' or '_') ? two : "en";
     }
 
-    /// <summary>Texte dans la langue voulue (le français est la langue source ; allemand ou espagnol absent : l'anglais).</summary>
-    public static string T(string fr, string lang)
+    /// <summary>English key of a text: itself, or the key of a French text of 1.7 and before; null for data (a title).</summary>
+    public static string? KeyOf(string text)
+        => Dicts["fr"].Value.ContainsKey(text) ? text : Legacy.Value.TryGetValue(text, out var k) ? k : null;
+
+    /// <summary>A key as English displays it: without its context.</summary>
+    public static string English(string key)
     {
-        if (lang == "fr")
-        {
-            return fr;
-        }
-
-        if (Dictionary(lang).TryGetValue(fr, out var t) && t.Length > 0)
-        {
-            return t;
-        }
-
-        return lang != "en" && English.TryGetValue(fr, out var en) && en.Length > 0 ? en : fr;
+        int i = key.IndexOf(Context, StringComparison.Ordinal);
+        return i < 0 ? key : key[..i];
     }
 
-    /// <summary>Modèle traduit puis rempli ({0}, {1}… remplacés par les paramètres ; un paramètre emballé est rendu lui aussi).</summary>
-    public static string T(string fr, string lang, params object?[] args)
+    /// <summary>Text in the wanted language (English is the source; a missing translation: English). Data is returned as it is.</summary>
+    public static string T(string text, string lang)
+    {
+        if (KeyOf(text) is not { } key)
+        {
+            return text;
+        }
+
+        return lang != "en" && Dictionary(lang).TryGetValue(key, out var t) && t.Length > 0 ? t : English(key);
+    }
+
+    /// <summary>Template translated then filled ({0}, {1}… replaced by the parameters; a packed parameter is rendered too).</summary>
+    public static string T(string text, string lang, params object?[] args)
     {
         var a = new string[args.Length];
         for (int i = 0; i < args.Length; i++)
@@ -74,22 +98,22 @@ public static class Texts
             a[i] = args[i] is string s && IsPacked(s) ? Render(s, lang) : Invariant(args[i]);
         }
 
-        return Fill(T(fr, lang), a);
+        return Fill(T(text, lang), a);
     }
 
-    /// <summary>Libellé passé en paramètre et traduit lui aussi au rendu (nom de méthode, de langue…).</summary>
-    public static string Translatable(string fr) => Mark + JsonSerializer.Serialize(new[] { fr }, Json);
+    /// <summary>Label passed as a parameter and translated too when rendered (name of a method, of a language…).</summary>
+    public static string Translatable(string text) => Mark + JsonSerializer.Serialize(new[] { text }, Json);
 
-    /// <summary>Message emballé : modèle français et paramètres, traduit seulement au rendu.</summary>
+    /// <summary>Packed message: English template and parameters, translated only when rendered.</summary>
     /// <remarks>Un paramètre texte déjà emballé (ou <see cref="Translatable"/>) est imbriqué tel quel ; les autres sont figés (culture invariante).</remarks>
-    public static string Pack(string fr, params object?[] args)
+    public static string Pack(string text, params object?[] args)
     {
         if (args.Length == 0)
         {
-            return fr;
+            return text;
         }
 
-        var arr = new JsonArray { fr };
+        var arr = new JsonArray { text };
         foreach (var a in args)
         {
             arr.Add(a is string s && IsPacked(s) && TryParsePacked(s) is { } node ? node : JsonValue.Create(Invariant(a)));

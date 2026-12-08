@@ -66,11 +66,11 @@
         var values = (o.values || []).slice();
         var box = el('div', { 'class': 'rp-tokens inputContainer' });
         box.appendChild(el('label', { 'class': 'inputLabel', 'for': o.id, id: o.id + '_lbl' }, o.label));
-        var chips = el('ul', { 'class': 'rp-chips', id: o.id + '_chips', 'aria-label': env.tf('{0} : valeurs choisies', o.label) });
+        var chips = el('ul', { 'class': 'rp-chips', id: o.id + '_chips', 'aria-label': env.tf('{0}: chosen values', o.label) });
         var inp = el('input', { type: 'text', 'class': 'rp-token-input emby-input', id: o.id, autocomplete: 'off', list: o.id + '_dl', 'aria-describedby': o.id + '_chips',
-            placeholder: env.t('Rechercher ou saisir…'), title: env.t('Rechercher ou saisir, Entrée pour ajouter') });
+            placeholder: env.t('Search or type…'), title: env.t('Search or type, Enter to add') });
         if (o.labelledBy) { inp.setAttribute('aria-labelledby', o.labelledBy + ' ' + o.id + '_lbl'); }
-        if (o.group) { chips.setAttribute('aria-label', env.tf('{0} : valeurs choisies', o.group + ' — ' + o.label)); }
+        if (o.group) { chips.setAttribute('aria-label', env.tf('{0}: chosen values', o.group + ' — ' + o.label)); }
         var dl = el('datalist', { id: o.id + '_dl' });
         function opts() { var x = o.options ? o.options() : []; return Array.isArray(x) ? x : []; }
         function same(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
@@ -88,15 +88,15 @@
                 var part = o.partial && o.partial.counts[String(v).toLowerCase()];
                 var some = part && part < o.partial.total;
                 if (some) { li.classList.add('rp-chip-partial'); }
-                li.appendChild(el('span', { title: some ? env.tf('{0} : {1} sections sur {2}', labelOf(v), part, o.partial.total) : labelOf(v) }, labelOf(v)));
-                var x = el('button', { type: 'button', 'class': 'rp-chip-x', 'aria-label': env.tf('Retirer {0}', labelOf(v)) }, '×');
+                li.appendChild(el('span', { title: some ? env.tf('{0}: {1} sections out of {2}', labelOf(v), part, o.partial.total) : labelOf(v) }, labelOf(v)));
+                var x = el('button', { type: 'button', 'class': 'rp-chip-x', 'aria-label': env.tf('Remove {0}', labelOf(v)) }, '×');
                 x.addEventListener('click', function () { remove(i); inp.focus(); });
                 li.appendChild(x);
                 chips.appendChild(li);
             });
             chips.classList.toggle('rp-hidden', !values.length);
             // vide : ce que cela veut dire (charte : la valeur par défaut en filigrane), sinon de quoi en ajouter
-            inp.placeholder = !values.length && o.empty ? o.empty : env.t('Rechercher ou saisir…');
+            inp.placeholder = !values.length && o.empty ? o.empty : env.t('Search or type…');
             renderOptions();
         }
         function changed() { render(); if (o.onChange) { o.onChange(values.slice()); } }

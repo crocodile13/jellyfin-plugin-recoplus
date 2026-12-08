@@ -1,5 +1,5 @@
-"""Tests of tools/i18n.py: collisions between French keys, leftover keys, dictionaries out of step, and the real
-dictionaries clean (no key that no source uses)."""
+"""Tests of tools/i18n.py: leftover keys (a key still written in French counts as used), dictionaries out of step,
+texts still in French, the real dictionaries clean (no key that no source uses), and the lexer."""
 from __future__ import annotations
 
 import os
@@ -11,42 +11,42 @@ import i18n  # noqa: E402
 import i18n_scan  # noqa: E402
 
 D = {
-    "en": {"coupé": "off", "coupée": "off", "Pour toi": "For you", "Mode expérimental": "Experimental mode"},
-    "de": {"coupé": "aus", "coupée": "aus", "Pour toi": "Für dich", "Mode expérimental": "Experimenteller Modus"},
-    "es": {"coupé": "desactivado", "coupée": "desactivada", "Pour toi": "Para ti", "Mode expérimental": "Modo experimental"},
+    "fr": {"off": "coupé", "off|feminine": "coupée", "For you": "Pour toi", "Experimental mode": "Mode expérimental"},
+    "de": {"off": "aus", "off|feminine": "aus", "For you": "Für dich", "Experimental mode": "Experimenteller Modus"},
+    "es": {"off": "desactivado", "off|feminine": "desactivada", "For you": "Para ti", "Experimental mode": "Modo experimental"},
 }
 
 
 class Inventory(unittest.TestCase):
-    def test_collision_needs_a_context_when_a_language_differs(self):
-        (c,) = i18n.collisions(D)
-        self.assertEqual("off", c["en"])
-        self.assertFalse(c["lossless"], "Spanish agrees in gender: two keys are needed")
-        same = {lang: {k: v for k, v in d.items()} for lang, d in D.items()}
-        same["es"]["coupée"] = "desactivado"
-        self.assertTrue(i18n.collisions(same)[0]["lossless"])
-
     def test_leftover_keys_are_found(self):
-        src = "t('Pour toi'); t('coupé'); t('coupée'); // t('Mode expérimental') in a comment is no use"
-        self.assertEqual(["Mode expérimental"], i18n.unused(D, i18n_scan.scan_js(src)))
-        self.assertEqual([], i18n.unused(D, i18n_scan.scan_js(src + "\nt('Mode expérimental');")))
-        self.assertEqual([], i18n.unused({"en": {"l'ordre": "the order"}}, i18n_scan.scan_js("t('l\\'ordre')")), "escaped quote")
-        part = i18n_scan.scan_js("t('Pour toi, en plus')")
-        self.assertIn("Pour toi", i18n.unused(D, part), "part of a longer text is not a use")
+        src = "t('For you'); t('off'); t('off|feminine'); // t('Experimental mode') in a comment is no use"
+        self.assertEqual(["Experimental mode"], i18n.unused(D, i18n_scan.scan_js(src)))
+        self.assertEqual([], i18n.unused(D, i18n_scan.scan_js(src + "\nt('Experimental mode');")))
+        self.assertEqual([], i18n.unused({"fr": {"the user's order": "l'ordre"}}, i18n_scan.scan_js("t('the user\\'s order')")), "escaped quote")
+        part = i18n_scan.scan_js("t('For you, and more')")
+        self.assertIn("For you", i18n.unused(D, part), "part of a longer text is not a use")
+
+    def test_a_key_still_written_in_french_is_used(self):
+        lits = i18n_scan.scan_cs('Texts.T("Mode expérimental", lang); Texts.T("For you", lang); Texts.T("off", l); Texts.T("coupée", l);')
+        self.assertEqual([], i18n.unused(D, lits))
+        self.assertEqual(["Mode expérimental", "coupée"], [x.value for x in i18n.still_french(D, lits)])
 
     def test_enum_options_are_uses(self):
-        lits = i18n_scan.scan_js("['Mode', 'Pour toi', 'enum:On=coupé,Off=coupée']")
-        self.assertEqual(["Mode expérimental"], i18n.unused(D, lits))
+        lits = i18n_scan.scan_js("['Mode', 'For you', 'enum:On=off,Off=off|feminine']")
+        self.assertEqual(["Experimental mode"], i18n.unused(D, lits))
 
     def test_out_of_step(self):
         broken = {lang: dict(d) for lang, d in D.items()}
-        del broken["de"]["Pour toi"]
-        self.assertEqual(["de: Pour toi"], i18n.out_of_step(broken))
+        del broken["de"]["For you"]
+        self.assertEqual(["de: For you"], i18n.out_of_step(broken))
 
     def test_real_dictionaries_hold_no_leftover(self):
         d = i18n.load()
-        self.assertEqual([], i18n.unused(d, i18n.source_texts()))
+        texts = i18n.source_texts()
+        self.assertEqual([], i18n.unused(d, texts))
         self.assertEqual([], i18n.out_of_step(d))
+        pages = [x for x in i18n.still_french(d, texts) if not x.path.endswith(".cs")]
+        self.assertEqual([], [f"{x.path}: {x.value}" for x in pages], "the pages are switched: no French key left in them")
 
 
 class Scan(unittest.TestCase):

@@ -8,6 +8,12 @@ const HTML = repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage.html');
 // une expression régulière sur du HTML
 const PAGE_SCRIPT = new JSDOM(HTML).window.document.querySelector('script').textContent;
 const UI_SCRIPT = repoText('src/Jellyfin.Plugin.RecoPlus/Web/ui.js');
+// dictionaries keyed by the English text (the source language); FR also answers the page's language request by default,
+// as a French server does. EN: French text → English text shown (contexts dropped), for tests that name a French text
+const FR = JSON.parse(repoText('src/RecoPlus.Engine/french.json'));
+const DE = JSON.parse(repoText('src/RecoPlus.Engine/german.json'));
+const ES = JSON.parse(repoText('src/RecoPlus.Engine/spanish.json'));
+const EN = Object.fromEntries(Object.entries(FR).map(([en, fr]) => [fr, en.replace(/\|[a-z-]+$/, '')]));
 function pageWithoutCode() {
     const d = new JSDOM(HTML);
     d.window.document.querySelectorAll('script, style').forEach((e) => e.remove());
@@ -37,7 +43,7 @@ async function open(cfg, extra) {
         ajax: (o) => {
             const u = o.url.split('?')[0];
             calls.push(o.url);
-            return Promise.resolve(extra && extra[u] !== undefined ? (typeof extra[u] === 'function' ? extra[u](o) : extra[u]) : u === '/RecoPlus/Status' ? status : u === '/RecoPlus/Genres' ? ['Animation', 'Documentaire', 'Science-Fiction']
+            return Promise.resolve(extra && extra[u] !== undefined ? (typeof extra[u] === 'function' ? extra[u](o) : extra[u]) : u === '/RecoPlus/I18n' ? { lang: 'fr', dict: FR } : u === '/RecoPlus/Status' ? status : u === '/RecoPlus/Genres' ? ['Animation', 'Documentaire', 'Science-Fiction']
                 : u === '/RecoPlus/Sections/Presets' ? JSON.parse(JSON.stringify(PRESETS))
                 : u === '/RecoPlus/Sections/Blank' ? JSON.parse(JSON.stringify(BASE)) : {});
         },
@@ -55,7 +61,7 @@ async function open(cfg, extra) {
 
 function fieldsOf(html) {
     const src = html.match(/var F = \[([\s\S]*?)\n\s*\];/)[1];
-    return [...src.matchAll(/^\s*\['(\w+)',\s*'((?:[^'\\]|\\.)*)',\s*'([^']+)',\s*'((?:[^'\\]|\\.)*)',\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*'(\w+)',\s*'([cel])'/gm)]
+    return [...src.matchAll(/^\s*\['(\w+)',\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)+)',\s*'((?:[^'\\]|\\.)*)',\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*'(\w+)',\s*'([cel])'/gm)]
         .map((m) => ({ key: m[1], label: m[2], type: m[3], tip: m[4], group: m[5], target: m[6] }));
 }
 
@@ -960,13 +966,12 @@ await test('état : la tuile des rangées d\'accueil dit leur nombre, la liste e
     assert.equal(tile.querySelector('b').getAttribute('title'), hss);
 });
 
-const EN = JSON.parse(repoText('src/RecoPlus.Engine/english.json'));
 
 // textes français de la page : nœuds texte et attributs du HTML, champs F, littéraux t('…') / tf('…'), tables de libellés
 // réglages d'une section (tableau SF du script) : clé, libellé, type, aide, groupe, niveau, défaut affiché
 function sectionFields() {
     const src = PAGE_SCRIPT.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1];
-    return [...src.matchAll(/^\s*\['(\w+)',\s*'((?:[^'\\]|\\.)*)',\s*'([^']+)',\s*'((?:[^'\\]|\\.)*)',\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*'(\w+)',\s*'(\d)',\s*'((?:[^'\\]|\\.)*)'/gm)]
+    return [...src.matchAll(/^\s*\['(\w+)',\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)+)',\s*'((?:[^'\\]|\\.)*)',\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*'(\w+)',\s*'(\d)',\s*'((?:[^'\\]|\\.)*)'/gm)]
         .map((m) => ({ key: m[1], label: m[2], type: m[3], tip: m[4], group: m[5], level: m[6], def: m[7] }));
 }
 function pageTexts() {
@@ -997,7 +1002,7 @@ await test('par défaut, chaque section mélange bibliothèque et Seerr (À veni
     assert.match(cs, /var s = new HomeSection \{ Id = id, Content = RowSource\.Mix \};/);
     assert.match(cs, /case HomeRows\.AVenir:[\s\S]{0,120}s\.Content = RowSource\.Seerr;/);
     assert.deepEqual(PRESETS.filter((x) => x.Content !== 'Mix').map((x) => x.Id), ['AVenir']);
-    assert.match(PAGE_SCRIPT, /\['Content', 'Contenu', [^\n]*'ext', '1', 'mélange'\]/);
+    assert.match(PAGE_SCRIPT, /\['Content', 'Content', [^\n]*'ext', '1', 'mix'\]/);
 });
 
 await test('calibrage : méthode par défaut = modèle de choix appris (rapide), pas automatique', async () => {
@@ -1010,20 +1015,21 @@ await test('calibrage : méthode par défaut = modèle de choix appris (rapide),
     assert.equal(d.getElementById('rpCalMethod').options[0].value, 'ChoiceModel');
 });
 
-await test('langue : chaque texte de la page a sa traduction anglaise (mêmes paramètres)', async () => {
+await test('langue : chaque texte de la page a sa traduction française, allemande et espagnole (mêmes paramètres)', async () => {
     const keys = pageTexts();
     assert.ok(keys.size > 400, 'textes trouvés : ' + keys.size);
-    const missing = [...keys].filter((k) => !EN[k]);
-    assert.deepEqual(missing, []);
+    for (const [name, dict] of [['fr', FR], ['de', DE], ['es', ES]]) {
+        assert.deepEqual([...keys].filter((k) => !dict[k]), [], name + ' : sans traduction');
+    }
     for (const k of keys) {
-        const ph = (x) => [...new Set((x.match(/\{[\w:]+\}/g) || []).map((p) => (p === '{title}' ? '{titre}' : p)))].sort().join();
-        assert.equal(ph(EN[k]), ph(k), 'paramètres : ' + k);
+        const ph = (x) => [...new Set((x.match(/\{[\w:]+\}/g) || []).map((p) => (p === '{titre}' ? '{title}' : p)))].sort().join();
+        assert.equal(ph(FR[k]), ph(k), 'paramètres : ' + k);
     }
     // tout littéral français du script (hors commentaires, champs F et classes CSS) passe par le dictionnaire
     const js = PAGE_SCRIPT.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^'\n]*$/gm, '');
     const body = js.replace(/var F = \[[\s\S]*?\n\s*\];/, '').replace(/var SF = \[[\s\S]*?\n\s*\];/, '');
     const stray = [...body.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"))
-        .filter((x) => /[a-zà-ÿ]{2,}[ '’][a-zà-ÿ«»]|[à-ÿ]/i.test(x) && !EN[x] && !/^(rp-|use strict|Playback Reporting)/.test(x));
+        .filter((x) => /[a-zà-ÿ]{2,}[ '’][a-zà-ÿ«»]|[à-ÿ]/i.test(x) && !FR[x] && !/^(rp-|use strict|Playback Reporting)/.test(x));
     assert.deepEqual(stray, [], 'textes du script hors dictionnaire');
     // une option de liste sans libellé (virgule dans un libellé) donnerait « undefined »
     assert.equal(sectionFields().length, PAGE_SCRIPT.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].split('\n').filter((l) => /^\s*\['/.test(l)).length, 'chaque réglage de section lu');
@@ -1038,11 +1044,11 @@ await test('langue : chaque texte de la page a sa traduction anglaise (mêmes pa
 if (process.env.RP_SNAPSHOT) {
     await test('snapshot: every text shown by the page, in the four languages', async () => {
         const fs = await import('node:fs');
-        const dicts = { en: EN, de: { ...EN, ...JSON.parse(repoText('src/RecoPlus.Engine/german.json')) }, es: { ...EN, ...JSON.parse(repoText('src/RecoPlus.Engine/spanish.json')) } };
+        const dicts = { fr: FR, en: {}, de: DE, es: ES };
         const lang = { fr: 'French', en: 'English', de: 'German', es: 'Spanish' };
         const out = {};
         for (const l of ['fr', 'en', 'de', 'es']) {
-            const extra = l === 'fr' ? {} : { '/RecoPlus/I18n': { lang: l, dict: dicts[l] } };
+            const extra = { '/RecoPlus/I18n': { lang: l, dict: dicts[l] } };
             const { d, w } = await open({ ...cfg, Language: lang[l] }, { ...FACETS, ...extra });
             await wait(80);
             const lvl = d.getElementById('rpLevel'); lvl.value = '3'; lvl.dispatchEvent(new w.Event('change', { bubbles: true }));
@@ -1072,7 +1078,7 @@ await test('liens du projet en tête de page : documentation dans la langue de l
     assert.deepEqual(links.map((a) => a.textContent), ['Documentation', 'Signaler un problème', 'GitHub']);
     assert.deepEqual(links.map((a) => a.getAttribute('href')), [R + '/wiki/Accueil-fr', R + '/issues/new?template=bug_report.yml', R]);
     assert.ok(links.every((a) => a.target === '_blank' && /noopener/.test(a.rel)));
-    const en = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: EN } });
+    const en = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} } });
     await wait(50);
     assert.deepEqual([...en.d.querySelectorAll('.rp-links a')].map((a) => [a.textContent, a.getAttribute('href')]),
         [['Documentation', R + '/wiki'], ['Report a problem', R + '/issues/new?template=bug_report.yml'], ['GitHub', R]]);
@@ -1081,7 +1087,7 @@ await test('liens du projet en tête de page : documentation dans la langue de l
 await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du serveur demandés en anglais', async () => {
     // textes d'état : rendus par le serveur dans la langue demandée
     const st = { ...status, secrets: { seerrApiKey: 'not set', webhookUrl: 'not set', webhookToken: 'not set' } };
-    const { d, calls } = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: EN }, '/RecoPlus/Status': st });
+    const { d, calls } = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} }, '/RecoPlus/Status': st });
     await wait(50);
     const ui = d.querySelector('.content-primary');
     assert.equal(d.querySelector('.rp-tab[data-tab="general"]').textContent, 'General');
@@ -1109,9 +1115,8 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
     assert.ok(calls.filter((u) => !u.startsWith('/RecoPlus/I18n')).every((u) => /[?&]lang=en(&|$)/.test(u)), calls.join(' '));
 });
 
-await test('langue : page en allemand (dictionnaire complété par l\'anglais côté serveur), virgule décimale, rien en français', async () => {
-    const DE = JSON.parse(repoText('src/RecoPlus.Engine/german.json'));
-    const dict = { ...EN, ...DE };
+await test('langue : page en allemand (dictionnaire complété par l\'anglais côté serveur), virgule décimale, rien d\'anglais ni de français', async () => {
+    const dict = DE;
     const st = { ...status, secrets: { seerrApiKey: 'nicht gesetzt', webhookUrl: 'nicht gesetzt', webhookToken: 'nicht gesetzt' } };
     const { d, calls } = await open({ ...cfg, Language: 'German' }, { '/RecoPlus/I18n': { lang: 'de', dict }, '/RecoPlus/Status': st });
     await wait(50);
@@ -1124,11 +1129,15 @@ await test('langue : page en allemand (dictionnaire complété par l\'anglais c�
     const k = d.getElementById('rp_s_ParceQue1_Kind'); k.value = 'Split'; k.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.equal(d.getElementById('rp_s_ParceQue1_TitleMovies').placeholder, 'Weil du {title} mochtest: Filme');
     assert.equal(d.getElementById('rp_c_ExtendedBoldness_lbl').textContent.length > 0, true);
-    const fr = [];
+    // left untranslated: an English key or a French text whose German differs, unless it is itself a German text (the
+    // language list shows "English" in English, as each language names itself)
+    const german = new Set(Object.values(DE));
+    const untranslated = (t) => t && !german.has(t) && ((DE[t] && DE[t] !== t) || (EN[t] && EN[t] !== t));
+    const left = [];
     const walker = d.createTreeWalker(ui, d.defaultView.NodeFilter.SHOW_TEXT, { acceptNode: (x) => (x.parentNode.nodeName === 'SCRIPT' || x.parentNode.nodeName === 'STYLE' ? 2 : 1) });
-    let n; while ((n = walker.nextNode())) { const t = n.nodeValue.trim(); if (t && DE[t] && DE[t] !== t) fr.push(t); }
-    ui.querySelectorAll('[title],[placeholder],[aria-label]').forEach((e) => ['title', 'placeholder', 'aria-label'].forEach((a) => { const v = e.getAttribute(a); if (v && DE[v] && DE[v] !== v) fr.push(v); }));
-    assert.deepEqual(fr, []);
+    let n; while ((n = walker.nextNode())) { const t = n.nodeValue.trim(); if (untranslated(t)) left.push(t); }
+    ui.querySelectorAll('[title],[placeholder],[aria-label]').forEach((e) => ['title', 'placeholder', 'aria-label'].forEach((a) => { const v = e.getAttribute(a); if (untranslated(v)) left.push(v); }));
+    assert.deepEqual(left, []);
     assert.ok(calls.filter((u) => !u.startsWith('/RecoPlus/I18n')).every((u) => /[?&]lang=de(&|$)/.test(u)), calls.join(' '));
 });
 
@@ -1145,7 +1154,7 @@ await test('état : effet des recommandations (taux par rangée et par place, pa
     assert.equal(rows[3][2], '—');                                     // pas encore de recul à 30 j
     assert.match(d.getElementById('rpMeasure').textContent, /: 8, dont 3 proposées peu avant \(37,5 %\)\. Recul : 35,5 j/);
 
-    const en = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: EN }, '/RecoPlus/Status': st });
+    const en = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} }, '/RecoPlus/Status': st });
     await wait(50);
     assert.match(en.d.getElementById('rpMeasure').textContent, /All rows.*15\.0 ?% \(40\).*Because you liked …/);
 
@@ -1158,7 +1167,7 @@ await test('état : effet des recommandations (taux par rangée et par place, pa
 });
 
 await test('langue : sans dictionnaire (serveur injoignable ou français), la page reste en français', async () => {
-    const { d } = await open(cfg, { '/RecoPlus/I18n': { lang: 'fr', dict: {} } });
+    const { d } = await open(cfg, { '/RecoPlus/I18n': { lang: 'fr', dict: FR } });
     assert.equal(d.querySelector('.rp-tab[data-tab="general"]').textContent, 'Général');
     assert.equal(d.getElementById('rp_s_PourToi_Title').getAttribute('placeholder'), 'Pour toi');
 });
@@ -1477,7 +1486,7 @@ await test('jetons : chaque filtre de liste a « Inclure » et « Exclure », no
 });
 
 await test('jetons : page anglaise (libellés, bouton de retrait)', async () => {
-    const { d } = await open({ ...cfg, Language: 'English' }, { ...FACETS, '/RecoPlus/I18n': { lang: 'en', dict: EN } });
+    const { d } = await open({ ...cfg, Language: 'English' }, { ...FACETS, '/RecoPlus/I18n': { lang: 'en', dict: {} } });
     await wait(50);
     assert.equal(d.querySelector('label[for="rp_s_PourToi_Genres"]').textContent, EN['Inclure (au moins un)']);
     assert.equal(d.querySelector('label[for="rp_s_PourToi_ExcludeGenres"]').textContent, EN['Exclure']);
