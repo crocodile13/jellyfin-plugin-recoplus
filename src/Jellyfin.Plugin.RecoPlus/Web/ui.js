@@ -130,5 +130,92 @@
     }
 
     style();
-    window.RecoPlusUi = { tokenField: tokenField, css: CSS };
+    // ---- signals: fine-grained reactivity (the SolidJS / Vue 3 / Preact Signals model, small enough to live here)
+    // signal(name, value): a value; reading it inside a computed or an effect records it as a dependency.
+    // computed(name, fn): a value derived from others, recomputed only when read after one of them changed; its
+    //   dependencies are recorded again at each computation (a branch no longer taken stops being one).
+    // effect(name, fn): an action on the page, rerun once per change of what it read (once for several changes made
+    //   in a batch); returns a function that stops it.
+    // scope(fn): every node created while fn runs, released together by the function it returns (a card rebuilt drops
+    //   the nodes of the old one: memory stays bounded).
+    // graph(): every named node and what it reads, for the map of the dependencies of the pages and its tests.
+    // What to update after a change is thus derived from the code itself, never listed by hand.
+    var current = null, depth = 0, queue = [], nodes = [], owner = null;
+    function node(kind, name, fn) {
+        var n = { kind: kind, name: name, fn: fn, deps: [], subs: [], dirty: true, value: undefined, live: true };
+        nodes.push(n);
+        if (owner) { owner.push(n); }
+        return n;
+    }
+    function dispose(n) {
+        n.live = false;
+        untrack(n);
+        n.subs.forEach(function (x) { var i = x.deps.indexOf(n); if (i >= 0) { x.deps.splice(i, 1); } });
+        n.subs = [];
+        var i = nodes.indexOf(n);
+        if (i >= 0) { nodes.splice(i, 1); }
+    }
+    function track(n) {
+        if (current && current !== n && current.deps.indexOf(n) < 0) { current.deps.push(n); n.subs.push(current); }
+    }
+    function untrack(n) {
+        n.deps.forEach(function (d) { var i = d.subs.indexOf(n); if (i >= 0) { d.subs.splice(i, 1); } });
+        n.deps = [];
+    }
+    function evaluate(n) {
+        untrack(n);
+        var prev = current;
+        current = n;
+        try { return n.fn(); } finally { current = prev; }
+    }
+    function invalidate(n) {
+        n.subs.slice().forEach(function (x) {
+            if (x.kind === 'computed') { if (!x.dirty) { x.dirty = true; invalidate(x); } } else if (x.live && queue.indexOf(x) < 0) { queue.push(x); }
+        });
+    }
+    function flush() {
+        if (depth) { return; }
+        while (queue.length) { var e = queue.shift(); if (e.live) { evaluate(e); } }
+    }
+    function signal(name, value) {
+        var n = node('signal', name, null);
+        n.value = value;
+        return {
+            name: name,
+            get: function () { track(n); return n.value; },
+            peek: function () { return n.value; },
+            set: function (v) { if (v === n.value || (v !== v && n.value !== n.value)) { return; } n.value = v; invalidate(n); flush(); },
+            node: n,
+        };
+    }
+    function computed(name, fn) {
+        var n = node('computed', name, fn);
+        return {
+            name: name,
+            get: function () { track(n); if (n.dirty) { n.value = evaluate(n); n.dirty = false; } return n.value; },
+            node: n,
+        };
+    }
+    function effect(name, fn) {
+        var n = node('effect', name, fn);
+        evaluate(n);
+        return function stop() { dispose(n); };
+    }
+    function scope(fn) {
+        var mine = [], prev = owner;
+        owner = mine;
+        try { fn(); } finally { owner = prev; }
+        return function release() { mine.forEach(dispose); };
+    }
+    function batch(fn) {
+        depth++;
+        try { return fn(); } finally { depth--; flush(); }
+    }
+    function graph() {
+        return nodes.filter(function (n) { return n.live && n.name; }).map(function (n) {
+            return { kind: n.kind, name: n.name, reads: n.deps.map(function (d) { return d.name; }).filter(Boolean) };
+        });
+    }
+
+    window.RecoPlusUi = { tokenField: tokenField, css: CSS, signals: { signal: signal, computed: computed, effect: effect, batch: batch, scope: scope, graph: graph } };
 })();
