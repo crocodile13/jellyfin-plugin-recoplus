@@ -2607,7 +2607,8 @@ def gallery_take() -> dict:
     pages = {f"{n}, {tab}": m for n, r in out.items() if isinstance(r, dict)
              for tab, m in ([("", r)] + [(t, v) for t, v in r.items() if isinstance(v, dict)]) if "tuiles" in m}
     for where, m in pages.items():
-        for kind, what in (("overflow", "field out of its frame"), ("squeezed", "text squeezed to a letter per line")):
+        for kind, what in (("overflow", "field out of its frame"), ("squeezed", "text squeezed to a letter per line"),
+                           ("orphans", "icon alone on its line")):
             if m.get(kind):
                 problems.append(f"galerie, {where.rstrip(', ')} : {what} {m[kind][:5]}")
         if m.get("wide"):
