@@ -82,7 +82,8 @@ def words() -> list[str]:
     if not raw:
         try:
             raw = subprocess.run(["git", "rev-parse", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
-            raw = open(os.path.join(raw, "privacy-words"), encoding="utf-8").read()
+            with open(os.path.join(raw, "privacy-words"), encoding="utf-8") as f:
+                raw = f.read()
         except (OSError, subprocess.CalledProcessError):
             raw = ""
     return [w.strip() for w in raw.replace("\n", ",").split(",") if w.strip() and not w.strip().startswith("#")]
