@@ -1,0 +1,152 @@
+"""Tests de tools/hooks.py : chaque règle bloquante (et ce qu'elle laisse passer), les rappels donnés une fois par
+session et par domaine, la lecture des messages de commit. Sans réseau : la fusion d'une PR (appels à GitHub) est
+remplacée par une réponse donnée."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hooks  # noqa: E402
+
+GOOD_COMMIT = """git commit -q -F - <<'EOF'
+fix(home): rows come back after leaving home
+
+Body.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+EOF"""
+
+
+def on_branch(name: str, mail: str = "1+x@users.noreply.github.com"):
+    """git remplacé : branche courante, adresse d'auteur, copie de travail propre."""
+    def fake(*args):
+        if args[:2] == ("branch", "--show-current"):
+            return name
+        if args[:2] == ("config", "user.email"):
+            return mail
+        return ""
+    return mock.patch.object(hooks, "git", side_effect=fake)
+
+
+class Bash(unittest.TestCase):
+    def blocked(self, cmd: str, branch: str = "work") -> list[str]:
+        with on_branch(branch), mock.patch.object(hooks, "private_hosts", return_value=["private.example.invalid"]):
+            return hooks.bash_problems(cmd)
+
+    def test_ordinary_commands_pass(self):
+        for c in ("ls -la", "git status", "dotnet test tests/RecoPlus.Tests", "git push -q -u origin my-branch",
+                  "gh pr checks 151", "gh pr close 143 --comment 'Replaced by #144.'", "git rebase origin/main",
+                  "kill 1234", GOOD_COMMIT):
+            with self.subTest(c):
+                self.assertEqual([], self.blocked(c))
+
+    def test_each_rule_blocks(self):
+        cases = {
+            "pkill -f 'until ! pgrep'": "PID",
+            "gh release create v1.7.1.0": "release",
+            "gh release edit v1.7.0.0 --notes x": "release",
+            "gh issue comment 50 --body hi": "ticket",
+            "gh api repos/o/r/issues/50/comments -f body=hi": "ticket",
+            "gh api -X PATCH repos/o/r/code-scanning/alerts/12 -f state=dismissed": "alerte",
+            "git merge origin/main": "rebase",
+            "git push --force origin work": "force-push",
+            "git push origin +work": "force-push",
+            "git push origin work:main": "main",
+            "sed -i 's/1.7.0/1.7.1/' manifest.json": "manifest",
+            "echo {} > manifest.json": "manifest",
+            "curl https://private.example.invalid/System/Info": "serveur réel",
+            "gh pr create --title 'Fix(home): Something' --body x": "fix(home)",
+        }
+        for c, why in cases.items():
+            with self.subTest(c):
+                bad = " ".join(self.blocked(c))
+                self.assertTrue(bad, c)
+                self.assertIn(why.lower(), bad.lower(), c)
+
+    def test_words_inside_a_heredoc_or_a_message_are_not_commands(self):
+        # un message de commit qui cite les règles (« pkill -f », « gh release create ») n'est pas refusé pour autant
+        msg = GOOD_COMMIT.replace("Body.", "Blocks pkill -f, gh release create, git merge origin/main, git push --force.")
+        self.assertEqual([], self.blocked(msg))
+        self.assertEqual([], self.blocked("echo 'do not run pkill -f here'"))
+        self.assertTrue(self.blocked("cd x && pkill -f foo"), "après && : une vraie commande")
+
+    def test_push_from_main_without_refspec_is_blocked(self):
+        self.assertTrue(self.blocked("git push", branch="main"))
+        self.assertEqual([], self.blocked("git push", branch="work"))
+
+    def test_manifest_on_a_withdraw_branch_is_allowed(self):
+        self.assertEqual([], self.blocked("sed -i '/1.7.0/d' manifest.json", branch="withdraw-1.7.0"))
+
+    def test_commit_message_rules(self):
+        self.assertIn("Co-Authored-By", " ".join(self.blocked(GOOD_COMMIT.replace("Co-Authored-By: Claude <noreply@anthropic.com>", ""))))
+        self.assertTrue(self.blocked(GOOD_COMMIT.replace("fix(home): rows", "Fix rows")))
+        self.assertTrue(self.blocked('git commit -m "fix(home): ' + "x" * 80 + '"'))
+        with on_branch("work", mail="someone@gmail.com"):
+            self.assertIn("adresse", " ".join(hooks.bash_problems(GOOD_COMMIT)))
+        self.assertEqual([], self.blocked('git commit -m "$T"'))   # message en variable : non lisible, pas de faux refus
+
+    def test_title_in_a_variable_is_not_judged_before(self):
+        self.assertEqual([], self.blocked('gh pr create --title "$T" --body "$B"'))
+
+    def test_merge_needs_rebase_and_a_green_pr(self):
+        with on_branch("work"), mock.patch.object(hooks, "merge_problems", return_value=[]):
+            self.assertEqual([], hooks.bash_problems("gh pr merge 151 --rebase"))
+            self.assertIn("rebase", " ".join(hooks.bash_problems("gh pr merge 151 --squash")))
+        with on_branch("work"), mock.patch.object(hooks, "merge_problems", return_value=["contrôles encore en cours : eco"]):
+            self.assertTrue(hooks.bash_problems("gh pr merge 151 --rebase"))
+        with on_branch("work"), mock.patch.object(hooks, "merge_problems", side_effect=RuntimeError("offline")):
+            self.assertIn("prudence", " ".join(hooks.bash_problems("gh pr merge 151 --rebase")))
+
+    def test_merge_problems_reads_author_checks_and_alerts(self):
+        answers = {
+            ("pr", "view"): {"author": {"login": "tekac"}},
+            ("pr", "checks"): [{"name": "eco", "bucket": "pending"}, {"name": "ci", "bucket": "fail"}, {"name": "x", "bucket": "pass"}],
+            ("api",): [{"number": 1}],
+        }
+        with mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]):
+            bad = " ".join(hooks.merge_problems("123"))
+        for why in ("extérieur", "en cours : eco", "échec : ci", "alerte"):
+            self.assertIn(why, bad)
+
+
+class Edits(unittest.TestCase):
+    def test_manifest_edit_is_blocked(self):
+        with on_branch("work"):
+            self.assertTrue(hooks.edit_problems(str(hooks.ROOT / "manifest.json")))
+            self.assertEqual([], hooks.edit_problems(str(hooks.ROOT / "meta.json")))
+
+
+class Reminders(unittest.TestCase):
+    def test_common_then_each_domain_once_per_session(self):
+        state = {"session": "s", "given": [], "files": {}}
+        first = hooks.reminders(["src/Jellyfin.Plugin.RecoPlus/Web/configPage.html"], state)
+        self.assertIn("Règles communes", first)
+        self.assertIn("Carte des dépendances", first)
+        self.assertEqual("", hooks.reminders(["src/Jellyfin.Plugin.RecoPlus/Web/client.js"], state), "déjà donné")
+        engine = hooks.reminders(["src/RecoPlus.Engine/Recommender.cs"], state)
+        self.assertIn("Moteur", engine)
+        self.assertNotIn("Règles communes", engine, "le commun n'est pas répété")
+        self.assertEqual("", hooks.reminders(["notes.txt"], {"session": "t", "given": [], "files": {}}), "hors des sources")
+
+    def test_every_rule_file_matches_a_domain(self):
+        for f in ("src/RecoPlus.Engine/german.json", "CHANGELOG.md", "meta.json", ".github/workflows/ci.yml",
+                  "tests/integration/sim.py", "README.fr.md", "src/Jellyfin.Plugin.RecoPlus/Integration/Dependencies.cs",
+                  "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs", "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs"):
+            with self.subTest(f):
+                self.assertTrue(any(p.match(f) for _, p, _ in hooks.DOMAINS))
+
+    def test_changed_files_keeps_the_first_path_whole(self):
+        # « git status --porcelain » rogné perdait le premier caractère du premier chemin (« github/… » : aucun rappel)
+        with mock.patch.object(hooks, "porcelain", return_value=" M .github/workflows/ci.yml\n?? tools/new.py\n"):
+            self.assertEqual({".github/workflows/ci.yml", "tools/new.py"}, set(hooks.changed_files()))
+
+    def test_new_session_forgets(self):
+        with mock.patch.object(hooks, "state_path", return_value=hooks.Path(os.devnull + "-absent")):
+            self.assertEqual([], hooks.load_state("new")["given"])
+
+
+if __name__ == "__main__":
+    unittest.main()

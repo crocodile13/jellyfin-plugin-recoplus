@@ -13,4 +13,6 @@ __pycache__/
 node_modules/
 
 # copies de travail et réglages locaux de Claude Code
-.claude/
+# Claude Code : seuls les hooks du projet sont publics ; réglages personnels et liste privée (private-hosts) restent ici
+.claude/*
+!.claude/settings.json

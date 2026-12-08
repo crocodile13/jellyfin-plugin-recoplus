@@ -1,0 +1,418 @@
+"""Hooks Claude Code du projet (.claude/settings.json) : les règles du dépôt rappelées ou vérifiées au moment d'agir, pas
+seulement après coup sur GitHub. Chacune vient d'une erreur réelle ou d'une règle de CLAUDE.md.
+
+- `pre` (PreToolUse) : bloque une action contraire aux règles (fusion d'une PR pas verte, push sur main, commentaire sur un
+  ticket, manifest.json modifié…) et injecte, avant la première modification d'un domaine dans la session, le rappel de
+  ses règles (commun à tout le code, puis propre au domaine).
+- `post` (PostToolUse) : après une commande shell qui a modifié des fichiers, le rappel des domaines touchés (une commande
+  ne dit pas d'avance ce qu'elle modifie) ; après `gh pr create` / `gh pr edit`, la PR relue telle que GitHub la voit.
+- `session` (SessionStart) : ce qui se fait au début de chaque session ; les rappels déjà donnés sont oubliés (aussi après
+  un résumé du contexte : c'est là que les règles s'effacent).
+
+Entrée : le JSON du hook sur stdin. Sortie : le JSON de réponse de Claude Code (ou rien). Les appels à GitHub ne servent
+qu'aux contrôles qui en ont besoin (fusion, relecture d'une PR), avec un délai.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import pr_check  # noqa: E402  (titres et lignes « Changelog: » : une seule source de vérité)
+
+REPO = "crocodile13/jellyfin-plugin-recoplus"
+OWNERS = ("crocodile13", "dependabot[bot]", "app/dependabot")
+COAUTHOR = re.compile(r"^Co-Authored-By: .+ <noreply@anthropic\.com>$", re.M)
+
+# ---- rappels : un commun à tout le code, puis un par domaine (sans répéter le commun)
+
+COMMON = """Règles communes à tout le code (CLAUDE.md, « Travail propre », « Conventions ») :
+- Réutiliser avant d'écrire : chercher (grep) la fonction, la classe, le composant ou la règle CSS qui le fait déjà ; jamais
+  une deuxième classe pour le même rôle. Existants : JsonFile (écriture atomique, lecture bornée), PerUserFile<T>, control(),
+  tokenField (ui.js), el(), stored/store/storedIds, numberOf, alertBox, sim.publish / problem_lines, harness.mjs, ConfigXml.
+- Factoriser ce qui change ensemble ; une valeur répétée a un seul nom ; jscpd à 0 clone, jamais de seuil relevé. Une seule
+  source de vérité (sections, titres, fenêtre Jellyfin), aucun switch par identifiant de section.
+- Rien de fantôme : ce qui change ou part est retiré partout dans le même commit (fonction ou classe sans appelant, règle
+  CSS sans élément, clé de traduction sans texte, réglage sans lecteur, test d'un comportement disparu, aide, raison,
+  wiki) ; chercher chaque identifiant (grep) avant de livrer.
+- Performance : rien de refait quand rien n'a changé (minuterie, observateur, rafraîchissement : comparer avant de
+  reconstruire ; une page ouverte a occupé un cœur entier en 1.7.0), mémoire bornée partout, rien de coûteux dans une
+  boucle par compte ou par titre, appels Jellyfin et HSS avant la boucle parallèle.
+- Code propre et actuel : noms qui disent l'effet, fonctions courtes, commentaires en français qui disent le pourquoi,
+  pas de marqueur ou de cache sans clé de contenu (un repère fixe a fait disparaître une rangée), TreatWarningsAsErrors.
+- Sécurité : toute entrée est hostile (requête, Seerr, TMDb, métadonnées, autres plugins) : bornes de taille avant
+  lecture, délais, types vérifiés, regex bornées, jamais de HTML inséré (textContent), secrets jamais en clair.
+- Comportement standard dans tout le projet : mêmes composants, même vocabulaire, mêmes messages d'erreur, même façon
+  de griser, de masquer, d'enregistrer ; un cas nouveau suit l'existant ou l'existant est revu partout.
+- Tests : un nouveau comportement a son test, un défaut son test de régression qui échoue sans la correction ; mettre à
+  jour tous les tests qui touchent ce qui change ; chercher le même défaut ailleurs."""
+
+DOMAINS = [
+    ("interface", re.compile(r"^src/Jellyfin\.Plugin\.RecoPlus/Web/"), """Interface (page de configuration, page des utilisateurs, script de l'accueil) :
+- Style de Jellyfin d'abord : composants emby-*, variables --jf-palette-*, aucune couleur en dur ; CSS plat préfixé, sans
+  imbrication ni :has (jsdom les ignore), une seule @media par largeur.
+- Une forme par sorte de réglage : case (libellé positif), liste (défaut en premier, libellé visible), curseur avec sa
+  valeur pour une part ou une force, nombre avec unité, jetons triés pour plusieurs valeurs.
+- Chaque réglage : une ligne de F / SF, aide au survol (l'effet d'abord, puis défaut, bornes, ce qui le rend sans effet),
+  un niveau ; EXPERIMENTAL si son gain n'est pas mesuré.
+- Carte des dépendances : pour un réglage ajouté ou changé, écrire de quoi il dépend (interrupteur, source, sorte, mode,
+  Seerr, autre plugin, niveau) et ce qui dépend de lui ; à chaque instant, grisé et désactivé avec sa raison exacte (WHY /
+  sfWhy) quand il est sans effet, réévalué à chaque changement (applyWhen), masqué seulement quand il n'a aucun sens dans la
+  forme choisie et réapparaît juste sous ce choix ; un réglage fin vit sous ce qu'il règle et se grise avec lui ; un test
+  montre l'état grisé et l'état actif.
+- Avant d'ajouter : relire toute la page (doublon, vocabulaire, place logique) ; refonte : plan présenté au mainteneur.
+- Textes par t() / tf(), traduits en anglais, allemand, espagnol avec les mêmes paramètres.
+- Un champ n'est jamais réécrit pendant la frappe ; enregistrer sans rien changer ne change rien ; caché, il garde sa valeur.
+- Accessibilité : nom accessible, contraste AA, clavier. Pas de chevauchement (galerie : ordinateur et téléphone).
+- client.js : contrat avec jellyfin-web (ce qu'il appelle sur nos éléments), rangées rechargées dans le même conteneur."""),
+    ("moteur", re.compile(r"^src/RecoPlus\.Engine/.*\.cs$"), """Moteur :
+- Toute nouveauté mesurée (calibrage, validation croisée par comptes, banc) avant de fixer son défaut ; sans gain prouvé,
+  coupée ou neutre et marquée expérimentale ; jamais « plus pertinent » sans mesure.
+- Déterministe ; un changement de calcul se fait aussi dans le prototype (golden.py, parité 1e-9).
+- Valeurs automatiques continues (√n, log, interpolation), pas de paliers ; un Context par fil (ctx.Fork()).
+- Le pourquoi d'une valeur par défaut (mesure, date) en commentaire à côté ; le détail dans docs/notes-dev.md."""),
+    ("configuration", re.compile(r"^src/Jellyfin\.Plugin\.RecoPlus/(Configuration/|Plugin\.cs$)"), """Configuration et migrations :
+- Une mise à jour ne perd jamais un réglage : ancienne propriété nullable lue une fois puis plus écrite (ShouldSerialize…),
+  test sur un vrai XML de l'ancienne version ; un nouveau réglage a pour défaut le comportement d'avant (sinon : fresh).
+- Rien au démarrage ne lève d'exception sur une donnée enregistrée (TryParse, bornes cohérentes avec le type).
+- Valeurs bornées côté serveur (Sanitized) ; pas de réglage sans lecteur dans le calcul (fantôme) ; un réglage retiré est
+  migré puis supprimé de la page, des aides, des raisons, des traductions, des tests et du wiki."""),
+    ("traductions", re.compile(r"^src/RecoPlus\.Engine/(english|german|spanish)\.json$"), """Traductions :
+- Le texte français est la clé ; anglais, allemand, espagnol ensemble, mêmes paramètres ; vouvoiement sur la page,
+  tutoiement dans les rangées ; une donnée (titre, genre) ne se traduit jamais ; une clé retirée l'est des trois fichiers."""),
+    ("versions", re.compile(r"^(CHANGELOG\.md|meta\.json|src/Jellyfin\.Plugin\.RecoPlus/Jellyfin\.Plugin\.RecoPlus\.csproj|compat\.json)$"), """Versions et notes de version :
+- Correctif (1.x.y+1) : seulement des défauts corrigés, publié tout de suite s'ils gênent ; mineure : fonction ou changement
+  visible, mergée sans version et publiée quand l'ensemble est cohérent ; dire pour chaque changement où il part et pourquoi.
+- manifest.json ne se touche jamais (sauf retrait, branche withdraw-*) ; csproj, meta.json (catalogue ~80 mots, Markdown),
+  CHANGELOG (Unreleased renommée et datée, référence de comparaison) ; tools/changelog.py check ; ton neutre, sans émojis.
+- Avant de publier : relecture complète du plugin ; jalon de la version sur chaque PR qui y part."""),
+    ("workflows", re.compile(r"^\.github/"), """Workflows et dépôt :
+- Jamais de ${{ … }} collé dans un script run: (passer par env:) ; une valeur lue d'un fichier vérifiée avant usage ;
+  actions épinglées par SHA ; permissions minimales ; aucun secret dans un journal.
+- Nommage des PR, étiquettes (.github/labels.yml) et modèles : changer ensemble pr_check.py, CONTRIBUTING, le modèle."""),
+    ("intégration", re.compile(r"^tests/integration/"), """Tests d'intégration :
+- Faire ce que fait un utilisateur (quitter et revenir, défiler jusqu'au bout, clavier, téléphone) ; chaque nombre du
+  rapport a sa borne ; une erreur relevée est jugée (connue et attribuée, sinon un problème) ; un test qui ne peut pas
+  prouver ce qu'il annonce le dit ; comparer des états pris au même moment (avant et après une action).
+- Aucune donnée réelle ; captures publiques sans les données piégées du test."""),
+    ("documentation", re.compile(r"^(README(\.fr)?\.md|CONTRIBUTING\.md|docs/|CLAUDE\.md)"), """Documentation :
+- README, CONTRIBUTING, wiki : à la première personne, ton neutre et professionnel, sans émojis, français et anglais
+  ensemble ; un comportement, un défaut ou un réglage qui change met à jour le wiki (deux langues) dans la même session.
+- CLAUDE.md : seulement ce qui vaut partout et dont l'oubli fait se tromper ; le détail dans docs/notes-dev.md, un piège
+  d'abord en contrôle ou en commentaire. Aucune information personnelle (dépôt public)."""),
+    ("plugins voisins", re.compile(r"^src/Jellyfin\.Plugin\.RecoPlus/(Integration|Seerr)/"), """Intégration avec Jellyfin, HSS, Seerr et les autres plugins :
+- Seulement des appels d'API déjà utilisés ou vérifiés dans les sources de la plus ancienne version prise en charge ;
+  réflexion vérifiée dans les sources du plugin visé, protégée (try / catch ciblé), sans effet si la forme diffère.
+- Garde-fous sur l'extérieur : délais, disjoncteur, tailles bornées, données validées ; noter le fait vérifié dans
+  docs/notes-dev.md (faits sur les autres plugins) avec la version."""),
+    ("routes et données", re.compile(r"^src/Jellyfin\.Plugin\.RecoPlus/(Api|Data|Service)/"), """Routes, fichiers et calcul :
+- Toute route de configuration exige les droits d'administration ; côté utilisateur, l'identité vient du jeton ; corps
+  bornés avant lecture ; un secret n'est envoyé qu'à l'adresse enregistrée, jamais renvoyé en clair.
+- Chaque fichier : verrou qui englobe préparation, écriture et renommage (JsonFile.Write), lecture bornée ; une donnée
+  personnelle oubliée s'écrit tout de suite ; une écriture qui échoue prévient (alerte)."""),
+]
+SOURCE = re.compile(r"^(src|tests|tools|prototype|\.github)/|^(build\.sh|CLAUDE\.md|README(\.fr)?\.md|CONTRIBUTING\.md)$")
+
+# ---- état de la session : rappels déjà donnés (dans .git, jamais publié)
+
+
+def state_path() -> Path:
+    return ROOT / ".git" / "claude-hooks.json"
+
+
+def load_state(session: str) -> dict:
+    try:
+        s = json.loads(state_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        s = {}
+    if s.get("session") != session:
+        s = {"session": session, "given": [], "files": {}}
+    return s
+
+
+def save_state(s: dict) -> None:
+    try:
+        state_path().write_text(json.dumps(s), encoding="utf-8")
+    except OSError:
+        pass   # dépôt en lecture seule : les rappels reviennent, rien de plus
+
+
+def rel(path: str) -> str:
+    p = Path(path)
+    try:
+        return str((p if p.is_absolute() else ROOT / p).resolve().relative_to(ROOT))
+    except ValueError:
+        return ""
+
+
+def reminders(files: list[str], state: dict) -> str:
+    """Rappels pas encore donnés dans cette session pour ces fichiers (commun d'abord), marqués comme donnés."""
+    out = []
+    srcs = [f for f in files if SOURCE.match(f)]
+    if srcs and "commun" not in state["given"]:
+        out.append(COMMON)
+        state["given"].append("commun")
+    for name, pattern, text in DOMAINS:
+        if name not in state["given"] and any(pattern.match(f) for f in srcs):
+            out.append(text)
+            state["given"].append(name)
+    return "\n\n".join(out)
+
+# ---- contrôles des commandes
+
+
+def git(*args: str) -> str:
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=20)
+    return r.stdout.strip()
+
+
+def gh_json(*args: str):
+    r = subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, timeout=45)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip()[:200])
+    return json.loads(r.stdout or "null")
+
+
+def words(cmd: str) -> list[str]:
+    try:
+        return shlex.split(cmd, comments=False)
+    except ValueError:
+        return cmd.split()
+
+
+def flag(argv: list[str], *names: str) -> str | None:
+    for i, a in enumerate(argv):
+        for n in names:
+            if a == n and i + 1 < len(argv):
+                return argv[i + 1]
+            if a.startswith(n + "="):
+                return a[len(n) + 1:]
+    return None
+
+
+def literal(v: str | None) -> bool:
+    """Valeur écrite en clair (pas une variable ni une substitution, que le hook ne peut pas évaluer)."""
+    return v is not None and "$" not in v and "`" not in v
+
+
+def commit_message(cmd: str) -> str | None:
+    """Message d'un `git commit` écrit en clair : -m, ou le texte d'un heredoc passé par -F -."""
+    m = re.search(r"<<-?\s*'?(\w+)'?\s*\n(.*?)\n\1\b", cmd, re.S)
+    if m and re.search(r"git commit\b[^\n]*-F\s*-", cmd):
+        return m.group(2)
+    argv = words(cmd.split("&&")[0] if "git commit" in cmd.split("&&")[0] else cmd)
+    v = flag(argv, "-m", "--message")
+    return v if literal(v) else None
+
+
+def private_hosts() -> list[str]:
+    """Adresses du serveur réel du mainteneur (fichier local, ignoré par git) : jamais utilisées par l'assistant."""
+    p = ROOT / ".claude" / "private-hosts"
+    try:
+        return [x.strip().lower() for x in p.read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")]
+    except OSError:
+        return []
+
+
+def merge_problems(n: str) -> list[str]:
+    """Une PR ne se fusionne que verte partout, sans alerte, par rebase, si elle est à nous (règles de CLAUDE.md)."""
+    bad = []
+    pr = gh_json("pr", "view", n, "-R", REPO, "--json", "author,state,mergeable")
+    if (pr.get("author") or {}).get("login") not in OWNERS:
+        bad.append(f"PR #{n} d'un contributeur extérieur : seul le mainteneur la valide et la fusionne")
+    checks = gh_json("pr", "checks", n, "-R", REPO, "--json", "name,bucket")
+    pending = [c["name"] for c in checks if c.get("bucket") == "pending"]
+    failed = [c["name"] for c in checks if c.get("bucket") in ("fail", "cancel")]
+    if pending:
+        bad.append(f"contrôles encore en cours : {', '.join(pending[:5])}")
+    if failed:
+        bad.append(f"contrôles en échec : {', '.join(failed[:5])}")
+    alerts = gh_json("api", f"repos/{REPO}/code-scanning/alerts?ref=refs/pull/{n}/merge&state=open")
+    if isinstance(alerts, list) and alerts:
+        bad.append(f"{len(alerts)} alerte(s) de sécurité ouverte(s) sur la PR")
+    return bad
+
+
+HEREDOC = re.compile(r"<<-?\s*'?(\w+)'?[^\n]*\n.*?\n\1\b", re.S)
+AT = r"(?:^|[;&|(]\s*|\$\(\s*|\bthen\s+|\bdo\s+)"   # position d'une commande (pas un mot cité dans un texte)
+
+
+def code_of(cmd: str) -> str:
+    """La commande sans le contenu de ses heredocs (un message de commit qui cite « pkill -f » n'est pas une commande)."""
+    return " ".join(HEREDOC.sub(lambda m: "<<" + m.group(1), cmd).split())
+
+
+def bash_problems(cmd: str) -> list[str]:
+    """Raisons de refuser une commande shell (vide : permise)."""
+    bad = []
+    c = code_of(cmd)
+    if re.search(AT + r"(pkill|pgrep)\b[^|;&]*\s-f\b", c):
+        bad.append("pkill -f / pgrep -f voient aussi le shell qui porte le motif : viser un PID")
+    if re.search(AT + r"gh\s+release\s+(create|edit|delete|upload|delete-asset)\b", c):
+        bad.append("les releases sont publiées par release.yml et immuables : aucune à la main")
+    if re.search(AT + r"gh\s+issue\s+(comment|create)\b", c) or re.search(AT + r"gh\s+api\b[^|;&]*\b(issues/\d+/comments|discussions)\b[^|;&]*(-X\s*POST|-f\s|--field|--raw-field)", c):
+        bad.append("jamais de commentaire sur un ticket ou une discussion : le mainteneur répond lui-même")
+    if re.search(AT + r"gh\s+api\b[^|;&]*(code-scanning|secret-scanning|dependabot)/alerts/\d+[^|;&]*(-X\s*PATCH|dismiss|state=(dismissed|resolved))", c):
+        bad.append("une alerte de sécurité est fermée par le mainteneur, jamais par l'assistant (donner la commande)")
+    if re.search(AT + r"git\s+merge\b[^|;&]*\b(origin/)?main\b", c):
+        bad.append("le dépôt n'accepte que les fusions par rebase : `git rebase origin/main`, jamais de commit de fusion")
+    push = re.search(AT + r"(git\s+push\b[^|;&]*)", c)
+    if push:
+        argv = words(push.group(1))
+        if any(a in ("-f", "--force", "--force-with-lease") or a.startswith("+") for a in argv):
+            bad.append("pas de force-push : pousser la branche rebasée sous un nouveau nom et remplacer la PR")
+        targets = [a for a in argv[2:] if not a.startswith("-")]
+        refs = targets[1:] if targets else []
+        if any(r.split(":")[-1] in ("main", "refs/heads/main") for r in refs) or (not refs and git("branch", "--show-current") == "main"):
+            bad.append("jamais de push sur main : une branche, une PR")
+    if re.search(r"(?:>\s*|sed\s+-i[^|;&]*|tee\s+(-a\s+)?)manifest\.json\b", c) and not git("branch", "--show-current").startswith("withdraw-"):
+        bad.append("manifest.json ne se touche jamais (la publication y ajoute l'entrée) ; retrait : branche withdraw-*")
+    hosts = private_hosts()
+    if hosts and any(h in c.lower() for h in hosts):
+        bad.append("serveur réel du mainteneur : jamais utilisé par l'assistant (données réelles) ; Docker local seulement")
+    pr = re.search(AT + r"(gh\s+pr\s+(?:create|edit)\b[^|;&]*)", c)
+    if pr:
+        argv = words(pr.group(1))
+        title = flag(argv, "--title", "-t")
+        if literal(title):
+            bad += pr_check.title_problems(title)
+    if re.search(AT + r"git\s+commit\b", c) and "--amend" not in c:
+        msg = commit_message(cmd)
+        if msg is not None:
+            first = msg.strip().splitlines()[0] if msg.strip() else ""
+            bad += [f"commit : {p}" for p in pr_check.title_problems(first)]
+            if not COAUTHOR.search(msg):
+                bad.append("commit : ligne « Co-Authored-By: … <noreply@anthropic.com> » manquante")
+        mail = git("config", "user.email")
+        if mail and not mail.endswith("@users.noreply.github.com"):
+            bad.append("commit : l'adresse d'auteur doit être l'adresse masquée de GitHub (…@users.noreply.github.com)")
+    m = re.search(AT + r"gh\s+pr\s+merge\s+(\d+)", c)
+    if m:
+        if "--rebase" not in c:
+            bad.append("fusion par rebase seulement (--rebase)")
+        try:
+            bad += merge_problems(m.group(1))
+        except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
+            bad.append(f"état de la PR illisible, fusion refusée par prudence ({e})")
+    return bad
+
+
+def edit_problems(path: str) -> list[str]:
+    f = rel(path)
+    if f == "manifest.json" and not git("branch", "--show-current").startswith("withdraw-"):
+        return ["manifest.json ne se touche jamais (la publication y ajoute l'entrée) ; retrait : branche withdraw-*"]
+    return []
+
+# ---- relecture d'une PR après création ou modification
+
+
+def pr_review(n: str) -> list[str]:
+    pr = gh_json("pr", "view", n, "-R", REPO, "--json", "title,body,milestone,files")
+    bad = [f"titre : {p}" for p in pr_check.title_problems(pr.get("title") or "")]
+    src = any((f.get("path") or "").startswith("src/") for f in pr.get("files") or [])
+    bad += pr_check.changelog_problems(pr.get("body") or "", src)
+    if src and not pr.get("milestone"):
+        bad.append("aucun jalon de version : `gh pr edit N --milestone 1.x.y` (correctif ou mineure, dire pourquoi)")
+    return bad
+
+# ---- entrées
+
+
+def reply(event: str, *, deny: list[str] | None = None, context: str = "") -> None:
+    out: dict = {}
+    if deny:
+        out["hookSpecificOutput"] = {"hookEventName": event, "permissionDecision": "deny",
+                                     "permissionDecisionReason": "Règle du projet : " + " ; ".join(deny)}
+    elif context:
+        out["hookSpecificOutput"] = {"hookEventName": event, "additionalContext": context}
+    if out:
+        print(json.dumps(out, ensure_ascii=False))
+
+
+def porcelain() -> str:
+    """Sortie brute de `git status --porcelain` : jamais rognée (le statut de la première ligne commence par un espace)."""
+    return subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, timeout=20).stdout
+
+
+def changed_files() -> dict[str, float]:
+    """Fichiers modifiés de la copie de travail et leur date (pour voir ce qu'une commande vient de changer)."""
+    out = {}
+    for line in porcelain().splitlines():
+        f = line[3:].split(" -> ")[-1].strip('"')
+        try:
+            out[f] = (ROOT / f).stat().st_mtime
+        except OSError:
+            out[f] = 0.0
+    return out
+
+
+def pre(data: dict) -> None:
+    tool, inp = data.get("tool_name"), data.get("tool_input") or {}
+    state = load_state(data.get("session_id", ""))
+    if tool == "Bash":
+        bad = bash_problems(inp.get("command") or "")
+        state["files"] = changed_files()   # pour voir ensuite ce que la commande a modifié
+        save_state(state)
+        reply("PreToolUse", deny=bad)
+        return
+    path = inp.get("file_path") or inp.get("notebook_path") or ""
+    bad = edit_problems(path)
+    ctx = "" if bad else reminders([rel(path)], state)
+    save_state(state)
+    reply("PreToolUse", deny=bad, context=ctx)
+
+
+def post(data: dict) -> None:
+    if data.get("tool_name") != "Bash":
+        return
+    cmd = (data.get("tool_input") or {}).get("command") or ""
+    state = load_state(data.get("session_id", ""))
+    before, now = state.get("files", {}), changed_files()
+    touched = [f for f, t in now.items() if before.get(f) != t]
+    parts = []
+    text = reminders(touched, state)
+    if text:
+        parts.append(text)
+    if re.search(r"\bgh\s+pr\s+(create|edit)\b", cmd):
+        resp = json.dumps(data.get("tool_response") or "")
+        m = re.search(r"/pull/(\d+)", resp) or re.search(r"\bgh\s+pr\s+edit\s+(\d+)", cmd)
+        if m:
+            try:
+                bad = pr_review(m.group(1))
+            except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
+                bad = [f"PR illisible pour la relecture ({e})"]
+            if bad:
+                parts.append(f"PR #{m.group(1)} à corriger tout de suite : " + " ; ".join(bad))
+    state["files"] = now
+    save_state(state)
+    reply("PostToolUse", context="\n\n".join(parts))
+
+
+SESSION = """Début de session (CLAUDE.md, « Versions de Jellyfin », « Livraison ») :
+- dernière version de Jellyfin (releases, NuGet, Docker) et de chaque projet suivi, leurs notes ; compatibilité si besoin ;
+- alertes de sécurité du dépôt (CodeQL, Dependabot, secrets) ; PR ouvertes, leurs contrôles et leur jalon de version ;
+- arbre des tâches (mémoire task-tree) relu et tenu à jour ; dire pour chaque changement la version où il part."""
+
+
+def session(data: dict) -> None:
+    save_state({"session": data.get("session_id", ""), "given": [], "files": {}})
+    reply("SessionStart", context=SESSION)
+
+
+def main(argv: list[str]) -> int:
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    {"pre": pre, "post": post, "session": session}.get(argv[1] if len(argv) > 1 else "", lambda d: None)(data)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

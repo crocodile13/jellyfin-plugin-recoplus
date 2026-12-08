@@ -18,6 +18,7 @@ ligne : « est-ce vrai partout, et l'oublier me ferait-il me tromper ? » Sinon,
 | Quoi | Où |
 |---|---|
 | Ce qui peut se vérifier automatiquement | un test, un lint, la CI (ici au plus une ligne qui le nomme) |
+| Ce qui doit tenir au moment d'agir (commande, modification d'un fichier) | un hook Claude Code : `tools/hooks.py` (`.claude/settings.json`), blocage ou rappel du domaine |
 | Le pourquoi d'un bout de code, un piège local | un commentaire juste à côté du code |
 | Détail du moteur, des sections, de la page, des plugins voisins, mesures de référence | `docs/notes-dev.md`, lu avant d'y toucher |
 | Ce qu'un administrateur ou un utilisateur doit savoir | le wiki (fr et en, à la première personne) |
@@ -55,6 +56,7 @@ cd tools/reco-export && python test_reco_export.py
 python3 tools/compat.py check                                  # fenêtre Jellyfin partout où elle est répétée
 python3 tools/privacy.py "origin/main..HEAD"                   # rien de personnel (PRIVACY_WORDS pour les mots privés)
 python3 tools/changelog.py collect                             # lignes « Changelog: » des PR mergées depuis la release
+python3 -W error tools/test_hooks.py                           # hooks : règles bloquantes et rappels par domaine
 ```
 
 Sans accès NuGet : le moteur et les tests se compilent avec un projet local qui référence `RecoPlus.Engine.csproj` et un
