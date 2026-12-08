@@ -213,6 +213,13 @@ await test('rangée sans aucun titre de la bibliothèque (À venir, tendance dé
     assert.ok(avenir.querySelector('.recoplus-ext').className.includes('overflowBackdropCard'), 'forme des autres rangées Reco+');
     assert.deepEqual(p.rowOf('RecoPlusTendances'), [], 'rien à placer : intacte');
     assert.equal(sorties.classList.contains('hide'), true, 'rien à montrer : reste masquée');
+    // retour sur l'accueil : jellyfin-web recharge la rangée dans le même conteneur (cartes posées effacées, section masquée
+    // par HSS) ; elle doit être refaite (intégration de 1.7.0 : « À venir » perdue en quittant l'accueil puis en y revenant)
+    avenir.querySelector('.itemsContainer').innerHTML = '';
+    avenir.classList.add('hide');
+    await wait(900);
+    assert.deepEqual(p.rowOf('RecoPlusAVenir'), ['E:1000', 'E:1001'], 'rangée refaite au retour');
+    assert.equal(avenir.classList.contains('hide'), false, 'démasquée au retour');
 });
 
 await test('cartes tout de suite : celles de Reco+ d\'abord, puis chacune remplacée à sa place par Jellyfin Enhanced dès que sa fiche arrive', async () => {

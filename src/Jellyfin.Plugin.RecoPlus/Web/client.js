@@ -343,13 +343,17 @@
         // rangée sans titre de la bibliothèque : Home Screen Sections la crée masquée ; elle vit de ses titres hors bibliothèque
         var marker = first || EMPTY_ROW;
         if (!first && !layout.some(function (t) { return !!t; })) { return; }
-        // déjà traitée pour ce rendu de HSS (même si aucun titre n'a trouvé sa place) : rien à refaire
-        if (container.__recoPlusDoneFor === marker || container.querySelector('.' + EXT)) { return; }
+        // déjà traitée pour ce rendu de HSS (même si aucun titre n'a trouvé sa place) : rien à refaire. Une rangée sans titre de
+        // la bibliothèque n'a pas de première carte qui change quand jellyfin-web la recharge dans le même conteneur (retour
+        // sur l'accueil) : elle n'est faite que si les cartes posées y sont encore, sinon elle restait vide et masquée
+        var done = container.__recoPlusDoneFor === marker && (first || !container.__recoPlusPlaced);
+        if (done || container.querySelector('.' + EXT)) { return; }
         var wanted = {};
         layout.forEach(function (t) { if (t) { wanted[t] = true; } });
         var ext = buildCards(d, shape, (d.items || []).filter(function (it) { return wanted[keyOf(it)]; }));
         var lib = Array.prototype.filter.call(container.children, isCard);
         container.__recoPlusDoneFor = lib[0] || EMPTY_ROW;
+        container.__recoPlusPlaced = 0;
         container.__recoPlusJeTried = false;
         if (!ext.length) { return; }
         var byKey = {};
@@ -360,6 +364,7 @@
         container.__recoPlusSpare = layout.some(function (t) { return !t; }) ? spare.slice() : [];
         container.__recoPlusRemoved = spare;
         seq.forEach(function (n) { container.appendChild(n); });
+        container.__recoPlusPlaced = ext.filter(function (c) { return seq.indexOf(c) >= 0; }).length;
         var section = container.closest('.verticalSection');
         if (section && seq.length) { section.classList.remove('hide'); }
         upgrade(ext.filter(function (c) { return seq.indexOf(c) >= 0; }));
