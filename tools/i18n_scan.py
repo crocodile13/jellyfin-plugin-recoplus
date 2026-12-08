@@ -84,6 +84,14 @@ def scan_cs(src: str, path: str = "", start: int = 0, stop: int | None = None, o
             i = j
         elif c == "'":
             i = _string(src, i, "'")                      # char literal: '"', '\''
+        elif re.match(r'\$*"""', src[i:i + 8]):
+            # raw string literal (C# 11): as many quotes close it as opened it, nothing escaped inside
+            q = src.index('"', i)
+            n = len(re.match(r'"+', src[q:]).group(0))
+            j = src.index('"' * n, q + n) + n
+            if src[i] != "$":
+                out.append(Lit(path, i, j, "cs", '"', src[q + n:j - n]))
+            i = j
         elif src.startswith('@"', i) or src.startswith('@$"', i) or src.startswith('$@"', i):
             q = src.index('"', i)
             j = q + 1
@@ -141,8 +149,9 @@ REGEX_BEFORE = set("(,=:[!&|?{};+-*%<>~^") | {""}
 
 
 def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, out: list | None = None,
-            comments: list | None = None) -> list[Lit]:
-    """String literals of JavaScript src[start:stop]; regular expressions skipped, comments to `comments` when given."""
+            comments: list | None = None, regexes: list | None = None) -> list[Lit]:
+    """String literals of JavaScript src[start:stop]; comments to `comments` and regular expressions (start, end) to
+    `regexes` when given."""
     out = [] if out is None else out
     i, stop = start, len(src) if stop is None else stop
     prev = ""        # last significant character, to tell a regular expression from a division
@@ -168,7 +177,10 @@ def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, o
             i, prev = j, "s"
             continue
         if c == "`":
-            raise ValueError(f"{path}: template literal at {i} (not handled)")
+            j = _template(src, i, path, out, comments, regexes)
+            out.append(Lit(path, i, j, "js", "`", src[i + 1:j - 1]))
+            i, prev = j, "s"
+            continue
         if c == "/" and (prev in REGEX_BEFORE or re.search(r"\b(return|typeof|case)\s*$", src[max(0, i - 12):i])):
             j, cls = i + 1, False
             while src[j] != "/" or cls:
@@ -179,6 +191,8 @@ def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, o
                 elif src[j] == "]":
                     cls = False
                 j += 1
+            if regexes is not None:
+                regexes.append((i, j + 1))
             i, prev = j + 1, "r"
             continue
         prev = c if not (c.isalnum() or c in "_$") else "w"
@@ -190,6 +204,34 @@ def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, o
 # backtracking blow-up on a malformed tag); lengths bounded
 NAME = r"[^\s=>/\"']{1,100}"
 VALUE = r"(?:\"[^\"]{0,20000}\"|'[^']{0,20000}'|[^\s>\"'=]{1,1000})"
+def _template(src: str, i: int, path: str, out: list, comments, regexes) -> int:
+    """End (exclusive) of the template literal starting at src[i] == "`"; its ${…} expressions are scanned as code."""
+    j = i + 1
+    while src[j] != "`":
+        if src[j] == "\\":
+            j += 2
+        elif src.startswith("${", j):
+            depth, k = 1, j + 2
+            while depth:
+                c = src[k]
+                if c == "`":
+                    e = _template(src, k, path, out, comments, regexes)
+                    out.append(Lit(path, k, e, "js", "`", src[k + 1:e - 1]))
+                    k = e
+                    continue
+                if c in "'\"":
+                    e = _string(src, k, c)
+                    out.append(Lit(path, k, e, "js", c, _decode(src[k + 1:e - 1])))
+                    k = e
+                    continue
+                depth += {"{": 1, "}": -1}.get(c, 0)
+                k += 1
+            j = k
+        else:
+            j += 1
+    return j + 1
+
+
 TAG = re.compile(rf"<(/?)([a-zA-Z][\w-]{{0,50}})((?:\s+{NAME}(?:\s*=\s*{VALUE})?){{0,200}})\s*/?>", re.S)
 ATTR = re.compile(rf"({NAME})(?:\s*=\s*({VALUE}))?")
 
