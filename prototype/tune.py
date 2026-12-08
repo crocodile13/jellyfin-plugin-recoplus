@@ -1,5 +1,5 @@
-"""Réglage : grille sur les poids du moteur, validation croisée 2 plis (événements pairs / impairs)
-pour ne pas choisir des réglages qui ne collent qu'au hasard des données."""
+"""Tuning: grid over the engine's weights, 2-fold cross-validation (even / odd events)
+so as not to pick settings that only fit the noise of the data."""
 from __future__ import annotations
 
 import itertools
@@ -27,7 +27,7 @@ print("écart max version matricielle / référence :", verify(ds, _e[3], _e[0],
 
 
 def refresh(ctx, P):
-    """Signaux, titres aimés et « vus ensemble » d'un cas recalculés pour les paramètres P (partagé avec listeval.py)."""
+    """Signals, liked titles and "watched together" of a case recomputed for the parameters P (shared with listeval.py)."""
     ctx.P = P
     ctx.sig = {uu: {tid: EN.signal(x, ds.titles[tid].kind, ds.titles[tid].n_episodes, ctx.now, P)
                     for tid, x in h.items()} for uu, h in ctx.hist.items()}
@@ -73,7 +73,7 @@ for hl, cen, ms, col, pop, fresh in itertools.product(
     a, b = metrics(res, even), metrics(res, odd)
     grid.append(((hl, cen, ms, col, pop, fresh), a, b, metrics(res, range(len(ev)))))
 EN.FEAT_W.update(d=1.3, a=0.7)
-# choisi sur les pairs, jugé sur les impairs (et inversement)
+# chosen on the even ones, judged on the odd ones (and the other way round)
 for name, fit, test in (("pairs→impairs", 1, 2), ("impairs→pairs", 2, 1)):
     best = max(grid, key=lambda g: (g[fit][1] + g[fit][0], g[fit][2]))
     print(f"{name}: réglage {best[0]}  apprentissage hit@10 {best[fit][0]:.3f} hit@20 {best[fit][1]:.3f}"

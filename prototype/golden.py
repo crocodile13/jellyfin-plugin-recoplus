@@ -1,5 +1,5 @@
-"""Génère un jeu de référence synthétique (aucune donnée réelle) et les résultats attendus du prototype,
-pour vérifier que le moteur C# donne exactement les mêmes valeurs."""
+"""Generates a synthetic reference set (no real data) and the expected results of the prototype,
+to check that the C# engine gives exactly the same values."""
 import json
 import random
 import sys
@@ -43,9 +43,9 @@ def synth(seed=7):
     colls = {}
     saga = ids[1:9:3]                       # 3 films en saga
     colls["c" * 32] = saga
-    colls["d" * 32] = ids[10:40:2][:14]     # regroupement thématique (> 12)
-    colls["e" * 32] = [ids[50]]             # collection d'un seul titre (ignorée)
-    colls["f" * 32] = ids[60:63]            # mélange films/série
+    colls["d" * 32] = ids[10:40:2][:14]     # thematic grouping (> 12)
+    colls["e" * 32] = [ids[50]]             # collection of a single title (ignored)
+    colls["f" * 32] = ids[60:63]            # movies/series mix
     for cid, items in colls.items():
         for k in items:
             titles[k].colls.append(cid)
@@ -76,7 +76,7 @@ def synth(seed=7):
             x.requested = rng.choice([0.0] * 8 + [now - rng.uniform(0, 120) * DAY])
             x.watchlisted = rng.choice([0.0] * 8 + [now - rng.uniform(0, 120) * DAY])
         users[f"u{u}"] = h
-    # un marquage en masse : 5 films « commencés » à quelques secondes d'intervalle
+    # a bulk marking: 5 movies "started" a few seconds apart
     bulk = [t for t in ids if titles[t].kind == "Movie" and t not in users["u0"]][:5]
     for k, t in enumerate(bulk):
         users["u0"][t] = Interaction(t, now - 300 * DAY + 20 * k, now - 300 * DAY + 20 * k, 1.0, True, plays=1)
@@ -89,8 +89,8 @@ def synth(seed=7):
     exposure = {}
     for u in range(5):
         exposure[f"u{u}"] = {tid: (rng.choice([1, 2, 5, 14]), now - rng.uniform(0, 60) * DAY) for tid in rng.sample(ids, 12)}
-    # origines du pays de chaque compte (origine des titres) : tirage à part, le reste du jeu ne change pas ; des origines
-    # mal écrites (« L:FR ») et un compte en mode international (aucune)
+    # origins of each account's country (origin of the titles): drawn apart, the rest of the set does not change; badly
+    # written origins ("L:FR") and an account in international mode (none)
     hr = random.Random(77)
     home = {u: hr.choice([[], ["l:fr", "c:france"], [" L:FR "], ["c:japan"], ["l:ja", "c:japan"], ["l:en", "l:fr", "c:canada"], ["l:ko", "c:korea"]])
             for u in sorted(users)}
@@ -183,7 +183,7 @@ if __name__ == "__main__":
         cases.append({"name": name, "P": P, "W": W, "scheme": scheme, "mmr": mmr, "feat": feat, "div": div, "cal": cal,
                       "expected": run(ds, P, W, scheme, mmr, feat=feat, div=div, cal=cal)})
     EN.WEIGHTING["scheme"] = "tfidf"
-    # évaluation temporelle de référence (réglage par défaut, liste intégrée MMR + saga, k = 20)
+    # reference temporal evaluation (default setting, built-in MMR + saga list, k = 20)
     from evaluate import events, snapshot
     vec = EN.build_vectors(ds.titles)
     evs = []

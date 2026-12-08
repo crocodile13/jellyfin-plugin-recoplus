@@ -1,5 +1,5 @@
-"""Version matricielle (numpy) du score du moteur, strictement équivalente à engine.score_engine,
-pour pouvoir explorer beaucoup de réglages. Vérifiée contre la version de référence (verify())."""
+"""Matrix (numpy) version of the engine's score, strictly equivalent to engine.score_engine,
+to explore many settings. Checked against the reference version (verify())."""
 from __future__ import annotations
 
 import math
@@ -37,7 +37,7 @@ class Fast:
             s[self.ix[t]] = v
         pos = np.clip(s, 0, None)
         neg = np.clip(-s, 0, None)
-        # profil = Σ pos v − neg_w Σ neg v (puis normalisé)
+        # profile = Σ pos v − neg_w Σ neg v (then normalized)
         c = pos - W["neg"] * neg
         pn = math.sqrt(max(c @ self.S @ c, 0.0)) or 1.0
         cen = (c @ self.S) / pn
@@ -72,7 +72,7 @@ class Fast:
         return taste + W["pop"] * pop + W["quality"] * q + W["fresh"] * fr
 
 
-    # les candidats ne sont pas connus ici : le rang est calculé sur la liste fournie par set_cands()
+    # the candidates are not known here: the rank is computed on the list given by set_cands()
     cands_ix = None
 
     def _gate_rank(self, taste, fr, pop, q, W):
