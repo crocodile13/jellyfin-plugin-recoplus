@@ -1131,7 +1131,7 @@
   "Le poids d'une série selon ce qui en a été regardé, et quand elle compte comme abandonnée.": "A series' weight depending on how much of it was watched, and when it counts as abandoned.",
   "Les bonus (nouveauté, popularité, note…) ne vont qu'aux titres qui collent déjà aux goûts du compte.": "Bonuses (newness, popularity, rating…) only go to titles that already match the account's tastes.",
   "Niveaux": "Levels",
-  "Outils pour comprendre ou signaler un problème : journal en temps réel (onglet Journal), export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur.": "Tools to understand or report a problem: live log (Log tab), calibration dataset export, detailed calibration path, contribution of each source in the preview. Setting of this browser.",
+  "Mode développeur : outils pour comprendre ou signaler un problème (journal en temps réel, export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu). Mode expérimental : réglages dont le gain n'est pas encore mesuré, masqués sinon (ils gardent leur valeur) ; réglages de ce navigateur.": "Developer mode: tools to understand or report a problem (live log, calibration dataset export, detailed calibration path, contribution of each source in the preview). Experimental mode: settings whose gain is not measured yet, hidden otherwise (they keep their value); settings of this browser.",
   "Plugin": "Plugin",
   "Ce que Reco+ remplit dans Jellyfin (suggestions, recommandations de films, « Plus comme ceci ») se règle dans l'onglet Accueil, avec les sections.": "What Reco+ fills in Jellyfin (suggestions, movie recommendations, “More like this”) is set in the Home tab, with the sections.",
   "Ce que Reco+ remplit dans Jellyfin": "What Reco+ fills in Jellyfin",
@@ -1466,5 +1466,6 @@
   "actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques": "on with a cautious weight, measured only on simulated accounts; to be reviewed on real histories",
   "public et note mêlés en rangs relatifs (expérimental)": "audience and rating blended in relative ranks (experimental)",
   "(section supprimée)": "(section deleted)",
-  "section supprimée ({0})": "deleted section ({0})"
+  "section supprimée ({0})": "deleted section ({0})",
+  "Mode expérimental": "Experimental mode"
 }
