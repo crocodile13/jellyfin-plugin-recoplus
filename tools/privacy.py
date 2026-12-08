@@ -10,7 +10,7 @@
 - Adresses des commits de la plage donnée (`base..tête`) : auteur et committer en adresse masquée (`…@users.noreply.github.com`,
   robots de GitHub). Une adresse personnelle publiée dans l'historique ne s'efface qu'en le réécrivant.
 
-Usage : python3 tools/privacy.py [plage]   (plage vide : seulement les fichiers ; EXTERNAL=1 : PR d'un contributeur
+Usage : python3 tools/privacy.py [plage]   |   python3 tools/privacy.py --staged (hook git pre-commit, .githooks/)   (plage vide : seulement les fichiers ; EXTERNAL=1 : PR d'un contributeur
 extérieur, ses adresses sont signalées sans faire échouer).
 """
 from __future__ import annotations
@@ -77,8 +77,37 @@ def git(*args: str) -> str:
 
 
 def words() -> list[str]:
+    """Private words: the PRIVACY_WORDS secret on CI; locally, .git/privacy-words (inside .git: never committed)."""
     raw = os.environ.get("PRIVACY_WORDS", "")
-    return [w.strip() for w in raw.replace("\n", ",").split(",") if w.strip()]
+    if not raw:
+        try:
+            raw = subprocess.run(["git", "rev-parse", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
+            raw = open(os.path.join(raw, "privacy-words"), encoding="utf-8").read()
+        except (OSError, subprocess.CalledProcessError):
+            raw = ""
+    return [w.strip() for w in raw.replace("\n", ",").split(",") if w.strip() and not w.strip().startswith("#")]
+
+
+def staged_leaks() -> list[str]:
+    """What the commit being made would publish (git pre-commit hook, .githooks/pre-commit): each added or changed staged
+    file as git stores it (a link's blob is its target), checked against the patterns and the private words. Runs in the
+    repository or worktree where the commit is made."""
+    bad = []
+    ws = words()
+    for path in git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT").split("\0"):
+        if not path or path == "tools/privacy.py":
+            continue
+        data = subprocess.run(["git", "show", f":{path}"], capture_output=True).stdout
+        if b"\0" in data[:8000]:
+            continue
+        text = data.decode("utf-8", "replace")
+        for n, line in enumerate(text.splitlines(), 1):
+            for what in leaks(line):
+                bad.append(f"{what} : {path}:{n}")
+        for i, w in enumerate(ws, 1):
+            if w.lower() in text.lower() or w.lower() in path.lower():
+                bad.append(f"mot privé n°{i} dans : {path}")
+    return bad
 
 
 def check(rng: str) -> list[str]:
@@ -114,6 +143,13 @@ def check(rng: str) -> list[str]:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--staged"]:
+        bad = staged_leaks()
+        for x in bad:
+            print(f"refusé : {x}", file=sys.stderr)
+        if bad:
+            print("commit refusé : quelque chose de personnel ou de privé serait publié (tools/privacy.py)", file=sys.stderr)
+        return 1 if bad else 0
     bad = check(sys.argv[1] if len(sys.argv) > 1 else "")
     for b in bad:
         print(f"::error::{b}")
