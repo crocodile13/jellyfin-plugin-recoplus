@@ -29,7 +29,7 @@ class Labels(unittest.TestCase):
             self.assertIn(why, text)
 
     def test_pr_workflow_reads_the_file(self):
-        wf = open(os.path.join(labels.ROOT, ".github", "workflows", "pr.yml"), encoding="utf-8").read()
+        wf = (labels.ROOT / ".github" / "workflows" / "pr.yml").read_text(encoding="utf-8")
         self.assertIn("tools/labels.py for-type", wf)
         self.assertNotIn("L=enhancement", wf, "no second copy of the mapping in the workflow")
 
