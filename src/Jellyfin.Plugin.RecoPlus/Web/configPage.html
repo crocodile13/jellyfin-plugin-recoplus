@@ -40,6 +40,10 @@
                 #RecoPlusConfigPage .rp-links a { color: inherit; opacity: .75; text-decoration: none; }
                 #RecoPlusConfigPage .rp-links a:hover, #RecoPlusConfigPage .rp-links a:focus { opacity: 1; text-decoration: underline; }
                 #RecoPlusConfigPage .rp-alert { background: color-mix(in srgb, var(--rp-err) 18%, transparent); border-left: 4px solid var(--rp-err); padding: .7em 1em; border-radius: var(--rp-r-s); margin: .5em 0; }
+                /* a long word with no break (a repository address in a warning, a server address in the status) is cut
+                   only where it would stick out: on a phone it made the whole page wider than the screen. break-word, not
+                   anywhere: the minimum width of a box stays that of its words (no column squeezed to a letter) */
+                #RecoPlusConfigPage .rp-alert, #RecoPlusConfigPage .rp-health, #RecoPlusConfigPage .rp-kpi { overflow-wrap: break-word; }
                 #RecoPlusConfigPage .rp-alert b { display: block; }
                 #RecoPlusConfigPage .rp-alert-big { font-size: 1.1em; padding: 1em 1.2em; border-left-width: 6px; }
                 #RecoPlusConfigPage .rp-alert-big b { font-size: 1.2em; margin-bottom: .3em; }
