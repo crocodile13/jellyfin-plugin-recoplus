@@ -82,5 +82,5 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 |---|---|
 | Jellyfin's components and theme first; our CSS is layout only. | review |
 | A setting without effect is greyed with its reason; an experimental one carries its badge. | **partly**: jsdom tests per rule; generated tests per dependency **not yet** |
-| Accessible names, AA contrast, everything by keyboard. | **partly**: keyboard journeys in integration; contrast and names with axe-core **not yet** |
+| Accessible names, AA contrast, everything by keyboard. | **partly**: integration runs axe-core (WCAG 2.1 A and AA) on every tab of the settings page, serious and critical violations fail, and keyboard journeys; **not yet**: the users page, moderate violations, axe pinned locally (loaded from a CDN, a failed load is only reported) |
 | No overlap, nothing wider than a phone screen. | **checked**: the gallery (sim branches) |
