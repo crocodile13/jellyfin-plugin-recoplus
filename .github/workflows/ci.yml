@@ -31,6 +31,8 @@ jobs:
           fi
           python3 -W error tools/test_privacy.py
           python3 -W error tools/test_hooks.py
+          python3 -W error tools/test_i18n.py
+          python3 tools/i18n.py inventory
           python3 tools/privacy.py "$R"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0

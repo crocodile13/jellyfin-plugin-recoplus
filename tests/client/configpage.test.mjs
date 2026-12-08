@@ -1032,6 +1032,38 @@ await test('langue : chaque texte de la page a sa traduction anglaise (mêmes pa
     }
 });
 
+// Snapshot of every text the page shows, in each language (RP_SNAPSHOT=file.json): the switch of the source language to
+// English must leave it identical, character for character. Expert level, every card unfolded, developer and experimental
+// modes on: as much text as the page can show. Not a check by itself (skipped without RP_SNAPSHOT).
+if (process.env.RP_SNAPSHOT) {
+    await test('snapshot: every text shown by the page, in the four languages', async () => {
+        const fs = await import('node:fs');
+        const dicts = { en: EN, de: { ...EN, ...JSON.parse(repoText('src/RecoPlus.Engine/german.json')) }, es: { ...EN, ...JSON.parse(repoText('src/RecoPlus.Engine/spanish.json')) } };
+        const lang = { fr: 'French', en: 'English', de: 'German', es: 'Spanish' };
+        const out = {};
+        for (const l of ['fr', 'en', 'de', 'es']) {
+            const extra = l === 'fr' ? {} : { '/RecoPlus/I18n': { lang: l, dict: dicts[l] } };
+            const { d, w } = await open({ ...cfg, Language: lang[l] }, { ...FACETS, ...extra });
+            await wait(80);
+            const lvl = d.getElementById('rpLevel'); lvl.value = '3'; lvl.dispatchEvent(new w.Event('change', { bubbles: true }));
+            for (const id of ['rpDev', 'rpExp']) { const b = d.getElementById(id); if (b && !b.checked) { b.checked = true; b.dispatchEvent(new w.Event('change', { bubbles: true })); } }
+            d.querySelectorAll('#rpSections .rp-toggle[aria-expanded="false"]').forEach((b) => b.click());
+            await wait(80);
+            const texts = [];
+            const walk = (n) => {
+                if (n.nodeType === 3) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) { texts.push(t); } return; }
+                if (n.nodeType !== 1 || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') { return; }
+                for (const a of ['title', 'placeholder', 'aria-label', 'data-default']) { const v = n.getAttribute(a); if (v && v.trim()) { texts.push('@' + a + ' ' + v.trim()); } }
+                n.childNodes.forEach(walk);
+            };
+            walk(d.querySelector('.content-primary'));
+            out[l] = texts;
+        }
+        fs.writeFileSync(process.env.RP_SNAPSHOT, JSON.stringify(out, null, 1));
+        assert.ok(out.fr.length > 1000 && out.en.length === out.fr.length, 'texts: ' + out.fr.length + ' / ' + out.en.length);
+    });
+}
+
 await test('liens du projet en tête de page : documentation dans la langue de la page, nouvel onglet', async () => {
     const R = 'https://github.com/crocodile13/jellyfin-plugin-recoplus';
     const fr = await open(cfg);
