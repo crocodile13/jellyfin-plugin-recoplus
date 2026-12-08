@@ -46,6 +46,20 @@ class Leaks(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual([], privacy.leaks(text))
 
+    def test_a_link_is_checked_by_its_target(self):
+        # a tracked link to a personal path passed in silence (its target does not exist on CI)
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            link = os.path.join(d, "node_modules")
+            os.symlink(j("/ho", "me/", "someone/dev/node_modules"), link)
+            text = privacy.file_text(link).decode()
+            self.assertIn("chemin personnel", privacy.leaks(text))
+            plain = os.path.join(d, "f.txt")
+            with open(plain, "w", encoding="utf-8") as f:
+                f.write("nothing")
+            self.assertEqual(b"nothing", privacy.file_text(plain))
+            self.assertIsNone(privacy.file_text(os.path.join(d, "missing")))
+
     def test_words_are_never_printed(self):
         os.environ["PRIVACY_WORDS"] = j("zz", "qx", "unlikelyword")
         try:

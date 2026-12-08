@@ -44,15 +44,25 @@ def leaks(text: str) -> list[str]:
     return found
 
 
+def file_text(path: str) -> bytes | None:
+    """Content to check: the target of a symbolic link (its text is what git stores and publishes; following it found
+    nothing on CI, so a link to a personal path passed in silence), the bytes of a file, None when unreadable."""
+    try:
+        if os.path.islink(path):
+            return os.readlink(path).encode("utf-8", "replace")
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
 def tracked_leaks() -> list[str]:
     bad = []
     for path in git("ls-files", "-z").split("\0"):
         if not path or path == "tools/privacy.py":   # ses propres motifs
             continue
-        try:
-            with open(path, "rb") as f:
-                data = f.read()
-        except OSError:
+        data = file_text(path)
+        if data is None:
             continue
         if b"\0" in data[:8000]:
             continue   # binaire
