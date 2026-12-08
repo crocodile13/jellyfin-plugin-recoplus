@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 import i18n_scan
+import web
 
 ROOT = Path(__file__).resolve().parent.parent
 DICTS = {lang: ROOT / "src" / "RecoPlus.Engine" / f"{name}.json" for lang, name in (("fr", "french"), ("de", "german"), ("es", "spanish"))}
@@ -43,7 +44,8 @@ def load() -> dict[str, dict[str, str]]:
 
 def source_texts() -> list[i18n_scan.Lit]:
     """Every text written in the sources (string literals, HTML text nodes and translated attributes), comments excluded."""
-    files = sorted({p for pat in SOURCES for p in ROOT.glob(pat) if "/obj/" not in str(p) and "/bin/" not in str(p)})
+    files = sorted({p for pat in SOURCES for p in ROOT.glob(pat) if "/obj/" not in str(p) and "/bin/" not in str(p)
+                    and str(p.relative_to(ROOT)) not in web.GENERATED})   # a generated page: its sources are read
     return [lit for p in files for lit in i18n_scan.scan_file(p, ROOT)]
 
 

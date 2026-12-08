@@ -24,7 +24,8 @@
     "**/*.md",
     "**/nfo/**",
     "tests/movielens/**",
-    "**/Legacy140.cs"
+    "**/Legacy140.cs",
+    "src/Jellyfin.Plugin.RecoPlus/Web/configPage.html"
   ],
   "reporters": [
     "console"
