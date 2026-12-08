@@ -1,12 +1,18 @@
 // Tests de la page de configuration dans un DOM simulé : node tests/client/configpage.test.mjs (jsdom requis).
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { test, wait, finish, repoText, track } from './harness.mjs';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test, wait, finish, repoText, track, ROOT } from './harness.mjs';
 
 const HTML = repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage.html');
 // bloc <script> de la page et page sans code, lus par l'analyseur HTML de jsdom (qui n'exécute rien par défaut), jamais par
 // une expression régulière sur du HTML
 const PAGE_SCRIPT = new JSDOM(HTML).window.document.querySelector('script').textContent;
+// the page script is generated (tools/web.py) from ES modules: what the code says (the settings definitions, a literal)
+// is read from those sources; what the page does is tested by running the generated page
+const SRC_DIR = 'src/Jellyfin.Plugin.RecoPlus/Web/configPage';
+const SRC = readdirSync(join(ROOT, SRC_DIR)).filter((f) => f.endsWith('.js')).sort().map((f) => repoText(SRC_DIR + '/' + f)).join('\n');
 const UI_SCRIPT = repoText('src/Jellyfin.Plugin.RecoPlus/Web/ui.js');
 // dictionaries keyed by the English text (the source language); FR also answers the page's language request by default,
 // as a French server does. EN: French text → English text shown (contexts dropped), for tests that name a French text
@@ -119,7 +125,7 @@ await test('bulle d\'aide : au survol ou au clavier seulement, jamais retenue pa
 });
 
 await test('chaque réglage de la page existe côté serveur (aucune faute de nom)', async () => {
-    const f = fieldsOf(HTML);
+    const f = fieldsOf(SRC);
     assert.ok(f.length > 60, 'champs lus : ' + f.length);
     const missing = f.filter((x) => !['note', 'sep', 'blank'].includes(x.type) && !PROPS[x.target].has(x.key)).map((x) => x.target + ':' + x.key);
     assert.deepEqual(missing, []);
@@ -130,7 +136,7 @@ await test('chaque réglage de la page existe côté serveur (aucune faute de no
 await test('chaque réglage a une aide au survol', async () => {
     const { d } = await open(cfg);
     await wait(50);
-    const f = fieldsOf(HTML).filter((x) => !['users', 'sep', 'blank'].includes(x.type));
+    const f = fieldsOf(SRC).filter((x) => !['users', 'sep', 'blank'].includes(x.type));
     const noTip = f.filter((x) => !x.tip).map((x) => x.key);
     assert.deepEqual(noTip, []);
     for (const x of f) {
@@ -144,7 +150,7 @@ await test('chaque réglage a une aide au survol', async () => {
 
 await test('chaque groupe de champs a sa place dans la page, et les onglets réglables affichent Enregistrer', async () => {
     const { d, w } = await open(cfg);
-    const groups = new Set(fieldsOf(HTML).map((x) => x.group));
+    const groups = new Set(fieldsOf(SRC).map((x) => x.group));
     for (const g of groups) { assert.ok(d.querySelector(`[data-fields="${g}"]`), 'groupe sans place : ' + g); }
     const bar = d.getElementById('rpSaveBar');
     d.querySelector('[data-tab="accueil"]').click();
@@ -343,7 +349,7 @@ await test('sections par défaut : celles du serveur (identifiants historiques, 
     const props = csProps('src/RecoPlus.Engine/Sections.cs');
     for (const p of PRESETS) { for (const k of Object.keys(p)) { assert.ok(props.has(k), 'réglage inconnu du serveur : ' + k); } }
     // chaque réglage d'une carte existe côté serveur
-    const sf = [...PAGE_SCRIPT.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/^\s*\['(\w+)',/gm)].map((m) => m[1]);
+    const sf = [...SRC.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/^\s*\['(\w+)',/gm)].map((m) => m[1]);
     assert.ok(sf.length > 35);
     assert.deepEqual(sf.filter((k) => !props.has(k)), []);
 });
@@ -970,7 +976,7 @@ await test('état : la tuile des rangées d\'accueil dit leur nombre, la liste e
 // textes français de la page : nœuds texte et attributs du HTML, champs F, littéraux t('…') / tf('…'), tables de libellés
 // réglages d'une section (tableau SF du script) : clé, libellé, type, aide, groupe, niveau, défaut affiché
 function sectionFields() {
-    const src = PAGE_SCRIPT.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1];
+    const src = SRC.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1];
     return [...src.matchAll(/^\s*\['(\w+)',\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)+)',\s*'((?:[^'\\]|\\.)*)',\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*'(\w+)',\s*'(\d)',\s*'((?:[^'\\]|\\.)*)'/gm)]
         .map((m) => ({ key: m[1], label: m[2], type: m[3], tip: m[4], group: m[5], level: m[6], def: m[7] }));
 }
@@ -982,9 +988,9 @@ function pageTexts() {
     const walker = doc.createTreeWalker(doc.body, dom.window.NodeFilter.SHOW_TEXT);
     let n; while ((n = walker.nextNode())) add(n.nodeValue);
     doc.querySelectorAll('[title],[placeholder],[aria-label],[data-tpl]').forEach((e) => ['title', 'placeholder', 'aria-label', 'data-tpl'].forEach((a) => e.getAttribute(a) && add(e.getAttribute(a))));
-    const js = PAGE_SCRIPT;
+    const js = SRC;
     const unq = (x) => x.replace(/\\'/g, "'");
-    for (const f of fieldsOf(HTML)) { add(unq(f.label)); add(unq(f.tip)); if (f.type.startsWith('enum:')) unq(f.type).slice(5).split(',').forEach((o) => add(o.split('=')[1])); }
+    for (const f of fieldsOf(SRC)) { add(unq(f.label)); add(unq(f.tip)); if (f.type.startsWith('enum:')) unq(f.type).slice(5).split(',').forEach((o) => add(o.split('=')[1])); }
     for (const m of js.matchAll(/^\s*\['\w+',[^\n]*'[cel]',\s*'((?:[^'\\]|\\.)*)'/gm)) add(unq(m[1]));
     for (const m of js.matchAll(/\bt[f]?\(\s*'((?:[^'\\]|\\.)*)'/g)) add(unq(m[1]), true);
     for (const m of js.matchAll(/\bt[f]?\(\s*[^()']*\?\s*'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'/g)) { add(unq(m[1]), true); add(unq(m[2]), true); }
@@ -1002,7 +1008,7 @@ await test('par défaut, chaque section mélange bibliothèque et Seerr (À veni
     assert.match(cs, /var s = new HomeSection \{ Id = id, Content = RowSource\.Mix \};/);
     assert.match(cs, /case HomeRows\.AVenir:[\s\S]{0,120}s\.Content = RowSource\.Seerr;/);
     assert.deepEqual(PRESETS.filter((x) => x.Content !== 'Mix').map((x) => x.Id), ['AVenir']);
-    assert.match(PAGE_SCRIPT, /\['Content', 'Content', [^\n]*'ext', '1', 'mix'\]/);
+    assert.match(SRC, /\['Content', 'Content', [^\n]*'ext', '1', 'mix'\]/);
 });
 
 await test('calibrage : méthode par défaut = modèle de choix appris (rapide), pas automatique', async () => {
@@ -1026,14 +1032,14 @@ await test('langue : chaque texte de la page a sa traduction française, alleman
         assert.equal(ph(FR[k]), ph(k), 'paramètres : ' + k);
     }
     // tout littéral français du script (hors commentaires, champs F et classes CSS) passe par le dictionnaire
-    const js = PAGE_SCRIPT.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^'\n]*$/gm, '');
+    const js = SRC.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^'\n]*$/gm, '');
     const body = js.replace(/var F = \[[\s\S]*?\n\s*\];/, '').replace(/var SF = \[[\s\S]*?\n\s*\];/, '');
     const stray = [...body.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"))
         .filter((x) => /[a-zà-ÿ]{2,}[ '’][a-zà-ÿ«»]|[à-ÿ]/i.test(x) && !FR[x] && !/^(rp-|use strict|Playback Reporting)/.test(x));
     assert.deepEqual(stray, [], 'textes du script hors dictionnaire');
     // une option de liste sans libellé (virgule dans un libellé) donnerait « undefined »
-    assert.equal(sectionFields().length, PAGE_SCRIPT.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].split('\n').filter((l) => /^\s*\['/.test(l)).length, 'chaque réglage de section lu');
-    for (const f of [...fieldsOf(HTML), ...sectionFields()].filter((x) => x.type.startsWith('enum:'))) {
+    assert.equal(sectionFields().length, SRC.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].split('\n').filter((l) => /^\s*\['/.test(l)).length, 'chaque réglage de section lu');
+    for (const f of [...fieldsOf(SRC), ...sectionFields()].filter((x) => x.type.startsWith('enum:'))) {
         for (const o of f.type.slice(5).split(',')) { assert.equal(o.split('=').length, 2, f.key + ' : option mal formée « ' + o + ' »'); }
     }
 });
@@ -1220,7 +1226,7 @@ await test('enregistrer : un champ réactivé ou écrit par le calibrage ne bloq
 });
 
 await test('chaque valeur par défaut d\'un champ numérique respecte ses bornes et son pas', async () => {
-    const F = (0, eval)(HTML.match(/var F = (\[[\s\S]*?\n\s*\]);/)[1]);
+    const F = (0, eval)(SRC.match(/var F = (\[[\s\S]*?\n\s*\]);/)[1]);
     const defaults = {};
     for (const file of ['src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs', 'src/RecoPlus.Engine/Settings.cs', 'src/RecoPlus.Engine/ListPolicy.cs']) {
         for (const m of repoText(file).matchAll(/public\s+(?:int|double)\??\s+(\w+)\s*\{\s*get;\s*set;\s*\}(?:\s*=\s*([^;]+);)?/g)) {

@@ -218,6 +218,11 @@ class Reminders(TestCase):
         self.assertTrue(hooks.bash_problems('echo "$(git push origin main)"'), "command substitution inside double quotes runs")
         self.assertTrue(hooks.bash_problems('git push origin "main"'), "a quoted argument is still read")
 
+    def test_generated_page_is_never_edited_by_hand(self):
+        bad = hooks.edit_problems(str(hooks.ROOT / "src/Jellyfin.Plugin.RecoPlus/Web/configPage.html"))
+        self.assertTrue(bad and "generated" in bad[0])
+        self.assertEqual([], hooks.edit_problems(str(hooks.ROOT / "src/Jellyfin.Plugin.RecoPlus/Web/configPage/main.js")))
+
     def test_new_session_forgets(self):
         with mock.patch.object(hooks, "state_path", return_value=hooks.Path(os.devnull + "-absent")):
             self.assertEqual([], hooks.load_state("new")["given"])
