@@ -295,11 +295,7 @@ def bash_problems(cmd: str) -> list[str]:
             bad.append("envoi de données vers une adresse hors liste (GitHub, NuGet, npm, Docker, TMDb, localhost) : fuite possible")
     co = re.search(AT + r"gh\s+pr\s+checkout\s+(\d+)", c)
     if co:
-        try:
-            author = (gh_json("pr", "view", co.group(1), "-R", REPO, "--json", "author").get("author") or {}).get("login")
-        except (RuntimeError, ValueError, subprocess.TimeoutExpired):
-            author = None
-        if author not in OWNERS:
+        if pr_author(co.group(1)) not in OWNERS:
             bad.append(f"PR #{co.group(1)} d'un autre auteur : la lire sur GitHub, ne jamais exécuter son code ici (la CI le fait isolée)")
     hosts = private_hosts()
     if hosts and any(h in c.lower() for h in hosts):
@@ -399,11 +395,22 @@ def pre(data: dict) -> None:
     reply("PreToolUse", deny=bad, context=ctx)
 
 
+def pr_author(n: str) -> str | None:
+    try:
+        return (gh_json("pr", "view", n, "-R", REPO, "--json", "author").get("author") or {}).get("login")
+    except (RuntimeError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
 def external_read(cmd: str) -> bool:
-    """Commande qui lit un contenu écrit par d'autres (tickets, PR, discussions, journaux, artifacts, pages)."""
+    """Commande qui lit un contenu écrit par d'autres : tickets, discussions, PR d'un autre auteur, journaux et artifacts
+    (ce que les tests ont reçu de Seerr, TMDb, de la bibliothèque piégée), pages. Nos propres PR ne comptent pas (bruit)."""
     c = code_of(cmd)
-    return bool(re.search(AT + r"(gh\s+(issue|pr)\s+(view|list|diff)\b|gh\s+run\s+(view|download)\b|gh\s+api\b[^|;&]*\b(issues|pulls|comments|discussions|contents)\b"
-                          r"|curl\b|wget\b)", c))
+    pr = re.search(AT + r"gh\s+pr\s+(?:view|diff)\s+(\d+)", c)
+    if pr:
+        return pr_author(pr.group(1)) not in OWNERS
+    return bool(re.search(AT + r"(gh\s+issue\s+(view|list)\b|gh\s+pr\s+(list|view|diff)\b|gh\s+run\s+(view|download)\b"
+                          r"|gh\s+api\b[^|;&]*\b(issues|pulls|comments|discussions|contents)\b|curl\b|wget\b)", c))
 
 
 def post(data: dict) -> None:
