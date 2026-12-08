@@ -2500,14 +2500,21 @@ def shots_take():
     made = []
     # captures publiques : les sections par défaut seulement ; celles ajoutées par les tests (pièges aux titres hostiles,
     # titre en HTML) sont coupées le temps des captures (1.7.0 : un titre piégé de 1 000 caractères emplissait l'aperçu)
-    # the trap titles of the library (HOSTILE, folders « Hostile N (2021) ») are deleted from this throwaway server: the
-    # captures come last, after every test that needs them (excluding them by their tags did not hold: a later save
-    # recomputed without the filter, and the captures of 1.7.0 still showed a 1,000-character title)
-    hostile = [i["Id"] for i in call("GET", "/Items", query={"Recursive": "true", "IncludeItemTypes": "Movie", "Fields": "Path"}).get("Items") or []
-               if re.search(r"[/\\]Hostile \d+ \(2021\)", i.get("Path") or "")]
-    for iid in hostile:
-        call("DELETE", f"/Items/{iid}")
-    log(f"captures : {len(hostile)} titres piégés retirés de la bibliothèque")
+    # the trap titles of the library (HOSTILE, folders « Hostile N (2021) ») leave this throwaway server: the captures come
+    # last, after every test that needs them (excluding them by their tags did not hold: a later save recomputed without
+    # the filter, and the captures of 1.7.0 still showed a 1,000-character title). Their folders are removed on the host
+    # and the library rescanned (the media are mounted read-only: Jellyfin cannot delete them itself)
+    media = Path(os.environ.get("SIM_MEDIA", "../../media"))
+    gone = [d for d in (media / "movies").glob("Hostile * (2021)") if d.is_dir()]
+    for d in gone:
+        shutil.rmtree(d)
+    if gone:
+        def trapped():
+            return [i for i in call("GET", "/Items", query={"Recursive": "true", "IncludeItemTypes": "Movie", "Fields": "Path"}).get("Items") or []
+                    if re.search(r"[/\\]Hostile \d+ \(2021\)", i.get("Path") or "")]
+        call("POST", "/Library/Refresh")
+        wait("titres piégés hors de la bibliothèque", lambda: not trapped() and not refreshing(), timeout=600, every=10)
+    log(f"captures : {len(gone)} titres piégés retirés de la bibliothèque")
     before = call("GET", f"/Plugins/{pid}/Configuration")
     tested = [x for x in before.get("HomeSections") or [] if str(x.get("Id", "")).startswith("Perso") and x.get("Enabled")]
     cfg = dict(before)
