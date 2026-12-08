@@ -175,8 +175,12 @@ def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, o
     return out
 
 
-TAG = re.compile(r"<(/?)([a-zA-Z][\w-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+))?)*)\s*/?>", re.S)
-ATTR = re.compile(r"([^\s=>/]+)(?:\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+))?")
+# an attribute name or an unquoted value holds no quote nor "=": each part of a tag can be read only one way (no
+# backtracking blow-up on a malformed tag); lengths bounded
+NAME = r"[^\s=>/\"']{1,100}"
+VALUE = r"(?:\"[^\"]{0,20000}\"|'[^']{0,20000}'|[^\s>\"'=]{1,1000})"
+TAG = re.compile(rf"<(/?)([a-zA-Z][\w-]{{0,50}})((?:\s+{NAME}(?:\s*=\s*{VALUE})?){{0,200}})\s*/?>", re.S)
+ATTR = re.compile(rf"({NAME})(?:\s*=\s*({VALUE}))?")
 
 
 def scan_html(src: str, path: str = "") -> list[Lit]:
