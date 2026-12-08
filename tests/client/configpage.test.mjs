@@ -1640,6 +1640,35 @@ await test('réglages expérimentaux : une pastille à côté du libellé, la ra
     assert.ok(!d.getElementById('rp_e_WCollab').closest('.rp-field').querySelector('.rp-exp'));
 });
 
+await test('mode expérimental : réglages et options expérimentaux masqués par défaut, visibles avec la case de la boîte Diagnostic', async () => {
+    const { d, w } = await open({ ...cfg, CalibrationMethod: 'ChoiceModel' });
+    await wait(50);
+    const page = d.getElementById('RecoPlusConfigPage');
+    // niveau expert : seul le mode expérimental décide ici de ce qui se voit
+    const lvl = d.getElementById('rpLevel');
+    lvl.value = '3'; lvl.dispatchEvent(new w.Event('change', { bubbles: true }));
+    const shown = (e) => w.getComputedStyle(e).display !== 'none';
+    const cellOf = (e) => e.closest('.rp-factorcell') || e.closest('.rp-field');
+    const exp = [d.getElementById('rp_e_SectionDiversity'), d.getElementById('rp_e_WOrigin'), sec(d, 'Suite', 'DiversityPercent'), sec(d, 'Tendances', 'QualityShare')];
+    assert.ok(!page.classList.contains('rp-expmode'), 'coupé par défaut');
+    for (const e of exp) { assert.ok(cellOf(e).classList.contains('rp-is-exp') && !shown(cellOf(e)), 'masqué : ' + e.id); }
+    assert.ok(shown(cellOf(d.getElementById('rp_e_WCollab'))), 'un réglage ordinaire reste visible');
+    // options : celles marquées « (expérimental) », jamais l'option choisie
+    const neural = d.querySelector('#rpCalMethod option[value="Neural"]'), blend = sec(d, 'Tendances', 'Ranking').querySelector('option[value="Blend"]');
+    assert.ok(neural.hasAttribute('data-exp') && blend.hasAttribute('data-exp'));
+    assert.ok(!shown(neural) && !shown(blend), 'options expérimentales masquées');
+    assert.ok(shown(d.querySelector('#rpCalMethod option[value="ChoiceModel"]')));
+    const box = d.getElementById('rpExp');
+    assert.ok(box.closest('.rp-diag'), 'case dans la boîte Diagnostic, à côté du mode développeur');
+    box.checked = true; box.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.ok(page.classList.contains('rp-expmode'));
+    for (const e of exp) { assert.ok(shown(cellOf(e)), 'visible : ' + e.id); }
+    assert.ok(shown(neural) && shown(blend));
+    // masqué, un réglage garde sa valeur et reste enregistré
+    box.checked = false; box.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.ok(!shown(cellOf(d.getElementById('rp_e_WOrigin'))));
+});
+
 await test('correction de l\'époque : sous les listes de tous les temps seulement (plusieurs listes pour un même réglage)', async () => {
     const { d, w } = await open(cfg);
     await wait(50);

@@ -19,6 +19,8 @@
                 }
                 #RecoPlusConfigPage .rp-hidden { display: none !important; }
                 #RecoPlusConfigPage:not(.rp-devmode) .rp-dev { display: none !important; }
+                /* réglages expérimentaux : visibles seulement en mode expérimental (boîte Diagnostic) ; une option choisie reste */
+                #RecoPlusConfigPage:not(.rp-expmode) .rp-is-exp, #RecoPlusConfigPage:not(.rp-expmode) option[data-exp]:not(:checked) { display: none !important; }
                 /* niveaux d'affichage : 1 basique, 2 avancé, 3 expert (réglages cachés gardés et enregistrés) */
                 #RecoPlusConfigPage.rp-lvl-1 [data-level="2"], #RecoPlusConfigPage.rp-lvl-1 [data-level="3"], #RecoPlusConfigPage.rp-lvl-2 [data-level="3"] { display: none !important; }
 
@@ -267,8 +269,9 @@
                 </div>
                 <div class="rp-box rp-diag">
                     <h3>Diagnostic</h3>
-                    <p>Outils pour comprendre ou signaler un problème : journal en temps réel (onglet Journal), export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur.</p>
+                    <p>Mode développeur : outils pour comprendre ou signaler un problème (journal en temps réel, export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu). Mode expérimental : réglages dont le gain n'est pas encore mesuré, masqués sinon (ils gardent leur valeur) ; réglages de ce navigateur.</p>
                     <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpDev"><span>Mode développeur</span></label></div>
+                    <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpExp"><span>Mode expérimental</span></label></div>
                 </div>
             </div>
 
@@ -454,7 +457,7 @@
                             <option value="ChoiceModel">Modèle de choix appris (par défaut)</option>
                             <option value="Auto">Automatique : toutes les méthodes, la meilleure gardée (long)</option>
                             <option value="Coordinate">Recherche par curseurs</option>
-                            <option value="Neural">Réseau de neurones (expérimental)</option>
+                            <option value="Neural" data-exp="1">Réseau de neurones (expérimental)</option>
                         </select>
                     </div><span class="rp-tip" tabindex="0" role="note" aria-label="Modèle de choix appris : apprend d'un coup les 10 poids du score (« quel titre a été choisi parmi tous ceux proposables »), en restant près des réglages actuels faute de preuve ; peu de paramètres, donc fiable avec peu d'historique ; environ une minute. Recherche par curseurs : règle un à un plus de 30 réglages, contenu et signaux compris ; il faut beaucoup plus d'historique ; jusqu'à une heure. Réseau de neurones (expérimental) : petite correction non linéaire (96 paramètres) ajoutée au score, ramenée vers zéro sans preuve ; il faut beaucoup d'historique ; quelques minutes. Automatique : toutes, et garde celle qui se généralise le mieux ; long et gourmand (jusqu'à une heure de processeur). Par défaut : modèle de choix appris.">?<span class="rp-bubble">Modèle de choix appris : apprend d'un coup les 10 poids du score (« quel titre a été choisi parmi tous ceux proposables »), en restant près des réglages actuels faute de preuve ; peu de paramètres, donc fiable avec peu d'historique ; environ une minute. Recherche par curseurs : règle un à un plus de 30 réglages, contenu et signaux compris ; il faut beaucoup plus d'historique ; jusqu'à une heure. Réseau de neurones (expérimental) : petite correction non linéaire (96 paramètres) ajoutée au score, ramenée vers zéro sans preuve ; il faut beaucoup d'historique ; quelques minutes. Automatique : toutes, et garde celle qui se généralise le mieux ; long et gourmand (jusqu'à une heure de processeur). Par défaut : modèle de choix appris.</span></span></div></div>
                     <div data-level="3">
@@ -876,6 +879,13 @@
         function markExp(f, at) {
             if (EXPERIMENTAL[f[0]] && at) { at.appendChild(el('span', { 'class': 'rp-exp' }, t('expérimental'))); }
         }
+        // réglage qui porte la pastille : masqué hors mode expérimental (la carte ou la cellule entière, réglages fins compris)
+        function tagExp(root) {
+            root.querySelectorAll('.rp-exp').forEach(function (b) {
+                var c = b.closest('.rp-factorcell') || b.closest('.rp-field');
+                if (c) { c.classList.add('rp-is-exp'); }
+            });
+        }
         function control(f, id) {
             var type = f[2], box, input, out = null;
             if (type === 'bool') {
@@ -889,7 +899,7 @@
                 box = el('div', { 'class': 'selectContainer' });
                 box.appendChild(tpl(el('label', { 'class': 'selectLabel', 'for': id }), t(f[1])));
                 input = el('select', { is: 'emby-select', id: id });
-                type.substring(5).split(',').forEach(function (o) { var kv = o.split('='); input.appendChild(el('option', { value: kv[0] }, t(kv[1]))); });
+                type.substring(5).split(',').forEach(function (o) { var kv = o.split('='), opt = el('option', { value: kv[0] }, t(kv[1])); if (/\(expérimental\)/.test(kv[1])) { opt.setAttribute('data-exp', '1'); } input.appendChild(opt); });
                 box.appendChild(input);
             } else if (type === 'share' || type === 'pct') {
                 box = el('div', { 'class': 'inputContainer' });
@@ -1657,6 +1667,7 @@
             hint.__n2 = shownHere.filter(function (f) { return f[8] === '2'; }).length;
             hint.__n3 = shownHere.filter(function (f) { return f[8] === '3'; }).length;
             body.appendChild(hint);
+            tagExp(body);
         }
         // Modifier plusieurs sections : on coche des cartes, un éditeur montre les réglages qu'elles ont toutes (valeur
         // commune, ou « valeurs différentes ») ; seul ce qu'on touche est appliqué, à toutes, et seulement au clic sur
@@ -2142,6 +2153,14 @@
 
         // trois niveaux : de base (visible), avancé (onglets Moteur et Calibrage, boîtes « avancées »), expert (réglages fins dans leur boîte),
         // développeur (journal, export et réglages statistiques du calibrage, détails de diagnostic) ; réglage de ce navigateur
+        // mode expérimental : réglage de ce navigateur, comme le mode développeur ; masqués, les réglages gardent leur valeur
+        function setExp(on) {
+            store('recoplus.exp', on ? '1' : '0');
+            page.classList.toggle('rp-expmode', on);
+            $('#rpExp').checked = on;
+        }
+        $('#rpExp').addEventListener('change', function () { setExp($('#rpExp').checked); });
+        setExp(stored('recoplus.exp') === '1');
         function devStored() { return stored('recoplus.dev') === '1'; }
         function setDev(on) {
             store('recoplus.dev', on ? '1' : '0');
@@ -2474,7 +2493,7 @@
         }
 
         // démarrage : la langue d'abord (les textes construits en dépendent), puis la page ; pageshow attend
-        var ready = Promise.all([loadLanguage(), loadUi()]).then(function () { translateDom(page); build(); wire(); }, function () {
+        var ready = Promise.all([loadLanguage(), loadUi()]).then(function () { translateDom(page); build(); tagExp(page); wire(); }, function () {
             // composants communs illisibles (serveur injoignable) : dit, plutôt qu'une page à moitié construite
             var form = page.querySelector('#rpForm');
             if (form) { form.before(el('p', { 'class': 'rp-badcode ko' }, t('Composants de la page illisibles : rechargez la page.'))); }

@@ -435,6 +435,10 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   (clé → raison) dans `configPage.html`, lue par `control()` et les facteurs. Une option expérimentale d'une liste
   déroulante le dit dans son libellé (« (expérimental) »). Un réglage mesuré avec gain sort de la liste ; sans gain, il
   reste marqué ou part. Ne pas confondre avec le niveau d'affichage (expert = réglage fin, pas forcément expérimental).
+  Masqués par défaut (demande du mainteneur, 2026-12-08) : visibles seulement avec « Mode expérimental », case de la boîte
+  Diagnostic de l'onglet État à côté du mode développeur, réglage du navigateur (`recoplus.exp`, classe `rp-expmode`) ;
+  `tagExp` marque la cellule entière (`rp-is-exp`, réglages fins d'un facteur compris), une option de liste porte
+  `data-exp` et reste visible quand elle est choisie. Masqué, un réglage garde sa valeur et reste enregistré.
 - **Niveaux** : basique, avancé, expert (sélecteur de la barre des onglets). Le mode développeur n'est pas un niveau :
   c'est une case de la boîte « Diagnostic » en bas de l'onglet État (journal, export, chemin du calibrage).
 - **Nombres** : virgule décimale et « 50 % » hors anglais ; dates et heures au format du navigateur.

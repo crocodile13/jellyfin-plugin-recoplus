@@ -1131,7 +1131,7 @@
   "Le poids d'une série selon ce qui en a été regardé, et quand elle compte comme abandonnée.": "El peso de una serie según lo que se ha visto de ella, y cuándo cuenta como abandonada.",
   "Les bonus (nouveauté, popularité, note…) ne vont qu'aux titres qui collent déjà aux goûts du compte.": "Las bonificaciones (novedad, popularidad, nota…) solo van a títulos que ya encajan con los gustos de la cuenta.",
   "Niveaux": "Niveles",
-  "Outils pour comprendre ou signaler un problème : journal en temps réel (onglet Journal), export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur.": "Herramientas para entender o informar de un problema: registro en tiempo real (pestaña Registro), exportación del conjunto de calibración, recorrido detallado de la calibración, aporte de cada fuente en la vista previa. Ajuste de este navegador.",
+  "Mode développeur : outils pour comprendre ou signaler un problème (journal en temps réel, export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu). Mode expérimental : réglages dont le gain n'est pas encore mesuré, masqués sinon (ils gardent leur valeur) ; réglages de ce navigateur.": "Modo desarrollador: herramientas para entender o informar de un problema (registro en tiempo real, exportación del conjunto de calibración, recorrido detallado de la calibración, aporte de cada fuente en la vista previa). Modo experimental: ajustes cuya ganancia aún no se ha medido, ocultos si no (conservan su valor); ajustes de este navegador.",
   "Plugin": "Plugin",
   "Ce que Reco+ remplit dans Jellyfin (suggestions, recommandations de films, « Plus comme ceci ») se règle dans l'onglet Accueil, avec les sections.": "Lo que Reco+ rellena en Jellyfin (sugerencias, recomendaciones de películas, «Más como esto») se ajusta en la pestaña Inicio, con las secciones.",
   "Ce que Reco+ remplit dans Jellyfin": "Lo que Reco+ rellena en Jellyfin",
@@ -1466,5 +1466,6 @@
   "actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques": "activo con un peso prudente, medido solo en cuentas simuladas; por revisar con historiales reales",
   "public et note mêlés en rangs relatifs (expérimental)": "público y nota mezclados en rangos relativos (experimental)",
   "(section supprimée)": "(sección eliminada)",
-  "section supprimée ({0})": "sección eliminada ({0})"
+  "section supprimée ({0})": "sección eliminada ({0})",
+  "Mode expérimental": "Modo experimental"
 }

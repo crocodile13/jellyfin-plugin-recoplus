@@ -1131,7 +1131,7 @@
   "Le poids d'une série selon ce qui en a été regardé, et quand elle compte comme abandonnée.": "Das Gewicht einer Serie je nachdem, wie viel davon gesehen wurde, und wann sie als abgebrochen gilt.",
   "Les bonus (nouveauté, popularité, note…) ne vont qu'aux titres qui collent déjà aux goûts du compte.": "Boni (Neuheit, Beliebtheit, Bewertung…) gehen nur an Titel, die bereits zum Geschmack des Kontos passen.",
   "Niveaux": "Stufen",
-  "Outils pour comprendre ou signaler un problème : journal en temps réel (onglet Journal), export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu. Réglage de ce navigateur.": "Werkzeuge, um ein Problem zu verstehen oder zu melden: Live-Protokoll (Reiter Protokoll), Export des Kalibrierungsdatensatzes, detaillierter Kalibrierungspfad, Beitrag jeder Quelle in der Vorschau. Einstellung dieses Browsers.",
+  "Mode développeur : outils pour comprendre ou signaler un problème (journal en temps réel, export du jeu de calibrage, chemin détaillé du calibrage, apport de chaque source dans l'aperçu). Mode expérimental : réglages dont le gain n'est pas encore mesuré, masqués sinon (ils gardent leur valeur) ; réglages de ce navigateur.": "Entwicklermodus: Werkzeuge, um ein Problem zu verstehen oder zu melden (Protokoll in Echtzeit, Export des Kalibrierungsdatensatzes, ausführlicher Kalibrierungsweg, Beitrag jeder Quelle in der Vorschau). Experimenteller Modus: Einstellungen, deren Gewinn noch nicht gemessen ist, sonst ausgeblendet (sie behalten ihren Wert); Einstellungen dieses Browsers.",
   "Plugin": "Plugin",
   "Ce que Reco+ remplit dans Jellyfin (suggestions, recommandations de films, « Plus comme ceci ») se règle dans l'onglet Accueil, avec les sections.": "Was Reco+ in Jellyfin füllt (Vorschläge, Filmempfehlungen, „Mehr wie dies“), wird im Reiter Startseite bei den Abschnitten eingestellt.",
   "Ce que Reco+ remplit dans Jellyfin": "Was Reco+ in Jellyfin füllt",
@@ -1466,5 +1466,6 @@
   "actif avec un poids prudent, mesuré seulement sur des comptes simulés ; à revoir sur de vrais historiques": "mit vorsichtigem Gewicht aktiv, nur an simulierten Konten gemessen; an echten Verläufen zu überprüfen",
   "public et note mêlés en rangs relatifs (expérimental)": "Publikum und Bewertung in relativen Rängen gemischt (experimentell)",
   "(section supprimée)": "(Abschnitt gelöscht)",
-  "section supprimée ({0})": "gelöschter Abschnitt ({0})"
+  "section supprimée ({0})": "gelöschter Abschnitt ({0})",
+  "Mode expérimental": "Experimenteller Modus"
 }

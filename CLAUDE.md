@@ -159,7 +159,8 @@ les diagnostics avant et après. La vraie compilation est celle de la CI.
   champ à jetons trié pour plusieurs valeurs. Même vocabulaire partout ; « section » pour ce qui se règle, « rangée »
   pour ce que l'accueil affiche.
 - **Sans effet** : grisé et désactivé avec la raison (masqué seulement quand il n'a aucun sens dans la forme choisie et
-  réapparaît juste sous ce choix). **Expérimental** : pastille et raison (liste `EXPERIMENTAL`). Valeur toujours gardée.
+  réapparaît juste sous ce choix). **Expérimental** : pastille et raison (liste `EXPERIMENTAL`), masqué hors « Mode
+  expérimental » (case de la boîte Diagnostic, réglage du navigateur). Valeur toujours gardée.
 - Aide au survol : l'effet concret d'abord, puis défaut, bornes, ce qui le rend sans effet. Renvois par onglet et titre
   exact ; un réglage renommé ou déplacé : chercher son ancien nom partout (aides, raisons, page des utilisateurs, wiki).
 - Trois niveaux (basique, avancé, expert) ; un réglage caché garde sa valeur. Enregistrer sans rien changer ne change
