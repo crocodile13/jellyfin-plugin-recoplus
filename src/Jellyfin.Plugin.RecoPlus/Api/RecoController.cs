@@ -302,11 +302,11 @@ public sealed class RecoController : ControllerBase
             // textes du script de l'accueil
             texts = new
             {
-                request = Texts.T("Demander", Lang),
-                requested = Texts.T("✓ demandé", Lang),
-                failed = Texts.T("Demande impossible", Lang),
-                series = Texts.T("série", Lang),
-                because = Texts.T("Parce que tu as aimé {0}", Lang),
+                request = Texts.T("Request", Lang),
+                requested = Texts.T("✓ requested", Lang),
+                failed = Texts.T("Request failed", Lang),
+                series = Texts.T("series", Lang),
+                because = Texts.T("Because you liked {0}", Lang),
                 title = HomeScreenSectionsIntegration.ExtendedTitle(cfg, Lang),
             },
             canRequest = on && cfg.ExtendedRequestButton && (r?.SeerrUserId ?? 0) > 0,
@@ -345,7 +345,7 @@ public sealed class RecoController : ControllerBase
 
         if ((body.Shown?.Count ?? 0) > 500 || (body.Opened?.Count ?? 0) > 500 || (body.Events?.Count ?? 0) > ActivityStore.MaxPerCall)
         {
-            return BadRequest(Msg("trop de titres"));
+            return BadRequest(Msg("too many titles"));
         }
 
         var key = me.Value.ToString("N");
@@ -383,26 +383,26 @@ public sealed class RecoController : ControllerBase
 
         if (!cfg.Enabled || !_reco.ExtendedFor(me.Value.ToString("N"), cfg) || !cfg.ExtendedRequestButton || !_seerr.Configured)
         {
-            return BadRequest(Msg("demandes désactivées"));
+            return BadRequest(Msg("requests disabled"));
         }
 
         var r = _reco.For(me.Value);
         if (r is null || r.SeerrUserId <= 0)
         {
-            return BadRequest(Msg("compte non lié à Seerr"));
+            return BadRequest(Msg("account not linked to Seerr"));
         }
 
         // seuls les titres effectivement proposés à ce compte peuvent être demandés par cette voie
         if (!r.Extended.Any(e => e.MediaType == body.MediaType && e.TmdbId == body.TmdbId))
         {
-            return BadRequest(Msg("titre non proposé"));
+            return BadRequest(Msg("title not suggested"));
         }
 
         try
         {
             var id = await _seerr.Client().RequestAsync(r.SeerrUserId, body.MediaType, body.TmdbId, ct).ConfigureAwait(false);
             _reco.DropExtended(me.Value, body.MediaType, body.TmdbId);
-            return Ok(new { requestId = id, message = L("demandé") });
+            return Ok(new { requestId = id, message = L("requested") });
         }
         catch (SeerrException ex)
         {
@@ -410,7 +410,7 @@ public sealed class RecoController : ControllerBase
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            return StatusCode(StatusCodes.Status502BadGateway, Msg("Seerr injoignable"));
+            return StatusCode(StatusCodes.Status502BadGateway, Msg("Seerr unreachable"));
         }
     }
 
@@ -437,7 +437,7 @@ public sealed class RecoController : ControllerBase
 
         if ((body.Languages?.Count ?? 0) > 20 || (body.TimeZone?.Length ?? 0) > 64 || (body.Ui?.Length ?? 0) > 35)
         {
-            return BadRequest(Msg("valeurs invalides"));
+            return BadRequest(Msg("invalid values"));
         }
 
         // fuseau ou langues nouveaux : le pays du compte peut changer, ses listes aussi (regroupé avec son activité)
@@ -519,12 +519,12 @@ public sealed class RecoController : ControllerBase
 
         if (!RecoService.UserPageOpen(cfg) || RecoService.IsExcluded(me.Value))
         {
-            return StatusCode(StatusCodes.Status403Forbidden, Msg("réglages fermés par l'administrateur"));
+            return StatusCode(StatusCodes.Status403Forbidden, Msg("settings closed by the administrator"));
         }
 
         if (!_prefs.Set(me.Value.ToString("N"), body.Region, body.Extended, cfg.UserCanSetRegion, cfg.UserCanSetExtended))
         {
-            return BadRequest(Msg("pays inconnu"));
+            return BadRequest(Msg("unknown country"));
         }
 
         if (RecoService.UserPageOffers(cfg).Activity)
@@ -533,7 +533,7 @@ public sealed class RecoController : ControllerBase
         }
 
         RecoWorker.Instance?.ScheduleUser(me.Value);
-        return Ok(new { message = L("Enregistré : vos listes se recalculent.") });
+        return Ok(new { message = L("Saved: your lists are being recomputed.") });
     }
 
     /// <summary>Page Reco+ de l'utilisateur, servie à Plugin Pages (fragment HTML chargé avec la session du compte).</summary>
@@ -599,9 +599,9 @@ public sealed class RecoController : ControllerBase
             seerrOk = _seerr.Configured && _seerr.Last.Ok,
             secrets = new
             {
-                seerrApiKey = L(_secrets.BoundElsewhere(SecretStore.SeerrApiKey, Plugin.Instance!.Configuration.SeerrUrl) ? Texts.Pack("défini pour une autre adresse : à saisir à nouveau") : _secrets.Describe(SecretStore.SeerrApiKey)),
-                webhookUrl = L(_secrets.Get(SecretStore.WebhookUrl) is null ? "non défini" : "défini"),
-                webhookToken = L(_secrets.BoundElsewhere(SecretStore.WebhookToken, _secrets.Get(SecretStore.WebhookUrl)) ? Texts.Pack("défini pour une autre adresse : à saisir à nouveau") : _secrets.Describe(SecretStore.WebhookToken)),
+                seerrApiKey = L(_secrets.BoundElsewhere(SecretStore.SeerrApiKey, Plugin.Instance!.Configuration.SeerrUrl) ? Texts.Pack("set for another address: enter it again") : _secrets.Describe(SecretStore.SeerrApiKey)),
+                webhookUrl = L(_secrets.Get(SecretStore.WebhookUrl) is null ? "not set" : "set"),
+                webhookToken = L(_secrets.BoundElsewhere(SecretStore.WebhookToken, _secrets.Get(SecretStore.WebhookUrl)) ? Texts.Pack("set for another address: enter it again") : _secrets.Describe(SecretStore.WebhookToken)),
             },
             calibration = new
             {
@@ -676,9 +676,9 @@ public sealed class RecoController : ControllerBase
         var r = _reco.For(userId);
         // rangée d'accueil de chaque titre hors bibliothèque (son titre tel que configuré)
         var cfg = Plugin.Instance!.Configuration;
-        string RowOf(ExternalRec e) => e.Row.Length == 0 ? " · " + Texts.T("sur aucune rangée", Lang)
-            : " · " + Texts.T("rangée « {0} »", Lang, HomeScreenSectionsIntegration.DisplayTitle(cfg, e.Row, r?.RowAnchors.GetValueOrDefault(e.Row), Lang));
-        string Why(ExternalRec e) => string.IsNullOrEmpty(e.Reason) ? Texts.T("Parce que tu as aimé {0}", Lang, e.Because) : L(e.Reason);
+        string RowOf(ExternalRec e) => e.Row.Length == 0 ? " · " + Texts.T("in no row", Lang)
+            : " · " + Texts.T("row “{0}”", Lang, HomeScreenSectionsIntegration.DisplayTitle(cfg, e.Row, r?.RowAnchors.GetValueOrDefault(e.Row), Lang));
+        string Why(ExternalRec e) => string.IsNullOrEmpty(e.Reason) ? Texts.T("Because you liked {0}", Lang, e.Because) : L(e.Reason);
         return Ok(new
         {
             items = _reco.Preview(userId, Lang),
@@ -715,7 +715,7 @@ public sealed class RecoController : ControllerBase
     {
         if (cursor is { Length: > 300 })
         {
-            return BadRequest(Msg("curseur invalide"));
+            return BadRequest(Msg("invalid cursor"));
         }
 
         try
@@ -725,7 +725,7 @@ public sealed class RecoController : ControllerBase
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Ok(new { cursor, file = string.Empty, entries = Array.Empty<object>(), error = Texts.T("journal illisible ({0})", Lang, ex.GetType().Name) });
+            return Ok(new { cursor, file = string.Empty, entries = Array.Empty<object>(), error = Texts.T("log unreadable ({0})", Lang, ex.GetType().Name) });
         }
     }
 
@@ -750,11 +750,11 @@ public sealed class RecoController : ControllerBase
         {
             int n = HomeScreenSectionsIntegration.AddRowsToAdminTable(Plugin.Instance!.Configuration);
             HomeScreenSectionsIntegration.Instance?.EnableNewRows();   // aussi chez les comptes qui ont leur propre choix
-            return Ok(new { added = n, message = L(n > 0 ? Texts.Pack("{0} rangées Reco+ ajoutées à Home Screen Sections", n) : "les rangées Reco+ étaient déjà dans Home Screen Sections") });
+            return Ok(new { added = n, message = L(n > 0 ? Texts.Pack("{0} Reco+ rows added to Home Screen Sections", n) : "the Reco+ rows were already in Home Screen Sections") });
         }
         catch (Exception ex) when (ex is InvalidOperationException or TargetInvocationException or InvalidCastException or ArgumentException or MemberAccessException or MissingMethodException)
         {
-            return Ok(new { added = -1, message = L(Texts.Pack("Home Screen Sections n'a pas pu être configuré : {0}", (ex.InnerException ?? ex).Message)) });
+            return Ok(new { added = -1, message = L(Texts.Pack("Home Screen Sections could not be configured: {0}", (ex.InnerException ?? ex).Message)) });
         }
     }
 
@@ -774,12 +774,12 @@ public sealed class RecoController : ControllerBase
     {
         if (body.Name is not (SecretStore.SeerrApiKey or SecretStore.WebhookUrl or SecretStore.WebhookToken))
         {
-            return BadRequest(Msg("secret inconnu"));
+            return BadRequest(Msg("unknown secret"));
         }
 
         if (body.Value is { Length: > 2048 })
         {
-            return BadRequest(Msg("valeur trop longue"));
+            return BadRequest(Msg("value too long"));
         }
 
         // clé de Seerr et jeton du webhook : liés à l'adresse pour laquelle ils sont saisis (jamais envoyés à une autre)
@@ -808,12 +808,12 @@ public sealed class RecoController : ControllerBase
         var key = string.IsNullOrWhiteSpace(body.ApiKey) ? _secrets.GetFor(SecretStore.SeerrApiKey, url) : body.ApiKey.Trim();
         if (key is null && _secrets.Get(SecretStore.SeerrApiKey) is not null)
         {
-            return Ok(new { ok = false, message = L("nouvelle URL : saisissez aussi la clé (la clé enregistrée n'est envoyée qu'à l'URL enregistrée)") });
+            return Ok(new { ok = false, message = L("new URL: also enter the key (the saved key is only sent to the saved URL)") });
         }
 
         if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(key))
         {
-            return Ok(new { ok = false, message = L("URL ou clé manquante") });
+            return Ok(new { ok = false, message = L("Missing URL or key") });
         }
 
         try
@@ -829,13 +829,13 @@ public sealed class RecoController : ControllerBase
             return Ok(new
             {
                 ok = true,
-                message = Texts.T("connecté à Seerr v{0} — {1} compte(s) lié(s) à Jellyfin", Lang, version, linked.Count)
-                          + (unmapped.Count > 0 ? Texts.T(" ; sans compte Seerr : {0}", Lang, string.Join(", ", unmapped.Take(10)) + (unmapped.Count > 10 ? "…" : string.Empty)) : string.Empty),
+                message = Texts.T("connected to Seerr v{0} — {1} account(s) linked to Jellyfin", Lang, version, linked.Count)
+                          + (unmapped.Count > 0 ? Texts.T("; without a Seerr account: {0}", Lang, string.Join(", ", unmapped.Take(10)) + (unmapped.Count > 10 ? "…" : string.Empty)) : string.Empty),
             });
         }
         catch (Exception ex) when (ex is SeerrException or System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            return Ok(new { ok = false, message = L(ex is TaskCanceledException ? "pas de réponse (URL injoignable depuis le serveur Jellyfin ?)" : SeerrException.TextOf(ex)) });
+            return Ok(new { ok = false, message = L(ex is TaskCanceledException ? "no response (URL unreachable from the Jellyfin server?)" : SeerrException.TextOf(ex)) });
         }
     }
 
@@ -848,10 +848,10 @@ public sealed class RecoController : ControllerBase
         if (string.IsNullOrWhiteSpace(body.Token) && !string.IsNullOrWhiteSpace(body.Url) && _secrets.Get(SecretStore.WebhookToken) is not null
             && _secrets.GetFor(SecretStore.WebhookToken, body.Url) is null)
         {
-            return Ok(new { ok = false, message = L("nouvelle URL : saisissez aussi le jeton (le jeton enregistré n'est envoyé qu'à l'URL enregistrée)") });
+            return Ok(new { ok = false, message = L("new URL: also enter the token (the saved token is only sent to the saved URL)") });
         }
 
-        var state = await _notifier.SendWebhookAsync("test", Texts.T("Notification de test de Reco+.", Lang), body.Kind, body.Url, body.Token).ConfigureAwait(false);
+        var state = await _notifier.SendWebhookAsync("test", Texts.T("Reco+ test notification.", Lang), body.Kind, body.Url, body.Token).ConfigureAwait(false);
         return Ok(new { ok = state == Notifier.Sent, message = L(state) });
     }
 
@@ -862,7 +862,7 @@ public sealed class RecoController : ControllerBase
     {
         if (_calib.Running)
         {
-            return Conflict(Msg("déjà en cours"));
+            return Conflict(Msg("already running"));
         }
 
         _calib.Start();
@@ -940,7 +940,7 @@ public sealed class RecoController : ControllerBase
         var users = (body.Accounts ?? new List<string>()).Select(a => Guid.TryParse(a, out var g) ? g.ToString("N") : null).OfType<string>().Distinct().ToList();
         if (kinds.Count == 0 || (!body.All && users.Count == 0))
         {
-            return BadRequest(Msg("rien à effacer"));
+            return BadRequest(Msg("nothing to erase"));
         }
 
         // totaux sans compte (mode « totaux seulement ») : effacés seulement avec « tous les comptes »
@@ -949,7 +949,7 @@ public sealed class RecoController : ControllerBase
         n += kinds.Contains("impressions") ? (body.All ? _impressions.ForgetAll() : _impressions.ForgetUsers(users)) : 0;
         n += kinds.Contains("ledger") ? (body.All ? _ledger.ForgetAll() : _ledger.ForgetUsers(users)) : 0;
         Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_log, "Reco+: personal data erased on the administrator's request ({Kinds}, {Accounts})", string.Join(", ", kinds.OrderBy(x => x, StringComparer.Ordinal)), body.All ? "all accounts" : users.Count + " account(s)");
-        return Ok(new { erased = n, message = L(Texts.Pack("Effacé : {0} ensemble(s) de données.", n)) });
+        return Ok(new { erased = n, message = L(Texts.Pack("Erased: {0} data set(s).", n)) });
     }
 
     /// <summary>Interrompt le calibrage.</summary>
@@ -969,14 +969,14 @@ public sealed class RecoController : ControllerBase
         var rep = _calib.Report;
         if (rep is null)
         {
-            return BadRequest(Msg("aucun calibrage"));
+            return BadRequest(Msg("no calibration"));
         }
 
         var p = Plugin.Instance!;
         p.Configuration.PreviousEngine = p.Configuration.Engine.Clone();
         p.Configuration.Engine = rep.ProposedSettings.Sanitized();
         p.SaveConfiguration();
-        return Ok(Msg("appliqué ; « Recalculer » pour tous les comptes maintenant, sinon chacun à sa prochaine activité"));
+        return Ok(Msg("applied; “Recompute” for all accounts now, otherwise each one at its next activity"));
     }
 
     /// <summary>Revient au réglage précédent.</summary>
@@ -987,12 +987,12 @@ public sealed class RecoController : ControllerBase
         var p = Plugin.Instance!;
         if (p.Configuration.PreviousEngine is null)
         {
-            return BadRequest(Msg("rien à restaurer"));
+            return BadRequest(Msg("nothing to restore"));
         }
 
         (p.Configuration.Engine, p.Configuration.PreviousEngine) = (p.Configuration.PreviousEngine, p.Configuration.Engine);
         p.SaveConfiguration();
-        return Ok(Msg("réglage précédent restauré ; « Recalculer » pour tous les comptes maintenant"));
+        return Ok(Msg("previous settings restored; “Recompute” for all accounts now"));
     }
 
     /// <summary>Remet les réglages du moteur par défaut.</summary>
@@ -1004,6 +1004,6 @@ public sealed class RecoController : ControllerBase
         p.Configuration.PreviousEngine = p.Configuration.Engine.Clone();
         p.Configuration.Engine = new EngineSettings();
         p.SaveConfiguration();
-        return Ok(Msg("réglages par défaut ; « Recalculer » pour tous les comptes maintenant"));
+        return Ok(Msg("default settings; “Recompute” for all accounts now"));
     }
 }

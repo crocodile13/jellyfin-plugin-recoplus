@@ -11,11 +11,11 @@ public class ExplorationTests
     [Fact]
     public void BecauseSaysWaitingForATitleOnlyRequested()
     {
-        Assert.Equal("Parce que tu as aimé {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Played = true, Completion = 1 }));
-        Assert.Equal("Parce que tu as aimé {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Favorite = true }));        // aimé, vu ailleurs
-        Assert.Equal("Parce que tu attends {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Requested = 1 }));
-        Assert.Equal("Parce que tu attends {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Watchlisted = 1 }));
-        Assert.Equal("Parce que tu as aimé {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Requested = 1, Episodes = 3 }));
+        Assert.Equal("Because you liked {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Played = true, Completion = 1 }));
+        Assert.Equal("Because you liked {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Favorite = true }));        // aimé, vu ailleurs
+        Assert.Equal("Because you're waiting for {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Requested = 1 }));
+        Assert.Equal("Because you're waiting for {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Watchlisted = 1 }));
+        Assert.Equal("Because you liked {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Requested = 1, Episodes = 3 }));
         Assert.Equal("Because you're waiting for {0}", Texts.T("Parce que tu attends {0}", "en"));
     }
 

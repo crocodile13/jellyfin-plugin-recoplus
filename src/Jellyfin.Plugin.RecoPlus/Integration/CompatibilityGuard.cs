@@ -102,8 +102,8 @@ public sealed class CompatibilityGuard : IHostedService
     {
         if (_disabled.TryAdd(f, reason))
         {
-            _notifier.Raise("off-" + f, Texts.Pack("{0} désactivé", Texts.Translatable(Label(f))),
-                Texts.Pack("{0} Jellyfin reprend son comportement normal pour cette partie.", reason));
+            _notifier.Raise("off-" + f, Texts.Pack("{0} disabled", Texts.Translatable(Label(f))),
+                Texts.Pack("{0} Jellyfin resumes its normal behavior for this part.", reason));
         }
     }
 
@@ -122,7 +122,7 @@ public sealed class CompatibilityGuard : IHostedService
 
             if (q.Count >= 5)
             {
-                Disable(f, Texts.Pack("5 erreurs en 10 minutes (dernière : {0}). Probablement une version de Jellyfin qui ne correspond plus ; partie coupée jusqu'au prochain redémarrage.", ex.GetType().Name + ": " + ex.Message));
+                Disable(f, Texts.Pack("5 errors in 10 minutes (last: {0}). Probably a Jellyfin version that no longer matches; part disabled until the next restart.", ex.GetType().Name + ": " + ex.Message));
             }
         }
     }
@@ -130,11 +130,11 @@ public sealed class CompatibilityGuard : IHostedService
     /// <summary>Nom d'une partie (français : clé de traduction).</summary>
     public static string Label(Feature f) => f switch
     {
-        Feature.MovieRecommendations => "Remplacement de /Movies/Recommendations",
-        Feature.Suggestions => "Remplacement de /Items/Suggestions",
-        Feature.Similar => "Remplacement de « Plus comme ceci »",
-        Feature.HomeScreenSection => "Rangée Home Screen Sections",
-        _ => "Script de l'accueil",
+        Feature.MovieRecommendations => "Replacement of /Movies/Recommendations",
+        Feature.Suggestions => "Replacement of /Items/Suggestions",
+        Feature.Similar => "Replacement of “More like this”",
+        Feature.HomeScreenSection => "Home Screen Sections row",
+        _ => "Home page script",
     };
 
     /// <inheritdoc />
@@ -164,11 +164,11 @@ public sealed class CompatibilityGuard : IHostedService
         Checks.Clear();
         var v = _host.ApplicationVersion;
         bool sameVersion = Plugin.IsTested(v);
-        Checks.Add(("Version de Jellyfin", sameVersion, sameVersion ? Texts.Pack("{0} (testée)", v) : Texts.Pack("{0} — plugin construit et testé pour Jellyfin {1} à {2}", v, Plugin.TestedFrom, Plugin.TestedTo)));
+        Checks.Add(("Jellyfin version", sameVersion, sameVersion ? Texts.Pack("{0} (tested)", v) : Texts.Pack("{0} — plugin built and tested for Jellyfin {1} to {2}", v, Plugin.TestedFrom, Plugin.TestedTo)));
         if (!sameVersion)
         {
-            _notifier.Raise("version", "version de Jellyfin non testée",
-                Texts.Pack("Jellyfin {0} alors que Reco+ a été construit et testé pour Jellyfin {1} à {2}. Les points d'accroche sont vérifiés un par un ; toute partie qui ne colle plus est coupée automatiquement. Une mise à jour du plugin est à prévoir.", v, Plugin.TestedFrom, Plugin.TestedTo));
+            _notifier.Raise("version", "untested Jellyfin version",
+                Texts.Pack("Jellyfin {0} while Reco+ was built and tested for Jellyfin {1} to {2}. Hook points are checked one by one; any part that no longer fits is disabled automatically. A plugin update is to be expected.", v, Plugin.TestedFrom, Plugin.TestedTo));
         }
         else
         {
@@ -178,12 +178,12 @@ public sealed class CompatibilityGuard : IHostedService
         // 1. décorateur de ISimilarItemsManager posé et effectivement utilisé
         var resolved = _sp.GetService<ISimilarItemsManager>();
         bool deco = DecoratorInstalled && resolved is SimilarItemsManagerDecorator;
-        Checks.Add(("Remplacement du gestionnaire de recommandations", deco,
-            deco ? Texts.Pack("actif") : DecoratorProblem ?? Texts.Pack("le service résolu est {0} (un autre plugin le remplace ?)", resolved?.GetType().FullName ?? Texts.Translatable("absent"))));
+        Checks.Add(("Replacement of the recommendation manager", deco,
+            deco ? Texts.Pack("active") : DecoratorProblem ?? Texts.Pack("the resolved service is {0} (another plugin replaces it?)", resolved?.GetType().FullName ?? Texts.Translatable("missing"))));
         if (!deco)
         {
-            Disable(Feature.MovieRecommendations, Texts.Pack("Le gestionnaire de recommandations de Jellyfin n'a pas la forme attendue : {0}.", DecoratorProblem ?? Texts.Translatable("décorateur non utilisé")));
-            Disable(Feature.Similar, "Même cause que ci-dessus.");
+            Disable(Feature.MovieRecommendations, Texts.Pack("Jellyfin's recommendation manager doesn't have the expected shape: {0}.", DecoratorProblem ?? Texts.Translatable("decorator not used")));
+            Disable(Feature.Similar, "Same cause as above.");
         }
 
         // 2. contrôleur des suggestions : actions et paramètres attendus
@@ -198,7 +198,7 @@ public sealed class CompatibilityGuard : IHostedService
             var a = actions.FirstOrDefault(x => x.ActionName == name);
             if (a is null)
             {
-                bad.Add(Texts.Pack("{0} absente", name));
+                bad.Add(Texts.Pack("{0} missing", name));
                 continue;
             }
 
@@ -206,15 +206,15 @@ public sealed class CompatibilityGuard : IHostedService
             var missing = expected.Where(e => !ps.Contains(e)).ToList();
             if (missing.Count > 0)
             {
-                bad.Add(Texts.Pack("{0} sans {1}", name, string.Join(", ", missing)));
+                bad.Add(Texts.Pack("{0} without {1}", name, string.Join(", ", missing)));
             }
         }
 
-        string badText = bad.Count == 0 ? Texts.Pack("conforme") : Texts.Join(" ; ", bad);
-        Checks.Add(("Point d'accroche /Items/Suggestions", bad.Count == 0, badText));
+        string badText = bad.Count == 0 ? Texts.Pack("compliant") : Texts.Join(" ; ", bad);
+        Checks.Add(("/Items/Suggestions hook point", bad.Count == 0, badText));
         if (bad.Count > 0)
         {
-            Disable(Feature.Suggestions, Texts.Pack("Le contrôleur des suggestions de Jellyfin a changé ({0}).", badText));
+            Disable(Feature.Suggestions, Texts.Pack("Jellyfin's suggestions controller has changed ({0}).", badText));
         }
 
         // 3. lecture de l'historique directement dans la base de Jellyfin (table des données utilisateur)
@@ -228,11 +228,11 @@ public sealed class CompatibilityGuard : IHostedService
             dbProblem = (ex.InnerException ?? ex).GetType().Name + ": " + (ex.InnerException ?? ex).Message;
         }
 
-        Checks.Add(("Lecture de l'historique (base de Jellyfin)", dbProblem is null, dbProblem is null ? Texts.Pack("conforme") : Texts.Pack("illisible : {0}", dbProblem)));
+        Checks.Add(("Watch history reading (Jellyfin database)", dbProblem is null, dbProblem is null ? Texts.Pack("compliant") : Texts.Pack("unreadable: {0}", dbProblem)));
         if (dbProblem is not null)
         {
-            _notifier.Raise("database", "historique illisible",
-                Texts.Pack("La table des données utilisateur de Jellyfin n'a pas la forme attendue ({0}) : aucun calcul ne peut aboutir, les listes précédentes restent servies. Une mise à jour du plugin est à prévoir.", dbProblem));
+            _notifier.Raise("database", "watch history unreadable",
+                Texts.Pack("Jellyfin's user data table does not have the expected shape ({0}): no computation can succeed, the previous lists are still served. A plugin update is needed.", dbProblem));
         }
         else
         {
@@ -243,15 +243,15 @@ public sealed class CompatibilityGuard : IHostedService
         var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).Select(a => a.GetName()).ToList();
         string Opt(string name) => asm.FirstOrDefault(a => a.Name == name)?.Version?.ToString() ?? string.Empty;
         var hss = Opt("Jellyfin.Plugin.HomeScreenSections");
-        Checks.Add(("Home Screen Sections", hss.Length > 0, hss.Length > 0 ? Texts.Pack("présent ({0}) : rangées Reco+ disponibles dans sa configuration", hss) : "absent : pas de rangée d'accueil (le reste fonctionne)"));
+        Checks.Add(("Home Screen Sections", hss.Length > 0, hss.Length > 0 ? Texts.Pack("present ({0}): Reco+ rows available in its configuration", hss) : "missing: no home row (everything else works)"));
         var jfe = Opt("Jellyfin.Plugin.JellyfinEnhanced");
-        Checks.Add(("Jellyfin Enhanced", jfe.Length > 0, jfe.Length > 0 ? Texts.Pack("présent ({0}) : le mode étendu utilise ses cartes, sa fiche et ses demandes (s'il est relié à Seerr)", jfe) : "absent : le mode étendu utilise les cartes Reco+ et ouvre la page Seerr"));
+        Checks.Add(("Jellyfin Enhanced", jfe.Length > 0, jfe.Length > 0 ? Texts.Pack("present ({0}): extended mode uses its cards, its details page and its requests (if it's connected to Seerr)", jfe) : "missing: extended mode uses Reco+ cards and opens the Seerr page"));
         var mbe = Opt("Jellyfin.Plugin.MediaBarEnhanced");
-        Checks.Add(("Media Bar Enhanced", true, mbe.Length > 0 ? Texts.Pack("présent ({0}) : avec « Personalized Recommendations » activé dans Media Bar Enhanced, il montre les recommandations Reco+ (bibliothèque seulement)", mbe) : Texts.Pack("absent")));
+        Checks.Add(("Media Bar Enhanced", true, mbe.Length > 0 ? Texts.Pack("present ({0}): with “Personalized Recommendations” enabled in Media Bar Enhanced, it shows Reco+ recommendations (library only)", mbe) : Texts.Pack("missing")));
         var lr = asm.FirstOrDefault(a => a.Name?.Contains("LocalRecs", StringComparison.OrdinalIgnoreCase) == true);
         if (lr is not null)
         {
-            Checks.Add(("LocalRecs", false, "installé : recommandations en double, désinstallation conseillée"));
+            Checks.Add(("LocalRecs", false, "installed: duplicate recommendations, uninstalling is advised"));
         }
     }
 }

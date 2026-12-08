@@ -218,20 +218,21 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             return Texts.T(half == KindFilter.Movies ? DefaultMovies : DefaultSeries, lang);
         }
 
-        return Texts.T(half == KindFilter.Movies ? "{0} : films" : "{0} : séries", lang, t);
+        return Texts.T(half == KindFilter.Movies ? "{0}: movies" : "{0}: series", lang, t);
     }
 
-    /// <summary>Titres par défaut des rangées (français : la clé de traduction ; voir <see cref="Texts"/>).</summary>
-    public const string DefaultPourToi = "Pour toi", DefaultNew = "Nouveautés pour toi", DefaultMovies = "Films pour toi",
-        DefaultSeries = "Séries pour toi", DefaultBecause = "Parce que tu as aimé {titre}", DefaultExtended = "À découvrir pour toi",
-        DefaultTrending = "Tendances", DefaultCustom = "Ma sélection", DefaultSuite = "Encore pour toi", DefaultPopular = "Les plus populaires de tous les temps", DefaultBest = "Les mieux notés de tous les temps", DefaultReleases = "Nouvelles sorties", DefaultUpcoming = "À venir";
+    /// <summary>Default titles of the rows (English: the translation key; see <see cref="Texts"/>).</summary>
+    public const string DefaultPourToi = "For you", DefaultNew = "New for you", DefaultMovies = "Movies for you",
+        DefaultSeries = "Series for you", DefaultBecause = "Because you liked {title}", DefaultExtended = "Discover for you",
+        DefaultTrending = "Trending", DefaultCustom = "My selection", DefaultSuite = "More for you", DefaultPopular = "Most popular of all time", DefaultBest = "Best rated of all time", DefaultReleases = "New releases", DefaultUpcoming = "Upcoming";
 
     /// <summary>
-    /// Titre choisi par l'administrateur, sinon le titre par défaut dans la langue voulue. Un titre resté égal au défaut
-    /// français (configuration d'avant la traduction) est un titre par défaut : il suit la langue lui aussi.
+    /// Title chosen by the administrator, otherwise the default title in the wanted language. A title left equal to the
+    /// French default (a configuration from before the translation, when French was the source) is a default title: it
+    /// follows the language too.
     /// </summary>
-    public static string Title(string? stored, string frDefault, string lang)
-        => string.IsNullOrWhiteSpace(stored) || string.Equals(stored.Trim(), frDefault, StringComparison.Ordinal) ? Texts.T(frDefault, lang) : stored.Trim();
+    public static string Title(string? stored, string defaultTitle, string lang)
+        => string.IsNullOrWhiteSpace(stored) || string.Equals(stored.Trim(), Texts.T(defaultTitle, "fr"), StringComparison.Ordinal) ? Texts.T(defaultTitle, lang) : stored.Trim();
 
     /// <summary>
     /// Titre par défaut d'une section (français) : celui de sa rangée d'avant pour une section préréglée ; sinon selon sa
@@ -623,7 +624,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     /// </summary>
     public static int AddRowsToAdminTable(Configuration.PluginConfiguration cfg)
     {
-        var a = AdminConfig() ?? throw new InvalidOperationException("Home Screen Sections absent");
+        var a = AdminConfig() ?? throw new InvalidOperationException("Home Screen Sections missing");
         var items = (a.Table.GetValue(a.Conf) as Array ?? Array.CreateInstance(a.Row, 0)).Cast<object>().ToList();
         var have = items.Select(o => a.Id.GetValue(o) as string ?? string.Empty).ToHashSet(StringComparer.Ordinal);
         var order = a.Row.GetProperty("OrderIndex");
@@ -862,7 +863,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     }
 
     /// <summary>État lisible.</summary>
-    public static string State { get; private set; } = "non tenté";   // emballé (Texts.Pack) : traduit à l'affichage
+    public static string State { get; private set; } = "not attempted";   // emballé (Texts.Pack) : traduit à l'affichage
 
     /// <summary>La rangée « Pour toi » est déclarée auprès de Home Screen Sections.</summary>
     public static bool Registered { get; private set; }
@@ -905,7 +906,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         var asm = HssAssembly();
         if (asm is null)
         {
-            State = "Home Screen Sections absent";
+            State = "Home Screen Sections missing";
             return;
         }
 
@@ -942,14 +943,14 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             EnableNewRows();
             // sections déclarées ou changées : HSS reconstruit la liste de chaque compte à sa prochaine visite
             ExpireHssCache(asm, _services);
-            State = Texts.Pack("{0} rangées déclarées ({1}) — à choisir et ordonner dans la configuration de Home Screen Sections", sections.Count, string.Join(" · ", sections.Select(x => x.Title).Distinct()));
+            State = Texts.Pack("{0} rows declared ({1}) — to choose and order in the Home Screen Sections configuration", sections.Count, string.Join(" · ", sections.Select(x => x.Title).Distinct()));
             _notifier.Clear("off-" + Feature.HomeScreenSection);
             _log.LogInformation("Reco+: {N} rows registered with Home Screen Sections", sections.Count);
         }
         catch (Exception ex)
         {
-            State = Texts.Pack("échec : {0}", (ex.InnerException ?? ex).Message);
-            CompatibilityGuard.Instance?.Disable(Feature.HomeScreenSection, Texts.Pack("Home Screen Sections n'a pas l'interface attendue ({0}).", (ex.InnerException ?? ex).Message));
+            State = Texts.Pack("failed: {0}", (ex.InnerException ?? ex).Message);
+            CompatibilityGuard.Instance?.Disable(Feature.HomeScreenSection, Texts.Pack("Home Screen Sections doesn't have the expected interface ({0}).", (ex.InnerException ?? ex).Message));
         }
     }
 }

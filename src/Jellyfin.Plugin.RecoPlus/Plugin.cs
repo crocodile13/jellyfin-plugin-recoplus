@@ -42,7 +42,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override Guid Id => PluginGuid;
 
     /// <inheritdoc />
-    public override string Description => Texts.T("Recommandations personnelles (historique complet, abandons, sagas, demandes Seerr, mode étendu) à la place de celles de Jellyfin.", I18n.Lang());
+    public override string Description => Texts.T("Personal recommendations (full history, abandons, sagas, Seerr requests, extended mode) instead of Jellyfin's.", I18n.Lang());
 
     /// <summary>
     /// Anciens réglages : « Sur l'accueil » coupé (avant 1.0.21) = aucune rangée avec des titres hors bibliothèque ;
@@ -117,7 +117,8 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             changed = true;
         }
 
-        if ((c.ExtendedTitle ?? string.Empty).Trim() == Integration.HomeScreenSectionsIntegration.DefaultExtended)
+        // the French default title stored by an older version (French was the source language): no title, it follows the language
+        if ((c.ExtendedTitle ?? string.Empty).Trim() == Texts.T(Integration.HomeScreenSectionsIntegration.DefaultExtended, "fr"))
         {
             c.ExtendedTitle = string.Empty;
             changed = true;

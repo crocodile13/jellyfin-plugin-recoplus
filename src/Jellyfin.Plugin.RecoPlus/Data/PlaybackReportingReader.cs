@@ -45,7 +45,7 @@ public sealed class PlaybackReportingReader
         var path = ResolvePath();
         if (path is null)
         {
-            status = Texts.Pack("absente");
+            status = Texts.Pack("missing|feminine");
             return res;
         }
 
@@ -76,12 +76,12 @@ public sealed class PlaybackReportingReader
                 }
             }
 
-            status = Texts.Pack("lue ({0} entrées)", res.Count);
+            status = Texts.Pack("read ({0} entries)", res.Count);
         }
         catch (Exception ex) when (ex is SqliteException or IOException or TypeLoadException or InvalidOperationException or DllNotFoundException)
         {
             _log.LogWarning("Reco+: unreadable Playback Reporting database ({Type}: {Msg}), ignored", ex.GetType().Name, ex.Message);
-            status = Texts.Pack("illisible : {0}", ex.GetType().Name);
+            status = Texts.Pack("unreadable: {0}", ex.GetType().Name);
             res.Clear();
         }
 

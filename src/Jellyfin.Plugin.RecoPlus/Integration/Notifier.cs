@@ -85,7 +85,7 @@ public sealed class Notifier
     }
 
     /// <summary>État renvoyé par <see cref="SendWebhookAsync"/> quand le webhook a accepté le message.</summary>
-    public const string Sent = "envoyé";
+    public const string Sent = "sent";
 
     /// <summary>Texte d'en-tête HTTP : tel quel s'il est en ASCII, sinon encodé « =?UTF-8?B?…?= » (RFC 2047).</summary>
     internal static string HeaderText(string s)
@@ -112,12 +112,12 @@ public sealed class Notifier
         var token = string.IsNullOrWhiteSpace(tokenOverride) ? _secrets.GetFor(SecretStore.WebhookToken, url) : tokenOverride.Trim();
         if (kind == WebhookKind.None || url is null)
         {
-            return Texts.Pack("aucun webhook configuré");
+            return Texts.Pack("no webhook configured");
         }
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http"))
         {
-            return Texts.Pack("URL de webhook invalide");
+            return Texts.Pack("Invalid webhook URL");
         }
 
         try
@@ -158,15 +158,15 @@ public sealed class Notifier
             // redirections non suivies (le jeton partirait avec) : l'adresse finale est à enregistrer
             if ((int)res.StatusCode is >= 300 and < 400)
             {
-                return Texts.Pack("le webhook redirige vers une autre adresse : enregistrez l'adresse finale");
+                return Texts.Pack("the webhook redirects to another address: save the final address");
             }
 
-            return res.IsSuccessStatusCode ? Sent : Texts.Pack("refusé ({0})", (int)res.StatusCode);
+            return res.IsSuccessStatusCode ? Sent : Texts.Pack("refused ({0})", (int)res.StatusCode);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or FormatException)
         {
             _log.LogWarning("Reco+: webhook failed ({Type})", ex.GetType().Name);
-            return Texts.Pack("échec : {0}", ex.GetType().Name);
+            return Texts.Pack("failed: {0}", ex.GetType().Name);
         }
     }
 }
