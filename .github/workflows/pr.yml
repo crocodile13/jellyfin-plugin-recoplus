@@ -37,6 +37,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 -W error tools/test_pr_check.py
+          python3 -W error tools/test_labels.py
+          python3 tools/labels.py check
           # titre et description actuels (l'événement d'un push porte ceux du moment : un titre corrigé juste après
           # laissait un échec périmé)
           PR_TITLE=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json title -q .title)
@@ -51,8 +53,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           PR_TITLE=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json title -q .title)
-          case "${PR_TITLE%%(*}" in
-            feat) L=enhancement ;; fix) L=bug ;; security) L=security ;; perf) L=performance ;; docs) L=documentation ;;
-            ci) L=ci ;; test) L=tests ;; refactor) L=refactor ;; build) L=build ;; chore) L=chore ;; *) L="" ;;
-          esac
+          # étiquette du type, lue dans .github/labels.json (une seule source) ; type vérifié avant usage
+          TYPE="${PR_TITLE%%(*}"
+          if [[ "$TYPE" =~ ^[a-z]{2,10}$ ]]; then L=$(python3 tools/labels.py for-type "$TYPE"); else L=""; fi
           if [ -n "$L" ]; then gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --add-label "$L"; fi
