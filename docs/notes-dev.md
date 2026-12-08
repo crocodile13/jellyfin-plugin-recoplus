@@ -93,7 +93,7 @@ même commit que le changement.
     recoupées : ouvert puis commencé ou fini dans N jours, un titre crédité une fois).
   - `Calibrator.cs` / `ChoiceModel.cs` / `NeuralNet.cs` : calibrage (voir plus bas). `Settings.cs` : `EngineSettings`
     (+ `Sanitized()`, bornes de chaque réglage).
-  - `Texts.cs` + `english.json`, `german.json`, `spanish.json` : textes de l'interface (voir Conventions).
+  - `Texts.cs` + `french.json`, `german.json`, `spanish.json` : textes de l'interface (voir Conventions).
 - `src/Jellyfin.Plugin.RecoPlus/` : intégration.
   - `Service/RecoService.cs` : calcul complet ou d'un compte (`ComputeCore`), données (`Assemble`), jeu de calibrage,
     aperçu. `RecoWorker.cs` : quand recalculer (activité du compte regroupée, écart minimal, au démarrage).
@@ -549,10 +549,14 @@ Les règles sont dans `CLAUDE.md` ; ce qui suit en donne le détail et les noms 
 
 ### Traduction
 
-- Traduction (`Texts`, `english.json`, `german.json`, `spanish.json` dans le moteur) : le texte français est la clé,
-  chaque fichier sa traduction ; un texte absent en allemand ou en espagnol se rabat sur l'anglais (`Texts.T`, et
-  `RecoPlus/I18n` envoie à la page le dictionnaire complété). Un nouveau texte se traduit dans les trois langues (test
-  `GermanAndSpanishCoverEveryTextWithTheSamePlaceholders`). Page : virgule décimale et « 50 % » hors anglais (`comma()`),
+- Traduction (`Texts`, `french.json`, `german.json`, `spanish.json` dans le moteur) : le texte anglais est la clé
+  (langue source depuis 1.8.0), chaque fichier sa traduction ; un texte absent d'un dictionnaire se rabat sur l'anglais
+  (`Texts.T`, et `RecoPlus/I18n` envoie à la page le dictionnaire complété, vide en anglais). Un nouveau texte se
+  traduit dans les trois langues (test `FrenchGermanAndSpanishCoverEveryTextWithTheSamePlaceholders`). Contexte après
+  « | » pour deux textes que l'anglais écrit pareil (`on` / `on|feminine` : activé / activée ; `English|endonym` : le
+  nom de la langue en elle-même), retiré en anglais par `Texts.T` et par `t()` / `tr()` côté page. Clé française de
+  1.7 (message emballé enregistré, texte du serveur pas encore basculé) : relue par l'inverse de `french.json`
+  (`Texts.KeyOf`) ; `tools/i18n.py inventory` compte les textes du code encore en français, la page n'en a plus (test). Page : virgule décimale et « 50 % » hors anglais (`comma()`),
   guillemets propres à chaque langue (`quote`). Ton : vouvoiement dans la page (Sie, usted), tutoiement dans les
   rangées de l'accueil (du, tú). Langues de `UiLanguage` ajoutées en fin d'énumération (valeurs enregistrées stables).
   - Un texte affiché passe par `Texts.Pack` (message avec paramètres `{0}`, rendu plus tard dans la langue du lecteur ;
@@ -565,7 +569,7 @@ Les règles sont dans `CLAUDE.md` ; ce qui suit en donne le détail et les noms 
     à l'API porte `lang`. Côté accueil : textes fournis par `RecoPlus/Extended` (`texts`).
   - Les tests vérifient que chaque texte (sources C#, page, libellés du moteur) a sa traduction, avec les mêmes
     paramètres. Une donnée (titre, genre TMDb) n'est jamais traduite. Ligne à ignorer : commentaire `i18n:skip`.
-  - Pas de « .en. » dans le nom d'une ressource : MSBuild en ferait un assembly satellite (d'où `english.json`).
+  - Pas de « .fr. » dans le nom d'une ressource : MSBuild en ferait un assembly satellite (d'où `french.json`).
 
 ### Code
 

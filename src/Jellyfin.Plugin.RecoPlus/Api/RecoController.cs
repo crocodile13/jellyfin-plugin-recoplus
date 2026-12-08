@@ -215,16 +215,16 @@ public sealed class RecoController : ControllerBase
     private object Msg(string text) => new { message = L(text) };
 
     /// <summary>
-    /// Textes de l'interface dans la langue retenue (page de configuration) : la langue, et le dictionnaire français →
-    /// langue (vide en français, le texte source).
+    /// Texts of the interface in the chosen language (settings page, user page): the language, and the dictionary English
+    /// key → language (empty in English, the source text; the page drops a key's context itself).
     /// </summary>
     [HttpGet("I18n")]
     [Authorize]
     public ActionResult Translations()
     {
         Response.Headers.CacheControl = "no-cache";
-        // allemand, espagnol : leur dictionnaire, complété par l'anglais pour un texte qu'il n'aurait pas
-        var dict = Lang == "fr" ? new Dictionary<string, string>() : Texts.English.ToDictionary(kv => kv.Key, kv => Texts.T(kv.Key, Lang), StringComparer.Ordinal);
+        // German, Spanish: their dictionary, completed with English for a text it would lack
+        var dict = Lang == "en" ? new Dictionary<string, string>() : Texts.Keys.ToDictionary(k => k, k => Texts.T(k, Lang), StringComparer.Ordinal);
         return Ok(new { lang = Lang, dict });
     }
 

@@ -25,7 +25,7 @@ Every pull request runs CI and the integration test (a real Jellyfin in Docker, 
 ## Conventions
 
 - Code comments are in French; commits, pull requests and changelogs in English.
-- Every text shown to users is written in French (the source) and translated in `english.json`, `german.json` and `spanish.json` (`src/RecoPlus.Engine/`); the tests check it.
+- Every text shown to users is written in English (the source) and translated in `french.json`, `german.json` and `spanish.json` (`src/RecoPlus.Engine/`); the tests check it.
 - No secret, real data or personal information anywhere in the repository.
 - Pull request and commit titles follow [Conventional Commits](https://www.conventionalcommits.org/):
   `type(scope): summary`, lower case after the colon, 72 characters at most. Types: `feat`, `fix`, `perf`,

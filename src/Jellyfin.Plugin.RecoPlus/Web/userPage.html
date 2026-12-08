@@ -7,39 +7,39 @@
         #RecoPlusUserPage .rpu-box .fieldDescription { margin: .4em 0 0; }
         #RecoPlusUserPage .rpu-msg { margin-top: 1em; min-height: 1.4em; }
     </style>
-    <h2 class="sectionTitle" data-t="Reco+ : mes réglages">Reco+ : mes réglages</h2>
-    <p class="fieldDescription" id="rpuIntro" data-t="Ce que vous réglez ici ne vaut que pour votre compte.">Ce que vous réglez ici ne vaut que pour votre compte.</p>
-    <p class="fieldDescription" id="rpuClosed" hidden data-t="L'administrateur n'a ouvert aucun réglage aux utilisateurs.">L'administrateur n'a ouvert aucun réglage aux utilisateurs.</p>
+    <h2 class="sectionTitle" data-t="Reco+: my settings">Reco+: my settings</h2>
+    <p class="fieldDescription" id="rpuIntro" data-t="What you set here applies to your account only.">What you set here applies to your account only.</p>
+    <p class="fieldDescription" id="rpuClosed" hidden data-t="The administrator has not opened any setting to users.">The administrator has not opened any setting to users.</p>
 
     <div class="rpu-box" id="rpuRegionBox" hidden>
         <div class="selectContainer">
-            <label class="selectLabel" for="rpuRegion" data-t="Mon pays">Mon pays</label>
+            <label class="selectLabel" for="rpuRegion" data-t="My country">My country</label>
             <select is="emby-select" id="rpuRegion" class="emby-select-withcolor emby-select"></select>
         </div>
         <!-- plusieurs pays : le champ à jetons commun (ui.js), comme dans la page de configuration -->
         <div id="rpuCustomBox" hidden></div>
         <p class="fieldDescription" id="rpuRegionWhy"></p>
-        <p class="fieldDescription" data-t="Le pays où vous regardez : il sert aux dates de la rangée « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de votre pays et de votre langue, sans écarter le reste. International : les dates mondiales, aucun pays favorisé.">Le pays où vous regardez : il sert aux dates de la rangée « Nouvelles sorties » (sorti en salle, en vidéo ou à la télévision dans ce pays) et donne un peu plus de place aux titres de votre pays et de votre langue, sans écarter le reste. International : les dates mondiales, aucun pays favorisé.</p>
+        <p class="fieldDescription" data-t="The country where you watch: it is used for the dates of the “New releases” row (released in theaters, on video or on TV in that country) and gives a little more room to titles from your country and in your language, without leaving the rest out. International: worldwide dates, no country favored.">The country where you watch: it is used for the dates of the “New releases” row (released in theaters, on video or on TV in that country) and gives a little more room to titles from your country and in your language, without leaving the rest out. International: worldwide dates, no country favored.</p>
     </div>
 
     <div class="rpu-box" id="rpuExtBox" hidden>
         <label class="checkboxContainer">
             <input is="emby-checkbox" type="checkbox" id="rpuExtended" />
-            <span data-t="Me proposer aussi des titres absents de la bibliothèque">Me proposer aussi des titres absents de la bibliothèque</span>
+            <span data-t="Also suggest titles missing from the library">Also suggest titles missing from the library</span>
         </label>
-        <p class="fieldDescription" data-t="Des films et des séries que le serveur n'a pas encore, à demander d'un clic. Décoché : seulement la bibliothèque.">Des films et des séries que le serveur n'a pas encore, à demander d'un clic. Décoché : seulement la bibliothèque.</p>
+        <p class="fieldDescription" data-t="Movies and series the server does not have yet, to request in one click. Unchecked: the library only.">Movies and series the server does not have yet, to request in one click. Unchecked: the library only.</p>
     </div>
 
     <div class="rpu-box" id="rpuActBox" hidden>
         <label class="checkboxContainer">
             <input is="emby-checkbox" type="checkbox" id="rpuActivity" />
-            <span data-t="Mesurer mon activité sur l'accueil">Mesurer mon activité sur l'accueil</span>
+            <span data-t="Measure my home activity">Measure my home activity</span>
         </label>
-        <p class="fieldDescription" data-t="L'administrateur note ce que tu vois, ouvres et demandes dans les rangées Reco+, pour améliorer les réglages ; rien ne quitte le serveur. Décoché : rien n'est noté pour ton compte.">L'administrateur note ce que tu vois, ouvres et demandes dans les rangées Reco+, pour améliorer les réglages ; rien ne quitte le serveur. Décoché : rien n'est noté pour ton compte.</p>
+        <p class="fieldDescription" data-t="The administrator records what you see, open and request in the Reco+ rows, to improve the settings; nothing leaves the server. Unticked: nothing is recorded for your account.">The administrator records what you see, open and request in the Reco+ rows, to improve the settings; nothing leaves the server. Unticked: nothing is recorded for your account.</p>
     </div>
 
     <div id="rpuSaveBox" hidden>
-        <button is="emby-button" type="button" id="rpuSave" class="raised button-submit block emby-button"><span data-t="Enregistrer">Enregistrer</span></button>
+        <button is="emby-button" type="button" id="rpuSave" class="raised button-submit block emby-button"><span data-t="Save">Save</span></button>
         <p class="rpu-msg" id="rpuMsg" role="status"></p>
     </div>
 
@@ -49,9 +49,10 @@
             if (!root || root.__rpu) { return; }
             root.__rpu = true;
             var a = window.ApiClient;
-            var LANG = 'fr', DICT = {};
+            var LANG = 'en', DICT = {};
             var uiLang = document.documentElement.getAttribute('lang') || navigator.language || '';
-            function tr(s) { return LANG !== 'fr' && Object.prototype.hasOwnProperty.call(DICT, s) && DICT[s] ? DICT[s] : s; }
+            // English key → language (empty in English); a key's context ("on|feminine") is dropped when shown in English
+            function tr(s) { return Object.prototype.hasOwnProperty.call(DICT, s) && DICT[s] ? DICT[s] : String(s).replace(/\|[a-z-]+$/, ''); }
             function trf(s) { var args = arguments; return tr(s).replace(/\{(\d+)\}/g, function (m, i) { var x = args[+i + 1]; return x === undefined ? m : String(x); }); }
             function $(id) { return document.getElementById(id); }
             function get(path) { return a.ajax({ type: 'GET', url: a.getUrl(path, { lang: uiLang }), dataType: 'json' }); }
@@ -60,8 +61,8 @@
             function country(c) { var n = null; try { n = names && names.of(c); } catch (e) { n = null; } return n && n !== c ? n : c; }
             // indices du pays détecté, dans des mots simples
             var SOURCES = {
-                timezone: 'fuseau horaire du navigateur', ui: 'langue de l\'interface Jellyfin', browser: 'langue du navigateur', audio: 'langue audio préférée',
-                subtitles: 'langue des sous-titres préférée', server: 'réglages du serveur', serverlang: 'réglages du serveur',
+                timezone: 'browser time zone', ui: 'Jellyfin interface language', browser: 'browser language', audio: 'preferred audio language',
+                subtitles: 'preferred subtitle language', server: 'server settings', serverlang: 'server settings',
             };
             // notation de pays : « * » international, « FR » ou « FR,BE,CH »
             function specName(spec) {
@@ -74,9 +75,9 @@
                 (r.clues || []).forEach(function (c) {
                     if (c.country === r.auto && by.indexOf(SOURCES[c.source]) < 0 && SOURCES[c.source]) { by.push(SOURCES[c.source]); }
                 });
-                if (r.server) { return trf('Automatique : pays fixé par l\'administrateur ({0}).', specName(r.server)); }
-                return r.detected ? trf('Automatique : {0}, d\'après : {1}.', specName(r.auto), by.map(tr).join(', '))
-                    : trf('Automatique : rien ne permet de le détecter, {0} par défaut.', specName(r.auto));
+                if (r.server) { return trf('Automatic: country set by the administrator ({0}).', specName(r.server)); }
+                return r.detected ? trf('Automatic: {0}, based on: {1}.', specName(r.auto), by.map(tr).join(', '))
+                    : trf('Automatic: nothing allows detecting it, {0} by default.', specName(r.auto));
             }
             function render(me) {
                 var act = me.activity || { canSet: false, mine: true };
@@ -91,9 +92,9 @@
                 sel.textContent = '';
                 var auto = document.createElement('option');
                 auto.value = '';
-                auto.textContent = trf('Automatique ({0})', specName(me.region.auto));
+                auto.textContent = trf('Automatic ({0})', specName(me.region.auto));
                 sel.appendChild(auto);
-                [['*', tr('International (toutes les sorties)')], ['custom', tr('Plusieurs pays…')]].forEach(function (x) {
+                [['*', tr('International (all releases)')], ['custom', tr('Several countries…')]].forEach(function (x) {
                     var o = document.createElement('option');
                     o.value = x[0];
                     o.textContent = x[1];
@@ -115,7 +116,7 @@
                 var codes = me.countries || [];
                 if (window.RecoPlusUi) {
                     box.appendChild(window.RecoPlusUi.tokenField({
-                        id: 'rpuCustom', label: tr('Mes pays'), values: many ? chosen.split(',') : [],
+                        id: 'rpuCustom', label: tr('My countries'), values: many ? chosen.split(',') : [],
                         options: function () { return codes.map(function (c) { return { value: c, label: country(c) + ' (' + c + ')' }; }); },
                     }, { t: tr, tf: trf, locale: uiLang || undefined }));
                 }
@@ -124,7 +125,7 @@
                 $('rpuExtended').checked = me.extended.mine !== false;
             }
             function load() {
-                return get('RecoPlus/Me').then(render, function () { $('rpuMsg').textContent = tr('Réglages illisibles pour le moment.'); });
+                return get('RecoPlus/Me').then(render, function () { $('rpuMsg').textContent = tr('Settings cannot be read right now.'); });
             }
             $('rpuRegion').addEventListener('change', function () { $('rpuCustomBox').hidden = $('rpuRegion').value !== 'custom'; });
             $('rpuSave').addEventListener('click', function () {
@@ -134,7 +135,7 @@
                     Activity: $('rpuActBox').hidden ? undefined : ($('rpuActivity').checked ? null : false) };   // non proposé : pas envoyé
                 a.ajax({ type: 'POST', url: a.getUrl('RecoPlus/Me', { lang: uiLang }), data: JSON.stringify(body), contentType: 'application/json', dataType: 'json' })
                     .then(function (r) { $('rpuMsg').textContent = (r && r.message) || ''; return load(); },
-                        function () { $('rpuMsg').textContent = tr('Enregistrement impossible.'); });
+                        function () { $('rpuMsg').textContent = tr('Could not save.'); });
             });
             // composants communs avec la page de configuration (palette, champ à jetons) : ui.js, chargé une fois
             function loadUi() {
@@ -147,9 +148,9 @@
                 });
             }
             Promise.all([get('RecoPlus/I18n').then(function (d) {
-                LANG = (d && d.lang) || 'fr';
+                LANG = (d && d.lang) || 'en';
                 DICT = (d && d.dict) || {};
-            }, function () { /* textes français */ }), loadUi()]).then(function () {
+            }, function () { /* English texts */ }), loadUi()]).then(function () {
                 root.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = tr(e.getAttribute('data-t')); });
                 return load();
             });
