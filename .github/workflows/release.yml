@@ -7,8 +7,8 @@ name: Release
 # Runs only after CI succeeded on a push to main (every check: jsdom, latest Jellyfin build, parity...),
 # and only for the commit main is still at: a newer commit gets its own CI and release run.
 on:
-  # zizmor: ignore[dangerous-triggers] : seulement après une CI réussie sur un push vers main (condition du job), sur main ;
-  # aucun code d'une PR de fork n'est récupéré ni exécuté ici
+  # zizmor: ignore[dangerous-triggers]: only after a successful CI on a push to main (job condition), on main;
+  # no code of a fork's PR is fetched or run here
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -27,7 +27,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1   # zizmor: ignore[artipacked] : ce job pousse un commit (identifiants nécessaires) et n'envoie aucun artifact
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1   # zizmor: ignore[artipacked]: this job pushes a commit (credentials needed) and uploads no artifact
         with:
           ref: main
 
@@ -49,7 +49,7 @@ jobs:
         if: steps.fresh.outputs.ok == 'true'
         run: |
           VERSION=$(jq -r .version meta.json)
-          # format vérifié avant tout usage (nom de fichier, d'étiquette, de release)
+          # format checked before any use (file, tag and release names)
           if ! [[ "$VERSION" =~ ^1\.[0-9]{1,4}\.[0-9]{1,4}\.0$ ]]; then
             echo "::error::meta.json: unexpected version format: $VERSION"; exit 1
           fi
@@ -88,8 +88,8 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
           ZIP: ${{ steps.zip.outputs.zip }}
         run: |
-          # notes : badge de la fenêtre Jellyfin (compat.json, format vérifié), section de la version dans CHANGELOG.md,
-          # lien de comparaison (charte des notes de version, CLAUDE.md) ; titre court
+          # notes: badge of the Jellyfin window (compat.json, format checked), section of the version in CHANGELOG.md,
+          # comparison link (release notes charter, CLAUDE.md); short title
           python3 tools/changelog.py notes "$VERSION" > notes.md
           gh release create "v$VERSION" "$ZIP" "$ZIP.sha256" \
             --title "Reco+ ${VERSION%.0}" --notes-file notes.md

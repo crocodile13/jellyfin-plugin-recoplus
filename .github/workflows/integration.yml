@@ -26,8 +26,8 @@ on:
         type: choice
         options: ['', 'catalog']
         default: ''
-  # zizmor: ignore[dangerous-triggers] : seulement après une publication, qui ne part que de main (release.yml) ; aucun
-  # code d'une PR de fork n'est récupéré ni exécuté ici
+  # zizmor: ignore[dangerous-triggers]: only after a release, which only starts from main (release.yml); no
+  # code of a fork's PR is fetched or run here
   workflow_run:
     workflows: ['Release']
     types: [completed]
@@ -40,11 +40,11 @@ permissions:
   contents: read
 
 env:
-  # plugins tiers et Seerr : versions verrouillées (tests/integration/versions.json), les dernières le lundi et à la main
+  # third-party plugins and Seerr: locked versions (tests/integration/versions.json), the latest on Monday and by hand
   LATEST: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
 
 jobs:
-  # après une publication : les captures ne sont refaites que si la dernière version publiée n'est pas celle des captures
+  # after a release: the screenshots are only retaken if the last published version is not the one they show
   gate:
     runs-on: ubuntu-latest
     outputs:
@@ -72,12 +72,12 @@ jobs:
           else
             echo "shots=false" >> "$GITHUB_OUTPUT"
           fi
-      # variantes lancées : Jellyfin × plugins présents
-      #   reco : Reco+ seul ; hss : + Home Screen Sections (+ File Transformation, Plugin Pages) ; full : + Jellyfin Enhanced,
-      #   Playback Reporting, Media Bar Enhanced ; eco : full + un vrai Seerr ; seerr : Reco+ + Seerr sans HSS ;
-      #   je : Reco+ + Jellyfin Enhanced + Playback Reporting sans HSS ; bench : banc réaliste (~400 titres, 30 comptes).
-      # Chaque variante sur la plus ancienne et la plus récente version ; la version du milieu avec full seulement ; le banc
-      # sur la plus récente, sauf sur les pull requests ; après une publication : eco sur la plus récente (captures).
+      # variants run: Jellyfin × plugins present
+      #   reco: Reco+ alone; hss: + Home Screen Sections (+ File Transformation, Plugin Pages); full: + Jellyfin Enhanced,
+      #   Playback Reporting, Media Bar Enhanced; eco: full + a real Seerr; seerr: Reco+ + Seerr without HSS;
+      #   je: Reco+ + Jellyfin Enhanced + Playback Reporting without HSS; bench: realistic bench (~400 titles, 30 accounts).
+      # Each variant on the oldest and the newest version; the middle version with full only; the bench
+      # on the newest, except on pull requests; after a release: eco on the newest (screenshots).
       - id: m
         env:
           EVENT: ${{ github.event_name }}
@@ -89,7 +89,7 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           ev = os.environ["EVENT"]
-          # fenêtre de compatibilité : compat.json, seul endroit où elle est écrite
+          # compatibility window: compat.json, the only place it is written
           c = json.load(open("compat.json"))
           major, lo, hi = c["from"].split(".")[0], int(c["from"].split(".")[1]), int(c["to"].split(".")[1])
           versions = [f"{major}.{m}" for m in range(lo, hi + 1)]
@@ -105,8 +105,8 @@ jobs:
                   runs.append((new, "bench"))
           print("matrix=" + json.dumps([{"jellyfin": v, "plugins": p} for v, p in runs]))
           print("newest=" + new)
-          # mise à jour réelle depuis la dernière version publiée de chaque série 1.x (1.0.55, 1.1.3, 1.2.0…), la plus
-          # récente en tête ; depuis 1.0.38, toutes visent la fenêtre 12.2+
+          # real update from the last published version of each 1.x series (1.0.55, 1.1.3, 1.2.0…), the most
+          # recent first; since 1.0.38, all target the 12.2+ window
           import re
           tags = json.load(open("releases.json"))
           last = {}
@@ -125,7 +125,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.matrix != '[]' && (github.event_name != 'workflow_run' || needs.gate.outputs.shots == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 75   # bench : la première analyse en ligne d'une bibliothèque de ~400 titres
+    timeout-minutes: 75   # bench: the first online scan of a library of ~400 titles
     strategy:
       fail-fast: false
       matrix:
@@ -160,7 +160,7 @@ jobs:
           mkdir -p "$P" jf/cache media
           cp -r out/RecoPlus_* "$P/"
           JV="$JF.0"
-          get() { PLUGIN_DIR="$P" tests/integration/fetch.sh release "$@"; }   # dépôt, motif du fichier, dossier
+          get() { PLUGIN_DIR="$P" tests/integration/fetch.sh release "$@"; }   # repository, file pattern, folder
           case "$PLUGINS" in hss|full|eco|bench)
             get IAmParadox27/jellyfin-plugin-file-transformation "Release-$JV.zip" FileTransformation
             get IAmParadox27/jellyfin-plugin-pages "Release-$JV.zip" PluginPages
@@ -171,10 +171,10 @@ jobs:
             get jellyfin/jellyfin-plugin-playbackreporting 'playback-reporting_*.zip' PlaybackReporting
           fi
           if [ "$PLUGINS" = full ]; then
-            get IAmParadox27/jellyfin-plugin-media-bar "Release-$JV.zip" MediaBar   # ticket #50 : la configuration du rapporteur
+            get IAmParadox27/jellyfin-plugin-media-bar "Release-$JV.zip" MediaBar   # issue #50: the reporter's configuration
           fi
           if [ "$PLUGINS" = eco ]; then
-            # Media Bar Enhanced (CodeDevMLH) : son option « Personalized Recommendations » lit les routes que Reco+ remplace
+            # Media Bar Enhanced (CodeDevMLH): its "Personalized Recommendations" option reads the routes Reco+ replaces
             get CodeDevMLH/jellyfin-plugin-media-bar-enhanced 'Jellyfin.Plugin.MediaBarEnhanced_*.zip' MediaBarEnhanced
           fi
           ls "$P"
@@ -182,12 +182,12 @@ jobs:
       - name: Library
         env:
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
-          SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # films aux métadonnées hostiles (pas dans le banc mesuré)
+          SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # movies with hostile metadata (not in the measured bench)
         run: |
           IMG="jellyfin/jellyfin:$JF"
           tests/integration/fetch.sh pull "$IMG"
           tests/integration/fetch.sh pull python:3.12-slim
-          # un fichier vidéo minuscule, copié pour chaque film et chaque épisode
+          # a tiny video file, copied for each movie and each episode
           docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$PWD/media:/m" "$IMG" -loglevel error \
             -f lavfi -i testsrc=duration=2:size=320x240:rate=10 -f lavfi -i anullsrc -shortest -c:v libx264 -c:a aac /m/sample.mkv
           python tests/integration/sim.py layout media media/sample.mkv
@@ -198,7 +198,7 @@ jobs:
           docker network create eco
           docker run -d --name jf --network eco -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" -v "$PWD/media:/media:ro" \
             "jellyfin/jellyfin:$JF"
-          # récepteur de webhooks (notifications, redirections)
+          # webhook receiver (notifications, redirects)
           mkdir -p hook && chmod 777 hook
           docker run -d --name hook --network eco -v "$PWD/tests/integration:/s:ro" -v "$PWD/hook:/out" python:3.12-slim python /s/hook.py
           if [ "$PLUGINS" = eco ] || [ "$PLUGINS" = bench ] || [ "$PLUGINS" = seerr ]; then
@@ -206,7 +206,7 @@ jobs:
             SEERR=$(tests/integration/fetch.sh image seerr/seerr)
             tests/integration/fetch.sh pull "$SEERR"
             docker run -d --name seerr --network eco -p 5055:5055 -e TZ=UTC -v "$PWD/seerr:/app/config" "$SEERR"
-            # Seerr malveillant : relaie le vrai Seerr et abîme ses réponses (mode choisi par le test)
+            # malicious Seerr: relays the real Seerr and damages its answers (mode chosen by the test)
             docker run -d --name hostile --network eco -p 8001:8000 -e UPSTREAM=http://seerr:5055 -v "$PWD/tests/integration:/s:ro" python:3.12-slim python /s/hostile.py
           fi
 
@@ -220,19 +220,19 @@ jobs:
           SIM_EXPECT: ${{ matrix.plugins == 'hss' && 'hss' || matrix.plugins == 'full' && 'hss,je,pr,mediabar' || matrix.plugins == 'eco' && 'hss,je,pr,mbe,seerr' || matrix.plugins == 'bench' && 'hss,je,pr,seerr' || matrix.plugins == 'seerr' && 'seerr' || matrix.plugins == 'je' && 'je,pr' || '' }}
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
           SIM_HOOK: http://hook:8000
-          SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # titres hostiles de la bibliothèque : vérifiés à l'écran
-          # entrées hostiles : Seerr malveillant (variantes avec Seerr, sauf le banc), base de Playback Reporting
+          SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # hostile titles of the library: checked on screen
+          # hostile inputs: malicious Seerr (variants with Seerr, except the bench), Playback Reporting database
           SIM_HOSTILE_SEERR: ${{ matrix.plugins != 'bench' && 'http://hostile:8000' || '' }}
           SIM_HOSTILE_CTL: http://127.0.0.1:8001
           SIM_JF_CONFIG: ${{ github.workspace }}/jf/config
           SIM_HOOK_LOG: ${{ github.workspace }}/hook/requests.jsonl
-          # calibrage de bout en bout et reco-export : variante complète sur la plus récente, et le banc
+          # end-to-end calibration and reco-export: full variant on the newest, and the bench
           SIM_CALIBRATION: ${{ ((matrix.plugins == 'full' && matrix.jellyfin == needs.gate.outputs.newest) || matrix.plugins == 'bench') && '1' || '' }}
-          SIM_BOLDNESS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && '1' || '' }}   # branches sim-* : audace prudente / aventureuse
-          SIM_SECTION_DIVERSITY: ${{ github.event_name == 'push' && matrix.plugins == 'bench' && '1' || '' }}   # branches sim-* : diversité sur la liste du compte / dans chaque section
-          SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # branches sim-* et après une publication : captures README / wiki
-          SIM_TMDB_STATS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # branches sim-* : relevé TMDb (tmdb-stats.json)
-          # branches sim-* et à la main : galerie visuelle (galerie/), avec tout installé et sans Home Screen Sections
+          SIM_BOLDNESS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && '1' || '' }}   # sim-* branches: cautious / adventurous boldness
+          SIM_SECTION_DIVERSITY: ${{ github.event_name == 'push' && matrix.plugins == 'bench' && '1' || '' }}   # sim-* branches: diversity on the account's list / within each section
+          SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # sim-* branches and after a release: README / wiki screenshots
+          SIM_TMDB_STATS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # sim-* branches: TMDb survey (tmdb-stats.json)
+          # sim-* branches and by hand: visual gallery (galerie/), with everything installed and without Home Screen Sections
           SIM_GALLERY: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (matrix.plugins == 'eco' || matrix.plugins == 'seerr') && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}
         run: cd tests/integration && python sim.py run
 
@@ -255,7 +255,7 @@ jobs:
           path: sim-out/
           retention-days: 14
 
-  # mise à jour réelle : une version publiée réglée et utilisée, remplacée par celle-ci, puis retour en arrière
+  # real update: a published version set up and used, replaced by this one, then rolled back
   upgrade:
     name: Upgrade from ${{ matrix.from }} — Jellyfin ${{ needs.gate.outputs.newest }}
     needs: gate
@@ -338,8 +338,8 @@ jobs:
           path: sim-out/
           retention-days: 14
 
-  # installation par le catalogue (dépôt ajouté à un Jellyfin neuf, avant-dernière version installée, mise à jour par la
-  # tâche « Update Plugins ») : après chaque publication, chaque lundi, à la main
+  # install through the catalogue (repository added to a new Jellyfin, second-to-last version installed, updated by the
+  # "Update Plugins" task): after each release, every Monday, by hand
   catalog:
     name: Catalogue (install, then update)
     needs: gate
@@ -350,7 +350,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # après une publication : main (le catalogue publié) ; lancé à la main : la branche choisie (son test du catalogue)
+          # after a release: main (the published catalogue); run by hand: the chosen branch (its catalogue test)
           ref: ${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -361,12 +361,12 @@ jobs:
         run: |
           mkdir -p jf/config jf/cache
           docker run -d --name jf -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" "jellyfin/jellyfin:$JF_VERSION"
-          # catalogue de main à ce commit (pas de cache de raw.githubusercontent.com)
+          # catalogue of main at this commit (no cache of raw.githubusercontent.com)
           export MANIFEST_URL="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)/manifest.json"
           cd tests/integration && python store.py
 
-  # captures refaites après une publication : copiées dans assets/screenshots et committées sur main par le bot si elles
-  # ont changé (comme le catalogue après une publication ; ce commit ne relance rien)
+  # screenshots retaken after a release: copied into assets/screenshots and committed to main by the bot if they
+  # changed (like the catalogue after a release; this commit triggers nothing)
   screenshots:
     needs: [gate, jellyfin]
     if: needs.gate.outputs.shots == 'true'
@@ -374,7 +374,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1   # zizmor: ignore[artipacked] : ce job pousse un commit (identifiants nécessaires) et n'envoie aucun artifact
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1   # zizmor: ignore[artipacked]: this job pushes a commit (credentials needed) and uploads no artifact
         with:
           ref: main
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

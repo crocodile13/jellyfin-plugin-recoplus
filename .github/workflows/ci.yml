@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0   # commits de la PR ou du push : contrôle de confidentialité
+          fetch-depth: 0   # commits of the PR or of the push: privacy check
 
       - name: Nothing personal or private (public repository)
         env:
@@ -33,6 +33,8 @@ jobs:
           python3 -W error tools/test_hooks.py
           python3 -W error tools/test_i18n.py
           python3 tools/i18n.py inventory
+          python3 -W error tools/test_english.py
+          python3 tools/english.py check
           python3 tools/privacy.py "$R"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -61,7 +63,7 @@ jobs:
           # published) or the previous one (release pending), never a newer one.
           echo "$META" | grep -qE '^1\.[0-9]+\.[0-9]+\.0$'
           jq -e --arg p "${META%.0}" '.changelog | startswith($p)' meta.json > /dev/null
-          # CHANGELOG.md (Keep a Changelog) : section Unreleased, section datée de la version et sa référence de comparaison
+          # CHANGELOG.md (Keep a Changelog): Unreleased section, the version's dated section and its comparison link
           python3 -W error tools/test_changelog.py
           python3 tools/changelog.py check "$META"
           python3 - "$META" <<'PY'
@@ -87,7 +89,7 @@ jobs:
         run: ./build.sh
 
       - name: Code coverage (engine and plugin)
-        # chaque fichier avec sa part de lignes exécutées par les tests unitaires : les trous se voient au lieu de se deviner
+        # each file with its share of lines run by the unit tests: the gaps are seen instead of guessed
         run: |
           dotnet test tests/RecoPlus.Tests -c Release --nologo -v q --collect:"XPlat Code Coverage" --results-directory "$RUNNER_TEMP/cov" > /dev/null
           python3 tools/coverage.py "$RUNNER_TEMP"/cov/*/coverage.cobertura.xml >> "$GITHUB_STEP_SUMMARY"
@@ -101,8 +103,8 @@ jobs:
           test -n "$V"
           dotnet build src/Jellyfin.Plugin.RecoPlus -c Release -nologo -p:JellyfinVersion=$V -o "$RUNNER_TEMP/latest"
 
-      # code répété (C#, JavaScript, CSS, Python, YAML, page HTML) : une même idée écrite deux fois fait échouer ;
-      # réglages et exceptions justifiées dans .jscpd.json, marche à suivre dans CLAUDE.md (« Factoriser »)
+      # repeated code (C#, JavaScript, CSS, Python, YAML, HTML page): one idea written twice fails;
+      # settings and justified exceptions in .jscpd.json, the way to go in CLAUDE.md ("Factoriser")
       - name: Duplicated code (jscpd)
         run: npx --yes jscpd@4.0.5 --config .jscpd.json
 

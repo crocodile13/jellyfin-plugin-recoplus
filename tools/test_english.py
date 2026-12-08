@@ -1,0 +1,54 @@
+"""Tests of tools/english.py: what reads as French, where comments are found, and the real code clean outside PENDING."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import english  # noqa: E402
+import i18n_scan  # noqa: E402
+
+
+class French(unittest.TestCase):
+    def test_french_and_english(self):
+        self.assertTrue(english.french("# le calcul reprend dans une minute"))
+        self.assertTrue(english.french("// réglage absent : sa valeur par défaut"))
+        self.assertFalse(english.french("// the computation resumes in a minute"))
+        self.assertFalse(english.french("# Home Screen Sections: the row « Pour toi » and « Nouveautés pour toi »"), "quoted French")
+        self.assertFalse(english.french('// shows "Pas de titre pour le moment" when empty'), "quoted French")
+        self.assertFalse(english.french("// Pokémon titles are data"), "one accent without a French word")
+
+    def test_comments_are_found_where_they_are(self):
+        self.assertEqual([(2, "# un commentaire")], english.hash_comments('x = "# pas un commentaire"\n# un commentaire\n', True))
+        yml = 'run: echo "#1 pas ici"\n  # ici\nurl: https://x/#y # et là\n'
+        self.assertEqual([(2, "# ici"), (3, "# et là")], english.hash_comments(yml, False))
+        found: list = []
+        i18n_scan.scan_js("var u = 'https://x//y'; // vrai commentaire\n/* bloc */", comments=found)
+        self.assertEqual(["// vrai commentaire", "/* bloc */"], [c.value for c in found])
+        found = []
+        i18n_scan.scan_cs('var s = "// pas ici"; /* là */ // ici', comments=found)
+        self.assertEqual(["/* là */", "// ici"], [c.value for c in found])
+        found = []
+        i18n_scan.scan_html("<!-- haut --><style>/* style */</style><script>// script\n</script>", comments=found)
+        self.assertEqual(["<!-- haut -->", "/* style */", "// script"], [c.value for c in found])
+
+    def test_pending_files_are_skipped_and_others_checked(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / ".github" / "workflows" / "x.yml").write_text("# vérifie que la page est servie\n", encoding="utf-8")
+            (root / "tools").mkdir()
+            (root / "tools" / "y.py").write_text("# encore en français pour le moment\n", encoding="utf-8")
+            bad = english.check(root)
+            self.assertEqual(1, len(bad), bad)
+            self.assertTrue(bad[0].startswith(".github/workflows/x.yml:1:"))
+
+    def test_real_code_is_english_outside_pending(self):
+        self.assertEqual([], english.check())
+
+
+if __name__ == "__main__":
+    unittest.main()
