@@ -43,7 +43,7 @@ public sealed class PluginPagesIntegration : BackgroundService
     };
 
     /// <summary>État lisible (emballé : traduit à l'affichage).</summary>
-    public static string State { get; private set; } = "non tenté";
+    public static string State { get; private set; } = "not attempted";
 
     /// <summary>
     /// Appelé par Plugin Pages à chaque menu : la page n'apparaît que si Reco+ est actif et que l'administrateur ouvre au
@@ -65,7 +65,7 @@ public sealed class PluginPagesIntegration : BackgroundService
         var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.PluginPages");
         if (asm is null)
         {
-            State = "Plugin Pages absent";
+            State = "Plugin Pages not installed";
             Volatile.Write(ref _registered, 2);
             return;
         }
@@ -93,13 +93,13 @@ public sealed class PluginPagesIntegration : BackgroundService
                 IsEnabledMethod = nameof(IsEnabled),
             });
             register.Invoke(null, new[] { parse.Invoke(null, new object[] { payload }) });
-            State = Texts.Pack("page « Reco+ » déclarée dans le menu des utilisateurs");
+            State = Texts.Pack("“Reco+” page registered in the users' menu");
             Volatile.Write(ref _registered, 1);
             _log.LogInformation("Reco+: user page registered with Plugin Pages");
         }
         catch (Exception ex) when (ex is TargetInvocationException or TargetException or InvalidOperationException or InvalidCastException or ArgumentException or MissingMethodException or MemberAccessException)
         {
-            State = Texts.Pack("échec : {0}", (ex.InnerException ?? ex).Message);
+            State = Texts.Pack("failed: {0}", (ex.InnerException ?? ex).Message);
             Volatile.Write(ref _registered, 2);
             _log.LogWarning("Reco+: could not register the user page with Plugin Pages ({Msg})", (ex.InnerException ?? ex).Message);
         }

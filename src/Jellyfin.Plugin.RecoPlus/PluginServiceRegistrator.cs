@@ -76,13 +76,13 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         var existing = services.LastOrDefault(d => d.ServiceType == typeof(ISimilarItemsManager));
         if (existing is null)
         {
-            CompatibilityGuard.DecoratorProblem = "aucun ISimilarItemsManager enregistré par Jellyfin";
+            CompatibilityGuard.DecoratorProblem = "no ISimilarItemsManager registered by Jellyfin";
             return;
         }
 
         if (existing.ImplementationType is null || existing.Lifetime != ServiceLifetime.Singleton)
         {
-            CompatibilityGuard.DecoratorProblem = Texts.Pack("enregistrement inattendu ({0}, {1})", existing.Lifetime, existing.ImplementationType?.FullName ?? Texts.Translatable("fabrique ou instance"));
+            CompatibilityGuard.DecoratorProblem = Texts.Pack("unexpected registration ({0}, {1})", existing.Lifetime, existing.ImplementationType?.FullName ?? Texts.Translatable("factory or instance"));
             return;
         }
 

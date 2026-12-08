@@ -651,49 +651,49 @@ public static class Calibrator
     /// <summary>Paramètres continus explorés (bornés ; le garde-fou n'est pas réglable, la nouveauté est plafonnée).</summary>
     public static IReadOnlyList<Knob> Knobs { get; } = new List<Knob>
     {
-        new("Demi-vie (jours)", s => s.HalfLifeDays, (s, v) => s.HalfLifeDays = v, 20, 730, true, false, false),
-        new("Poids minimal d'un titre ancien", s => s.RecencyFloor, (s, v) => s.RecencyFloor = v, 0, 0.6, false, false, true),
-        new("Titre aimé le plus proche", s => s.WMaxSim, (s, v) => s.WMaxSim = v, 0.25, 6, true, false, false),
-        new("Goûts d'ensemble", s => s.WCentroid, (s, v) => s.WCentroid = v, 0.25, 4, true, false, false),
-        new("Vus ensemble", s => s.WCollab, (s, v) => s.WCollab = v, 0.05, 2, true, false, true),
-        new("Rétrécissement", s => s.Shrink, (s, v) => s.Shrink = v, 1, 60, true, false, true),
-        new("Favoris", s => s.FavoriteBoost, (s, v) => s.FavoriteBoost = v, 0.1, 3, true, false, true),
+        new("Half-life (days)", s => s.HalfLifeDays, (s, v) => s.HalfLifeDays = v, 20, 730, true, false, false),
+        new("Minimum weight of an old title", s => s.RecencyFloor, (s, v) => s.RecencyFloor = v, 0, 0.6, false, false, true),
+        new("Closest liked title", s => s.WMaxSim, (s, v) => s.WMaxSim = v, 0.25, 6, true, false, false),
+        new("Overall tastes", s => s.WCentroid, (s, v) => s.WCentroid = v, 0.25, 4, true, false, false),
+        new("Watched together", s => s.WCollab, (s, v) => s.WCollab = v, 0.05, 2, true, false, true),
+        new("Shrinkage", s => s.Shrink, (s, v) => s.Shrink = v, 1, 60, true, false, true),
+        new("Favorites", s => s.FavoriteBoost, (s, v) => s.FavoriteBoost = v, 0.1, 3, true, false, true),
         new("Abandons", s => s.AbandonWeight, (s, v) => s.AbandonWeight = v, 0.05, 1.5, true, false, true),
-        new("Écart aux abandons", s => s.WNegative, (s, v) => s.WNegative = v, 0.05, 2, true, false, true),
-        new("Revisionnages", s => s.RewatchBoost, (s, v) => s.RewatchBoost = v, 0.05, 1.5, true, false, true),
-        new("Notes et avis du compte", s => s.RatingWeight, (s, v) => s.RatingWeight = v, 0.1, 2, true, false, true),
-        new("Nouveauté", s => s.WFresh, (s, v) => s.WFresh = v, 0.1, EngineSettings.FreshCeiling, true, false, true),
-        new("Échelle de nouveauté (jours)", s => s.FreshDays, (s, v) => s.FreshDays = v, 10, 180, true, false, false, s => s.WFresh > 0),
-        new("Popularité", s => s.WPopularity, (s, v) => s.WPopularity = v, 0.05, 2, true, false, true),
-        new("Note", s => s.WQuality, (s, v) => s.WQuality = v, 0.02, 1.5, true, false, true),
-        new("Sortie récente", s => s.WRelease, (s, v) => s.WRelease = v, 0.05, 2, true, false, true),
-        new("Échelle de sortie récente (jours)", s => s.ReleaseDays, (s, v) => s.ReleaseDays = v, 60, 1500, true, false, false, s => s.WRelease > 0),
-        new("Bonus réservés aux N premiers", s => s.GateTop, (s, v) => s.GateTop = (int)Math.Round(v), 20, 150, true, true, false),
-        new("Diversité", s => s.Mmr, (s, v) => s.Mmr = v, 0.02, 1, true, false, true, s => s.Diversity != DiversityMode.Calibrated),
-        new("Force de la diversité calibrée", s => s.CalibrationStrength, (s, v) => s.CalibrationStrength = v, 0.05, 0.8, false, false, false, s => s.Diversity == DiversityMode.Calibrated),
-        new("Goût du moment", s => s.WShortTerm, (s, v) => s.WShortTerm = v, 0.05, 2, true, false, true),
-        new("Heure de la journée", s => s.WTimeOfDay, (s, v) => s.WTimeOfDay = v, 0.05, 2, true, false, true),
-        new("Titres du goût du moment", s => s.ShortTermTitles, (s, v) => s.ShortTermTitles = (int)Math.Round(v), 2, 15, true, true, false, s => s.WShortTerm > 0),
-        new("Avis du foyer", s => s.WHousehold, (s, v) => s.WHousehold = v, 0.05, 2, true, false, true),
-        new("Origine du titre", s => s.WOrigin, (s, v) => s.WOrigin = v, 0.05, 2, true, false, true),
+        new("Distance from abandons", s => s.WNegative, (s, v) => s.WNegative = v, 0.05, 2, true, false, true),
+        new("Rewatches", s => s.RewatchBoost, (s, v) => s.RewatchBoost = v, 0.05, 1.5, true, false, true),
+        new("Account ratings and reviews", s => s.RatingWeight, (s, v) => s.RatingWeight = v, 0.1, 2, true, false, true),
+        new("Freshness", s => s.WFresh, (s, v) => s.WFresh = v, 0.1, EngineSettings.FreshCeiling, true, false, true),
+        new("Freshness scale (days)", s => s.FreshDays, (s, v) => s.FreshDays = v, 10, 180, true, false, false, s => s.WFresh > 0),
+        new("Popularity", s => s.WPopularity, (s, v) => s.WPopularity = v, 0.05, 2, true, false, true),
+        new("Rating", s => s.WQuality, (s, v) => s.WQuality = v, 0.02, 1.5, true, false, true),
+        new("Recent release", s => s.WRelease, (s, v) => s.WRelease = v, 0.05, 2, true, false, true),
+        new("Recent release scale (days)", s => s.ReleaseDays, (s, v) => s.ReleaseDays = v, 60, 1500, true, false, false, s => s.WRelease > 0),
+        new("Bonuses reserved for the top N", s => s.GateTop, (s, v) => s.GateTop = (int)Math.Round(v), 20, 150, true, true, false),
+        new("Diversity", s => s.Mmr, (s, v) => s.Mmr = v, 0.02, 1, true, false, true, s => s.Diversity != DiversityMode.Calibrated),
+        new("Calibrated diversity strength", s => s.CalibrationStrength, (s, v) => s.CalibrationStrength = v, 0.05, 0.8, false, false, false, s => s.Diversity == DiversityMode.Calibrated),
+        new("Current taste", s => s.WShortTerm, (s, v) => s.WShortTerm = v, 0.05, 2, true, false, true),
+        new("Time of day", s => s.WTimeOfDay, (s, v) => s.WTimeOfDay = v, 0.05, 2, true, false, true),
+        new("Current taste titles", s => s.ShortTermTitles, (s, v) => s.ShortTermTitles = (int)Math.Round(v), 2, 15, true, true, false, s => s.WShortTerm > 0),
+        new("Household reviews", s => s.WHousehold, (s, v) => s.WHousehold = v, 0.05, 2, true, false, true),
+        new("Title origin", s => s.WOrigin, (s, v) => s.WOrigin = v, 0.05, 2, true, false, true),
         new("Genres", s => s.FeatGenre, (s, v) => s.FeatGenre = v, 0.25, 3, true, false, false),
-        new("Mots-clés", s => s.FeatTag, (s, v) => s.FeatTag = v, 0.05, 2, true, false, true),
+        new("Keywords", s => s.FeatTag, (s, v) => s.FeatTag = v, 0.05, 2, true, false, true),
         new("Studios", s => s.FeatStudio, (s, v) => s.FeatStudio = v, 0.05, 2, true, false, true),
-        new("Acteurs", s => s.FeatActor, (s, v) => s.FeatActor = v, 0.05, 2, true, false, true),
-        new("Réalisateurs", s => s.FeatDirector, (s, v) => s.FeatDirector = v, 0.1, 3, true, false, true),
-        new("Décennie", s => s.FeatDecade, (s, v) => s.FeatDecade = v, 0.05, 2, true, false, true),
-        new("Film ou série", s => s.FeatKind, (s, v) => s.FeatKind = v, 0.05, 2, true, false, true),
-        new("Langue originale", s => s.FeatLanguage, (s, v) => s.FeatLanguage = v, 0.05, 1.5, true, false, true),
-        new("Pays de production", s => s.FeatCountry, (s, v) => s.FeatCountry = v, 0.05, 1, true, false, true),
+        new("Actors", s => s.FeatActor, (s, v) => s.FeatActor = v, 0.05, 2, true, false, true),
+        new("Directors", s => s.FeatDirector, (s, v) => s.FeatDirector = v, 0.1, 3, true, false, true),
+        new("Decade", s => s.FeatDecade, (s, v) => s.FeatDecade = v, 0.05, 2, true, false, true),
+        new("Movie or series", s => s.FeatKind, (s, v) => s.FeatKind = v, 0.05, 2, true, false, true),
+        new("Original language", s => s.FeatLanguage, (s, v) => s.FeatLanguage = v, 0.05, 1.5, true, false, true),
+        new("Production countries", s => s.FeatCountry, (s, v) => s.FeatCountry = v, 0.05, 1, true, false, true),
     };
 
     /// <summary>Choix discrets explorés.</summary>
     public static IReadOnlyList<Choice> Choices { get; } = new List<Choice>
     {
-        new("Décroissance", new object[] { DecayKind.Exponential, DecayKind.Power }, s => s.Decay, (s, v) => s.Decay = (DecayKind)v),
-        new("Pondération du contenu", new object[] { WeightingScheme.TfIdf, WeightingScheme.Bm25 }, s => s.Weighting, (s, v) => s.Weighting = (WeightingScheme)v),
-        new("Note utilisée", new object[] { RatingSource.Community, RatingSource.Critic, RatingSource.Best, RatingSource.Mean }, s => s.Rating, (s, v) => s.Rating = (RatingSource)v),
-        new("Diversité", new object[] { DiversityMode.Fixed, DiversityMode.Personalized, DiversityMode.Calibrated }, s => s.Diversity, (s, v) => s.Diversity = (DiversityMode)v),
+        new("Decay", new object[] { DecayKind.Exponential, DecayKind.Power }, s => s.Decay, (s, v) => s.Decay = (DecayKind)v),
+        new("Content weighting", new object[] { WeightingScheme.TfIdf, WeightingScheme.Bm25 }, s => s.Weighting, (s, v) => s.Weighting = (WeightingScheme)v),
+        new("Rating used", new object[] { RatingSource.Community, RatingSource.Critic, RatingSource.Best, RatingSource.Mean }, s => s.Rating, (s, v) => s.Rating = (RatingSource)v),
+        new("Diversity", new object[] { DiversityMode.Fixed, DiversityMode.Personalized, DiversityMode.Calibrated }, s => s.Diversity, (s, v) => s.Diversity = (DiversityMode)v),
     };
 
     /// <summary>Clé des vecteurs : seuls ces réglages changent le contenu des vecteurs.</summary>
@@ -943,12 +943,12 @@ public static class Calibrator
         };
         if (cases < MinEvents || cases < need.Min)
         {
-            return ("insufficient", Texts.Pack("{0} cas pour {1} réglages : pas assez d'historique, le calibrage ne proposera rien de fiable (il faut au moins {2} cas, idéalement {3}).", cases, need.Params, Math.Max(MinEvents, need.Min), need.Good));
+            return ("insufficient", Texts.Pack("{0} cases for {1} settings: not enough history, calibration won't propose anything reliable (at least {2} cases needed, ideally {3}).", cases, need.Params, Math.Max(MinEvents, need.Min), need.Good));
         }
 
         return cases < need.Good
-            ? ("borderline", Texts.Pack("{0} cas pour {1} réglages : juste assez pour essayer, mais un gain devra être net pour être recommandé (idéalement {2} cas).", cases, need.Params, need.Good))
-            : ("sufficient", Texts.Pack("{0} cas pour {1} réglages : historique suffisant.", cases, need.Params));
+            ? ("borderline", Texts.Pack("{0} cases for {1} settings: just enough to try, but a gain will have to be clear to be recommended (ideally {2} cases).", cases, need.Params, need.Good))
+            : ("sufficient", Texts.Pack("{0} cases for {1} settings: enough history.", cases, need.Params));
     }
 
     /// <summary>
@@ -1001,7 +1001,7 @@ public static class Calibrator
                 Steps = new List<CalibrationStep>(),
                 Recommended = false,
                 Method = method,
-                Verdict = Texts.Pack("Seulement {0} cas exploitables (minimum {1}) : pas assez d'historique pour proposer un réglage fiable.", cases.Count, MinEvents),
+                Verdict = Texts.Pack("Only {0} usable cases (minimum {1}): not enough history to propose reliable settings.", cases.Count, MinEvents),
             };
         }
 
@@ -1078,7 +1078,7 @@ public static class Calibrator
             full.Run(current, passes, refine);
             var path = full.Path.ToList();
             var steps = full.Steps.ToList();
-            results.Add(Judge(CalibrationMethod.Coordinate, "Recherche par curseurs", path, upTo => steps.Take(upTo).ToList(),
+            results.Add(Judge(CalibrationMethod.Coordinate, "Slider search", path, upTo => steps.Take(upTo).ToList(),
                 train =>
                 {
                     var sr = new Search(ds, train, sims, Tick, ct, contexts);
@@ -1102,7 +1102,7 @@ public static class Calibrator
                 List<CalibrationStep> StepsOf(EngineSettings s) => ChoiceModel.Weights.Where(w => Math.Abs(w.Get(s) - w.Get(current)) >= 1e-3)
                     .Select(w => new CalibrationStep(w.Name, w.Get(s).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), 0, 0, true)).ToList();
                 var path = Shrunk(a => ChoiceModel.Toward(current, learned, a));
-                results.Add(Judge(CalibrationMethod.ChoiceModel, "Modèle de choix appris", path, upTo => StepsOf(path[upTo - 1]),
+                results.Add(Judge(CalibrationMethod.ChoiceModel, "Learned choice model", path, upTo => StepsOf(path[upTo - 1]),
                     train =>
                     {
                         var l = ChoiceModel.Learn(ds, sim, train, current, ChoiceModel.SelectKappa(ds, sim, train, current, TickChoice, ct, cache, folds: ki), ct, cache: cache);
@@ -1123,10 +1123,10 @@ public static class Calibrator
                 }
 
                 var path = Shrunk(a => Scaled(net, a));
-                results.Add(Judge(CalibrationMethod.Neural, "Réseau de neurones (expérimental)", path,
+                results.Add(Judge(CalibrationMethod.Neural, "Neural network (experimental)", path,
                     upTo => new List<CalibrationStep>
                     {
-                        new("Correction apprise (réseau de neurones)", Texts.Pack("{0} paramètres, régularisation {1}, force {2}", NeuralNet.Size, kappa.ToString(System.Globalization.CultureInfo.InvariantCulture), path[upTo - 1].WNeural.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)), 0, 0, true),
+                        new("Learned correction (neural network)", Texts.Pack("{0} parameters, regularization {1}, strength {2}", NeuralNet.Size, kappa.ToString(System.Globalization.CultureInfo.InvariantCulture), path[upTo - 1].WNeural.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)), 0, 0, true),
                     },
                     train =>
                     {
@@ -1160,15 +1160,15 @@ public static class Calibrator
         double rel(double x) => x / Math.Max(cur.Gain, 1e-9);
         bool improved = pick.Result.Gain > cur.Gain + 1e-9;
         // textes emballés (Texts.Pack) : traduits à l'affichage, dans la langue de celui qui lit
-        string lead = results.Count > 1 ? Texts.Pack("{0} (la meilleure des {1} méthodes) : ", Texts.Translatable(pick.Name), results.Count) : string.Empty;
+        string lead = results.Count > 1 ? Texts.Pack("{0} (the best of {1} methods): ", Texts.Translatable(pick.Name), results.Count) : string.Empty;
         bool sureButTiny = !pick.Recommended && improved && honest.Delta > 0 && honest.Ci.Low > 0;
         string verdict = pick.NoChange || !improved
-            ? Texts.Pack("aucun réglage ne fait mieux que l'actuel : on garde l'actuel.")
+            ? Texts.Pack("no settings do better than the current ones: keeping the current settings.")
             : sureButTiny
-                ? Texts.Pack("gain réel mais négligeable ({0} en validation croisée, IC95 [{1} ; {2}], moins de {3}) : rien de visible, inutile de l'appliquer.", Pct(rel(honest.Delta)), Pct(rel(honest.Ci.Low)), Pct(rel(honest.Ci.High)), Pct(minGain).TrimStart('+'))
+                ? Texts.Pack("real but negligible gain ({0} in cross-validation, 95% CI [{1}, {2}], less than {3}): nothing visible, no need to apply it.", Pct(rel(honest.Delta)), Pct(rel(honest.Ci.Low)), Pct(rel(honest.Ci.High)), Pct(minGain).TrimStart('+'))
             : pick.Recommended
-                ? Texts.Pack("gain probable et qui se généralise : appris sans chaque groupe de comptes, il fait mieux sur ce groupe ({0} de qualité de classement, IC95 [{1} ; {2}]).", Pct(rel(honest.Delta)), Pct(rel(honest.Ci.Low)), Pct(rel(honest.Ci.High)))
-                : Texts.Pack("gain sur cet historique ({0}), mais il ne se généralise pas à des comptes qui n'ont pas servi à l'apprendre (validation croisée {1}, IC95 [{2} ; {3}]) : application déconseillée.", Pct(rel(pick.Result.Gain - cur.Gain)), Pct(rel(honest.Delta)), Pct(rel(honest.Ci.Low)), Pct(rel(honest.Ci.High)));
+                ? Texts.Pack("likely gain that generalizes: learned without each group of accounts, it does better on that group ({0} ranking quality, 95% CI [{1}, {2}]).", Pct(rel(honest.Delta)), Pct(rel(honest.Ci.Low)), Pct(rel(honest.Ci.High)))
+                : Texts.Pack("gain on this history ({0}), but it doesn't generalize to accounts that weren't used to learn it (cross-validation {1}, 95% CI [{2}, {3}]): applying it is not recommended.", Pct(rel(pick.Result.Gain - cur.Gain)), Pct(rel(honest.Delta)), Pct(rel(honest.Ci.Low)), Pct(rel(honest.Ci.High)));
         return new CalibrationReport
         {
             Folds = kf,

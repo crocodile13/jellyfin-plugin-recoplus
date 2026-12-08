@@ -36,19 +36,19 @@ public sealed class EngineStatus
 
     public string? LastError { get; set; }
 
-    public string PlaybackReporting { get; set; } = "non lue";
+    public string PlaybackReporting { get; set; } = "not read|feminine";
 
-    public string Seerr { get; set; } = "désactivé";
+    public string Seerr { get; set; } = "disabled";
 
-    public string JellyfinEnhanced { get; set; } = "non lu";
+    public string JellyfinEnhanced { get; set; } = "not read";
 
     public int ExternalTitles { get; set; }
 
     /// <summary>Accord TMDb pour la bibliothèque : titres aimés explorés et liens vers la bibliothèque.</summary>
-    public string TmdbLibrary { get; set; } = "désactivé";
+    public string TmdbLibrary { get; set; } = "disabled";
 
     /// <summary>Listes TMDb (tendances, populaires, à venir) : titres lus et part présente dans la bibliothèque.</summary>
-    public string TmdbLists { get; set; } = "désactivé";
+    public string TmdbLists { get; set; } = "disabled";
 
     /// <summary>
     /// Bilan de chaque liste TMDb (diagnostic : test d'intégration, état) : titres renvoyés par Seerr, gardés après les
@@ -396,8 +396,8 @@ public sealed class RecoService : IDisposable
             _log.LogWarning(ex, "Reco+: could not write the cache");
             // prévenir : le même problème (disque plein, droits du dossier) touche sans doute les autres fichiers du plugin
             // (préférences des comptes, secrets), et les listes seraient perdues au prochain redémarrage
-            _notifier.Raise(CacheAlert, Texts.Pack("écriture impossible dans le dossier de données de Reco+"),
-                Texts.Pack("{0} Les listes restent servies tant que Jellyfin tourne. Vérifiez l'espace disque et les droits du dossier {1}.", ex.GetType().Name + ": " + ex.Message, Path.GetDirectoryName(CachePath) ?? string.Empty));
+            _notifier.Raise(CacheAlert, Texts.Pack("cannot write to the Reco+ data folder"),
+                Texts.Pack("{0} The lists are still served while Jellyfin runs. Check the disk space and the permissions of the folder {1}.", ex.GetType().Name + ": " + ex.Message, Path.GetDirectoryName(CachePath) ?? string.Empty));
         }
     }
 
@@ -437,7 +437,7 @@ public sealed class RecoService : IDisposable
         catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or TypeLoadException or DllNotFoundException or TypeInitializationException)
         {
             // pilote SQLite absent de cet environnement : on s'en passe
-            Status.PlaybackReporting = Texts.Pack("indisponible ({0})", ex.GetType().Name);
+            Status.PlaybackReporting = Texts.Pack("unavailable ({0})", ex.GetType().Name);
             _prCache = null;
         }
 
@@ -456,7 +456,7 @@ public sealed class RecoService : IDisposable
         var map = HistoryMath.MapPlaybackStarts(rows, Known, movies, series, out var remapped);
         if (remapped > 0)
         {
-            status = Texts.Pack("{0}, {1} lectures d'anciens fichiers rattachées", status, remapped);
+            status = Texts.Pack("{0}, {1} plays from old files reattached", status, remapped);
         }
 
         return new PrDates(map, HistoryMath.MapPlaybackLasts(rows, Known, movies, series));
@@ -500,8 +500,8 @@ public sealed class RecoService : IDisposable
             _log.LogError(ex, "Reco+: computation failed (previous lists are still served)");
             // prévenir (bannière, journal d'activité, webhook) : un calcul qui échoue à chaque fois, par exemple après un
             // changement de la base de Jellyfin, laisserait sinon des listes figées sans que personne le sache
-            _notifier.Raise(ComputeAlert, Texts.Pack("échec du calcul des recommandations"),
-                Texts.Pack("{0} Les listes précédentes restent servies. Si l'erreur revient à chaque calcul, la version de Jellyfin ne correspond probablement plus au plugin.", ex.GetType().Name + ": " + ex.Message));
+            _notifier.Raise(ComputeAlert, Texts.Pack("recommendation computation failed"),
+                Texts.Pack("{0} The previous lists are still served. If the error comes back at every computation, the Jellyfin version probably no longer matches the plugin.", ex.GetType().Name + ": " + ex.Message));
         }
         finally
         {
@@ -602,7 +602,7 @@ public sealed class RecoService : IDisposable
         }
         else if (!_seerr.Configured)
         {
-            seerr = new SeerrSnapshot { Status = "désactivé ou non configuré" };
+            seerr = new SeerrSnapshot { Status = "disabled or not configured" };
         }
 
         Status.Seerr = seerr.Status;
@@ -637,7 +637,7 @@ public sealed class RecoService : IDisposable
         if (cl is null)
         {
             // Seerr coupé ou non configuré : « désactivé » ; configuré mais injoignable : « Seerr indisponible »
-            Status.TmdbLists = _seerr.Configured ? "Seerr indisponible" : "désactivé";
+            Status.TmdbLists = _seerr.Configured ? "Seerr unavailable" : "disabled";
             Status.TmdbListCounts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         }
 
@@ -722,7 +722,7 @@ public sealed class RecoService : IDisposable
         }
         else
         {
-            Status.TmdbLibrary = !cfg.UseTmdbLibrarySignal ? "désactivé" : !seerr.Ok ? "Seerr indisponible" : "poids nul (onglet Moteur)";
+            Status.TmdbLibrary = !cfg.UseTmdbLibrarySignal ? "disabled" : !seerr.Ok ? "Seerr unavailable" : "zero weight (Engine tab)";
         }
 
         Status.ExternalTitles = titles.Values.Count(t => t.External);
@@ -1613,7 +1613,7 @@ public sealed class RecoService : IDisposable
         }
         else
         {
-            Status.JellyfinEnhanced = "désactivé";
+            Status.JellyfinEnhanced = "disabled";
         }
 
         return (titles, colls, tmdbOf, reviews, hiddenTmdb);
@@ -1637,7 +1637,7 @@ public sealed class RecoService : IDisposable
             hist[u.Id.ToString("N")] = _history.Build(u.Id, rows.GetValueOrDefault(u.Id), lib, pr?.First, pr?.Last).ToDictionary(kv => kv.Key, kv => kv.Value.Copy(), StringComparer.Ordinal);
         }
 
-        var seerr = _seerr.Configured ? _seerr.Last : new SeerrSnapshot { Status = "désactivé ou non configuré" };
+        var seerr = _seerr.Configured ? _seerr.Last : new SeerrSnapshot { Status = "disabled or not configured" };
         var (titles, colls, tmdbOf, reviews, _) = await Assemble(lib, hist, users, seerr, null, false, cfg, ct).ConfigureAwait(false);
         var ds = new Dataset
         {
@@ -1661,13 +1661,13 @@ public sealed class RecoService : IDisposable
     {
         SectionSource.List => hs.List switch
         {
-            HomeRows.Tendances => hs.Window == TrendWindow.Day ? "En tendance aujourd'hui" : "En tendance cette semaine",
-            HomeRows.Populaires => "Parmi les plus populaires de tous les temps",
-            HomeRows.Meilleurs => "Parmi les mieux notés de tous les temps",
-            HomeRows.Sorties => "Sortie récente",
-            _ => "Bientôt à l'affiche",
+            HomeRows.Tendances => hs.Window == TrendWindow.Day ? "Trending today" : "Trending this week",
+            HomeRows.Populaires => "Among the most popular of all time",
+            HomeRows.Meilleurs => "Among the best rated of all time",
+            HomeRows.Sorties => "Recent release",
+            _ => "Coming soon",
         },
-        SectionSource.New => "Arrivé récemment",
+        SectionSource.New => "Recently added",
         _ => null,
     };
 
@@ -2066,7 +2066,7 @@ public sealed class RecoService : IDisposable
         }
 
         _seerr.SaveCache();
-        Status.TmdbLists = Texts.Pack("{0} titres lus (tendances, populaires, nouvelles sorties, à venir), {1} dans la bibliothèque", read, inLib);
+        Status.TmdbLists = Texts.Pack("{0} titles read (trending, popular, new releases, upcoming), {1} in the library", read, inLib);
         Status.TmdbListCounts = counts;
         return (res, trendList?.Score ?? new Dictionary<string, double>(StringComparer.Ordinal));
     }
@@ -2141,7 +2141,7 @@ public sealed class RecoService : IDisposable
         }
 
         int links = lists.Values.Sum(l => l.Count);
-        Status.TmdbLibrary = Texts.Pack("{0} titres aimés explorés, {1} liens vers la bibliothèque", keys.Count, links);
+        Status.TmdbLibrary = Texts.Pack("{0} liked titles explored, {1} links to the library", keys.Count, links);
         return res;
     }
 
@@ -2254,10 +2254,10 @@ public sealed class RecoService : IDisposable
             var ids = feed is null ? new List<string>() : Integration.SuggestionsFilter.PinsFor(r, cfg.PinsWholeList(section), usage == "MovieRecs" ? cfg.MovieRecsArrivedFirst : cfg.SuggestionsArrivedFirst).Concat(feed).Distinct(StringComparer.Ordinal).Where(Shown).Take(n).ToList();
             var title = section switch
             {
-                Configuration.PluginConfiguration.JellyfinAnswers => Texts.T("Jellyfin (comportement normal)", lang),
-                Configuration.PluginConfiguration.BecauseFeed when usage == "MovieRecs" => Texts.T("« Parce que tu as aimé … » (catégories)", lang),
-                Configuration.PluginConfiguration.BecauseFeed => Texts.T("sections ancrées (« Parce que tu as aimé … » à tour de rôle)", lang),
-                Configuration.PluginConfiguration.AnchoredFeed => Texts.T("sections ancrées (une catégorie par section)", lang),
+                Configuration.PluginConfiguration.JellyfinAnswers => Texts.T("Jellyfin (normal behaviour)", lang),
+                Configuration.PluginConfiguration.BecauseFeed when usage == "MovieRecs" => Texts.T("“Because you liked …” (categories)", lang),
+                Configuration.PluginConfiguration.BecauseFeed => Texts.T("anchored sections (“Because you liked …” in turn)", lang),
+                Configuration.PluginConfiguration.AnchoredFeed => Texts.T("anchored sections (one category per section)", lang),
                 _ => HomeScreenSectionsIntegration.DisplayTitle(cfg, section, null, lang),
             };
             res.Add(new PreviewFeed(usage, section, title, ids.Select(name).ToList()));
@@ -2270,7 +2270,7 @@ public sealed class RecoService : IDisposable
     private Func<string, string> PreviewNamer(string lang)
     {
         var lib = Library ?? _index.Current;
-        string series = " (" + Texts.T("série", lang) + ")";
+        string series = " (" + Texts.T("series", lang) + ")";
         return id => lib is not null && lib.Titles.TryGetValue(id, out var t) ? t.Name + (t.Kind == TitleKind.Series ? series : string.Empty) : id;
     }
 
@@ -2323,7 +2323,7 @@ public sealed class RecoService : IDisposable
             ? new PreviewCard(id, t.Name, t.Year, t.Kind == TitleKind.Series, false, null, r.Reasons.TryGetValue(id, out var why) ? Texts.Render(why, lang) : string.Empty, pins.Contains(id))
             : null;
         PreviewCard External(ExternalRec e) => new(null, e.Name, e.Year, e.MediaType == "tv", true, e.PosterPath,
-            string.IsNullOrEmpty(e.Reason) ? (e.Because.Length > 0 ? Texts.T("Parce que tu as aimé {0}", lang, e.Because) : string.Empty) : Texts.Render(e.Reason, lang), false);
+            string.IsNullOrEmpty(e.Reason) ? (e.Because.Length > 0 ? Texts.T("Because you liked {0}", lang, e.Because) : string.Empty) : Texts.Render(e.Reason, lang), false);
         // aussi une rangée sans titre de la bibliothèque qui a des titres hors bibliothèque (« À venir », nouvelles sorties)
         bool Shows(string row, List<string> ids) => ids.Count > 0 || (r.Layouts.TryGetValue(row, out var l) && l.Any(x => x.Length > 0));
         foreach (var (row, ids) in r.Rows.Where(kv => Shows(kv.Key, kv.Value)))
@@ -2620,7 +2620,7 @@ public sealed class RecoService : IDisposable
             var votes = Math.Clamp(cfg.ExtendedTopRatedMinVotes, 0, 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture);
             foreach (var t in types)
             {
-                Discover("top", t, new Dictionary<string, string> { ["voteCountGte"] = votes }, 1, Texts.Pack("Parmi les mieux notés"), Math.Clamp(cfg.ExtendedTopRatedPages, 1, 10));
+                Discover("top", t, new Dictionary<string, string> { ["voteCountGte"] = votes }, 1, Texts.Pack("Among the top rated"), Math.Clamp(cfg.ExtendedTopRatedPages, 1, 10));
             }
         }
 
@@ -2647,7 +2647,7 @@ public sealed class RecoService : IDisposable
                     var genreIds = Exploration.GenreFor(gid, t).ToList();
                     if (genreIds.Count > 0)
                     {
-                        Discover("genre", t, new Dictionary<string, string> { ["genre"] = string.Join("|", genreIds) }, w, Texts.Pack("Bien noté en {0}", genreNames[gid]));
+                        Discover("genre", t, new Dictionary<string, string> { ["genre"] = string.Join("|", genreIds) }, w, Texts.Pack("Highly rated in {0}", genreNames[gid]));
                     }
                 }
             }
@@ -2659,7 +2659,7 @@ public sealed class RecoService : IDisposable
             {
                 foreach (var t in types)
                 {
-                    Discover("keyword", t, new Dictionary<string, string> { ["keywords"] = Inv(kid) }, w, Texts.Pack("Sur le thème « {0} »", keywordNames[kid]));
+                    Discover("keyword", t, new Dictionary<string, string> { ["keywords"] = Inv(kid) }, w, Texts.Pack("On the theme “{0}”", keywordNames[kid]));
                 }
             }
         }
@@ -2678,9 +2678,9 @@ public sealed class RecoService : IDisposable
             int maxCross = Math.Clamp(cfg.ExtendedCrossingsMax, 0, 30);
             var g5 = Norm(topGenres.Take(5));
             var byKeyword = Exploration.Pairs(g5, Norm(topKeywords.Take(5)), maxCross)
-                .Select(p => (Genre: p.A, Extra: "keywords", Value: Inv(p.B), p.Weight, Reason: Texts.Pack("Bien noté en {0}, thème « {1} »", genreNames[p.A], keywordNames[p.B])));
+                .Select(p => (Genre: p.A, Extra: "keywords", Value: Inv(p.B), p.Weight, Reason: Texts.Pack("Highly rated in {0}, theme “{1}”", genreNames[p.A], keywordNames[p.B])));
             var byLanguage = Exploration.Pairs(g5, Norm(topLanguages.Where(l => l.Item != "en").Take(3)), maxCross)
-                .Select(p => (Genre: p.A, Extra: "language", Value: p.B, p.Weight, Reason: Texts.Pack("Bien noté en {0}, en {1} (version originale)", genreNames[p.A], LanguageLabel(p.B))));
+                .Select(p => (Genre: p.A, Extra: "language", Value: p.B, p.Weight, Reason: Texts.Pack("Highly rated in {0}, in {1} (original language)", genreNames[p.A], LanguageLabel(p.B))));
             var votes = Inv(Math.Clamp(cfg.ExtendedMinVotes, 0, 1_000_000) / 2);
             foreach (var c in byKeyword.Concat(byLanguage).OrderByDescending(c => c.Weight).Take(maxCross))
             {
@@ -2711,7 +2711,7 @@ public sealed class RecoService : IDisposable
                 // une pépite tirée au hasard dans tout TMDb n'a aucune raison d'être là ; les mieux notés restent)
                 if (liked.Count > 0)
                 {
-                    Discover("gems", t, gem, 1, Texts.Pack("Pépite peu connue"));
+                    Discover("gems", t, gem, 1, Texts.Pack("Little-known gem"));
                 }
 
                 foreach (var (gid, w) in topGenres.Take(Math.Clamp(cfg.ExtendedGemGenres, 0, 20)))
@@ -2719,7 +2719,7 @@ public sealed class RecoService : IDisposable
                     var genreIds = Exploration.GenreFor(gid, t).ToList();
                     if (genreIds.Count > 0)
                     {
-                        Discover("gems", t, new Dictionary<string, string>(gem) { ["genre"] = string.Join("|", genreIds) }, 1 + w, Texts.Pack("Pépite peu connue en {0}", genreNames[gid]));
+                        Discover("gems", t, new Dictionary<string, string>(gem) { ["genre"] = string.Join("|", genreIds) }, 1 + w, Texts.Pack("Little-known gem in {0}", genreNames[gid]));
                     }
                 }
             }
@@ -2735,7 +2735,7 @@ public sealed class RecoService : IDisposable
                 foreach (var (sid, w) in Exploration.Top(mine.Select(x => (x.D.StudioRefs.Select(g => g.Id), x.A.Weight, WorkOf(x.D, x.A.Id))), min, max))
                 {
                     var id = sid.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    Discover("studio", t, new Dictionary<string, string> { [t == "tv" ? "network" : "studio"] = id }, w, Texts.Pack(t == "tv" ? "De la chaîne {0}" : "Du studio {0}", names[sid]));
+                    Discover("studio", t, new Dictionary<string, string> { [t == "tv" ? "network" : "studio"] = id }, w, Texts.Pack(t == "tv" ? "From the {0} network" : "From the {0} studio", names[sid]));
                 }
             }
         }
@@ -2746,7 +2746,7 @@ public sealed class RecoService : IDisposable
             {
                 foreach (var t in types)
                 {
-                    Discover("language", t, new Dictionary<string, string> { ["language"] = code }, share, Texts.Pack("Bien noté en {0} (version originale)", LanguageLabel(code)));
+                    Discover("language", t, new Dictionary<string, string> { ["language"] = code }, share, Texts.Pack("Highly rated in {0} (original language)", LanguageLabel(code)));
                 }
             }
         }
@@ -2775,7 +2775,7 @@ public sealed class RecoService : IDisposable
                 int rank = 0;
                 foreach (var r in parts[si])
                 {
-                    Add("saga", r, sagas[si].Weight / (1.0 + (0.1 * rank++)), Texts.Pack("Dans la saga de {0}", sagas[si].Anchor));
+                    Add("saga", r, sagas[si].Weight / (1.0 + (0.1 * rank++)), Texts.Pack("In the {0} saga", sagas[si].Anchor));
                 }
             }
         }
@@ -2792,7 +2792,7 @@ public sealed class RecoService : IDisposable
                 var pg = liked.Where(x => x.D.PeopleRefs.Any(g => g.Id == people[pi].Item)).SelectMany(x => x.D.GenreRefs.Select(g => g.Id)).Distinct().ToList();
                 foreach (var r in works[pi].Where(r => Exploration.SharesGenre(pg, r.Genres, r.MediaType)))
                 {
-                    Add("people", r, people[pi].Weight * (0.5 + (r.Vote / 20.0)), Texts.Pack("De {0}", names[people[pi].Item]));
+                    Add("people", r, people[pi].Weight * (0.5 + (r.Vote / 20.0)), Texts.Pack("By {0}", names[people[pi].Item]));
                 }
             }
         }
@@ -2850,7 +2850,7 @@ public sealed class RecoService : IDisposable
             sourceOf[id] = source;
             agree[id] = count.GetValueOrDefault(k) / (double)Math.Max(1, anchors.Count);
             reasons[id] = source == "related"
-                ? (because.TryGetValue(id, out var b) && b.Length > 0 ? Texts.Pack(becauseTpl.GetValueOrDefault(id, "Parce que tu as aimé {0}"), b) : string.Empty)
+                ? (because.TryGetValue(id, out var b) && b.Length > 0 ? Texts.Pack(becauseTpl.GetValueOrDefault(id, "Because you liked {0}"), b) : string.Empty)
                 : bySource[source][k].Reason;
         }
 

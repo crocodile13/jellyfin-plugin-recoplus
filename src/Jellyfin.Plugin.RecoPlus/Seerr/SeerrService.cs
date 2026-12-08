@@ -58,7 +58,7 @@ public sealed class SeerrSnapshot
     public bool Ok { get; init; }
 
     /// <summary>État lisible (emballé : <see cref="Texts.Pack"/>).</summary>
-    public string Status { get; init; } = "désactivé";
+    public string Status { get; init; } = "disabled";
 
     /// <summary>Moment de la lecture.</summary>
     public DateTime At { get; init; } = DateTime.UtcNow;
@@ -155,13 +155,13 @@ public sealed class SeerrService
     {
         if (!Configured)
         {
-            return Last = new SeerrSnapshot { Status = "désactivé ou non configuré" };
+            return Last = new SeerrSnapshot { Status = "disabled or not configured" };
         }
 
         // coupe-circuit ouvert : pas d'attente, la dernière lecture réussie reste servie
         if (Down)
         {
-            return Last.Ok ? Last : Last = new SeerrSnapshot { Status = "ne répond plus (nouvel essai dans quelques minutes)" };
+            return Last.Ok ? Last : Last = new SeerrSnapshot { Status = "not responding (new attempt in a few minutes)" };
         }
 
         try
@@ -218,8 +218,8 @@ public sealed class SeerrService
                 Version = version,
                 Ok = true,
                 Status = watchErrors > 0
-                    ? Texts.Pack("connecté (v{0}) — {1} comptes liés, {2} demandes, {3} titres en liste de suivi ({4} listes illisibles)", version, map.Count, reqs.Count, watch.Values.Sum(l => l.Count), watchErrors)
-                    : Texts.Pack("connecté (v{0}) — {1} comptes liés, {2} demandes, {3} titres en liste de suivi", version, map.Count, reqs.Count, watch.Values.Sum(l => l.Count)),
+                    ? Texts.Pack("connected (v{0}) — {1} linked accounts, {2} requests, {3} watchlisted titles ({4} unreadable lists)", version, map.Count, reqs.Count, watch.Values.Sum(l => l.Count), watchErrors)
+                    : Texts.Pack("connected (v{0}) — {1} linked accounts, {2} requests, {3} watchlisted titles", version, map.Count, reqs.Count, watch.Values.Sum(l => l.Count)),
             };
         }
         catch (Exception ex) when (ex is SeerrException or HttpRequestException or TaskCanceledException or JsonException)
@@ -231,7 +231,7 @@ public sealed class SeerrService
 
             Failed(ex, ct);
             _log.LogWarning("Reco+: Seerr unavailable ({Msg}) — recommendations computed without it", ex.Message);
-            return Last = new SeerrSnapshot { Status = Texts.Pack("indisponible : {0}", SeerrException.TextOf(ex)) };
+            return Last = new SeerrSnapshot { Status = Texts.Pack("unavailable: {0}", SeerrException.TextOf(ex)) };
         }
     }
 
