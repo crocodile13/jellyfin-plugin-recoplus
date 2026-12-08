@@ -59,10 +59,16 @@ class Scan(unittest.TestCase):
         src = ('var a = "Pour toi"; // "commentaire"\n/* "bloc" */ char q = \'"\'; var v = @"c:\\x ""y""";\n'
                'var i = $"x{(k == "tv" ? "tv" : "movies")}y{{z}}"; var e = "a\\"b\\u00e9";')
         self.assertEqual(["Pour toi", 'c:\\x "y"', "tv", "tv", "movies", 'a"bé'], self.values(i18n_scan.scan_cs(src)))
+        raw = 'var j = """\n  {"a":"b"}\n  """; var k = "après";'
+        self.assertEqual(['\n  {"a":"b"}\n  ', "après"], self.values(i18n_scan.scan_cs(raw)), "raw string literal")
 
     def test_js(self):
         src = "var r = /['\"]+/g, d = a / b / c; t('l\\'ordre'); /* 'non' */ x = \"deux\"; // 'non'\nif (/\\(e/.test(s)) { t('oui'); }"
         self.assertEqual(["l'ordre", "deux", "oui"], self.values(i18n_scan.scan_js(src)))
+
+    def test_js_template(self):
+        tpl = i18n_scan.scan_js("var a = `x ${f('y', {z: 1})} w`; t('après');")
+        self.assertEqual(["y", "x ${f('y', {z: 1})} w", "après"], self.values(tpl), "template literal with code inside")
 
     def test_html(self):
         src = ('<!-- <b>non</b> --><label title="Aide &amp; plus" data-x="non">  Pour toi  </label><span data-t="Enregistrer"></span>'

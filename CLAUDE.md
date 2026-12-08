@@ -59,6 +59,7 @@ git config core.hooksPath .githooks                            # une fois par cl
 python3 tools/changelog.py collect                             # lignes « Changelog: » des PR mergées depuis la release
 python3 -W error tools/test_hooks.py                           # hooks : règles bloquantes et rappels par domaine
 python3 tools/english.py check                                 # commentaires en anglais (hors PENDING, en cours de bascule)
+python3 tools/health.py check                                  # tailles : 600 l. par fichier, 80 par fonction, liste qui ne fait que rétrécir
 ```
 
 Sans accès NuGet : le moteur et les tests se compilent avec un projet local qui référence `RecoPlus.Engine.csproj` et un
@@ -198,6 +199,8 @@ les diagnostics avant et après. La vraie compilation est celle de la CI.
 
 ## Travail propre
 
+- **Taille bornée** (`tools/health.py`, CI) : un fichier de code au plus 600 lignes, une fonction au plus 80 ; les
+  dépassements d'aujourd'hui sont listés (`.github/health.json`) et ne peuvent que rétrécir. Découper avant d'ajouter.
 - **Factoriser** ce qui change ensemble (code, CSS, Python, tests, workflows), sans abstraction gratuite ; une valeur
   répétée a un seul nom ; retirer le code mort. Vérifié par jscpd (on factorise, on ne relève jamais le seuil ; seule
   exception nommée : `Legacy140.cs`).

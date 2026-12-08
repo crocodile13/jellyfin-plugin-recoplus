@@ -172,6 +172,24 @@ def reminders(files: list[str], state: dict) -> str:
             state["given"].append(name)
     return "\n\n".join(out)
 
+def over_budget(path: str, state: dict) -> str:
+    """Reminder, once per file and session, that a file or some of its functions are over budget (tools/health.py)."""
+    key = "budget:" + path
+    if key in state["given"]:
+        return ""
+    try:
+        base = json.loads((ROOT / ".github" / "health.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    big = [f"the file ({base['files'][path]} lines)"] if path in base.get("files", {}) else []
+    big += [f"{k.split('::', 1)[1]} ({n} lines)" for k, n in base.get("functions", {}).items() if k.startswith(path + "::")]
+    if not big:
+        return ""
+    state["given"].append(key)
+    return (f"Over budget in {path}: {', '.join(big[:6])}. Split before adding: the CI fails if a listed item grows "
+            "(tools/health.py check); when it shrinks, lower the list (tools/health.py baseline).")
+
+
 # ---- contrôles des commandes
 
 
@@ -411,7 +429,7 @@ def pre(data: dict) -> None:
         return
     path = inp.get("file_path") or inp.get("notebook_path") or ""
     bad = edit_problems(path)
-    ctx = "" if bad else reminders([rel(path)], state)
+    ctx = "" if bad else "\n\n".join(x for x in (reminders([rel(path)], state), over_budget(rel(path), state)) if x)
     save_state(state)
     reply("PreToolUse", deny=bad, context=ctx)
 
