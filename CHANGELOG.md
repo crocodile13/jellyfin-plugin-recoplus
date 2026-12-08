@@ -21,6 +21,7 @@ Jellyfin 12.2 to 12.4. Fixes for the home screen after an update and for the set
 - Settings page: an open page no longer keeps a processor core busy; it no longer rebuilds every filter's suggestions
   every five seconds, and pauses while its browser tab is hidden. (#149)
 - Settings page: readable on a phone; section card headers wrap and fields stay inside their frames. (#158)
+- Settings page: on a phone, the warnings about a missing plugin no longer make the page wider than the screen. (#162)
 - Settings page: a help bubble closes as soon as the mouse leaves its "?", instead of staying open after a click. (#147)
 
 ## [1.7.0] - 2026-12-07
