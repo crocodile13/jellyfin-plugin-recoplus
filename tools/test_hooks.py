@@ -192,6 +192,14 @@ class Reminders(unittest.TestCase):
         with mock.patch.object(hooks, "porcelain", return_value=" M .github/workflows/ci.yml\n?? tools/new.py\n"):
             self.assertEqual({".github/workflows/ci.yml", "tools/new.py"}, set(hooks.changed_files()))
 
+    def test_missing_local_protections_are_said(self):
+        def fake(*args):
+            return {("config", "core.hooksPath"): "", ("rev-parse", "--git-common-dir"): "/nonexistent-git-dir"}.get(args, "")
+        with mock.patch.object(hooks, "git", side_effect=fake):
+            gaps = " ".join(hooks.protection_gaps())
+        self.assertIn("core.hooksPath", gaps)
+        self.assertIn("privacy-words", gaps)
+
     def test_new_session_forgets(self):
         with mock.patch.object(hooks, "state_path", return_value=hooks.Path(os.devnull + "-absent")):
             self.assertEqual([], hooks.load_state("new")["given"])
