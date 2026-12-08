@@ -990,7 +990,7 @@
                 if (type === 'factor') { return; }
                 if (type === 'tokens' || type === 'countries') {
                     wrap.appendChild(tokenField({ id: id, label: t(f[1]), empty: type === 'countries' && f[9] ? dec(t(f[9])) : '', options: (function (k) { return function () { return globalOptions(k); }; })(f[0]),
-                        onChange: function () { wrap.__touched = true; if (type === 'countries') { checkCountries(); applyWhen(); } } }));
+                        onChange: function () { wrap.__touched = true; if (type === 'countries') { checkCountries(); touch(id); } } }));
                     if (f[3]) { wrap.appendChild(tip(f)); }
                     host.appendChild(wrap);
                     return;
@@ -1033,13 +1033,26 @@
         // A reason common to a whole box is said once, at the top of the box.
         var EL = {};
         function byId(id) { return Object.prototype.hasOwnProperty.call(EL, id) ? EL[id] : (EL[id] = $('#' + id)); }
-        function v(id) { var e = byId(id); return e ? e.value : null; }
-        function on(id) { var e = byId(id); return !!(e && e.checked); }
+        // ---- reactivity (signals of ui.js): each field is a signal (a version, bumped when it changes), read by v() and
+        // on(); the sections and the status received are signals too. A rule that reads them through these readers is
+        // rerun by itself when one changes: what to refresh is derived, never listed by hand.
+        var FIELD_SIG = {};
+        function sig() { return window.RecoPlusUi && window.RecoPlusUi.signals; }
+        function fieldSig(id) { var S = sig(); return S ? (FIELD_SIG[id] || (FIELD_SIG[id] = S.signal('field:' + id, 0))) : null; }
+        function touch(id) { var x = fieldSig(id); if (x) { x.set(x.peek() + 1); } }
+        function touchAll() { var S = sig(); if (S) { S.batch(function () { Object.keys(FIELD_SIG).forEach(touch); }); } }
+        var SECS_SIG = null, STATUS_SIG = null;
+        function secsRead() { if (SECS_SIG) { SECS_SIG.get(); } return SECS; }
+        function secsTouch() { if (SECS_SIG) { SECS_SIG.set(SECS_SIG.peek() + 1); } }
+        function statusTouch() { if (STATUS_SIG) { STATUS_SIG.set(STATUS_SIG.peek() + 1); } }
+        function v(id) { var x = fieldSig(id); if (x) { x.get(); } var e = byId(id); return e ? e.value : null; }
+        function on(id) { var x = fieldSig(id); if (x) { x.get(); } var e = byId(id); return !!(e && e.checked); }
         var BY = {};
         F.forEach(function (f) { BY[f[0]] = f; });
         function fOf(name) { return BY[name]; }
         function idOf(name) { var f = fOf(name); return f ? fid(f) : ''; }
-        function val(name) { var f = fOf(name); return f && f[2] === 'countries' ? countriesOf(byId(fid(f))) : v(idOf(name)); }
+        // a countries field is read from its tokens, not its value: its signal is read here (v() is not called)
+        function val(name) { var f = fOf(name); if (f && f[2] === 'countries') { var x = fieldSig(fid(f)); if (x) { x.get(); } return countriesOf(byId(fid(f))); } return v(idOf(name)); }
         // value of a country token field: the one received as long as it is not touched, otherwise the tokens separated by commas
         function countriesOf(e) {
             var holder = e && e.closest('.rp-field');
@@ -1071,6 +1084,7 @@
                 opts.forEach(function (o) { sel.appendChild(el('option', { value: o.value }, o.label)); });
                 sel.value = cur && opts.some(function (o) { return o.value === cur; }) ? cur : String(cur || '').toUpperCase();
                 sel.__value = undefined;
+                touch(sel.id);   // value written without an event
             });
         }
         function countryOk(v) { v = String(v || '').trim().toUpperCase(); return !!v && !!COUNTRIES && COUNTRIES.indexOf(v) >= 0; }
@@ -1080,7 +1094,7 @@
             if (!v || v === '*' || /^international$/i.test(v) || !COUNTRIES) { return []; }
             return v.split(/[\s,;]+/).filter(function (c) { return c && !countryOk(c); });
         }
-        function specOk(v) { v = String(v || '').trim(); return !!v && !!COUNTRIES && badCodes(v).length === 0; }
+        function specOk(v) { if (STATUS_SIG) { STATUS_SIG.get(); } v = String(v || '').trim(); return !!v && !!COUNTRIES && badCodes(v).length === 0; }
         function checkCountries() {
             ['Region', 'RegionFallback', 'RatingCountry'].forEach(function (name) {
                 var id = idOf(name), input = id && $('#' + id);
@@ -1133,7 +1147,7 @@
             WatchlistWeight: function () { return sw('UseSeerrWatchlist') ? '' : t('Seerr watchlists not read (General tab)'); },
             HiddenWeight: function () { return sw('UseJellyfinEnhanced') ? '' : t('Jellyfin Enhanced not read (General tab)'); },
             RatingPriorVotes: function () { return sw('SeerrEnabled') && sw('UseSeerrVotes') ? '' : t('number of TMDb votes not read (Seerr)'); },
-            RowRepeatMax: function () { return SECS.some(function (c) { return c.Enabled !== false && c.RepeatPercent > 0; }) ? '' : t('no section repeats titles already shown'); },
+            RowRepeatMax: function () { return secsRead().some(function (c) { return c.Enabled !== false && c.RepeatPercent > 0; }) ? '' : t('no section repeats titles already shown'); },
             NewEpisodesMaxDays: function () { return num('NewEpisodesPinned') > 0 ? '' : t('nothing placed first'); },
             SagaMax: function () { return sw('Saga') ? '' : t('saga rule off'); },
             ExtendedRequestButton: function () { return ''; },
@@ -1153,7 +1167,12 @@
         ['RegionTimeZoneWeight', 'RegionBrowserWeight', 'RegionInterfaceWeight', 'RegionSubtitlesWeight', 'RegionAudioWeight', 'RegionServerWeight', 'RegionLanguageCap'].forEach(function (k) {
             WHY[k] = function () { return NO_RELEASES() || (specOk(val('Region')) ? t('country set for all accounts') : ''); };
         });
-        var G = {};
+        // the three switches most rules depend on, read live (and so recorded as dependencies)
+        var G = {
+            get enabled() { return sw('Enabled'); },
+            get seerr() { return sw('SeerrEnabled'); },
+            get ext() { return sw('ExtendedEnabled'); },
+        };
         function reason(f) {
             var name = f[0];
             if (name === 'Enabled') { return ''; }
@@ -1199,6 +1218,7 @@
         function setValue(name, x) {
             var f = fOf(name), e = $('#' + fid(f));
             e.value = String(x);
+            touch(fid(f));
             if (f[2] === 'share' || f[2] === 'pct') { e.closest('.rp-field').__touched = true; $('#' + fid(f) + '_val').textContent = sliderText(f, e.value); }
         }
         function boldLabel() {
@@ -1210,48 +1230,68 @@
         // greying of the whole page: the common settings, then every section card (their reasons read common settings)
         function applyWhen() {
             commonWhen();
+            touchAll();     // values written without an event (configuration loaded): every rule that read them reruns
+            secsTouch();
             sectionsWhen();
         }
         // greying of the common settings; some read the sections (StandaloneRow: the main section's content; RowRepeatMax:
         // whether a section repeats titles), so a section change runs it too (secChanged)
+        // Greying of the common settings, set up once the page is built: per setting, its reason (a computed, rerun only when
+        // something it read changes: other fields, the sections, the countries received) and its greying (an effect); per
+        // box, the reason common to all its settings, said once at the top. Nothing calls it again: the signals do.
+        var COMMON = null;
         function commonWhen() {
+            var S = sig();
+            if (COMMON || !S) { return; }
             holders();
-            G = { enabled: sw('Enabled'), seerr: sw('SeerrEnabled'), ext: sw('ExtendedEnabled') };
-            F.forEach(function (f, k) {
-                var h = HOLD[k];
-                if (!h) { return; }
-                var why = reason(f);
-                if ((h.getAttribute('data-why') || '') === why && h.__whyDone) { return; }   // nothing changed
-                h.__whyDone = true;
-                h.classList.toggle('rp-off', !!why);
-                // setting without effect: inactive for screen readers as on screen (the reason stays readable)
-                if (why) { h.setAttribute('aria-disabled', 'true'); } else { h.removeAttribute('aria-disabled'); }
-                h.setAttribute('data-why', why);
-                var w = h.querySelector(':scope > .rp-why');
-                if (why && !w) { w = el('div', { 'class': 'rp-why' }); h.appendChild(w); }
-                if (w) { w.textContent = why ? tf('No effect: {0}.', why) : ''; w.classList.toggle('rp-hidden', !why); }
-                h.querySelectorAll('input, select').forEach(function (i) { i.disabled = !!why; });
-                if (!why && h.__sync) { h.__sync(); }   // factor: the slider follows its switch
-            });
-            // reason common to a whole box: said once at the top
-            BOXES.forEach(function (x) {
-                var b = x.b, hs = x.hs;
-                var whys = Array.prototype.map.call(hs, function (h) { return h.getAttribute('data-why') || ''; });
-                var all = whys.every(function (x) { return x && x === whys[0]; });
-                b.classList.toggle('rp-box-off', all);
-                var n = b.querySelector(':scope > .rp-boxwhy');
-                if (all && !n) { n = el('p', { 'class': 'rp-boxwhy' }); var h3 = b.querySelector(':scope > h3'); if (h3) { h3.after(n); } else { b.prepend(n); } }
-                if (n) { n.textContent = all ? tf('No effect: {0}.', whys[0]) : ''; n.classList.toggle('rp-hidden', !all); }
+            SECS_SIG = SECS_SIG || S.signal('sections', 0);
+            STATUS_SIG = STATUS_SIG || S.signal('countries', 0);
+            var whyOf = new Map();
+            COMMON = S.scope(function () {
+                F.forEach(function (f, k) {
+                    var h = HOLD[k];
+                    if (!h) { return; }
+                    var why = S.computed('why:' + f[0], function () { return reason(f); });
+                    whyOf.set(h, why);
+                    S.effect('grey:' + f[0], function () { greyField(h, why.get()); });
+                });
+                BOXES.forEach(function (x, i) {
+                    S.effect('box:' + (x.b.id || i), function () {
+                        var whys = Array.prototype.map.call(x.hs, function (h) { var w = whyOf.get(h); return w ? w.get() : ''; });
+                        greyBox(x.b, whys.every(function (w) { return w && w === whys[0]; }) ? whys[0] : '');
+                    });
+                });
             });
         }
-        // a common setting changed: the greying of the page follows. A section card (or the editor of several sections)
-        // has its own targeted refresh (secChanged): every keystroke in a card re-greyed the whole page
-        function commonChanged(e) {
-            if (e && e.target && e.target.closest && e.target.closest('#rpSections, #rpBulkHost')) { return; }
-            applyWhen();
+        function greyField(h, why) {
+            if ((h.getAttribute('data-why') || '') === why && h.__whyDone) { return; }   // nothing changed
+            h.__whyDone = true;
+            h.classList.toggle('rp-off', !!why);
+            // setting without effect: inactive for screen readers as on screen (the reason stays readable)
+            if (why) { h.setAttribute('aria-disabled', 'true'); } else { h.removeAttribute('aria-disabled'); }
+            h.setAttribute('data-why', why);
+            var w = h.querySelector(':scope > .rp-why');
+            if (why && !w) { w = el('div', { 'class': 'rp-why' }); h.appendChild(w); }
+            if (w) { w.textContent = why ? tf('No effect: {0}.', why) : ''; w.classList.toggle('rp-hidden', !why); }
+            h.querySelectorAll('input, select').forEach(function (i) { i.disabled = !!why; });
+            if (!why && h.__sync) { h.__sync(); }   // factor: the slider follows its switch
         }
-        page.addEventListener('change', commonChanged);
-        page.addEventListener('input', commonChanged);
+        // reason common to a whole box: said once at the top
+        function greyBox(b, why) {
+            b.classList.toggle('rp-box-off', !!why);
+            var n = b.querySelector(':scope > .rp-boxwhy');
+            if (why && !n) { n = el('p', { 'class': 'rp-boxwhy' }); var h3 = b.querySelector(':scope > h3'); if (h3) { h3.after(n); } else { b.prepend(n); } }
+            if (n) { n.textContent = why ? tf('No effect: {0}.', why) : ''; n.classList.toggle('rp-hidden', !why); }
+        }
+        // a field changed: its signal says so, and only the rules that read it rerun (a section card has its own targeted
+        // refresh, secChanged); a common setting also re-greys the cards, whose reasons read common settings
+        function fieldChanged(e) {
+            if (!e || !e.target || !e.target.id) { return; }
+            touch(e.target.id);
+            if (!(e.target.closest && e.target.closest('#rpSections, #rpBulkHost'))) { sectionsWhen(); }
+        }
+        page.addEventListener('change', fieldChanged);
+        page.addEventListener('input', fieldChanged);
         page.addEventListener('input', checkCountries);
 
         // checklists (accounts, genres): built when the data arrive, ticked from the configuration
@@ -1500,7 +1540,7 @@
         }
         // main section (the first active ranking section carrying the pinned titles, otherwise the first ranking one): {ROW}
         function mainSection() {
-            var on = SECS.filter(function (c) { return c.Enabled !== false && c.Source === 'Ranking' && !c.Anchored; });
+            var on = secsRead().filter(function (c) { return c.Enabled !== false && c.Source === 'Ranking' && !c.Anchored; });
             return on.filter(function (c) { return c.Pins; })[0] || on[0] || null;
         }
         function sfShows(c, f) {
@@ -1613,7 +1653,7 @@
             if (c && c.__bulk) { return; }   // editor of several sections: nothing changes before "Apply"
             usageOptions();
             if (rebuild === 'all') { renderSections(); } else if (rebuild) { renderSection(c); } else { refreshHeads(c); sectionsWhen(c); }
-            commonWhen();
+            secsTouch();
             applyTpl();
         }
         function secMove(i, d) {
@@ -1623,7 +1663,7 @@
             var card = $('#rpSections .rp-section[data-id="' + x.Id + '"]'), other = $('#rpSections .rp-section[data-id="' + SECS[i].Id + '"]');
             if (card && other) { card.parentNode.insertBefore(card, d < 0 ? other : other.nextSibling); refreshHeads(); } else { renderSections(); }
             usageOptions();
-            commonWhen();   // the main section may change (StandaloneRow)
+            secsTouch();   // the main section may change (StandaloneRow)
             applyTpl();
             // the focus follows the moved card (same arrow if still possible, otherwise the other one)
             var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector('button[data-move]:not(:disabled)'));
@@ -2002,7 +2042,7 @@
                 if (gone && (gone.value !== cur || SECS.some(function (c) { return c.Id === gone.value; }))) { gone.remove(); gone = null; }
                 var known = Array.prototype.some.call(sel.options, function (o) { return o.value === cur; });
                 if (!known && cur && loading) { sel.appendChild(el('option', { value: cur, 'data-missing': '1' }, t('(section deleted)'))); known = true; }
-                sel.value = known ? cur : 'Jellyfin';
+                if (sel.value !== (known ? cur : 'Jellyfin')) { sel.value = known ? cur : 'Jellyfin'; touch(sel.id); }   // without an event
                 known = !sel.querySelector('option[data-missing]') && known;
                 var why = sel.closest('.rp-usage') && sel.closest('.rp-usage').querySelector('.rp-usage-why');
                 if (why) { why.textContent = known ? '' : t('The chosen section no longer exists: Jellyfin answers instead.'); why.classList.toggle('rp-hidden', known); }
@@ -2090,7 +2130,7 @@
             // suggestion list of each filter of each section) kept a whole core busy on a real library
             if (Array.isArray(s.countries) && JSON.stringify(s.countries) !== countriesSeen) {
                 countriesSeen = JSON.stringify(s.countries);
-                COUNTRIES = s.countries; fillCountrySelects(); refreshTokens(); checkCountries(); applyWhen();
+                COUNTRIES = s.countries; fillCountrySelects(); refreshTokens(); checkCountries(); statusTouch(); sectionsWhen();
             }
             renderHealth(s);
             if (waitPreview && s.engine && !s.engine.Running && s.engine.LastFullRun && s.engine.LastFullRun !== waitPreview.last) {
