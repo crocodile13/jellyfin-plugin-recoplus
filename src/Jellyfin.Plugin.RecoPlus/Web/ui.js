@@ -217,5 +217,5 @@
         });
     }
 
-    window.RecoPlusUi = { tokenField: tokenField, css: CSS, signals: { signal: signal, computed: computed, effect: effect, batch: batch, scope: scope, graph: graph } };
+    window.RecoPlusUi = { el: el, tokenField: tokenField, css: CSS, signals: { signal: signal, computed: computed, effect: effect, batch: batch, scope: scope, graph: graph } };
 })();
