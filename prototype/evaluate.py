@@ -1,8 +1,8 @@
-"""Banc d'évaluation temporel : à chaque nouveau titre adopté par un utilisateur,
-on demande aux recommandeurs une liste à partir de ce qui était connu juste avant,
-et on regarde si ce titre y figurait (rang).
+"""Temporal evaluation bench: at each new title adopted by a user,
+the recommenders are asked for a list from what was known just before,
+and we look whether that title was in it (rank).
 
-« Adopté » = film vu en entier, ou série dont au moins 3 épisodes ont été vus."""
+"Adopted" = movie watched in full, or series with at least 3 episodes watched."""
 from __future__ import annotations
 
 import statistics as st
@@ -13,7 +13,7 @@ from dataclasses import replace
 from data import load
 from engine import (Context, ENGINE_W, build_vectors, rec_engine, rec_jellyfin, rec_popular, rec_random)
 
-MIN_TRAIN = 4          # nombre de titres adoptés avant de commencer à évaluer
+MIN_TRAIN = 4          # number of titles adopted before starting to evaluate
 KS = (10, 20)
 
 
@@ -22,7 +22,7 @@ def adopted(x, kind):
 
 
 def wanted_before(x):
-    """Demandé ou en liste de suivi avant d'être commencé : trouvé seul, pas un choix de classement (comme le plugin)."""
+    """Requested or in the watchlist before being started: found by itself, not a ranking choice (like the plugin)."""
     return (x.requested > 0 and x.requested < x.start) or (x.watchlisted > 0 and x.watchlisted < x.start)
 
 
@@ -37,7 +37,7 @@ def events(ds):
 
 
 def snapshot(ds, now):
-    """Historique connu juste avant `now`, sans rien de postérieur (comme Calibrator.Snapshot du plugin)."""
+    """History known just before `now`, with nothing later (like Calibrator.Snapshot of the plugin)."""
     out = {}
     for u, h in ds.users.items():
         m = {}
@@ -68,7 +68,7 @@ def snapshot(ds, now):
 def run(ds, methods, verbose=False):
     vec = build_vectors(ds.titles)
     ev = events(ds)
-    ranks = defaultdict(list)                 # méthode -> [(user, rang ou None)]
+    ranks = defaultdict(list)                 # method -> [(user, rank or None)]
     for u, target, t0 in ev:
         hist = snapshot(ds, t0 - 1)
         ctx = Context(ds, t0 - 1, hist)

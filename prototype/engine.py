@@ -1,4 +1,4 @@
-"""Moteur de recommandation (prototype) + références (hasard, popularité, Jellyfin 12)."""
+"""Recommendation engine (prototype) + baselines (random, popularity, Jellyfin 12)."""
 from __future__ import annotations
 
 import math
@@ -13,19 +13,19 @@ DEFAULTS = dict(
     movie_done=0.70, zap=0.05, abandon_days=30.0, abandon_weight=0.5,
     series_full_eps=10, series_abandon_eps=2, series_abandon_frac=0.10, series_min_eps=6,
     decay="exp",                 # exp : 0,5^(âge/T0) ; power : (1 + âge/T0)^-1 (Larrain, Parra et al., RecSys 2015)
-    shrink=10.0, min_common=2,   # collaboratif : rétrécissement et minimum de spectateurs communs
+    shrink=10.0, min_common=2,   # collaborative: shrinkage and minimum of common viewers
     request_weight=0.6, request_half_life=21.0, request_max_days=90.0, watchlist_weight=0.4,
     fav_season_share=0.6, fav_episode_share=0.3, rewatch_boost=0.0, rating_weight=1.0, hidden_weight=1.0,
-    series_by_time=True, series_full_hours=7.5, series_max_weight=1.0,   # séries : poids selon le temps regardé
-    liked_unseen=0.5,            # aimé sans être vu ici (vu ailleurs) : part du poids, sans oubli
+    series_by_time=True, series_full_hours=7.5, series_max_weight=1.0,   # series: weight according to the time watched
+    liked_unseen=0.5,            # liked without being watched here (watched elsewhere): share of the weight, without decay
 )
 
-DEFAULT_EPISODE_HOURS = 0.75     # durée supposée d'un épisode de durée inconnue
+DEFAULT_EPISODE_HOURS = 0.75     # assumed length of an episode of unknown length
 BULK_MIN_TITLES, BULK_GAP = 4, 120.0
 
 
 def mark_backfill(h: dict) -> int:
-    """Date inconnue : vu sans aucune date, ou marqué « vu » en masse (≥ 4 titres à moins de 2 min d'écart)."""
+    """Unknown date: watched without any date, or marked "watched" in bulk (≥ 4 titles less than 2 min apart)."""
     n = 0
     xs = list(h.values())
     for x in xs:
@@ -44,7 +44,7 @@ def mark_backfill(h: dict) -> int:
                     seen[k].backfill = True
                     n += 1
         i = j + 1
-    # grappe de dates de fin (« marquer comme vu » sur des titres commencés) : le début connu, sinon date inconnue
+    # cluster of end dates ("mark as watched" on started titles): the known start, otherwise unknown date
     ends = sorted((x for x in xs if (x.played or x.episodes > 0) and x.last and not x.backfill), key=lambda x: (x.last, x.title))
     i = 0
     while i < len(ends):
@@ -64,7 +64,7 @@ def mark_backfill(h: dict) -> int:
 
 
 def auto_half_life(hist: dict, floor=30.0, default=90.0, min_gaps=20) -> float:
-    """T0 = écart médian entre deux débuts de titres consécutifs d'un même compte (RecSys 2015)."""
+    """T0 = median gap between two starts of consecutive titles of one account (RecSys 2015)."""
     gaps = []
     for h in hist.values():
         st = sorted(x.start for x in h.values() if x.start)
@@ -76,7 +76,7 @@ def auto_half_life(hist: dict, floor=30.0, default=90.0, min_gaps=20) -> float:
 
 
 def signal(x: Interaction, kind: str, n_eps: int, now: float, P=DEFAULTS) -> float:
-    """Poids signé d'une interaction : >0 aimé, <0 abandonné, 0 neutre (en cours, zapping)."""
+    """Signed weight of an interaction: >0 liked, <0 abandoned, 0 neutral (in progress, zapping)."""
     seen_here = x.played or x.episodes > 0 or x.completion >= P["zap"]
     idle = (now - (x.last or now)) / DAY
     if kind == "Movie":
@@ -85,7 +85,7 @@ def signal(x: Interaction, kind: str, n_eps: int, now: float, P=DEFAULTS) -> flo
         elif x.completion < P["zap"] or idle < P["abandon_days"]:
             base = 0.0                                   # zapping ou simplement en cours
         else:
-            base = -P["abandon_weight"]                  # arrêté entre 5 et 70 %, jamais repris
+            base = -P["abandon_weight"]                  # stopped between 5 and 70 %, never resumed
     else:
         e = x.episodes
         if e == 0:
@@ -99,17 +99,17 @@ def signal(x: Interaction, kind: str, n_eps: int, now: float, P=DEFAULTS) -> flo
         else:
             base = min(P.get("series_max_weight", 1.0), math.log1p(e) / math.log1p(P["series_full_eps"]))
     g = lambda k, d: P.get(k, DEFAULTS.get(k, d))
-    if x.hidden:                                         # « pas intéressé » : refus explicite
+    if x.hidden:                                         # "not interested": explicit refusal
         return -g("hidden_weight", 1.0)
     fav = fav_part(x, P)
     if fav > 0:
         base = max(base, 0) + P["fav_boost"] * fav
-    if x.rewatch > 0 and base > 0 and not x.backfill:    # revu : ne rattrape pas un abandon ; pas un marquage en masse
+    if x.rewatch > 0 and base > 0 and not x.backfill:    # rewatched: does not make up for an abandon; not a bulk marking
         base += g("rewatch_boost", 0.0) * min(1.0, x.rewatch)
-    if x.rating is not None and x.rating != 0:           # note explicite, dans les deux sens
+    if x.rating is not None and x.rating != 0:           # explicit rating, both ways
         r = max(-1.0, min(1.0, x.rating))
         base = max(base, 0) + g("rating_weight", 1.0) * r if r > 0 else min(base, 0) + g("rating_weight", 1.0) * r
-    if not seen_here and base > 0:                       # aimé sans être vu ici : goût plus léger, sans oubli
+    if not seen_here and base > 0:                       # liked without being watched here: lighter taste, without decay
         return base * g("liked_unseen", 0.5)
     if (x.requested > 0 or x.watchlisted > 0) and base == 0 and not x.played and x.episodes == 0 \
             and x.completion < P["zap"] and fav == 0:
@@ -125,7 +125,7 @@ def signal(x: Interaction, kind: str, n_eps: int, now: float, P=DEFAULTS) -> flo
 
 
 def fav_part(x, P=DEFAULTS) -> float:
-    """Part du bonus de favori : série 1 ; saison fav_season_share ; épisodes fav_episode_share × min(1, n/3)."""
+    """Share of the favorite bonus: series 1; season fav_season_share; episodes fav_episode_share × min(1, n/3)."""
     if x.fav:
         return 1.0
     s = (P.get("fav_season_share", DEFAULTS["fav_season_share"]) if x.fav_seasons > 0 else 0.0) \
@@ -157,7 +157,7 @@ def tokens(t) -> dict:
     for x in t.people.get("Creator") or []: f["c:" + x] = FEAT_W["c"]
     if t.year: f["y:%d" % (t.year // 10 * 10)] = FEAT_W["y"]
     f["k:" + t.kind] = FEAT_W["k"]
-    if FEAT_W["n"] > 0:                                   # facultatifs : absents quand leur poids est nul
+    if FEAT_W["n"] > 0:                                   # optional: absent when their weight is zero
         for x in t.countries[:3]: f["n:" + x] = FEAT_W["n"]
     if FEAT_W["l"] > 0 and t.language and t.language.strip():
         f["l:" + t.language.strip().lower()] = FEAT_W["l"]
@@ -194,8 +194,8 @@ def dot(a: dict, b: dict) -> float:
 
 # ---------------------------------------------------------------- collaboratif
 def item_cooc(user_pos: dict, shrink: float = 0.0, min_common: int = 1) -> dict:
-    """Cosinus item-item sur la matrice binaire utilisateur × titre (titres aimés), avec rétrécissement
-    c / (√(ni·nj) + shrink) et un minimum de spectateurs communs (Ferrari Dacrema et al., 2019)."""
+    """Item-item cosine on the binary user × title matrix (liked titles), with shrinkage
+    c / (√(ni·nj) + shrink) and a minimum of common viewers (Ferrari Dacrema et al., 2019)."""
     cnt = Counter()
     pair = defaultdict(Counter)
     for items in user_pos.values():
@@ -212,7 +212,7 @@ def item_cooc(user_pos: dict, shrink: float = 0.0, min_common: int = 1) -> dict:
 
 # ---------------------------------------------------------------- recommandeurs
 class Context:
-    """Tout ce qui est connu à l'instant `now` (aucune information postérieure)."""
+    """Everything known at the instant `now` (no later information)."""
 
     def __init__(self, ds: Dataset, now: float, user_hist: dict, P=DEFAULTS):
         self.ds, self.now, self.P = ds, now, P
@@ -236,7 +236,7 @@ def rec_popular(ctx, user, cands, k):
     return sorted(cands, key=lambda t: (-others[t], -q(t), t))[:k]
 
 
-# --- réplique de Jellyfin 12 : MovieSimilarItemsProvider + SeriesSimilarItemsProvider + GetMovieRecommendations
+# --- replica of Jellyfin 12: MovieSimilarItemsProvider + SeriesSimilarItemsProvider + GetMovieRecommendations
 JF_W = dict(g=10, t=5, s=5, d=50, a=15)
 
 
@@ -249,8 +249,8 @@ def jf_movie_score(a, b) -> int:
 
 
 def rec_jellyfin(ctx, user, cands, k, seed=0):
-    """Points de départ = 7 derniers films vus + favoris ; films : score pondéré de Jellyfin ;
-    séries : séries au hasard partageant un genre ou un mot-clé ; fusion en tourniquet."""
+    """Starting points = 7 last movies watched + favorites; movies: Jellyfin's weighted score;
+    series: random series sharing a genre or a keyword; round-robin merge."""
     T = ctx.ds.titles
     rng = random.Random(seed)
     h = ctx.hist[user]
@@ -287,7 +287,7 @@ ENGINE_W = dict(centroid=1.0, maxsim=2.0, collab=0.3, pop=0.5, quality=0.1, neg=
 
 
 def origin_keys(t) -> list:
-    """Origines d'un titre comme Origin.Keys : « l:fr » (langue originale) et « c:france » (pays de production)."""
+    """Origins of a title like Origin.Keys: "l:fr" (original language) and "c:france" (production country)."""
     res = []
     lang = (t.language or "").strip().lower()
     if len(lang) >= 2:
@@ -300,7 +300,7 @@ def origin_keys(t) -> list:
 
 
 def origin_deviation(ds, user, liked: dict, cands, prior) -> dict:
-    """Comme Origin.Deviation : familiarité du compte avec l'origine de chaque candidat, moins la moyenne des candidats."""
+    """Like Origin.Deviation: the account's familiarity with each candidate's origin, minus the candidates' mean."""
     h, total = defaultdict(float), 0.0
     for t, s in liked.items():
         if t not in ds.titles:
@@ -333,7 +333,7 @@ def origin_deviation(ds, user, liked: dict, cands, prior) -> dict:
 
 
 def household(ds, title, user, prior) -> float:
-    """Avis du foyer (sans ceux du compte), moyenne bayésienne avec `prior` avis neutres (3), ramenée à -1..+1."""
+    """Household reviews (without the account's), Bayesian mean with `prior` neutral reviews (3), brought to -1..+1."""
     by = (ds.meta.get("reviews") or {}).get(title)
     if not by:
         return 0.0
@@ -344,8 +344,8 @@ def household(ds, title, user, prior) -> float:
 
 
 def quality(t, src="community", prior_votes=0.0) -> float:
-    """Note sur 10 selon la source ; absente = 6,5. Une note nulle compte comme absente.
-    La note de la communauté est ramenée vers 6,5 si elle repose sur peu de votes (moyenne bayésienne)."""
+    """Rating out of 10 by source; absent = 6.5. A zero rating counts as absent.
+    The community rating is pulled towards 6.5 when it rests on few votes (Bayesian mean)."""
     comm = t.community if t.community else None
     if comm is not None and prior_votes > 0 and t.votes is not None and t.votes >= 0:
         comm = (t.votes * comm + prior_votes * 6.5) / (t.votes + prior_votes)
@@ -377,7 +377,7 @@ def score_engine(ctx, vec, user, cands, W=ENGINE_W, expo=None):
             prof[f] -= W["neg"] * s * x
     pn = math.sqrt(sum(x * x for x in prof.values())) or 1.0
     prof = {f: x / pn for f, x in prof.items()}
-    # goût du moment : les `short_n` derniers titres aimés (dernière activité), profil des seuls aimés
+    # taste of the moment: the last `short_n` liked titles (last activity), profile of the liked ones only
     wst = W.get("short", 0.0)
     hist = ctx.hist.get(user, {})
     short = sorted(pos, key=lambda t: (-(hist[t].last if t in hist else 0), t))[: int(W.get("short_n", 5))] if wst > 0 else []
@@ -388,7 +388,7 @@ def score_engine(ctx, vec, user, cands, W=ENGINE_W, expo=None):
     stn = math.sqrt(sum(x * x for x in stp.values())) or 1.0
     stp = {f: x / stn for f, x in stp.items()}
     expo = expo or {}
-    # heure de la journée : titres aimés regardés dans la même tranche que maintenant
+    # time of day: liked titles watched in the same slot as now
     tod = {}
     if W.get("tod", 0.0) > 0:
         slot = hour_of(ctx.now) // 6
@@ -416,7 +416,7 @@ def score_engine(ctx, vec, user, cands, W=ENGINE_W, expo=None):
         ms = max((s * dot(vec[t], v) for t, s in pos.items()), default=0.0) / (max(pos.values(), default=1.0))
         col = sum(s * ctx.cooc.get(t, {}).get(c, 0.0) for t, s in pos.items()) / tot
         neg_pen = max((s * dot(vec[t], v) for t, s in neg.items()), default=0.0)
-        # popularité : dans le foyer, et tendance TMDb du moment (OU probabiliste), comme Recommender.Compute
+        # popularity: in the household, and current TMDb trend (probabilistic OR), like Recommender.Compute
         house = math.log1p(others_pop[c]) / math.log1p(maxpop)
         trend = min(1.0, max(0.0, (ctx.ds.meta.get("trending") or {}).get(c, 0.0))) * min(1.0, max(0.0, W.get("trending_share", 0.5)))
         pop = 1.0 - (1.0 - house) * (1.0 - trend) if trend > 0 else house
@@ -433,7 +433,7 @@ def score_engine(ctx, vec, user, cands, W=ENGINE_W, expo=None):
             parts[c] = (taste, fr, pop, q, re_, hh)
             feats[c] = (cen, ms, col, -neg_pen, st)
         elif W.get("gate"):
-            # nouveauté et popularité ne comptent que pour ce qui correspond déjà aux goûts
+            # freshness and popularity only count for what already matches the tastes
             tp = max(taste, 0.0)
             out[c] = taste + W["fresh"] * fr * tp + W["pop"] * pop * tp + W["quality"] * q
         else:
@@ -444,7 +444,7 @@ def score_engine(ctx, vec, user, cands, W=ENGINE_W, expo=None):
                         {c: p[4] for c, p in parts.items()}, {c: p[5] for c, p in parts.items()})
     net = W.get("neural")
     if parts and net and W.get("w_neural", 1.0) > 0:
-        # correction apprise (réseau 10 → 8 → 1) sur les 10 ingrédients, garde-fou compris
+        # learned correction (network 10 → 8 → 1) on the 10 ingredients, safeguard included
         order = sorted(parts, key=lambda c: -parts[c][0])
         top = max(1, int(W.get("gate_top", 60)))
         rank = {c: i for i, c in enumerate(order)}
@@ -459,7 +459,7 @@ def score_engine(ctx, vec, user, cands, W=ENGINE_W, expo=None):
 
 
 def hour_of(t) -> int:
-    """Heure UTC d'un instant (le plugin utilise l'heure locale du serveur)."""
+    """UTC hour of an instant (the plugin uses the server's local time)."""
     return int((t % 86400) // 3600)
 
 
@@ -467,7 +467,7 @@ NEURAL_HIDDEN = 8
 
 
 def residual(net, x) -> float:
-    """Réseau 10 → 8 → 1 (tanh) : [poids d'entrée 8×10, biais 8, poids de sortie 8]."""
+    """Network 10 → 8 → 1 (tanh): [input weights 8×10, biases 8, output weights 8]."""
     K, H = len(x), NEURAL_HIDDEN
     r = 0.0
     for h in range(H):
@@ -479,7 +479,7 @@ def residual(net, x) -> float:
 
 
 def impression_penalty(e, now, W) -> float:
-    """Part retirée du score d'un titre montré sans être ouvert (jours d'affichage, dernier affichage)."""
+    """Share taken from the score of a title shown without being opened (days shown, last shown)."""
     days, last = e
     w = W.get("imp", 0.4)
     if w <= 0 or days <= 0:
@@ -489,14 +489,14 @@ def impression_penalty(e, now, W) -> float:
 
 
 def gate_rank(taste, fr, pop, q, W, rel=None, hh=None):
-    """Bonus (nouveauté, popularité, qualité) MULTIPLICATIFS et réservés au haut du classement par goût :
-    un titre hors des `gate_top` meilleurs par goût n'en reçoit aucun, quelle que soit sa nouveauté."""
+    """MULTIPLICATIVE bonuses (freshness, popularity, quality) kept for the top of the taste ranking:
+    a title outside the `gate_top` best by taste gets none, whatever its freshness."""
     order = sorted(taste, key=lambda c: -taste[c])
     top = max(1, int(W.get("gate_top", 60)))
     rank = {c: i for i, c in enumerate(order)}
     out = {}
     for c, t in taste.items():
-        g = max(0.0, 1.0 - rank[c] / top)            # 1 au sommet, 0 au-delà de gate_top
+        g = max(0.0, 1.0 - rank[c] / top)            # 1 at the top, 0 beyond gate_top
         tp = max(t, 0.0)
         out[c] = t + tp * g * (W["fresh"] * fr[c] + W["pop"] * pop[c] + W["quality"] * q[c] + 0.0
                                + W.get("release", 0.0) * (rel[c] if rel else 0.0)
@@ -504,12 +504,12 @@ def gate_rank(taste, fr, pop, q, W, rel=None, hh=None):
     return out
 
 
-SAGA_MAX = 12          # au-delà, une collection est un regroupement thématique, pas une suite
+SAGA_MAX = 12          # beyond, a collection is a thematic grouping, not a series of sequels
 
 
 def franchise(T, colls, t, thematic=frozenset()):
-    """Collection la plus précise (la plus petite, ≥ 2 titres) contenant t, ou None : une saga d'abord, un
-    regroupement thématique (collection mélangée) seulement à défaut."""
+    """Most precise collection (the smallest, ≥ 2 titles) holding t, or None: a saga first, a
+    thematic grouping (mixed collection) only failing that."""
     best, best_th = None, True
     for c in T[t].colls:
         n = len(colls.get(c, ()))
@@ -520,7 +520,7 @@ def franchise(T, colls, t, thematic=frozenset()):
 
 
 def is_orphan_sequel(T, colls, thematic, t):
-    """Suite dont le début manque à la bibliothèque : mot-clé « sequel » et aucune saga."""
+    """Sequel whose beginning is missing from the library: keyword "sequel" and no saga."""
     if not any(x.lower() == "sequel" for x in T[t].tags):
         return False
     fr = franchise(T, colls, t, thematic)
@@ -532,7 +532,7 @@ SHOWN_FOR_VARIETY = 20
 
 
 def history_similarity(ctx, vec, user):
-    """Ressemblance moyenne (pondérée) entre les 30 titres aimés les plus forts ; None s'il y en a moins de 3."""
+    """Mean (weighted) similarity between the 30 strongest liked titles; None if there are fewer than 3."""
     sig = ctx.sig.get(user, {})
     pos = sorted(((t, s) for t, s in sig.items() if s > 0 and t in vec), key=lambda e: (-e[1], e[0]))[:30]
     if len(pos) < 3:
@@ -590,7 +590,7 @@ class MmrPicker:
 
 
 class CalibratedPicker:
-    """Steck (RecSys 2018) : (1 − λ) score normalisé − λ KL(p ‖ (1 − α) q + α p)."""
+    """Steck (RecSys 2018): (1 − λ) normalized score − λ KL(p ‖ (1 − α) q + α p)."""
     ALPHA = 0.01
 
     def __init__(self, sc, titles, p, lam, pool):
@@ -639,7 +639,7 @@ def _greedy(ctx, vec, cands, pool, k, saga, picker):
         best = pool.pop(picker.pick(pool))
         if saga:
             if is_orphan_sequel(T, colls, thematic, best):
-                deferred.append(best)              # suite dont le début manque : après tout le reste
+                deferred.append(best)              # sequel whose beginning is missing: after everything else
                 continue
             fr = franchise(T, colls, best, thematic)
             if fr:
@@ -648,7 +648,7 @@ def _greedy(ctx, vec, cands, pool, k, saga, picker):
                 if used[cid] >= (1 if is_saga else 2):
                     continue
                 if is_saga:
-                    # premier volet pas encore vu, film ou série (la série d'abord quand le film la prolonge)
+                    # first part not watched yet, movie or series (the series first when the movie continues it)
                     first = min((t for t in colls[cid] if t in cset), key=lambda t: (T[t].year or 9999, T[t].name))
                     if first not in out:
                         best = first
@@ -665,10 +665,10 @@ def _greedy(ctx, vec, cands, pool, k, saga, picker):
 
 
 def rec_engine(ctx, vec, user, cands, k, W=ENGINE_W, mmr=0.0, saga=True, sc=None, div="fixed", cal_strength=0.5):
-    """Classement + diversité + règle de saga :
-    - une seule entrée par saga (deux par regroupement thématique) ;
-    - pour une saga, on propose le premier volet pas encore vu, pas un volet au milieu ;
-    - diversité fixe (MMR), personnalisée (la variété de la liste suit celle de l'historique) ou calibrée (genres)."""
+    """Ranking + diversity + saga rule:
+    - a single entry per saga (two per thematic grouping);
+    - for a saga, the first part not watched yet is proposed, not a part in the middle;
+    - fixed diversity (MMR), personalized (the variety of the list follows that of the history) or calibrated (genres)."""
     if sc is None:
         sc = score_engine(ctx, vec, user, cands, W)
     ranked = sorted(cands, key=lambda c: -sc[c])

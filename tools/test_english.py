@@ -22,6 +22,8 @@ class French(unittest.TestCase):
 
     def test_comments_are_found_where_they_are(self):
         self.assertEqual([(2, "# un commentaire")], english.hash_comments('x = "# pas un commentaire"\n# un commentaire\n', True))
+        doc = english.hash_comments('def f():\n    """Rend la liste."""\n    return 1\n', True)
+        self.assertEqual([(2, "Rend la liste.")], doc, "a docstring is documentation")
         yml = 'run: echo "#1 pas ici"\n  # ici\nurl: https://x/#y # et là\n'
         self.assertEqual([(2, "# ici"), (3, "# et là")], english.hash_comments(yml, False))
         found: list = []

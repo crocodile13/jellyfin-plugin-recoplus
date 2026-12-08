@@ -1,7 +1,6 @@
-"""Chargement de l'export et construction des interactions utilisateur × titre.
+"""Loading of the export and building of the user × title interactions.
 
-Un « titre » est un film ou une série. L'historique d'épisodes est agrégé par série.
-"""
+A "title" is a movie or a series. The episode history is aggregated per series."""
 from __future__ import annotations
 
 import gzip
@@ -42,11 +41,11 @@ class Title:
     added: float | None
     n_episodes: int = 0
     colls: list = field(default_factory=list)   # collections Jellyfin contenant ce titre
-    released: float | None = None               # date de sortie (pas d'ajout)
+    released: float | None = None               # release date (not the date added)
     critic: float | None = None                 # note des critiques, 0-100
     countries: list = field(default_factory=list)
     language: str | None = None                 # langue originale (ISO 639-1)
-    votes: int | None = None                    # votes derrière la note de la communauté (TMDb)
+    votes: int | None = None                    # votes behind the community rating (TMDb)
 
 
 @dataclass
@@ -54,21 +53,21 @@ class Interaction:
     """Ce qu'un utilisateur a fait d'un titre."""
     title: str
     start: float                  # premier contact (date)
-    last: float                   # dernière activité
-    completion: float             # 0..1 (film : vu=1 / position ; série : part des épisodes vus)
-    played: bool                  # film vu, ou au moins un épisode vu
-    episodes: int = 0             # épisodes vus (séries)
+    last: float                   # last activity
+    completion: float             # 0..1 (movie: watched=1 / position; series: share of episodes watched)
+    played: bool                  # movie watched, or at least one episode watched
+    episodes: int = 0             # episodes watched (series)
     plays: int = 0
     fav: bool = False
     requested: float = 0.0        # demande Seerr (date), 0 sinon
     watchlisted: float = 0.0      # liste de suivi Seerr (date), 0 sinon
     rewatch: float = 0.0          # revisionnage 0..1
-    fav_seasons: int = 0          # saisons en favori (séries)
-    fav_episodes: int = 0         # épisodes en favori (séries)
+    fav_seasons: int = 0          # seasons in favorites (series)
+    fav_episodes: int = 0         # episodes in favorites (series)
     rating: float | None = None   # note explicite -1..+1
-    hidden: bool = False          # masqué (« pas intéressé »)
-    hours: float = 0.0            # séries : heures regardées (0 = inconnu)
-    backfill: bool = False        # date inconnue (vu sans date, marqué en masse)
+    hidden: bool = False          # hidden ("not interested")
+    hours: float = 0.0            # series: hours watched (0 = unknown)
+    backfill: bool = False        # unknown date (watched without a date, marked in bulk)
 
 
 @dataclass
@@ -79,13 +78,13 @@ class Dataset:
 
 
 def movie_rewatch(plays) -> float:
-    """Comme le plugin (HistoryMath) : 2 lectures = 0,5 ; 3 et plus = 1."""
+    """Like the plugin (HistoryMath): 2 plays = 0.5; 3 and more = 1."""
     plays = plays or 0
     return min(1.0, (plays - 1) / 2.0) if plays >= 2 else 0.0
 
 
 def likes_rating(x):
-    """Pouce Jellyfin → -1/+1 (la note 0-10 n'est pas exportée)."""
+    """Jellyfin thumb → -1/+1 (the 0-10 rating is not exported)."""
     lk = x.get("likes")
     return None if lk is None else (1.0 if lk else -1.0)
 
@@ -112,8 +111,8 @@ def load(path: str) -> Dataset:
         if e.get("runtime"):
             ep_hours[e["series"]].append(e["runtime"] / 36e9)
     mean_hours = {k: sum(v) / len(v) for k, v in ep_hours.items()}
-    # premier contact par (utilisateur, titre) depuis les sessions Playback Reporting ; un ancien fichier (remplacé par
-    # Radarr/Sonarr, nouvel identifiant) est rattaché au titre actuel par son nom, s'il est unique (comme le plugin)
+    # first contact per (user, title) from the Playback Reporting sessions; an old file (replaced by
+    # Radarr/Sonarr, new id) is attached to the current title by its name, if it is unique (like the plugin)
     def norm(n):
         import unicodedata
         n = unicodedata.normalize("NFD", (n or "").strip())
@@ -185,7 +184,7 @@ def load(path: str) -> Dataset:
                             if v.last or v.played or v.episodes or v.fav or v.rating is not None or v.fav_seasons or v.fav_episodes}
         from engine import mark_backfill
         mark_backfill(users[a["user"]])
-    # Date d'ajout effective : un titre remplacé ou rescanné garde sa première apparition connue
+    # Effective date added: a title replaced or rescanned keeps its first known appearance
     for h in users.values():
         for tid, x in h.items():
             t = titles[tid]
