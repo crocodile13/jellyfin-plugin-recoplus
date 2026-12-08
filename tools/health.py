@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import json
+from html.parser import HTMLParser
 import re
 import sys
 from pathlib import Path
@@ -121,10 +122,41 @@ def measure(p: Path) -> tuple[int, list[tuple[str, int]]]:
         return src.count("\n") + 1, functions_py(src)
     funcs: list = []
     lines = 0
-    for m in re.finditer(r"<script>(.*?)</script>", src, re.S):
-        lines += m.group(1).count("\n") + 1
-        funcs += functions_js(src, m.start(1), m.end(1))
+    for a, b in scripts(src):
+        lines += src.count("\n", a, b) + 1
+        funcs += functions_js(src, a, b)
     return lines, funcs
+
+
+class _Scripts(HTMLParser):
+    """Offsets of the contents of the <script> elements of a page (an HTML parser: any case, any attributes)."""
+
+    def __init__(self, src: str):
+        super().__init__(convert_charrefs=False)
+        self.starts = [0] + [i + 1 for i, c in enumerate(src) if c == "\n"]
+        self.spans: list[tuple[int, int]] = []
+        self.open: int | None = None
+
+    # HTMLParser keeps its own "offset" attribute: this one is named at
+    def at(self) -> int:
+        line, col = self.getpos()
+        return self.starts[line - 1] + col
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            self.open = self.at() + len(self.get_starttag_text() or "")
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self.open is not None:
+            self.spans.append((self.open, self.at()))
+            self.open = None
+
+
+def scripts(src: str) -> list[tuple[int, int]]:
+    p = _Scripts(src)
+    p.feed(src)
+    p.close()
+    return p.spans
 
 
 def current(root: Path = ROOT) -> dict:
