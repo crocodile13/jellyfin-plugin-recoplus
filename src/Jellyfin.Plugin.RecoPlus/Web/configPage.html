@@ -10,21 +10,21 @@
     <div data-role="content">
         <div class="content-primary">
             <style>
-                /* Charte (CLAUDE.md) : composants, classes et couleurs de Jellyfin d'abord ; ce qui suit ne fait que la mise en page.
-                   CSS plat (jsdom ne lit pas l'imbrication), une seule requête @media par largeur, valeurs répétées en variables. */
-                /* palette commune (--rp-*) : dans ui.js, partagée avec la page des utilisateurs */
+                /* Charter (CLAUDE.md): Jellyfin's components, classes and colors first; what follows is layout only.
+                   Flat CSS (jsdom does not read nesting), a single @media query per width, repeated values in variables. */
+                /* shared palette (--rp-*): in ui.js, shared with the users' page */
                 #RecoPlusConfigPage {
-                    --rp-gap: 2em;                               /* entre deux colonnes de réglages */
-                    --rp-tipw: 1.9em;                            /* place laissée à la bulle d'aide « ? » */
+                    --rp-gap: 2em;                               /* between two columns of settings */
+                    --rp-tipw: 1.9em;                            /* room left for the "?" help bubble */
                 }
                 #RecoPlusConfigPage .rp-hidden { display: none !important; }
                 #RecoPlusConfigPage:not(.rp-devmode) .rp-dev { display: none !important; }
-                /* réglages expérimentaux : visibles seulement en mode expérimental (boîte Diagnostic) ; une option choisie reste */
+                /* experimental settings: visible only in experimental mode (Diagnostics box); a chosen option stays */
                 #RecoPlusConfigPage:not(.rp-expmode) .rp-is-exp, #RecoPlusConfigPage:not(.rp-expmode) option[data-exp]:not(:checked) { display: none !important; }
-                /* niveaux d'affichage : 1 basique, 2 avancé, 3 expert (réglages cachés gardés et enregistrés) */
+                /* display levels: 1 basic, 2 advanced, 3 expert (hidden settings kept and saved) */
                 #RecoPlusConfigPage.rp-lvl-1 [data-level="2"], #RecoPlusConfigPage.rp-lvl-1 [data-level="3"], #RecoPlusConfigPage.rp-lvl-2 [data-level="3"] { display: none !important; }
 
-                /* textes secondaires */
+                /* secondary texts */
                 #RecoPlusConfigPage .rp-sub, #RecoPlusConfigPage .rp-box > p, #RecoPlusConfigPage .rp-h4, #RecoPlusConfigPage .rp-h5, #RecoPlusConfigPage .rp-why, #RecoPlusConfigPage .rp-kpi span, #RecoPlusConfigPage .rp-factor .rp-mult, #RecoPlusConfigPage .mute { color: var(--rp-mute); }
                 #RecoPlusConfigPage .rp-sub, #RecoPlusConfigPage .rp-box > p { max-width: 60em; }
                 #RecoPlusConfigPage .rp-sub { font-size: .9em; margin: 0 0 1em; }
@@ -35,7 +35,7 @@
                 #RecoPlusConfigPage .ok { color: var(--rp-ok-text); } #RecoPlusConfigPage .ko { color: var(--rp-err-text); }
                 #RecoPlusConfigPage .rp-result { font-size: .9em; }
 
-                /* en-tête, onglets, boîtes */
+                /* header, tabs, boxes */
                 #RecoPlusConfigPage .rp-head { display: flex; align-items: baseline; gap: .8em; flex-wrap: wrap; margin: 1em 0 .2em; }
                 #RecoPlusConfigPage .rp-head h2 { margin: 0; }
                 #RecoPlusConfigPage .rp-links { margin-left: auto; display: flex; gap: 1.2em; font-size: .9em; }
@@ -49,7 +49,7 @@
                 #RecoPlusConfigPage .rp-alert b { display: block; }
                 #RecoPlusConfigPage .rp-alert-big { font-size: 1.1em; padding: 1em 1.2em; border-left-width: 6px; }
                 #RecoPlusConfigPage .rp-alert-big b { font-size: 1.2em; margin-bottom: .3em; }
-                /* réglage expérimental (liste EXPERIMENTAL) : une pastille discrète, couleur d'avertissement du thème */
+                /* experimental setting (EXPERIMENTAL list): a discreet badge, the theme's warning color */
                 #RecoPlusConfigPage .rp-exp { display: inline-block; margin-left: .45em; padding: 0 .45em; border: 1px solid var(--rp-warn-text); border-radius: var(--rp-r-s); color: var(--rp-warn-text); font-size: .75em; line-height: 1.45; vertical-align: .1em; white-space: nowrap; }
                 #RecoPlusConfigPage .rp-tabs { display: flex; gap: .3em; flex-wrap: wrap; border-bottom: var(--rp-rule); margin: 1em 0; position: sticky; top: 0; z-index: 3; background: inherit; }
                 #RecoPlusConfigPage .rp-tab { background: none; border: none; color: inherit; padding: .7em 1em; cursor: pointer; border-bottom: 2px solid transparent; font: inherit; opacity: .75; }
@@ -60,8 +60,8 @@
                 #RecoPlusConfigPage .rp-box, #RecoPlusConfigPage .rp-health { margin: 0 0 1em; }
                 #RecoPlusConfigPage .rp-box { padding: 1em 1.2em; }
                 #RecoPlusConfigPage .rp-box h3 { margin: 0 0 .3em; font-size: 1.05em; }
-                /* Jellyfin borne les formulaires des pages de configuration (`.content-primary form`, environ 54em) : les onglets
-                   du formulaire prenaient la moitié de la largeur de l'onglet État, et leurs listes coupaient leur texte */
+                /* Jellyfin bounds the forms of configuration pages (`.content-primary form`, about 54em): the tabs
+                   of the form took half the width of the Status tab, and their lists cut their text */
                 #RecoPlusConfigPage #rpForm { max-width: none; }
                 #RecoPlusConfigPage .rp-row, #RecoPlusConfigPage .rp-saved, #RecoPlusConfigPage .rp-addsection, #RecoPlusConfigPage .rp-section-head { display: flex; flex-wrap: wrap; align-items: center; }
                 #RecoPlusConfigPage .rp-row { gap: .6em; margin-top: .6em; }
@@ -69,24 +69,24 @@
                 #RecoPlusConfigPage .rp-save { position: sticky; bottom: 0; padding: .8em 0; background: inherit; z-index: 2; }
                 #RecoPlusConfigPage .rp-level { align-self: center; font-size: .9em; }
                 #RecoPlusConfigPage .rp-devtoggle { margin-left: auto; align-self: center; font-size: .9em; opacity: .8; cursor: pointer; white-space: nowrap; }
-                /* sélecteur de niveau : le menu de Jellyfin (emby-select), en petit dans la barre des onglets */
+                /* level selector: Jellyfin's menu (emby-select), small, in the tab bar */
                 #RecoPlusConfigPage .rp-level-select { display: inline-block; margin: 0 0 0 .3em; vertical-align: middle; }
                 #RecoPlusConfigPage .rp-level-select select { width: auto; font-size: inherit; padding: .25em 2em .25em .6em; }
 
-                /* grilles de réglages : colonnes régulières */
+                /* grids of settings: regular columns */
                 #RecoPlusConfigPage .rp-grid, #RecoPlusConfigPage .rp-kpis { display: grid; }
                 #RecoPlusConfigPage .rp-grid { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 var(--rp-gap); align-items: end; }
-                /* liste aux options longues (méthode du calibrage et l'historique de chacune) : toute la ligne, sans s'étirer au-delà de la lecture */
+                /* list with long options (calibration method and the history of each): the whole line, without stretching past reading width */
                 #RecoPlusConfigPage .rp-grid > .rp-wide { grid-column: 1 / -1; max-width: 46em; }
-                /* facteurs : colonnes qui s'écoulent librement (un facteur et ses réglages fins ne se coupent pas) ; une grille alignait les
-                   lignes et laissait un grand vide à côté d'un facteur qui a des réglages fins */
+                /* factors: columns that flow freely (a factor and its fine settings are not split); a grid aligned the
+                   lines and left a large gap beside a factor that has fine settings */
                 #RecoPlusConfigPage .rp-factors { column-width: 420px; column-gap: var(--rp-gap); }
                 #RecoPlusConfigPage .rp-factorcell { break-inside: avoid; }
                 #RecoPlusConfigPage .rp-kpis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6em; margin-bottom: 1em; }
-                /* réglages fins sous ce qu'ils règlent (source d'exploration, facteur), en retrait ; bloc d'une liste du moment */
+                /* fine settings under what they tune (exploration source, factor), indented; block of a current list */
                 #RecoPlusConfigPage .rp-src { margin: 0 0 .4em; }
-                /* carte de section : un cadre par groupe, un cadre plus léger par sous-ensemble et par filtre (inclure et exclure
-                   côte à côte) ; les filtres en deux colonnes sur grand écran */
+                /* section card: a frame per group, a lighter frame per subset and per filter (include and exclude
+                   side by side); the filters in two columns on a large screen */
                 #RecoPlusConfigPage .rp-sgroup { border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .3em 1em .4em; margin: 0 0 .9em; min-width: 0; }
                 #RecoPlusConfigPage .rp-sgroup > legend { padding: 0 .4em; margin: 0 0 0 -.4em; }
                 #RecoPlusConfigPage .rp-subgroup, #RecoPlusConfigPage .rp-filterpair { border: var(--rp-rule); border-radius: var(--rp-r-s); background: var(--rp-soft); padding: .5em .8em .1em; margin: .2em 0 .8em; min-width: 0; }
@@ -99,36 +99,36 @@
                 #RecoPlusConfigPage .rp-levelhint { margin: .2em 0 .4em; font-size: .85em; color: var(--rp-mute); }
                 #RecoPlusConfigPage .rp-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--rp-accent); text-decoration: underline; cursor: pointer; }
                 #RecoPlusConfigPage .rp-src-adv { margin: .5em 0 .8em 2.2em; padding-left: .8em; border-left: 2px solid var(--rp-line); }
-                /* exception à la charte : Jellyfin donne au libellé d'une case une hauteur fixe (emby-checkbox.scss, height: 2.35em),
-                   faite pour une ligne ; un libellé qui passe sur deux ou trois lignes débordait de sa ligne de réglages */
+                /* exception to the charter: Jellyfin gives the label of a checkbox a fixed height (emby-checkbox.scss, height: 2.35em),
+                   made for one line; a label that wraps on two or three lines spilled out of its settings line */
                 #RecoPlusConfigPage .emby-checkbox-label { height: auto; min-height: 2.35em; }
 
-                /* un réglage : composant de Jellyfin + bulle d'aide en haut à droite */
+                /* a setting: Jellyfin component + help bubble at the top right */
                 #RecoPlusConfigPage .rp-field { position: relative; }
                 #RecoPlusConfigPage .rp-field .inputContainer, #RecoPlusConfigPage .rp-field .selectContainer, #RecoPlusConfigPage .rp-field .checkboxContainer { margin-bottom: 1.2em; }
                 #RecoPlusConfigPage .rp-field .checkboxContainer { padding-right: 2em; }
                 #RecoPlusConfigPage .rp-field .inputLabel, #RecoPlusConfigPage .rp-field .selectLabel { display: block; padding-right: var(--rp-tipw); }
-                /* cases de Jellyfin dans une grille, une ligne de facteur, la barre d'outils du journal ou une en-tête : sans la marge
-                   basse prévue pour un formulaire */
+                /* Jellyfin checkboxes in a grid, a factor line, the log toolbar or a header: without the bottom
+                   margin meant for a form */
                 #RecoPlusConfigPage .rp-factor .checkboxContainer, #RecoPlusConfigPage label.checkboxContainer:has(#rpLogAll),
                 #RecoPlusConfigPage .rp-section-head .checkboxContainer { margin: 0; }
-                /* un facteur et ses réglages fins ne débordent jamais de leur colonne */
+                /* a factor and its fine settings never spill out of their column */
                 #RecoPlusConfigPage .rp-factorcell { min-width: 0; }
-                /* aide au survol (et au toucher / clavier : focus) */
+                /* help on hover (and on touch / keyboard: focus) */
                 #RecoPlusConfigPage .rp-tip { position: absolute; top: 0; right: 0; width: 1.35em; height: 1.35em; border-radius: 50%; border: 1px solid var(--rp-mute); color: var(--rp-mute); font-size: .78em; line-height: 1.3em; text-align: center; cursor: help; user-select: none; z-index: 1; }
                 #RecoPlusConfigPage .rp-tip:hover, #RecoPlusConfigPage .rp-tip:focus-visible { z-index: 50; color: var(--jf-palette-primary-contrastText, #fff); border-color: var(--rp-accent); background: var(--rp-accent); outline: none; }
                 #RecoPlusConfigPage .rp-tip .rp-bubble { display: none; position: absolute; right: 0; top: 1.7em; width: min(24em, 80vw); background: var(--rp-paper); color: var(--rp-paper-text); border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .7em .85em; font-size: 1.15em; line-height: 1.4; text-align: left; box-shadow: var(--rp-shadow); white-space: normal; cursor: auto; }
-                /* au survol, ou au clavier (focus-visible) : un clic de souris donne le focus au « ? », la bulle restait ouverte
-                   après le départ de la souris jusqu'au clic suivant */
+                /* on hover, or with the keyboard (focus-visible): a mouse click gives the focus to the "?", the bubble stayed open
+                   after the mouse left until the next click */
                 #RecoPlusConfigPage .rp-tip:hover .rp-bubble, #RecoPlusConfigPage .rp-tip:focus-visible .rp-bubble { display: block; }
-                /* réglage sans effet dans la configuration actuelle : grisé, raison dessous (ou une fois en tête de boîte) */
+                /* setting without effect in the current configuration: greyed, reason below (or once at the top of the box) */
                 #RecoPlusConfigPage .rp-off > :not(.rp-why):not(.rp-tip) { opacity: .4; }
                 #RecoPlusConfigPage .rp-off input, #RecoPlusConfigPage .rp-off select { cursor: not-allowed; }
                 #RecoPlusConfigPage .rp-why { font-size: .8em; font-style: italic; margin: -.9em 0 1em; }
                 #RecoPlusConfigPage .rp-box-off .rp-why { display: none; }
                 #RecoPlusConfigPage .rp-boxwhy { font-style: italic; color: var(--rp-warn-text) !important; }
 
-                /* curseurs : une part ou un dosage, valeur affichée à droite du libellé ; facteurs du moteur : interrupteur + force */
+                /* sliders: a share or a dose, value shown right of the label; engine factors: switch + strength */
                 #RecoPlusConfigPage input[type=range] { width: 100%; accent-color: var(--rp-accent); }
                 #RecoPlusConfigPage input[type=range]:disabled { opacity: .3; }
                 #RecoPlusConfigPage .rp-slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; padding-right: var(--rp-tipw); }
@@ -137,8 +137,8 @@
                 #RecoPlusConfigPage .rp-slider-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
                 #RecoPlusConfigPage .rp-slider-ends { display: flex; justify-content: space-between; font-size: .85em; opacity: .75; }
                 #RecoPlusConfigPage .rp-slider-ends output { opacity: 1; }
-                /* le nom du facteur garde la plus large colonne (sur deux lignes au plus) : avec le curseur plus large, les noms
-                   longs passaient sur trois lignes et débordaient de leur ligne (captures de 1.2.0) */
+                /* the factor's name keeps the widest column (on two lines at most): with a wider slider, long names
+                   went on three lines and spilled out of their line (screenshots of 1.2.0) */
                 #RecoPlusConfigPage .rp-factor { display: grid; grid-template-columns: minmax(12em, 1.7fr) minmax(6em, 1fr) 7.5em 1.6em; gap: .8em; align-items: center; padding: .45em 0; border-bottom: var(--rp-rule); }
                 #RecoPlusConfigPage .rp-factor .checkboxContainer { padding-right: 0; }
                 #RecoPlusConfigPage .rp-factor .rp-mult { font-size: .85em; white-space: nowrap; }
@@ -146,7 +146,7 @@
                 #RecoPlusConfigPage .rp-factor .rp-tip { position: relative; }
                 #RecoPlusConfigPage .rp-factor > .rp-why { grid-column: 1 / -1; margin: 0; }
 
-                /* onglet Accueil : usages (une petite carte chacun), sections (une carte chacune, dans l'ordre de priorité) */
+                /* Home tab: uses (a small card each), sections (a card each, in priority order) */
                 #RecoPlusConfigPage .rp-usages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 1em; }
                 #RecoPlusConfigPage .rp-usage, #RecoPlusConfigPage .rp-section { border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .8em 1em; }
                 #RecoPlusConfigPage .rp-usage .rp-h4 { margin-top: 0; }
@@ -163,9 +163,9 @@
                 #RecoPlusConfigPage .rp-section-chips { display: flex; flex-wrap: wrap; gap: .3em; padding-left: 2.4em; }
                 #RecoPlusConfigPage .rp-toggle { background: none; border: var(--rp-rule); border-radius: var(--rp-r-s); color: inherit; font: inherit; cursor: pointer; padding: .2em .6em; flex: none; }
                 #RecoPlusConfigPage .rp-toggle:focus-visible { outline: 2px solid var(--rp-accent); }
-                /* boîte repliable : son titre est un bouton (flèche à droite, comme les cartes de section) ; repliée, seul le titre reste */
+                /* collapsible box: its title is a button (arrow on the right, like the section cards); collapsed, only the title stays */
                 #RecoPlusConfigPage .rp-boxtoggle { display: flex; align-items: center; justify-content: space-between; gap: 1em; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-                /* flèche de repli : la même pour une boîte et une carte de section, tirée de l'état du bouton (aria-expanded) */
+                /* collapse arrow: the same for a box and a section card, drawn from the button's state (aria-expanded) */
                 #RecoPlusConfigPage .rp-boxtoggle::after, #RecoPlusConfigPage .rp-toggle::after { content: '▴'; color: var(--rp-mute); }
                 #RecoPlusConfigPage .rp-boxtoggle[aria-expanded="false"]::after, #RecoPlusConfigPage .rp-toggle[aria-expanded="false"]::after { content: '▾'; }
                 #RecoPlusConfigPage .rp-boxtoggle:focus-visible { outline: 2px solid var(--rp-accent); }
@@ -178,7 +178,7 @@
                 #RecoPlusConfigPage .rp-addsection { gap: 1em; }
                 #RecoPlusConfigPage .rp-addsection .selectContainer { flex: 1 1 28em; max-width: 44em; }
 
-                /* onglet État : santé, indicateurs, tableaux */
+                /* Status tab: health, indicators, tables */
                 #RecoPlusConfigPage .rp-health { padding: .9em 1.2em; border-left: 4px solid var(--rp-ok); }
                 #RecoPlusConfigPage .rp-health.warn { border-left-color: var(--rp-warn); }
                 #RecoPlusConfigPage .rp-health h3 { margin: 0 0 .4em; }
@@ -195,21 +195,21 @@
                 #RecoPlusConfigPage table { border-collapse: collapse; width: 100%; }
                 #RecoPlusConfigPage td, #RecoPlusConfigPage th { padding: .45em .6em; border-bottom: var(--rp-rule); text-align: left; vertical-align: top; }
 
-                /* aperçu : affiches */
+                /* preview: posters */
                 #RecoPlusConfigPage .rp-pv h4 { margin: 1em 0 .4em; }
                 #RecoPlusConfigPage .rp-pv-strip { display: flex; gap: .6em; overflow-x: auto; padding-bottom: .4em; }
-                /* titre ou raison d'un seul mot très long (métadonnées d'une bibliothèque) : coupé dans sa carte, jamais au-dessus de la voisine */
+                /* title or reason made of a single very long word (library metadata): cut within its card, never over its neighbor */
                 #RecoPlusConfigPage .rp-pv-card { flex: 0 0 7.5em; font-size: .8em; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
                 #RecoPlusConfigPage .rp-pv-img { position: relative; width: 7.5em; height: 11.25em; border-radius: var(--rp-r-s); background: var(--rp-soft) center/cover no-repeat; overflow: hidden; }
                 #RecoPlusConfigPage .rp-pv-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-                /* étiquette posée sur une affiche : sombre et blanche quel que soit le thème, l'affiche faisant le fond */
+                /* label set on a poster: dark and white whatever the theme, the poster being the background */
                 #RecoPlusConfigPage .rp-pv-tag { position: absolute; top: .3em; left: .3em; background: var(--rp-onimage-bg); color: var(--rp-onimage-text); border-radius: var(--rp-r-s); padding: 0 .35em; font-size: .85em; }
                 #RecoPlusConfigPage .rp-pv-name { margin-top: .3em; font-weight: 600; }
                 #RecoPlusConfigPage .rp-pv-why { opacity: .65; margin-top: .15em; }
-                /* trois lignes au plus : un titre de mille caractères ne fait pas une colonne de toute la page */
+                /* three lines at most: a title of a thousand characters does not make a column of the whole page */
                 #RecoPlusConfigPage .rp-pv-name, #RecoPlusConfigPage .rp-pv-why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 
-                /* journal (mode développeur) */
+                /* log (developer mode) */
                 #RecoPlusConfigPage .rp-log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8em; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 65vh; overflow: auto; padding: .6em; border: var(--rp-rule); border-radius: var(--rp-r-m); margin-top: .8em; }
                 #RecoPlusConfigPage .rp-logline { padding: .1em 0; border-bottom: var(--rp-rule); }
                 #RecoPlusConfigPage .rp-logline.lv-WRN b { color: var(--rp-warn-text); }
@@ -217,11 +217,11 @@
                 #RecoPlusConfigPage .rp-logline.lv-ERR, #RecoPlusConfigPage .rp-logline.lv-FTL { background: color-mix(in srgb, var(--rp-err) 10%, transparent); }
                 #RecoPlusConfigPage .rp-log input, #RecoPlusConfigPage #rpLogFilter { font: inherit; }
 
-                /* petits écrans */
+                /* small screens */
                 @media (max-width: 600px) {
                     #RecoPlusConfigPage .rp-factor { grid-template-columns: 1fr 1fr 1.6em; }
-                    /* en-tête d'une carte de section : titre et résumé sur toute la largeur d'abord, outils dessous (sur une
-                       seule ligne, le résumé n'avait plus que quelques pixels : une lettre par ligne) */
+                    /* header of a section card: title and summary on the whole width first, tools below (on a
+                       single line, the summary had only a few pixels left: one letter per line) */
                     #RecoPlusConfigPage .rp-section-head { flex-wrap: wrap; }
                     #RecoPlusConfigPage .rp-section-title { flex: 1 1 100%; order: -1; }
                     #RecoPlusConfigPage .rp-factor .rp-mult { grid-column: 1 / 3; }
@@ -247,7 +247,7 @@
                 <label class="rp-level rp-devtoggle" title="Basic: what it takes for everything to work. Advanced: to fine-tune (engine factors, current lists, discovery sources, calibration). Expert: every detailed setting. Hidden settings keep their value. Setting of this browser.">Settings: <span class="selectContainer selectContainer-inline rp-level-select"><select is="emby-select" id="rpLevel"><option value="1">basic</option><option value="2">advanced</option><option value="3">expert</option></select></span></label>
             </div>
 
-            <!-- ÉTAT -->
+            <!-- STATUS -->
             <div class="rp-pane on" data-pane="etat">
                 <div class="rp-health" id="rpHealth"><h3 id="rpHealthHead">…</h3><ul class="rp-steps" id="rpSteps"></ul></div>
                 <div class="rp-kpis" id="rpKpis"></div>
@@ -278,10 +278,10 @@
                 </div>
             </div>
 
-            <!-- novalidate : un champ grisé qui redevient actif (mode étendu coché, valeur écrite par le calibrage) ne doit
-                 jamais bloquer l'enregistrement sans rien dire ; chaque valeur est ramenée dans ses bornes par le serveur -->
+            <!-- novalidate: a greyed field that becomes active again (extended mode ticked, value written by the calibration) must
+                 never block saving silently; the server brings each value back within its bounds -->
             <form id="rpForm" novalidate>
-                <!-- GÉNÉRAL -->
+                <!-- GENERAL -->
                 <div class="rp-pane" data-pane="general">
                     <div class="rp-box"><h3>Plugin</h3><p>What Reco+ fills in Jellyfin (suggestions, movie recommendations, “More like this”) is set in the Home tab, with the sections.</p><div class="rp-grid" data-fields="plugin"></div></div>
                     <div class="rp-box" data-level="2"><h3>What is read besides the history</h3><p>Besides the watch history and favorites (movies, series, seasons and episodes): what accounts said explicitly, and TMDb data read through Seerr.</p><div class="rp-grid" data-fields="sources"></div></div>
@@ -312,7 +312,7 @@
                     <div class="rp-box" data-level="3"><h3>Operation</h3><p>“More like this”, recomputations, time zone, performance.</p><div class="rp-grid" data-fields="genadv"></div></div>
                 </div>
 
-                <!-- ACCUEIL -->
+                <!-- HOME -->
                 <div class="rp-pane" data-pane="accueil">
                     <div class="rp-box" id="rpUsages"><h3>What Reco+ fills in Jellyfin</h3>
                         <p>Each use reads a home section and keeps its filters and order; its own settings are below it. Jellyfin: as without the plugin. For every account that is not ignored.</p>
@@ -357,7 +357,7 @@
                     </div>
                 </div>
 
-                <!-- MOTEUR -->
+                <!-- ENGINE -->
                 <div class="rp-pane" data-pane="moteur" data-level="2">
                     <p class="rp-sub">Default values = settings kept after evaluation. The safeguard (freshness, popularity and rating bonuses reserved for titles that already match the account's tastes) is always active; freshness is capped (×2 at most). To tune on your data, prefer the Calibration tab.</p>
                     <div class="rp-box"><h3>Ranking factors</h3><p>Each factor can be switched on or off, and strengthened or weakened (×1 = evaluated value, ×0.25 to ×3). Hover over ? to see what it does.</p>
@@ -394,7 +394,7 @@
                     <div class="rp-box" data-level="2"><h3>Language, pace and ratings</h3><div class="rp-grid" data-fields="seerradv"></div></div>
                 </div>
 
-                <!-- ÉTENDU -->
+                <!-- EXTENDED -->
                 <div class="rp-pane" data-pane="etendu">
                     <div class="rp-box">
                         <h3>Titles missing from the library</h3>
@@ -449,7 +449,7 @@
                 </div>
             </form>
 
-            <!-- CALIBRAGE -->
+            <!-- CALIBRATION -->
             <div class="rp-pane" data-pane="calibrage" data-level="2">
                 <div class="rp-box">
                     <h3>Calibration on history</h3>
@@ -490,7 +490,7 @@
                 </div>
             </div>
 
-            <!-- JOURNAL (mode développeur) -->
+            <!-- LOG (developer mode) -->
             <div class="rp-pane rp-dev" data-pane="journal">
                 <div class="rp-box">
                     <h3>Live log</h3>
@@ -511,7 +511,7 @@
                 </div>
             </div>
 
-            <!-- APERÇU -->
+            <!-- PREVIEW -->
             <div class="rp-pane" data-pane="apercu">
                 <div class="rp-box">
                     <h3>What an account sees</h3>
@@ -548,16 +548,16 @@
         var CLIENT_LANG = document.documentElement.getAttribute('lang') || navigator.language || '';
         var LOCALE = 'en-US';
         function t(s) { return Object.prototype.hasOwnProperty.call(DICT, s) && DICT[s] ? DICT[s] : String(s).replace(/\|[a-z-]+$/, ''); }
-        // modèle traduit puis rempli : tf('… {0} …', x)
+        // template translated then filled: tf('… {0} …', x)
         function tf(s) { var a = arguments; return t(s).replace(/\{(\d+)\}/g, function (m, i) { var x = a[+i + 1]; return x === undefined ? m : String(x); }); }
-        // nombres : virgule décimale et « 50 % » en français, allemand et espagnol ; point et « 50% » en anglais
+        // numbers: decimal comma and "50 %" in French, German and Spanish; point and "50%" in English
         function comma() { return LANG !== 'en'; }
         function dec(s) { return comma() ? String(s) : String(s).replace(/(\d),(\d)/g, '$1.$2'); }
         function fixed(x, d) { var s = Number(x).toFixed(d); return comma() ? s.replace('.', ',') : s; }
         function percent(s) { return comma() ? s + ' %' : s + '%'; }
-        // titre cité : « … » en français, „…“ en allemand, «…» en espagnol, “…” en anglais
+        // quoted title: « … » in French, „…“ in German, «…» in Spanish, “…” in English
         function quote(s) { return LANG === 'fr' ? '« ' + s + ' »' : LANG === 'de' ? '„' + s + '“' : LANG === 'es' ? '«' + s + '»' : '“' + s + '”'; }
-        // textes de la page (nœuds texte, title, placeholder, aria-label, modèles {ROW}) : traduits une fois, avant build()
+        // texts of the page (text nodes, title, placeholder, aria-label, {ROW} templates): translated once, before build()
         function translateDom(root) {
             if (LANG === 'en') { return; }
             var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { var p = n.parentNode && n.parentNode.nodeName; return p === 'SCRIPT' || p === 'STYLE' ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
@@ -571,7 +571,7 @@
                 ['title', 'placeholder', 'aria-label', 'data-tpl'].forEach(function (a) { var v = e.getAttribute(a); if (v && t(v) !== v) { e.setAttribute(a, t(v)); } });
             });
         }
-        // export : téléchargé avec le jeton de la session (un simple lien n'en aurait pas)
+        // export: downloaded with the session's token (a plain link would have none)
         function download(path, name, b, st) {
             b.disabled = true;
             st.textContent = t('preparing…');
@@ -584,7 +584,7 @@
                 b.disabled = false;
             }, function () { st.textContent = t('export failed'); b.disabled = false; });
         }
-        // composants communs à la page des utilisateurs (palette, champ à jetons) : ui.js, chargé une fois
+        // components shared with the users' page (palette, token field): ui.js, loaded once
         function loadUi() {
             if (window.RecoPlusUi) { return Promise.resolve(); }
             return new Promise(function (resolve, reject) {
@@ -599,18 +599,18 @@
             return api('GET', 'I18n?lang=' + encodeURIComponent(CLIENT_LANG)).then(function (r) {
                 if (r && /^(fr|en|de|es)$/.test(r.lang)) { LANG = r.lang; DICT = r.dict || {}; }
             }, function () { /* server unreachable: English */ }).then(function () {
-                // région du navigateur quand elle va avec la langue (de-AT, es-MX, en-GB…), sinon celle par défaut
+                // region of the browser when it goes with the language (de-AT, es-MX, en-GB…), otherwise the default one
                 LOCALE = new RegExp('^' + LANG + '(-|$)', 'i').test(CLIENT_LANG) ? CLIENT_LANG : { fr: 'fr-FR', en: 'en-US', de: 'de-DE', es: 'es-ES' }[LANG];
                 page.setAttribute('lang', LANG);
-                // documentation du wiki : pages françaises « …-fr », anglaises sinon
+                // wiki documentation: French pages "…-fr", English otherwise
                 if (LANG === 'fr') { $('#rpLinkDocs').setAttribute('href', $('#rpLinkDocs').getAttribute('href') + '/Accueil-fr'); }
             });
         }
 
-        // [clé, libellé, type, aide (bulle au survol), pas, min, max, groupe, cible, valeur par défaut affichée]
-        // cible : c = configuration, e = moteur (Engine), l = listes (Lists)
+        // [key, label, type, help (bubble on hover), step, min, max, group, target, default value shown]
+        // target: c = configuration, e = engine (Engine), l = lists (Lists)
         var F = [
-            // ---- Général
+            // ---- General
             ['SuggestionsArrivedFirst', 'Arrived request on top', 'bool', 'A title the account requested that has just arrived goes on top (for “Arrived request: on top for”, shared section settings). With a section that carries the pinned titles, also what is new in what it follows.', 0, 0, 0, 'u_sugg', 'c', 'on'],
             ['Enabled', 'Plugin enabled', 'bool', 'Off: Jellyfin behaves exactly as without the plugin, everywhere.', 0, 0, 0, 'plugin', 'c'],
             ['MovieRecsSection', 'Section read', 'enum:ParceQue=“Because you liked …” (categories),Ancrees=anchored sections (one category per section),Jellyfin=Jellyfin (normal behaviour)', '“Because you liked …” (categories): categories around liked titles, drawn from the whole history (Jellyfin: the last 7 movies watched). Anchored sections: one category per anchored section, around its liked title. Another section: a single category, its movies, computed for this use alone (the section\'s filters and order). Jellyfin: as without the plugin.', 0, 0, 0, 'u_recs', 'c', '“Because you liked …” (categories)'],
@@ -663,7 +663,7 @@
             ['Threads', 'Threads (computation and calibration)', 'int', 'Accounts computed at the same time, and cases evaluated at the same time during calibration. 0 = automatic: half of the cores, so Jellyfin keeps enough to serve playback. More = faster, but more CPU used during computation.', 1, 0, 256, 'genadv', 'c', '0 (automatic)'],
             ['PlaybackReportingDbPath', 'Playback Reporting database', 'text', 'Empty = automatic detection. Used to date precisely the first playback of each title, useful for calibration.', 0, 0, 0, 'genadv', 'c', 'empty'],
 
-            // ---- Listes
+            // ---- Lists
             ['MinCommunityRating', 'Minimum audience rating (out of 10)', 'num', 'Metadata rating (TMDb or IMDb, fetched by Jellyfin). Below it, never suggested, anywhere. A title without a rating passes (a section\'s filter, on the other hand, rules it out). 0 = no filter.', 0.5, 0, 10, 'filters', 'l', '0'],
             ['MinYear', 'Minimum release year', 'int', 'Before this year, never suggested. A title without a year passes. 0 = no filter.', 1, 0, 2100, 'filters', 'l', '0'],
             ['ExcludedGenres', 'Genres excluded everywhere', 'tokens', 'A title of one of these genres is offered nowhere. Type to search the library\'s genres, Enter to add; an unknown value is kept as typed.', 0, 0, 0, 'excl', 'l', 'none'],
@@ -676,7 +676,7 @@
             ['RequestArrivedDays', 'Arrived request: on top for (days)', 'int', 'A title the account requested (Seerr) that has just arrived in the library goes on top for this number of days (sections that carry the pinned titles, and each use according to its own setting), then it is ranked like any title. 0 = never on top.', 1, 0, 30, 'pins', 'c', '3'],
             ['SagaMax', 'Above: thematic grouping', 'int', 'A collection larger than this number is not a saga but a grouping (“Marvel movies”, “Ghibli”): 2 entries at most, without the first-part rule.', 1, 2, 100, 'diversadv', 'e', '12'],
 
-            // ---- Facteurs de classement : interrupteur + force (×0,25 à ×3 de la valeur évaluée ; coupé = 0)
+            // ---- Ranking factors: switch + strength (×0.25 to ×3 of the evaluated value; off = 0)
             ['FavoriteBoost', 'Favorites', 'factor', 'A favorite title counts more as a taste. Off: a favorite counts like a title simply watched.', 0, 0, 3, 'fsig', 'e', '1', 1],
             ['RequestWeight', 'Seerr requests', 'factor', 'A title requested in Seerr counts as a declared taste until it is watched (short-term signal, see the half-life). Stronger: what the account requests weighs more in its recommendations. Off: requests are ignored (arrived titles still go on top, shared settings of the Home tab).', 0, 0, 3, 'fsig', 'e', '0,6', 0.6],
             ['AbandonWeight', 'Abandons', 'factor', 'A title started then left (after the grace period) counts negatively. Stronger: an abandon says “not for me” more. Off: abandons are ignored.', 0, 0, 3, 'fsig', 'e', '0,5', 0.5],
@@ -716,7 +716,7 @@
             ['FeatCountry', 'Production countries', 'factor', 'Weight of the production countries (first 3) in the similarity. Not to be confused with the “Title origin” factor (Engine tab, on), which favors the countries familiar to the account. Off by default: not evaluated — Calibration can propose it.', 0, 0, 3, 'contentadv', 'e', 'off (×1 = 0.3)', 0.3],
             ['FeatKind', 'Movie or series', 'factor', 'Weight of the type: stronger, movies are rather recommended to those who watch movies and series to those who watch series.', 0, 0, 3, 'contentadv', 'e', '0,6', 0.6],
 
-            // ---- Moteur
+            // ---- Engine
             ['HalfLifeDays', 'History half-life (days)', 'num', 'Age at which a watched title counts half as much. Shorter = follows current interests; longer = long-term tastes. MovieLens reference: 90 days.', 1, 7, 3650, 'durees', 'e', '90'],
             ['AbandonDays', 'Grace period (days without resuming)', 'num', 'A started title is only “abandoned” after this period without resuming: before that, it\'s simply in progress.', 1, 1, 365, 'fx_AbandonWeight', 'e', '30'],
             ['RequestHalfLifeDays', 'Request half-life (days)', 'num', 'A request loses half its weight after this delay.', 1, 1, 365, 'fx_RequestWeight', 'e', '21'],
@@ -762,7 +762,7 @@
             ['SeerrRate', 'Seerr calls per second', 'int', 'Reco+ calls to Seerr per second during a computation, at most. Too high, Seerr may stop answering users during the computation; lower, the computation takes longer (lists and detail pages stay cached).', 1, 1, 50, 'seerradv', 'c', '8'],
             ['RatingCountry', 'Classification country', 'country', 'Country whose age rating is read for titles outside the library, for parental control, like Jellyfin Enhanced. Empty = Jellyfin\'s metadata country. Unrelated to the accounts\' country (General tab), which is used for release dates.', 0, 0, 0, 'seerradv', 'c', 'Jellyfin\'s metadata country'],
 
-            // ---- Mode étendu
+            // ---- Extended mode
             ['ExtendedEnabled', 'Enable extended mode', 'bool', 'Also recommends titles missing from the library. The account\'s parental control is respected, with Jellyfin\'s rules (classification of the chosen country, unrated titles and blocked tags according to the account).', 0, 0, 0, 'ext', 'c'],
             ['ExtendedBoldness', 'Discovery boldness', 'slider', 'Cautious: well-known, highly rated titles; bold: more obscure ones and more randomness, always ranked by the account\'s tastes. Sets four expert exploration settings in one move; changing one of them shows “set by hand”.', 5, 0, 100, 'ext', 'c', '50'],
             ['ExtendedCount', 'Titles outside the library found per account', 'int', 'Maximum number of titles outside the library found by exploration for an account, all sections together; the current lists (Trending, Popular, Upcoming) have their own titles on top. A section can repeat a title already shown higher up if it allows it (its settings, Home tab).', 1, 1, 100, 'ext', 'c', '40'],
@@ -792,7 +792,7 @@
             ['ExtendedGemMaxVotes', 'Hidden gems: maximum TMDb votes', 'int', 'Above that, the title is already well known: it belongs to the other sources.', 50, 0, 100000, 'xs_gemsadv', 'c', '500'],
             ['ExtendedGemGenres', 'Hidden gems: favorite genres explored', 'int', 'In addition to an all-genres search, per kind.', 1, 0, 20, 'xs_gemsadv', 'c', '3'],
 
-            // ---- Mode étendu : sources
+            // ---- Extended mode: sources
             ['ExtendedTopRated', 'Top rated, all genres', 'bool', 'TMDb\'s top-rated movies and series (list shared by all accounts, cached); the engine only keeps those that resemble the account\'s tastes.', 0, 0, 0, 'xs_top', 'c', 'on'],
             ['ExtendedByGenre', 'Top rated in their favorite genres', 'bool', 'For the genres that weigh most in liked titles: well-rated movies and series of these genres.', 0, 0, 0, 'xs_genre', 'c', 'on'],
             ['ExtendedByKeyword', 'Their themes', 'bool', 'TMDb keywords that recur in liked titles (“time travel”, “samurai”…): well-rated titles that carry them.', 0, 0, 0, 'xs_kw', 'c', 'on'],
@@ -804,7 +804,7 @@
             ['ExtendedByLanguage', 'Their original languages', 'bool', 'Original languages that weigh in the liked titles: well-rated titles in these languages.', 0, 0, 0, 'xs_lang', 'c', 'on'],
             ['ExtendedNoise', 'Daily randomness (titles outside the library)', 'share', 'Noise added each day to the ranking of titles outside the library: 0 = always the same order, 0.3 = titles of similar value swap places, 1 = lots of movement. A clearly worse title never overtakes a very good one. Fixed for the day.', 0.05, 0, 1, 'extsrc', 'c', '0,3'],
 
-            // ---- Calibrage (enregistrés dès qu'ils changent, comme la méthode)
+            // ---- Calibration (saved as soon as they change, like the method)
             ['CalibrationFolds', 'Cross-validation: account groups', 'int', 'Number of account groups for cross-validation: each method learns without one group and is measured on it. More = less noisy but longer; 0 = automatic (square root of the number of accounts, between 2 and 10).', 1, 0, 10, 'calib', 'c', '0 (automatic)'],
             ['CalibrationSlowFolds', 'Slider search and network: groups', 'int', 'These two methods redo all their learning for each group: it\'s the longest part of calibration. 0 = automatic: the square root of twice the groups above, rounded (2 → 2, 5 → 3, 10 → 4), never more than them.', 1, 0, 10, 'calib', 'c', '0 (automatic)'],
             ['CalibrationInnerFolds', 'Regularization choice: groups', 'int', 'Choice model and network: within each group, the regularization strength is chosen by a nested cross-validation over this many groups. 0 = automatic: 2.', 1, 0, 10, 'calib', 'c', '0 (automatic)'],
@@ -831,7 +831,7 @@
         function fid(f) { return 'rp_' + f[8] + '_' + f[0]; }
         function src(cfg, f) { return f[8] === 'e' ? (cfg.Engine = cfg.Engine || {}) : f[8] === 'l' ? (cfg.Lists = cfg.Lists || {}) : cfg; }
 
-        // « {ROW} » = titre actuel de la section principale (la première active du classement qui porte les épinglés)
+        // "{ROW}" = current title of the main section (the first active ranking section carrying the pinned titles)
         function rowName() {
             var m = mainSection();
             return quote(m ? secTitle(m) : t('For you'));
@@ -847,14 +847,14 @@
             page.querySelectorAll('[data-tpl-aria-label]').forEach(function (e) { e.setAttribute('aria-label', fillTpl(e.getAttribute('data-tpl-aria-label'))); });
         }
 
-        // un contrôle de réglage (case, liste, curseur, champ), construit au même endroit pour les réglages communs et les
-        // cartes de section : une forme par sorte de réglage (charte). La valeur, sa lecture et son écriture restent à
-        // l'appelant. Renvoie { box, input, out } (out : la valeur affichée d'un curseur).
-        // stockage de ce navigateur (niveau, mode développeur, cartes dépliées, boîtes repliées ; jamais la configuration) : il
-        // peut manquer ou refuser (navigation privée, données effacées), la page s'en passe alors pour cette visite
+        // a setting control (checkbox, list, slider, field), built in the same place for the common settings and the
+        // section cards: one form per kind of setting (charter). The value, its reading and its writing stay with
+        // the caller. Returns { box, input, out } (out: the value shown by a slider).
+        // storage of this browser (level, developer mode, unfolded cards, collapsed boxes; never the configuration): it
+        // may be missing or refuse (private browsing, data cleared), the page then does without it for this visit
         function stored(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
-        function store(key, v) { try { window.localStorage.setItem(key, v); } catch (e) { /* pour cette page seulement */ } }
-        // liste d'identifiants retenue par ce navigateur : lue une fois, réécrite à chaque changement
+        function store(key, v) { try { window.localStorage.setItem(key, v); } catch (e) { /* for this page only */ } }
+        // list of ids remembered by this browser: read once, rewritten at each change
         function storedIds(key) {
             var list;
             try { list = JSON.parse(stored(key) || '[]'); } catch (e) { list = []; }
@@ -864,15 +864,15 @@
                 set: function (id, on) { list = list.filter(function (x) { return x !== id; }); if (on) { list.push(id); } store(key, JSON.stringify(list)); }
             };
         }
-        // nombre saisi (virgule décimale acceptée) ; vide ou illisible : 0
+        // number typed (decimal comma accepted); empty or unreadable: 0
         function numberOf(text, type) {
             var x = type === 'num' ? parseFloat(String(text).replace(',', '.')) : parseInt(text, 10);
             return isNaN(x) ? 0 : x;
         }
-        // Réglages expérimentaux : sans gain prouvé par une mesure (règle du moteur : « sans gain prouvé, coupé ou neutre »),
-        // gardés pour qui veut essayer. Une pastille à côté du libellé, la raison dans la bulle d'aide ; retirés de cette liste
-        // une fois mesurés (CLAUDE.md, charte : réglages expérimentaux). Une option expérimentale d'une liste le dit dans son
-        // libellé (« (expérimental) »).
+        // Experimental settings: without a gain proven by a measurement (engine rule: "without a proven gain, off or neutral"),
+        // kept for whoever wants to try. A badge beside the label, the reason in the help bubble; removed from this list
+        // once measured (CLAUDE.md, charter: experimental settings). An experimental option of a list says it in its
+        // label ("(experimental)").
         var EXPERIMENTAL = {
             SectionDiversity: 'bench of December 6, 2026: small differences, both ways',
             DiversityPercent: 'bench of December 6, 2026: small differences, both ways',
@@ -883,7 +883,7 @@
         function markExp(f, at) {
             if (EXPERIMENTAL[f[0]] && at) { at.appendChild(el('span', { 'class': 'rp-exp' }, t('experimental'))); }
         }
-        // réglage qui porte la pastille : masqué hors mode expérimental (la carte ou la cellule entière, réglages fins compris)
+        // setting carrying the badge: hidden outside experimental mode (the card or the whole cell, fine settings included)
         function tagExp(root) {
             root.querySelectorAll('.rp-exp').forEach(function (b) {
                 var c = b.closest('.rp-factorcell') || b.closest('.rp-field');
@@ -935,7 +935,7 @@
             return b;
         }
 
-        // Facteur : interrupteur + force. Valeur enregistrée = valeur évaluée × force, ou 0 si coupé.
+        // Factor: switch + strength. Saved value = evaluated value × strength, or 0 if off.
         var LEVELS = [[0.45, 'much weakened'], [0.85, 'weakened'], [1.15, 'normal'], [1.75, 'strengthened'], [99, 'much strengthened']];
         function multText(m) {
             for (var i = 0; i < LEVELS.length; i++) { if (m < LEVELS[i][0]) { return '×' + fixed(m, 2) + ' · ' + t(LEVELS[i][1]); } }
@@ -953,28 +953,28 @@
                 var on = $('#' + id + '_on').checked;
                 range.disabled = !on;
                 row.classList.toggle('off', !on);
-                // facteur coupé : son curseur et sa valeur sont inactifs (lecteurs d’écran, contraste), pas son interrupteur
+                // factor off: its slider and its value are inactive (screen readers, contrast), not its switch
                 if (on) { m.removeAttribute('aria-disabled'); } else { m.setAttribute('aria-disabled', 'true'); }
                 m.textContent = on ? multText(parseFloat(range.value)) : t('off');
             };
             row.__sync = sync;
             row.appendChild(lab); row.appendChild(range); row.appendChild(m); row.appendChild(tip(f));
-            // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit au pas de 0,05)
+            // only a user action changes the saved value (the slider rounds to the 0.05 step)
             lab.querySelector('input').addEventListener('change', function () { row.__touched = true; sync(); });
             range.addEventListener('input', function () { row.__touched = true; sync(); });
             return row;
         }
 
-        // réglages fins d'un facteur (groupe « fx_Facteur ») : sous lui, au niveau expert sauf ceux qu'on règle couramment
+        // fine settings of a factor (group "fx_Factor"): under it, at the expert level except those tuned often
         var FX_LEVEL = { AbandonWeight: '2', RequestWeight: '2' };
-        // part, dosage (curseur) : valeur affichée à côté du libellé, en pourcentage
+        // share, dose (slider): value shown beside the label, as a percentage
         function sliderText(f, x) {
             var n = Number(x);
             if (!isFinite(n)) { return ''; }
             return f[2] === 'pct' ? percent(String(Math.round(n))) : percent(String(Math.round(n * 100)));
         }
         function build() {
-            // facteurs d'abord, chacun dans sa cellule avec la place de ses réglages fins, remplie ensuite
+            // factors first, each in its cell with the room for its fine settings, filled afterwards
             F.forEach(function (f) {
                 if (f[2] !== 'factor') { return; }
                 var cell = el('div', { 'class': 'rp-factorcell' });
@@ -1008,17 +1008,17 @@
                 } else if (type === 'share' || type === 'pct') {
                     var cs = control(f, id);
                     inner = cs.box;
-                    // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit à son pas)
+                    // only a user action changes the saved value (the slider rounds to its step)
                     cs.input.addEventListener('input', (function (ff, w, o, r) { return function () { w.__touched = true; o.textContent = sliderText(ff, r.value); }; })(f, wrap, cs.out, cs.input));
                 } else if (type === 'country') {
-                    // un pays parmi ceux que le serveur connaît (liste reçue avec l'état) ; vide = la valeur par défaut
+                    // a country among those the server knows (list received with the status); empty = the default value
                     inner = el('div', { 'class': 'selectContainer' });
                     inner.appendChild(tpl(el('label', { 'class': 'selectLabel', 'for': id }), t(f[1])));
                     inner.appendChild(el('select', { is: 'emby-select', id: id, 'data-default': dec(t(f[9])) }));
                 } else {
                     var cg = control(f, id);
                     inner = cg.box;
-                    if (type === 'text' && f[9]) { cg.input.placeholder = dec(t(f[9])); }   // champ vide = valeur par défaut, montrée en filigrane
+                    if (type === 'text' && f[9]) { cg.input.placeholder = dec(t(f[9])); }   // empty field = default value, shown as a placeholder
                 }
                 wrap.appendChild(inner);
                 if (f[3]) { wrap.appendChild(tip(f)); }
@@ -1029,8 +1029,8 @@
             BOLD.forEach(function (b) { $('#rp_c_' + b[0]).addEventListener('input', boldLabel); });
             applyTpl();
         }
-        // Réglages sans effet dans la configuration actuelle : grisés, avec la raison (leur valeur est gardée et enregistrée).
-        // Une raison commune à toute une boîte est dite une fois, en tête de la boîte.
+        // Settings without effect in the current configuration: greyed, with the reason (their value is kept and saved).
+        // A reason common to a whole box is said once, at the top of the box.
         var EL = {};
         function byId(id) { return Object.prototype.hasOwnProperty.call(EL, id) ? EL[id] : (EL[id] = $('#' + id)); }
         function v(id) { var e = byId(id); return e ? e.value : null; }
@@ -1040,7 +1040,7 @@
         function fOf(name) { return BY[name]; }
         function idOf(name) { var f = fOf(name); return f ? fid(f) : ''; }
         function val(name) { var f = fOf(name); return f && f[2] === 'countries' ? countriesOf(byId(fid(f))) : v(idOf(name)); }
-        // valeur d'un champ de pays à jetons : celle reçue tant qu'on n'y touche pas, sinon les jetons séparés par des virgules
+        // value of a country token field: the one received as long as it is not touched, otherwise the tokens separated by commas
         function countriesOf(e) {
             var holder = e && e.closest('.rp-field');
             if (!holder) { return ''; }
@@ -1052,14 +1052,14 @@
         function srcOff(name) { return sw(name) ? '' : tf('“{0}” source off', t(fOf(name)[1])); }
         var EXT_GROUPS = ['ext', 'extmix', 'extsrc', 'xstart', 'xfilt', 'xalone'].concat(F.map(function (f) { return f[7]; }).filter(function (g) { return /^xs_/.test(g); }));
         var NEEDS_SEERR = ['TrendingShare', 'UseSeerrVotes', 'UseSeerrWatchlist', 'UseTmdbLibrarySignal', 'TmdbLibraryAnchors', 'RequestWeight', 'WatchlistWeight', 'RequestHalfLifeDays', 'RequestMaxDays', 'WTmdbAgreement', 'RequestArrivedDays', 'HomeArrivedFirst', 'SuggestionsArrivedFirst', 'MovieRecsArrivedFirst'];
-        // le pays d'un compte ne sert qu'aux dates des nouvelles sorties, une liste TMDb (Seerr)
-        // le pays sert aux nouvelles sorties (Seerr) et à l'origine des titres (facteur du moteur, même sans Seerr)
+        // an account's country only serves the dates of new releases, a TMDb list (Seerr)
+        // the country serves new releases (Seerr) and the origin of titles (engine factor, even without Seerr)
         var NO_RELEASES = function () { return G.seerr || (sw('WOrigin') && num('OriginPrior') > 0) ? '' : t('neither Seerr (new releases) nor the “Title origin” factor: the country is not used'); };
-        // 10. code pays : connu du serveur (liste reçue avec l'état), sinon dit sous le champ, sans le griser (à corriger)
+        // 10. country code: known to the server (list received with the status), otherwise said under the field, without greying it (to fix)
         var COUNTRIES = null;
         function countryName(c) { try { var n = new Intl.DisplayNames([LANG], { type: 'region' }).of(c); return n && n !== c ? n + ' (' + c + ')' : c; } catch (e) { return c; } }
         function countryOptions() { return (COUNTRIES || []).map(function (c) { return { value: c, label: countryName(c) }; }); }
-        // listes de pays : remplies quand la liste du serveur arrive ; la valeur choisie est gardée, même inconnue
+        // country lists: filled when the server's list arrives; the chosen value is kept, even unknown
         function fillCountrySelects() {
             F.forEach(function (f) {
                 if (f[2] !== 'country') { return; }
@@ -1074,7 +1074,7 @@
             });
         }
         function countryOk(v) { v = String(v || '').trim().toUpperCase(); return !!v && !!COUNTRIES && COUNTRIES.indexOf(v) >= 0; }
-        // notation de pays : « * » (international) ou des codes séparés par des virgules ; renvoie les codes inconnus
+        // country notation: "*" (international) or codes separated by commas; returns the unknown codes
         function badCodes(v) {
             v = String(v || '').trim();
             if (!v || v === '*' || /^international$/i.test(v) || !COUNTRIES) { return []; }
@@ -1149,7 +1149,7 @@
             UserCanSetExtended: function () { return !sw('UserPageEnabled') ? t('user page off') : !G.seerr || !G.ext ? t('no titles outside the library (Seerr and extended mode)') : ''; },
             CalibrationInnerFolds: function () { return v('rpCalMethod') === 'Coordinate' ? t('no regularization to choose with slider search') : ''; }
         };
-        // poids de la détection du pays : sans effet si le pays ne sert à rien ou s'il est fixé pour tous
+        // weights of the country detection: without effect if the country serves nothing or is fixed for everyone
         ['RegionTimeZoneWeight', 'RegionBrowserWeight', 'RegionInterfaceWeight', 'RegionSubtitlesWeight', 'RegionAudioWeight', 'RegionServerWeight', 'RegionLanguageCap'].forEach(function (k) {
             WHY[k] = function () { return NO_RELEASES() || (specOk(val('Region')) ? t('country set for all accounts') : ''); };
         });
@@ -1166,7 +1166,7 @@
             if (fx && factorOff(fx[1])) { return factorOff(fx[1]); }
             return WHY[name] ? WHY[name]() : '';
         }
-        // conteneur de chaque réglage et réglages de chaque boîte : cherchés une fois (la page ne change plus après build)
+        // container of each setting and settings of each box: looked up once (the page no longer changes after build)
         var HOLD = null, BOXES = null;
         function holders() {
             if (HOLD) { return; }
@@ -1178,8 +1178,8 @@
             BOXES = Array.prototype.map.call(page.querySelectorAll('.rp-box'), function (b) { return { b: b, hs: b.querySelectorAll('.rp-field, .rp-factor') }; })
                 .filter(function (x) { return x.hs.length > 0; });
         }
-        // Audace des découvertes : 0 prudente, 50 équilibrée (valeurs par défaut), 100 aventureuse. Chaque réglage suit
-        // une courbe en deux moitiés (votes : échelle logarithmique), arrondie à son pas.
+        // Discovery boldness: 0 cautious, 50 balanced (default values), 100 adventurous. Each setting follows
+        // a curve in two halves (votes: logarithmic scale), rounded to its step.
         var BOLD = [
             ['ExtendedMinVotes', 2000, 500, 100, 50, true],
             ['ExtendedMinRating', 7.8, 7.5, 7.0, 0.1, false],
@@ -1195,7 +1195,7 @@
             var a = num('ExtendedBoldness');
             BOLD.forEach(function (b) { setValue(b[0], boldValue(b, a)); });
         }
-        // valeur écrite par la page elle-même (préréglage) : comme si l'utilisateur l'avait choisie (curseur : valeur affichée)
+        // value written by the page itself (preset): as if the user had chosen it (slider: value shown)
         function setValue(name, x) {
             var f = fOf(name), e = $('#' + fid(f));
             e.value = String(x);
@@ -1214,19 +1214,19 @@
                 var h = HOLD[k];
                 if (!h) { return; }
                 var why = reason(f);
-                if ((h.getAttribute('data-why') || '') === why && h.__whyDone) { return; }   // rien de changé
+                if ((h.getAttribute('data-why') || '') === why && h.__whyDone) { return; }   // nothing changed
                 h.__whyDone = true;
                 h.classList.toggle('rp-off', !!why);
-                // réglage sans effet : inactif pour les lecteurs d’écran comme à l’écran (la raison reste lisible)
+                // setting without effect: inactive for screen readers as on screen (the reason stays readable)
                 if (why) { h.setAttribute('aria-disabled', 'true'); } else { h.removeAttribute('aria-disabled'); }
                 h.setAttribute('data-why', why);
                 var w = h.querySelector(':scope > .rp-why');
                 if (why && !w) { w = el('div', { 'class': 'rp-why' }); h.appendChild(w); }
                 if (w) { w.textContent = why ? tf('No effect: {0}.', why) : ''; w.classList.toggle('rp-hidden', !why); }
                 h.querySelectorAll('input, select').forEach(function (i) { i.disabled = !!why; });
-                if (!why && h.__sync) { h.__sync(); }   // facteur : le curseur suit son interrupteur
+                if (!why && h.__sync) { h.__sync(); }   // factor: the slider follows its switch
             });
-            // raison commune à toute une boîte : dite une fois en tête
+            // reason common to a whole box: said once at the top
             BOXES.forEach(function (x) {
                 var b = x.b, hs = x.hs;
                 var whys = Array.prototype.map.call(hs, function (h) { return h.getAttribute('data-why') || ''; });
@@ -1242,17 +1242,17 @@
         page.addEventListener('input', applyWhen);
         page.addEventListener('input', checkCountries);
 
-        // listes à cocher (comptes, genres) : construites quand les données arrivent, cochées d'après la configuration
-        // listes de noms (comptes, genres) : ordre alphabétique de la langue de la page, sans tenir compte de la casse
+        // checklists (accounts, genres): built when the data arrive, ticked from the configuration
+        // lists of names (accounts, genres): alphabetical order of the page's language, ignoring case
         function sortByLabel(items) { return items.slice().sort(function (a, b) { return String(a.label).localeCompare(String(b.label), LOCALE, { sensitivity: 'base' }); }); }
-        // champ à jetons : le composant commun de ui.js (aussi dans la page des utilisateurs), avec les textes de cette page
+        // token field: the shared component of ui.js (also in the users' page), with the texts of this page
         function tokenField(o) { return window.RecoPlusUi.tokenField(o, { t: t, tf: tf, locale: LOCALE }); }
-        // propositions des exclus partout : genres et étiquettes de la bibliothèque
+        // suggestions of the exclusions everywhere: genres and tags of the library
         function globalOptions(k) {
             if (k === 'ActivitySections') { return SECS.map(function (c) { return { value: c.Id, label: secTitle(c) }; }); }
             if (k === 'ExcludedUsers' || k === 'ActivityAccounts') { return users.map(function (u) { return { value: String(u.id).replace(/-/g, ''), label: u.name }; }); }
             if (k === 'Region') { return [{ value: '*', label: t('international (no country favored)') }].concat(countryOptions()); }
-            // genres : tous ceux de la bibliothèque (RecoPlus/Genres) et les plus fréquents (RecoPlus/Facets), sans doublon
+            // genres: all those of the library (RecoPlus/Genres) and the most frequent (RecoPlus/Facets), without duplicates
             var list = k === 'ExcludedTags' ? (facets && facets.tags) || [] : ((facets && facets.genres) || []).concat(genres);
             var seen = {};
             return list.filter(function (x) { var l = String(x).toLowerCase(); return seen[l] ? false : (seen[l] = true); }).map(function (x) { return { value: x, label: x }; });
@@ -1269,7 +1269,7 @@
                     return;
                 }
                 if (f[2] === 'countries') {
-                    // « * » ou des codes séparés par des virgules ; la notation reçue est gardée telle quelle tant qu'on n'y touche pas
+                    // "*" or codes separated by commas; the notation received is kept as it is as long as it is not touched
                     var holder = e.closest('.rp-field');
                     holder.__orig = v == null ? '' : String(v);
                     holder.__touched = false;
@@ -1281,7 +1281,7 @@
                     var w = Number(v), on = isFinite(w) && w > 0;
                     $('#' + fid(f) + '_on').checked = on;
                     var ratio = on ? w / f[10] : 1;
-                    // une valeur hors du curseur (calibrage, ancienne configuration) l'élargit : jamais tronquée en silence
+                    // a value outside the slider (calibration, older configuration) widens it: never silently truncated
                     e.max = String(Math.max(f[6], Math.ceil(ratio * 20) / 20));
                     e.min = String(Math.min(0.25, Math.floor(ratio * 20) / 20 || 0.25));
                     e.value = String(on ? ratio : 1);
@@ -1299,8 +1299,8 @@
                     $('#' + fid(f) + '_val').textContent = sliderText(f, isFinite(sw0.__orig) ? sw0.__orig : e.value);
                     return;
                 }
-                if (f[2] === 'bool') { e.checked = v === undefined || v === null ? /^on(\|feminine)?$/.test(f[9] || '') : !!v; }   // absent : son défaut
-                else if (f[2].indexOf('enum:') === 0 && (v === null || v === undefined)) { e.selectedIndex = 0; }   // réglage absent : valeur par défaut (première)
+                if (f[2] === 'bool') { e.checked = v === undefined || v === null ? /^on(\|feminine)?$/.test(f[9] || '') : !!v; }   // absent: its default
+                else if (f[2].indexOf('enum:') === 0 && (v === null || v === undefined)) { e.selectedIndex = 0; }   // setting absent: default value (the first)
                 else { e.value = v === null || v === undefined ? '' : v; }
             });
             $('#rpCalMethod').value = cfg.CalibrationMethod || 'ChoiceModel';
@@ -1318,7 +1318,7 @@
                 var e = $('#' + fid(f));
                 if (f[2] === 'tokens') { dst[f[0]] = e.closest('.rp-tokens').__get(); return; }
                 if (f[2] === 'countries') { dst[f[0]] = countriesOf(e); return; }
-                // même pays que celui reçu (« fr » montré « FR ») : la valeur reçue, telle quelle
+                // same country as the one received ("fr" shown "FR"): the value received, as it is
                 if (f[2] === 'country') { dst[f[0]] = e.__orig !== undefined && e.value === String(e.__orig).toUpperCase() ? e.__orig : e.value; return; }
                 if (f[2] === 'factor') {
                     var row = e.closest('.rp-factor');
@@ -1340,19 +1340,19 @@
             sectionsRead(cfg);
         }
 
-        // ---- sections de l'accueil ----
-        // État de la page (enregistré avec le reste) : les sections dans l'ordre de priorité (HomeSections), le numéro suivant
-        // (NextCustomId, jamais réutilisé). Toutes les sections ont les mêmes réglages possibles ; les valeurs inconnues d'une
-        // section sont gardées telles quelles. Modèles et sections par défaut : envoyés par le serveur (RecoPlus/Sections/Presets).
+        // ---- home sections ----
+        // State of the page (saved with the rest): the sections in priority order (HomeSections), the next number
+        // (NextCustomId, never reused). Every section has the same possible settings; the unknown values of a
+        // section are kept as they are. Templates and default sections: sent by the server (RecoPlus/Sections/Presets).
         var SECS = [], SAVED_KIND = {}, NEXT = 1, facets = null, PRESETS = [], BLANK = null;
         var SEC_ENUMS = { Source: ['Ranking', 'New', 'List'], Kind: ['Both', 'Movies', 'Series', 'Split'], Content: ['Local', 'Seerr', 'Mix'],
             OrderBy: ['Taste', 'Added', 'Released', 'Rating', 'Random'], Window: ['Week', 'Day'], MixMode: ['Interleave', 'Score'], Ranking: ['Tmdb', 'Blend'] };
         var SEC_LISTS = ['Genres', 'ExcludeGenres', 'People', 'ExcludePeople', 'Studios', 'ExcludeStudios', 'Tags', 'ExcludeTags', 'Countries', 'ExcludeCountries', 'Languages', 'ExcludeLanguages', 'Libraries', 'ExcludeLibraries'];
         var LIST_NAMES = { Tendances: 'Trending', Populaires: 'Most popular of all time', Meilleurs: 'Best rated of all time', Sorties: 'New releases', AVenir: 'Upcoming' };
-        // réglages d'une section : [clé, libellé, type, aide, pas, min, max, groupe, niveau, défaut affiché, condition, filtre]
-        // condition : la source (« List », « List:Tendances »…) ou la forme (« Split ») qui fait exister le réglage ; ailleurs il
-        // n'a aucun sens et n'est pas montré (il réapparaît sous le choix qui le fait exister) ; filtre : nom commun des deux
-        // champs à jetons d'un filtre de liste (inclure, exclure), montrés ensemble
+        // settings of a section: [key, label, type, help, step, min, max, group, level, default shown, condition, filter]
+        // condition: the source ("List", "List:Tendances"…) or the shape ("Split") that makes the setting exist; elsewhere it
+        // has no meaning and is not shown (it reappears under the choice that makes it exist); filter: common name of the two
+        // token fields of a list filter (include, exclude), shown together
         var SF = [
             ['Source', 'Source of titles', 'enum:Ranking=account\'s ranking,List=current list (TMDb),New=library\'s new arrivals', 'Account ranking: all its possible titles, from most to least to its taste. Current list: a TMDb list read through Seerr (cached 6 hours), ordered by its taste. New arrivals: titles recently added to the library.', 0, 0, 0, 'src', '1', 'account\'s ranking'],
             ['Pins', 'On top: arrived requests and followed news', 'bool', 'The section starts with the pinned titles (shared settings), then shows the presented list as is (with its top-of-list composition, below), like “For you”. Off: the ranking continues, without repeating the titles of the sections that carry the pinned ones.', 0, 0, 0, 'src', '2', 'off', 'Ranking'],
@@ -1415,12 +1415,12 @@
             ['MinPopularity', 'Minimum TMDb popularity', 'num', 'TMDb popularity index (recent activity: page views, votes, watchlists). 0 = no minimum.', 1, 0, 100000, 'ext', '3', '0 (Trending: 25; Upcoming: 5)', 'List'],
             ['TasteFloor', 'Minimum taste', 'share', 'A title outside the library must rank, for this account, at least as well as this share of its library: 0 = no minimum, 0.5 = better than half its titles.', 0.05, 0, 1, 'ext', '3', '0']
         ];
-        // sous-ensembles d'un groupe, chacun dans son cadre sous les réglages du groupe
+        // subsets of a group, each in its frame under the group's settings
         var SEC_SUB = { TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top', TopWindow: 'top', Anchored: 'anchor', SimilarityShare: 'anchor',
             YearMin: 'years', YearMax: 'years', MinRating: 'years', MinVotesMovies: 'tmdb', MinVotesSeries: 'tmdb', MinTmdbRating: 'tmdb', MinPopularity: 'tmdb', TasteFloor: 'tmdb' };
         var SEC_SUB_NAMES = { top: 'Top of the list', anchor: 'Anchoring', years: 'Years and audience rating', tmdb: 'Thresholds for titles outside the library' };
         var SEC_GROUPS = [['src', 'Source'], ['kind', 'Shape'], ['show', 'Display'], ['order', 'Order and anchoring'], ['filter', 'Filters (empty: none)'], ['ext', 'Titles outside the library']];
-        // une modification qui change les réglages montrés (source, forme, ancrage, contenu) reconstruit la carte
+        // a change that alters the settings shown (source, shape, anchoring, content) rebuilds the card
         var SEC_REBUILD = ['Source', 'List', 'Kind', 'Anchored', 'Content', 'MixMode', 'Enabled', 'Pins', 'LibraryThresholds'];
         function enumName(v, names) { return typeof v === 'number' ? (names[v] || names[0]) : (names.indexOf(v) >= 0 ? v : names[0]); }
         function secNormalize(c) {
@@ -1430,7 +1430,7 @@
             return c;
         }
         function copy(x) { return JSON.parse(JSON.stringify(x)); }
-        // titre par défaut (même règle que le serveur, HomeScreenSectionsIntegration.DefaultTitle)
+        // default title (same rule as the server, HomeScreenSectionsIntegration.DefaultTitle)
         function secDefaultTitle(c) {
             if (c.Id === 'PourToi') { return t('For you'); }
             if (c.Id === 'Suite') { return t('More for you'); }
@@ -1448,21 +1448,21 @@
             var src = c.Source === 'List' ? tf('list: {0}', t(LIST_NAMES[c.List] || 'Trending')) : c.Source === 'New' ? t('new arrivals') : t('ranking');
             if (c.Pins && c.Source === 'Ranking' && !c.Anchored) { src += ' · ' + t('pinned on top'); }
             var out = [src, sfOption('Kind', c.Kind), sfOption('Content', c.Content)];
-            // section ancrée : quel titre aimé elle prend (les ancrées actives prennent les titres aimés dans l'ordre des cartes)
+            // anchored section: which liked title it takes (the active anchored ones take the liked titles in card order)
             if (c.Anchored) {
                 var rank = SECS.filter(function (x) { return x.Anchored && x.Enabled !== false; }).indexOf(c) + 1;
                 out.push(rank > 0 ? tf('anchored: liked title #{0}', rank) : t('anchored'));
             }
             return out;
         }
-        // cartes repliées par défaut ; dépliées : retenues par ce navigateur (jamais enregistrées dans la configuration)
+        // cards collapsed by default; unfolded: remembered by this browser (never saved in the configuration)
         var OPEN = storedIds('recoplus.sections.open');
         var REVEAL = null;
         function secIsOpen(id) { return OPEN.has(id); }
         function secSetOpen(id, on) { OPEN.set(id, on); }
         function secReveal(id) { secSetOpen(id, true); REVEAL = id; }
-        // boîtes : repliables par leur titre (bouton dans le h3, clavier compris), dépliées par défaut ; celles qu'on replie sont
-        // retenues par ce navigateur (jamais dans la configuration). La boîte garde sa structure : seul son contenu est caché.
+        // boxes: collapsible by their title (button in the h3, keyboard included), unfolded by default; those collapsed are
+        // remembered by this browser (never in the configuration). The box keeps its structure: only its content is hidden.
         var FOLDED = storedIds('recoplus.boxes.folded');
         function foldBoxes() {
             page.querySelectorAll('.rp-pane').forEach(function (pane) {
@@ -1486,7 +1486,7 @@
                 });
             });
         }
-        // section principale (la première active du classement qui porte les épinglés, sinon la première du classement) : {ROW}
+        // main section (the first active ranking section carrying the pinned titles, otherwise the first ranking one): {ROW}
         function mainSection() {
             var on = SECS.filter(function (c) { return c.Enabled !== false && c.Source === 'Ranking' && !c.Anchored; });
             return on.filter(function (c) { return c.Pins; })[0] || on[0] || null;
@@ -1496,10 +1496,10 @@
             if (!cond) { return true; }
             if (cond === 'Split') { return c.Kind === 'Split'; }
             var p = cond.split(':');
-            return c.Source === p[0] && (!p[1] || p[1].split('|').indexOf(c.List) >= 0);   // « List:A|B » : l'une de ces listes
+            return c.Source === p[0] && (!p[1] || p[1].split('|').indexOf(c.List) >= 0);   // "List:A|B": one of these lists
         }
-        // réglage sans effet dans cette section : grisé, avec la raison (valeur gardée et enregistrée)
-        // réglage propre aux films ou aux séries dans une section d'une seule sorte
+        // setting without effect in this section: greyed, with the reason (value kept and saved)
+        // setting specific to movies or to series in a section of a single kind
         function kindOff(c, k) {
             if (/Series$/.test(k) && c.Kind === 'Movies') { return t('movies only'); }
             if (/Movies$/.test(k) && c.Kind === 'Series') { return t('series only'); }
@@ -1549,7 +1549,7 @@
         function secField(c, f, pairLabel) {
             var key = f[0], type = f[2], id = 'rp_s_' + c.Id + '_' + key;
             var attrs = { 'class': 'rp-field', 'data-key': key }, inner;
-            if (f[8] !== '1') { attrs['data-level'] = f[8]; }   // niveau d'affichage du réglage dans la carte
+            if (f[8] !== '1') { attrs['data-level'] = f[8]; }   // display level of the setting in the card
             var wrap = el('div', attrs);
             var changed = function (rebuild) { secChanged(c, rebuild); };
             var ctl = type === 'tokens' ? null : control(f, id);
@@ -1568,7 +1568,7 @@
                 var out = ctl.out, range = ctl.input;
                 out.textContent = sliderText(f, c[key]);
                 range.value = String(c[key]);
-                // seule une action de l'utilisateur change la valeur enregistrée (le curseur arrondit à son pas)
+                // only a user action changes the saved value (the slider rounds to its step)
                 range.addEventListener('input', function () { c[key] = type === 'pct' ? Math.round(parseFloat(range.value)) : parseFloat(range.value); out.textContent = sliderText(f, range.value); changed(false); });
             } else if (type === 'tokens') {
                 inner = tokenField({ id: id, label: t(f[1]), labelledBy: pairLabel, group: f[11] ? t(f[11]) : '', values: c[key] || [], partial: c.__partial && c.__partial[key], options: function () { return secOptions(f); },
@@ -1577,14 +1577,14 @@
                 inner = ctl.box;
                 var inp = ctl.input, ph = '';
                 if (key === 'Title') { ph = secDefaultTitle(c); }
-                var noneIfZero = key === 'YearMin' || key === 'YearMax' || key === 'MinRating' || key === 'Size';   // 0 = aucune / la taille commune : champ vide, dit en filigrane
+                var noneIfZero = key === 'YearMin' || key === 'YearMax' || key === 'MinRating' || key === 'Size';   // 0 = none / the shared size: empty field, said as a placeholder
                 if (noneIfZero) { ph = key === 'Size' ? t('shared size') : t('none|feminine'); }
                 if (key === 'TitleMovies' || key === 'TitleSeries') { ph = c.Id === 'Suite' ? t(key === 'TitleMovies' ? 'Movies for you' : 'Series for you') : tf(key === 'TitleMovies' ? '{0}: movies' : '{0}: series', (c.Title || '').trim() || secDefaultTitle(c)); }
                 if (ph) { inp.placeholder = ph; }
                 inp.value = c[key] === undefined || c[key] === null || (noneIfZero && !c[key]) ? '' : String(c[key]);
                 inp.addEventListener('input', function () {
                     c[key] = type === 'int' || type === 'num' ? numberOf(inp.value, type) : inp.value;
-                    // valeur retenue sans reconstruire la carte : le champ garde ce qui est en train d'être tapé
+                    // value kept without rebuilding the card: the field keeps what is being typed
                     changed(false);
                 });
             }
@@ -1594,10 +1594,10 @@
         }
         function langName(code) { try { return new Intl.DisplayNames([LANG], { type: 'language' }).of(code) || code; } catch (e) { return code; } }
 
-        // une modification : les menus des usages et les raisons suivent ; la carte n'est reconstruite que pour un choix qui
-        // change ses réglages montrés, jamais pendant la frappe
+        // a change: the menus of the uses and the reasons follow; the card is only rebuilt for a choice that
+        // changes its settings shown, never while typing
         function secChanged(c, rebuild) {
-            if (c && c.__bulk) { return; }   // éditeur de plusieurs sections : rien ne change avant « Appliquer »
+            if (c && c.__bulk) { return; }   // editor of several sections: nothing changes before "Apply"
             usageOptions();
             if (rebuild) { renderSections(); } else { sectionsWhen(); }
             applyTpl();
@@ -1606,20 +1606,20 @@
             var j = i + d, x = SECS[i];
             SECS[i] = SECS[j]; SECS[j] = x;
             renderSections();
-            // le focus suit la carte déplacée (même flèche si elle reste possible, sinon l'autre)
+            // the focus follows the moved card (same arrow if still possible, otherwise the other one)
             var card = $('#rpSections .rp-section[data-id="' + x.Id + '"]');
             var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector('button[data-move]:not(:disabled)'));
             if (again) { again.focus(); }
         }
-        // corps d'une carte de section (et de l'éditeur de plusieurs sections) : un cadre par groupe, un cadre par sous-ensemble
-        // et par filtre, la note des réglages cachés par le niveau ; shows(f) : le réglage existe dans cette carte
+        // body of a section card (and of the editor of several sections): a frame per group, a frame per subset
+        // and per filter, the note of the settings hidden by the level; shows(f): the setting exists in this card
         function secBody(c, body, shows) {
             SEC_GROUPS.forEach(function (g) {
                 var fs = SF.filter(function (f) { return f[7] === g[0] && shows(f); });
                 if (!fs.length) { return; }
                 var lvlOf = function (list) { return list.reduce(function (m, f) { return Math.min(m, +f[8]); }, 3); };
-                // un groupe = un cadre titré (fieldset) ; ses sous-ensembles (haut de liste, ancrage, années, seuils TMDb) ont
-                // le leur, sous les réglages du groupe : on voit d'un coup d'œil quel champ se rapporte à quoi
+                // a group = a titled frame (fieldset); its subsets (top of the list, anchoring, years, TMDb thresholds) have
+                // theirs, under the group's settings: one sees at a glance which field relates to what
                 var set = el('fieldset', { 'class': 'rp-sgroup' });
                 set.appendChild(el('legend', { 'class': 'rp-h5' }, t(g[1])));
                 var grid = el('div', { 'class': g[0] === 'filter' ? 'rp-grid rp-cs-filters' : 'rp-grid' });
@@ -1656,7 +1656,7 @@
                 if (!grid.children.length) { grid.remove(); }
                 body.appendChild(set);
                 if (g[0] === 'kind') {
-                    // forme changée : ce que l'enregistrement changera dans Home Screen Sections
+                    // shape changed: what saving will change in Home Screen Sections
                     var was = SAVED_KIND[c.Id];
                     if (was && (was === 'Split') !== (c.Kind === 'Split')) {
                         body.appendChild(el('p', { 'class': 'rp-splitnote' }, c.Kind === 'Split'
@@ -1665,7 +1665,7 @@
                     }
                 }
             });
-            // réglages de cette section que le niveau d'affichage cache : dit discrètement, en bas de la carte dépliée
+            // settings of this section the display level hides: said discreetly, at the bottom of the unfolded card
             var shownHere = SF.filter(shows);
             var hint = el('p', { 'class': 'rp-levelhint' });
             hint.__n2 = shownHere.filter(function (f) { return f[8] === '2'; }).length;
@@ -1673,11 +1673,11 @@
             body.appendChild(hint);
             tagExp(body);
         }
-        // Modifier plusieurs sections : on coche des cartes, un éditeur montre les réglages qu'elles ont toutes (valeur
-        // commune, ou « valeurs différentes ») ; seul ce qu'on touche est appliqué, à toutes, et seulement au clic sur
-        // « Appliquer » (puis Enregistrer, comme le reste). Filtres à jetons : ajouter ou retirer, jamais remplacer.
-        var BULK = null;   // null : mode coupé ; sinon { ids : sections cochées }
-        var BULK_SKIP = ['Title', 'TitleMovies', 'TitleSeries'];   // propres à chaque section : pas modifiés ensemble
+        // Edit several sections: cards are ticked, an editor shows the settings they all have (common
+        // value, or "different values"); only what is touched is applied, to all of them, and only on a click on
+        // "Apply" (then Save, like the rest). Token filters: add or remove, never replace.
+        var BULK = null;   // null: mode off; otherwise { ids: ticked sections }
+        var BULK_SKIP = ['Title', 'TitleMovies', 'TitleSeries'];   // specific to each section: not edited together
         var BULK_SETS = [['All', function () { return true; }], ['Current lists', function (c) { return c.Source === 'List'; }],
             ['Ranking', function (c) { return c.Source === 'Ranking'; }], ['Anchored', function (c) { return !!c.Anchored; }], ['None', function () { return false; }]];
         function bulkPick(ids, on) {
@@ -1697,7 +1697,7 @@
             host.innerHTML = '';
             bar.innerHTML = '';
             if (!BULK) { return; }
-            // raccourcis de choix
+            // choice shortcuts
             bar.appendChild(el('span', { 'class': 'mute' }, t('Choose:')));
             BULK_SETS.forEach(function (x) {
                 var b = el('button', { type: 'button', 'class': 'rp-linkbtn' }, t(x[0]));
@@ -1713,7 +1713,7 @@
             box.appendChild(head);
             host.appendChild(box);
             if (picked.length < 2) { return; }
-            // section virtuelle : valeur commune, sinon rien (et « valeurs différentes » à l'écran) ; jetons : tous ceux présents
+            // virtual section: common value, otherwise nothing (and "different values" on screen); tokens: all those present
             var V = { Id: 'bulk', __bulk: true }, partial = {}, initial = {}, differ = {}, touched = {};
             SF.forEach(function (f) {
                 var k = f[0], vals = picked.map(function (c) { return c[k]; });
@@ -1733,7 +1733,7 @@
             var body = el('div', { 'class': 'rp-section-body' });
             secBody(V, body, function (f) { return BULK_SKIP.indexOf(f[0]) < 0 && picked.every(function (c) { return sfShows(c, f); }); });
             box.appendChild(body);
-            // valeurs différentes : dites, sans en choisir une
+            // different values: said, without choosing one
             Object.keys(differ).forEach(function (k) {
                 var e = body.querySelector('#rp_s_bulk_' + k);
                 if (!e) { return; }
@@ -1773,7 +1773,7 @@
             row.appendChild(cancel);
             box.appendChild(row);
         }
-        // résumé de l'en-tête d'une carte ; en mode de choix, sans son interrupteur, une section coupée le dit
+        // summary of a card's header; in choice mode, without its switch, a section turned off says so
         function headChips(c) { return secChips(c).concat(BULK && c.Enabled === false ? [t('off|feminine')] : []); }
         function renderSections() {
             var host = $('#rpSections');
@@ -1787,8 +1787,8 @@
                 var open = secIsOpen(c.Id);
                 var chips = el('span', { 'class': 'rp-section-chips' });
                 headChips(c).forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); });
-                // modification groupée : chaque carte n'est plus qu'une ligne à cocher (son titre et son résumé), sans les
-                // outils de la carte (ordre, interrupteur, dupliquer, supprimer, déplier), qui reviennent à la fin du mode
+                // grouped editing: each card is only a line to tick (its title and its summary), without the
+                // card's tools (order, switch, duplicate, delete, unfold), which come back at the end of the mode
                 if (BULK) {
                     var pick = el('label', { 'class': 'checkboxContainer' });
                     var pcb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: 'rp_s_' + c.Id + '_pick' });
@@ -1817,7 +1817,7 @@
                 cb.addEventListener('change', function () { c.Enabled = cb.checked; secChanged(c, true); });
                 on.appendChild(cb);
                 on.appendChild(el('span', { 'class': 'rp-section-name' }, secTitle(c)));
-                // titre puis résumé dessous, dans un même bloc qui prend la place libre de l'en-tête
+                // title then summary below, in one block that takes the free room of the header
                 var title = el('div', { 'class': 'rp-section-title' });
                 title.appendChild(on);
                 title.appendChild(chips);
@@ -1839,7 +1839,7 @@
                 });
                 head.appendChild(dup);
                 head.appendChild(del);
-                // déplier / replier : un bouton (clavier compris), état retenu par ce navigateur, jamais dans la configuration
+                // unfold / collapse: a button (keyboard included), state remembered by this browser, never in the configuration
                 var body = el('div', { 'class': 'rp-section-body', id: 'rp_s_' + c.Id + '_body' });
                 var tog = el('button', { type: 'button', 'class': 'rp-toggle', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': body.id,
                     'aria-label': tf('Section settings: {0}', secTitle(c)) });
@@ -1860,7 +1860,7 @@
             renderBulk();
             levelHints();
             if (focus && $('#' + focus)) { $('#' + focus).focus(); }
-            // carte ajoutée ou dupliquée : dépliée, et amenée à l'écran
+            // card added or duplicated: unfolded, and brought on screen
             var shown = REVEAL && $('#rpSections .rp-section[data-id="' + REVEAL + '"]');
             REVEAL = null;
             if (shown && typeof shown.scrollIntoView === 'function') { shown.scrollIntoView({ block: 'nearest' }); }
@@ -1868,7 +1868,7 @@
             renderAddOptions();
         }
 
-        // ce qui est sans effet dans chaque section : grisé avec la raison ; raison commune à la carte dite en tête
+        // what has no effect in each section: greyed with the reason; reason common to the card said at the top
         function sectionsWhen() {
             page.querySelectorAll('#rpSections .rp-section').forEach(function (card) {
                 var c = SECS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];
@@ -1896,7 +1896,7 @@
             });
         }
 
-        // modèles : un par sorte de section par défaut
+        // templates: one per kind of default section
         var TEMPLATES = [['', 'blank template (the account\'s ranking, nothing special)'], ['PourToi', 'account ranking, pinned on top (like “For you”)'], ['Suite', 'rest of the ranking'], ['Trending', 'Trending'],
             ['Popular', 'Most popular of all time'], ['Meilleurs', 'Best rated of all time'], ['Sorties', 'New releases'], ['AVenir', 'Upcoming'], ['Nouveautes', 'library\'s new arrivals'],
             ['ParceQue1', '“Because you liked …” (anchored on a liked title)']];
@@ -1924,8 +1924,8 @@
             secChanged(null, true);
         }
 
-        // menus des usages : les sections (par leur titre) avant les valeurs propres à l'usage ; une section supprimée depuis :
-        // une option « (section supprimée) » garde la valeur, Jellyfin répond à sa place, et la carte de l'usage le dit
+        // menus of the uses: the sections (by their title) before the values specific to the use; a section deleted since:
+        // a "(deleted section)" option keeps the value, Jellyfin answers in its place, and the use's card says so
         function usageOptions() {
             [['SuggestionsSection', 'PourToi'], ['MovieRecsSection', 'ParceQue']].forEach(function (u) {
                 var sel = $('#' + idOf(u[0]));
@@ -1936,9 +1936,9 @@
                 SECS.forEach(function (c) { var o = el('option', { value: c.Id, 'data-section': '1' }, secTitle(c)); sel.insertBefore(o, u[0] === 'SuggestionsSection' ? first : null); });
                 var jf = sel.querySelector('option[value="Jellyfin"]');
                 if (jf) { sel.appendChild(jf); }
-                // valeur enregistrée qui vise une section déjà supprimée : une option « (section supprimée) » la garde (enregistrer
-                // sans rien toucher ne la change pas ; le serveur fait répondre Jellyfin à sa place), jusqu'à un autre choix ou
-                // la recréation de la section ; une section supprimée pendant l'édition fait repasser l'usage à Jellyfin
+                // saved value aiming at a section already deleted: a "(deleted section)" option keeps it (saving
+                // without touching anything does not change it; the server has Jellyfin answer in its place), until another choice or
+                // the section is created again; a section deleted while editing brings the use back to Jellyfin
                 var loading = sel.__want !== undefined && sel.__want !== null;
                 var gone = sel.querySelector('option[data-missing]');
                 if (gone && (gone.value !== cur || SECS.some(function (c) { return c.Id === gone.value; }))) { gone.remove(); gone = null; }
@@ -1958,7 +1958,7 @@
             SECS.forEach(function (c) { SAVED_KIND[c.Id] = c.Kind; });
             var max = SECS.reduce(function (m, c) { return /^Perso\d+$/.test(c.Id) ? Math.max(m, parseInt(c.Id.slice(5), 10) || 0) : m; }, 0);
             NEXT = Math.max(parseInt(cfg.NextCustomId, 10) || 1, max + 1);
-            // la valeur enregistrée d'un usage peut être une section : retenue avant d'en créer l'option
+            // the saved value of a use may be a section: kept before creating its option
             ['SuggestionsSection', 'MovieRecsSection'].forEach(function (u) { var sel = $('#' + idOf(u)); if (sel) { sel.__want = cfg[u] || (u === 'SuggestionsSection' ? 'PourToi' : 'ParceQue'); } });
             renderSections();
             usageOptions();
@@ -1969,7 +1969,7 @@
         }
 
         function api(method, path, body) {
-            // langue envoyée à chaque appel : les textes du serveur arrivent dans la langue de la page
+            // language sent with each call: the server's texts arrive in the page's language
             var url = 'RecoPlus/' + path + (path.indexOf('I18n') === 0 ? '' : (path.indexOf('?') >= 0 ? '&' : '?') + 'lang=' + LANG);
             return ApiClient.ajax({ type: method, url: ApiClient.getUrl(url), data: body ? JSON.stringify(body) : undefined, contentType: 'application/json', dataType: 'json' });
         }
@@ -1977,10 +1977,10 @@
         function when(s) { return s ? new Date(s).toLocaleString(LOCALE) : t('never'); }
         function kpi(label, value, full) { var d = el('div', { 'class': 'rp-kpi' }); d.appendChild(el('span', {}, label)); d.appendChild(el('b', full ? { title: full } : {}, value)); return d; }
 
-        // effet des recommandations : taux par rangée et par place, part des lectures venues d'une proposition
+        // effect of the recommendations: rates per row and per place, share of plays coming from a suggestion
         var ROW_NAMES = { PourToi: 'For you', Tendances: 'Trending', Populaires: 'Most popular of all time', Meilleurs: 'Best rated of all time', Sorties: 'New releases', AVenir: 'Upcoming', Suite: 'More for you', Films: 'Movies', Series: 'Series', Nouveautes: 'New arrivals', ParceQue: 'Because you liked {0}' };
-        // nom d'une section des tableaux de l'onglet État : son titre, sinon celui d'une section par défaut (moitiés de la
-        // suite, « Parce que » d'avant), sinon elle a été supprimée depuis (ses chiffres restent dans le recul)
+        // name of a section of the Status tab tables: its title, otherwise that of a default section (halves of the
+        // suite, "Because" of old), otherwise it was deleted since (its figures stay in the lookback)
         function sectionName(id) {
             var sc = SECS.filter(function (x) { return x.Id === id; })[0];
             return sc ? secTitle(sc) : ROW_NAMES[id] ? tf(ROW_NAMES[id], '…') : tf('deleted section ({0})', id);
@@ -2003,7 +2003,7 @@
                 + ' ' + tf('Hindsight: {0} d. In brackets: titles counted.', dec(String(m.Days || 0).replace('.', ',')))));
         }
 
-        // activité de l'accueil : par section, par tranche de places et par jeu de réglages (empreinte)
+        // home activity: per section, per range of places and per set of settings (fingerprint)
         function renderActivity(a) {
             var box = $('#rpActivity'); box.innerHTML = '';
             if (!a || !a.All) { box.appendChild(el('p', { 'class': 'mute' }, t('No activity measured (measurement off, or nothing yet since it was turned on).'))); return; }
@@ -2028,8 +2028,8 @@
         }
         function renderStatus(s) {
             lastStatus = s;
-            // pays : seulement quand la liste a changé. L'état est relu toutes les 5 s, et refaire chaque champ à jetons (liste
-            // de propositions triée de chaque filtre de chaque section) occupait un cœur entier sur une vraie bibliothèque
+            // countries: only when the list changed. The status is read every 5 s, and redoing each token field (sorted
+            // suggestion list of each filter of each section) kept a whole core busy on a real library
             if (Array.isArray(s.countries) && JSON.stringify(s.countries) !== countriesSeen) {
                 countriesSeen = JSON.stringify(s.countries);
                 COUNTRIES = s.countries; fillCountrySelects(); refreshTokens(); checkCountries(); applyWhen();
@@ -2042,7 +2042,7 @@
             }
             $('#rpVersion').textContent = tf('version {0}', s.version);
             var al = $('#rpAlerts'); al.innerHTML = '';
-            // plugins manquants d'abord, en plus grand (une partie réglée ne peut pas fonctionner), puis les alertes du serveur
+            // missing plugins first, larger (a part set up cannot work), then the server's alerts
             (s.dependencies || []).forEach(function (a) { alertBox(al, '⚠ ' + a.Title, a.Message).classList.add('rp-alert-big'); });
             (s.alerts || []).forEach(function (a) { alertBox(al, '⚠ ' + a.Title, a.Message); });
             var e = s.engine || {}, k = $('#rpKpis'); k.innerHTML = '';
@@ -2054,7 +2054,7 @@
             k.appendChild(kpi('Jellyfin Enhanced', e.JellyfinEnhanced || '—'));
             k.appendChild(kpi(t('TMDb agreement (library)'), e.TmdbLibrary || '—'));
             k.appendChild(kpi(t('Current lists (TMDb)'), e.TmdbLists || '—'));
-            // rangées HSS : le nombre seulement (la liste des titres ferait une colonne interminable), la liste entière au survol
+            // HSS rows: the number only (the list of titles would make an endless column), the whole list on hover
             k.appendChild(kpi(t('Home rows'), String(s.hss || '').replace(/\s*\(.*$/, ''), s.hss));
             k.appendChild(kpi(t('User page'), s.userPage || '—'));
             if (e.LastError) { alertBox(al, t('Last computation error'), e.LastError); }
@@ -2096,11 +2096,11 @@
                         return [m.name, rel((m.gain || 0) - (r.current.gain || 0)), rel(m.cvDelta), '[' + rel(m.ciLow) + (comma() ? ' ; ' : ', ') + rel(m.ciHigh) + ']', t(m.sufficiency), tag];
                     })).forEach(function (row, i) { var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); mt.appendChild(tr); });
                     rep.appendChild(mt);
-                    // chemin de chaque méthode : ce qu'elle gagne sur l'historique et ce qui en reste en validation croisée
+                    // path of each method: what it gains on the history and what remains of it in cross-validation
                     r.methods.forEach(function (m) {
                         var n = (m.cvPath || []).length;
                         if (n < 2) { return; }
-                        var det = el('details', { 'class': 'rp-dev' });   // détail pour le développement
+                        var det = el('details', { 'class': 'rp-dev' });   // detail for development
                         det.appendChild(el('summary', {}, tf(n > 2 ? '{0}: path ({1} steps, kept: {2})' : '{0}: path ({1} step, kept: {2})', m.name, n - 1, m.picked ? m.picked : t('none|feminine'))));
                         var pt = el('table');
                         [[t('Step'), t('On history'), t('Cross-validation')]].concat(m.cvPath.map(function (cv, i) {
@@ -2129,7 +2129,7 @@
 
         var countriesSeen = null;
         function refresh() {
-            // onglet du navigateur caché : rien à relire (l'état revient au retour, à la relecture suivante)
+            // browser tab hidden: nothing to read again (the status comes back on return, at the next read)
             if (document.hidden) { return Promise.resolve(); }
             return api('GET', 'Status').then(renderStatus).catch(function () { $('#rpVersion').textContent = t('(status unavailable)'); });
         }
@@ -2144,7 +2144,7 @@
         }
         function say(id, ok, text) { var e = $('#' + id); e.className = 'rp-result ' + (ok === null ? 'mute' : (ok ? 'ok' : 'ko')); e.textContent = text; }
 
-        // onglets
+        // tabs
         page.querySelectorAll('.rp-tab').forEach(function (b) {
             b.addEventListener('click', function () {
                 page.querySelectorAll('.rp-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
@@ -2155,9 +2155,9 @@
         });
         $('#rpSaveBar').style.display = 'none';
 
-        // trois niveaux : de base (visible), avancé (onglets Moteur et Calibrage, boîtes « avancées »), expert (réglages fins dans leur boîte),
-        // développeur (journal, export et réglages statistiques du calibrage, détails de diagnostic) ; réglage de ce navigateur
-        // mode expérimental : réglage de ce navigateur, comme le mode développeur ; masqués, les réglages gardent leur valeur
+        // three levels: basic (visible), advanced (Engine and Calibration tabs, "advanced" boxes), expert (fine settings in their box),
+        // developer (log, export and statistical settings of the calibration, diagnostic details); setting of this browser
+        // experimental mode: setting of this browser, like the developer mode; hidden, the settings keep their value
         function setExp(on) {
             store('recoplus.exp', on ? '1' : '0');
             page.classList.toggle('rp-expmode', on);
@@ -2176,9 +2176,9 @@
         $('#rpDev').addEventListener('change', function () { setDev($('#rpDev').checked); });
         setDev(devStored());
 
-        // niveaux d'affichage : basique (1), avancé (2), expert (3) ; un réglage caché garde sa valeur et reste enregistré
+        // display levels: basic (1), advanced (2), expert (3); a hidden setting keeps its value and stays saved
         function levelStored() { var v = stored('recoplus.level'); return /^[123]$/.test(v || '') ? v : '1'; }
-        // « Plus de réglages au niveau avancé (n) ou expert (m) » au bas de chaque carte de section, et de quoi les afficher
+        // "More settings at the advanced (n) or expert (m) level" at the bottom of each section card, and a way to show them
         function levelHints() {
             var lvl = +($('#rpLevel') ? $('#rpLevel').value : 1) || 1;
             page.querySelectorAll('#rpSections .rp-levelhint').forEach(function (h) {
@@ -2205,7 +2205,7 @@
         $('#rpLevel').addEventListener('change', function () { setLevel($('#rpLevel').value); });
         setLevel(levelStored());
 
-        // état d'un coup d'œil et mise en route : chaque point dit ce qui manque et propose de le faire
+        // status at a glance and getting started: each point says what is missing and offers to do it
         var lastStatus = null, waitPreview = null;
         function goTab(name) { page.querySelector('.rp-tab[data-tab="' + name + '"]').click(); }
         function step(list, state, text, label, action) {
@@ -2253,7 +2253,7 @@
             $('#rpHealth').classList.toggle('warn', warn > 0);
             $('#rpHealthHead').textContent = warn ? tf('{0} point(s) to look at', warn) : t('Everything works');
         }
-        // « Recalculer maintenant et voir l'aperçu » : l'aperçu se rafraîchit à la fin du calcul
+        // "Recompute now and see the preview": the preview refreshes at the end of the computation
         function recomputeAndPreview() {
             waitPreview = { last: lastStatus && lastStatus.engine ? lastStatus.engine.LastFullRun : null };
             $('#rpSaved').classList.add('rp-hidden');
@@ -2262,7 +2262,7 @@
             api('POST', 'Recompute').then(refresh, refresh);
         }
 
-        // journal en temps réel
+        // live log
         var LV = { VRB: 0, DBG: 1, INF: 2, WRN: 3, ERR: 4, FTL: 5 };
         var logs = { cursor: null, all: false, paused: false, busy: false, timer: null };
         function logVisible() {
@@ -2311,8 +2311,8 @@
         $('#rpLogClear').addEventListener('click', function () { $('#rpLog').innerHTML = ''; });
         page.querySelector('.rp-tab[data-tab="journal"]').addEventListener('click', logPoll);
 
-        // événements des champs construits par build()
-        // effacer des données par compte (ou de tous) ; exporter l'activité
+        // events of the fields built by build()
+        // erase data per account (or of all); export the activity
         function wireActivity() {
             var accounts = tokenField({ id: 'rpEraseAccounts', label: t('Accounts'), empty: t('none'),
                 options: function () { return globalOptions('ExcludedUsers'); } });
@@ -2336,11 +2336,11 @@
         }
         function wire() {
             wireActivity();
-            // sections : une nouvelle à partir d'un modèle (à la fin, donc la moins prioritaire), ou celles par défaut
+            // sections: a new one from a template (at the end, so the least priority), or the default ones
             $('#rpSectionAdd').addEventListener('click', secAdd);
             $('#rpBulk').addEventListener('click', function () { bulkMode(!BULK); });
             $('#rpSectionsReset').addEventListener('click', secReset);
-            // Un seul « Enregistrer » : réglages + secrets saisis
+            // A single "Save": settings + secrets typed
             var langBefore = 'System';
             $('#rpForm').addEventListener('submit', function (ev) {
                 ev.preventDefault();
@@ -2348,7 +2348,7 @@
                 var secrets = [['SeerrApiKey', '#rpSeerrKey'], ['WebhookUrl', '#rpHookUrl'], ['WebhookToken', '#rpHookToken']]
                     .filter(function (p) { return $(p[1]).value; });
                 var chain = Promise.resolve();
-                // la clé de Seerr et le jeton du webhook sont liés à l'adresse saisie avec eux (jamais envoyés à une autre)
+                // the Seerr key and the webhook token are bound to the address typed with them (never sent to another one)
                 var forUrl = { SeerrApiKey: '#rp_c_SeerrUrl', WebhookToken: '#rpHookUrl' };
                 secrets.forEach(function (p) { chain = chain.then(function () { return api('POST', 'Secret', { Name: p[0], Value: $(p[1]).value, For: forUrl[p[0]] ? $(forUrl[p[0]]).value : '' }); }); });
                 chain.then(function () { return ApiClient.getPluginConfiguration(pluginId); })
@@ -2356,8 +2356,8 @@
                     .then(function (r) {
                         secrets.forEach(function (p) { $(p[1]).value = ''; });
                         Dashboard.processPluginConfigurationUpdateResult(r);
-                        if ((lastCfg.Language || 'System') !== langBefore) { window.location.reload(); return; }   // nouvelle langue : page reconstruite
-                        $('#rpSaved').classList.remove('rp-hidden');   // la suite logique : recalculer et voir l'effet
+                        if ((lastCfg.Language || 'System') !== langBefore) { window.location.reload(); return; }   // new language: page rebuilt
+                        $('#rpSaved').classList.remove('rp-hidden');   // the logical next step: recompute and see the effect
                         SECS.forEach(function (c) { SAVED_KIND[c.Id] = c.Kind; });
                         renderSections();
                         refresh();
@@ -2366,7 +2366,7 @@
                 return false;
             });
 
-            // Tests : avec ce qui est saisi, sans rien enregistrer
+            // Tests: with what is typed, without saving anything
             $('#rpSeerrTest').addEventListener('click', function () {
                 say('rpSeerrTestResult', null, t('testing…'));
                 api('POST', 'TestSeerr', { Url: $('#rp_c_SeerrUrl').value, ApiKey: $('#rpSeerrKey').value })
@@ -2393,7 +2393,7 @@
             $('#rpEngineReset').addEventListener('click', function () {
                 if (confirm(t('Reset engine settings to defaults? (the current ones are kept to roll back; the General and Home tabs do not change)'))) { api('POST', 'Engine/Reset').then(load, load); }
             });
-            // méthode du calibrage : enregistrée dès qu'elle change ; avertissement si l'historique ne suffit pas
+            // calibration method: saved as soon as it changes; warning if the history is not enough
             var calData = null;
             function calWarn() {
                 var m = $('#rpCalMethod').value, box = $('#rpCalData');
@@ -2417,7 +2417,7 @@
             });
             page.querySelector('.rp-tab[data-tab="calibrage"]').addEventListener('click', calLoad);
             $('#rpCalStart').addEventListener('click', function () { api('POST', 'Calibration/Start').then(refresh, refresh); });
-            // réglages du calibrage : enregistrés dès qu'ils changent (seulement eux : le reste du formulaire n'est pas touché)
+            // calibration settings: saved as soon as they change (only them: the rest of the form is not touched)
             function calibValue(f) {
                 var e = $('#' + fid(f));
                 return f[2] === 'int' || f[2] === 'num' ? numberOf(e.value, f[2]) : e.value;
@@ -2446,7 +2446,7 @@
             $('#rpPreviewBtn').addEventListener('click', function () {
                 api('GET', 'Preview?userId=' + encodeURIComponent($('#rpPreviewUser').value)).then(function (r) {
                     renderCards(r.cards || []);
-                    // rangées que Home Screen Sections ne montre pas à ce compte : elles ne sont ni sur son accueil ni ici
+                    // rows Home Screen Sections does not show to this account: they are neither on its home screen nor here
                     var hid = $('#rpPreviewHidden'), hr = r.hiddenRows || [];
                     hid.hidden = !hr.length;
                     hid.textContent = hr.length ? tf('Home Screen Sections does not show these rows to this account: {0}. They are unticked in its home settings (user menu → Modular Home), or missing from the Home Screen Sections table.', hr.join(', ')) : '';
@@ -2466,8 +2466,8 @@
             });
         }
 
-        // Aperçu visuel : une rangée = un intitulé et une bande d'affiches ; texte inséré en textContent, affiche TMDb
-        // seulement d'un chemin d'image valide, affiche de la bibliothèque servie par Jellyfin
+        // Visual preview: a row = a heading and a strip of posters; text inserted as textContent, TMDb poster
+        // only from a valid image path, library poster served by Jellyfin
         function renderCards(rows) {
             var host = $('#rpPreviewCards');
             host.innerHTML = '';
@@ -2496,9 +2496,9 @@
             });
         }
 
-        // démarrage : la langue d'abord (les textes construits en dépendent), puis la page ; pageshow attend
+        // startup: the language first (the texts built depend on it), then the page; pageshow waits
         var ready = Promise.all([loadLanguage(), loadUi()]).then(function () { translateDom(page); build(); tagExp(page); wire(); }, function () {
-            // composants communs illisibles (serveur injoignable) : dit, plutôt qu'une page à moitié construite
+            // shared components unreadable (server unreachable): said, rather than a half-built page
             var form = page.querySelector('#rpForm');
             if (form) { form.before(el('p', { 'class': 'rp-badcode ko' }, t('Page components could not be loaded: reload the page.'))); }
         });

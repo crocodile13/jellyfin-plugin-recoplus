@@ -1,20 +1,20 @@
-/* Reco+ — script de l'accueil de l'interface web.
-   - Rangées « Parce que tu as aimé … » : le titre générique déclaré à Home Screen Sections est remplacé par celui du compte.
-   - Affichages : une carte d'une rangée Reco+ visible au moins une seconde, onglet au premier plan, compte connecté,
-     est notée « vue » (une fois par jour) ; une carte ouverte est notée « ouverte ». Rien d'autre n'est envoyé.
-   - Pourquoi ce titre : sur la fiche d'un titre ouvert depuis une rangée Reco+, une ligne discrète sous son nom (rien
-     sur les cartes de l'accueil). La raison vient du serveur, dans la langue du compte.
-   Titres hors bibliothèque (mode étendu) :
-   - Home Screen Sections présent : chaque rangée Reco+ qui en reçoit (réglage par rangée : Seerr seul ou mélange) est
-     recomposée selon le serveur, qui a décidé de la place de chaque titre ; la rangée garde sa taille.
-   - Cartes Reco+ tout de suite (le serveur a tout ce qu'il faut) ; Jellyfin Enhanced présent et relié à Seerr : chacune
-     est remplacée à sa place, dès que sa fiche arrive, par celle de Jellyfin Enhanced (fiche, bouton « Demander », état
-     Seerr du moment : un titre demandé ou arrivé entre-temps quitte la rangée). Fiches gardées 10 minutes.
-   - Sinon : cartes Reco+ (demande via /RecoPlus/Request), et sans HSS une rangée à part, sous la première.
-   Tout le texte est inséré en textContent (aucun HTML venant du serveur). */
+/* Reco+ — home screen script of the web interface.
+   - "Because you liked …" rows: the generic title declared to Home Screen Sections is replaced by the account's one.
+   - Impressions: a card of a Reco+ row visible for at least one second, tab in the foreground, account signed in, is
+     recorded as "seen" (once a day); a card opened is recorded as "opened". Nothing else is sent.
+   - Why this title: on the page of a title opened from a Reco+ row, a discreet line under its name (nothing on the
+     cards of the home screen). The reason comes from the server, in the account's language.
+   Titles outside the library (extended mode):
+   - Home Screen Sections present: each Reco+ row that gets some (setting per row: Seerr only or mix) is rebuilt as
+     the server says, which decided the place of each title; the row keeps its size.
+   - Reco+ cards at once (the server has everything needed); Jellyfin Enhanced present and linked to Seerr: each is
+     replaced in its place, as soon as its details arrive, by Jellyfin Enhanced's (details, "Request" button, current
+     Seerr state: a title requested or arrived meanwhile leaves the row). Details kept 10 minutes.
+   - Otherwise: Reco+ cards (request through /RecoPlus/Request), and without HSS a separate row, under the first one.
+   All the text is inserted as textContent (no HTML from the server). */
 (function () {
     'use strict';
-    // textes de l'interface, remplacés par ceux du serveur (dans la langue retenue) dès la première réponse
+    // texts of the interface, replaced by the server's (in the chosen language) from the first answer on
     var TX = { request: 'Request', requested: '✓ requested', failed: 'Request failed', series: 'series', because: 'Because you liked {0}', title: 'Discover for you' };
     if (window.__recoPlusClient) { return; }
     window.__recoPlusClient = true;
@@ -25,9 +25,9 @@
     var SEEN_MS = 1000;
     var FLUSH_MS = 15000;
     var JE_WAIT_MS = 6000;
-    var JE_DETAILS_MS = 10 * 60 * 1000;   // fiches Jellyfin Enhanced gardées pour la session (retour à l'accueil sans attente)
+    var JE_DETAILS_MS = 10 * 60 * 1000;   // Jellyfin Enhanced details kept for the session (back to the home screen without waiting)
     var JE_PARALLEL = 8;
-    var SCROLLER_MS = 1500;   // délai laissé à jellyfin-web pour activer le défileur de la rangée à part
+    var SCROLLER_MS = 1500;   // time left to jellyfin-web to activate the scroller of the separate row
     var TTL = 5 * 60 * 1000;
     var cache = { at: 0, user: null, data: null, pending: null };
 
@@ -47,8 +47,8 @@
         var uid = a.getCurrentUserId();
         if (cache.data && cache.user === uid && Date.now() - cache.at < TTL) { return Promise.resolve(cache.data); }
         if (cache.pending) { return cache.pending; }
-        // langue de l'interface Jellyfin (attribut lang posé par l'interface web), sinon celle du navigateur ; le serveur
-        // applique le réglage de langue du plugin et rend tous les textes dans la langue retenue
+        // language of the Jellyfin interface (lang attribute set by the web interface), otherwise the browser's; the server
+        // applies the plugin's language setting and renders every text in the chosen language
         var lang = document.documentElement.getAttribute('lang') || navigator.language || '';
         cache.pending = a.getJSON(a.getUrl('RecoPlus/Extended', { lang: lang })).then(function (d) {
             if (d && d.texts) { TX = d.texts; }
@@ -59,20 +59,20 @@
         return cache.pending;
     }
 
-    // Pays du compte (dates des nouvelles sorties) : fuseau horaire et langues du navigateur, rien d'autre, une fois par
-    // session et par compte ; le serveur vérifie chaque valeur
+    // Country of the account (dates of new releases): time zone and languages of the browser, nothing else, once per
+    // session and per account; the server checks each value
     var reported = {};
     function report(a, uid) {
         if (reported[uid]) { return; }
         reported[uid] = true;
         var zone = '';
-        try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* navigateur sans Intl */ }
+        try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* browser without Intl */ }
         var langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']).slice(0, 4);
         a.ajax({ type: 'POST', url: a.getUrl('RecoPlus/Client'), data: JSON.stringify({ TimeZone: zone, Languages: langs, Ui: document.documentElement.getAttribute('lang') || '' }), contentType: 'application/json' })
-            .then(null, function () { /* perdu : renvoyé à la prochaine session */ });
+            .then(null, function () { /* lost: sent again at the next session */ });
     }
 
-    // ---- cartes Jellyfin Enhanced
+    // ---- Jellyfin Enhanced cards
 
     function jeReady() {
         var j = je();
@@ -81,12 +81,12 @@
             && typeof j.jellyseerrAPI.fetchMovieDetails === 'function' && typeof j.jellyseerrAPI.fetchTvShowDetails === 'function');
     }
 
-    // Pourquoi ce titre est proposé (raison donnée par le serveur ; anciennes réponses : le titre aimé d'origine)
+    // Why this title is offered (reason given by the server; older answers: the original liked title)
     function reasonOf(it) {
         return it.Reason || (it.Because ? TX.because.replace('{0}', it.Because) : '');
     }
 
-    // Seerr : 2 en attente, 3 en cours, 4 partiellement disponible, 5 disponible, 6 sur liste noire
+    // Seerr: 2 pending, 3 processing, 4 partially available, 5 available, 6 blacklisted
     function stillProposable(details) {
         var s = details && details.mediaInfo ? details.mediaInfo.status : 0;
         return !(s >= 2 && s <= 6);
@@ -105,18 +105,18 @@
         return Promise.all(ws).then(function () { return out; });
     }
 
-    // Jellyfin Enhanced (12.17 et après) ne charge son module Seerr que sur ses propres pages : on le lui demande par son
-    // chargeur public (JE.loader.ensure), une fois, s'il est relié à Seerr. Sans chargeur ou sans Seerr : rien.
+    // Jellyfin Enhanced (12.17 and later) only loads its Seerr module on its own pages: we ask its public loader
+    // for it (JE.loader.ensure), once, if it is linked to Seerr. Without a loader or without Seerr: nothing.
     var jeAsked = false;
     function jeLoad() {
         var j = je();
         if (jeAsked || jeReady() || !j || !j.loader || typeof j.loader.ensure !== 'function') { return; }
         if (j.pluginConfig && !j.pluginConfig.JellyseerrEnabled) { return; }
         jeAsked = true;
-        try { Promise.resolve(j.loader.ensure(['seerr-api', 'seerr'])).catch(function () {}); } catch (e) { /* chargeur d'une autre forme : cartes Reco+ */ }
+        try { Promise.resolve(j.loader.ensure(['seerr-api', 'seerr'])).catch(function () {}); } catch (e) { /* loader of another shape: Reco+ cards */ }
     }
 
-    // Attend Jellyfin Enhanced (il charge ses modules après coup) : jusqu'à 6 s, sinon cartes Reco+ (remplacées dès qu'il arrive)
+    // Waits for Jellyfin Enhanced (it loads its modules afterwards): up to 6 s, otherwise Reco+ cards (replaced as soon as it arrives)
     function jeWait(ms) {
         jeLoad();
         if (jeReady()) { return Promise.resolve(true); }
@@ -129,20 +129,20 @@
         });
     }
 
-    // ---- forme des cartes : celle de la rangée (HSS affiche les rangées de plugins en paysage)
+    // ---- shape of the cards: that of the row (HSS shows the rows of plugins in landscape)
 
     function isTmdbPath(p) { return !!p && /^\/[A-Za-z0-9._-]+$/.test(p); }
 
     function shapeOf(container) {
         var isLib = function (c) { return c.classList && c.classList.contains('card') && !c.classList.contains(EXT); };
         var ref = container && Array.prototype.find.call(container.children, isLib);
-        // rangée sans carte de la bibliothèque (« À venir ») : la forme des autres rangées Reco+
+        // row without any card of the library ("Upcoming"): the shape of the other Reco+ rows
         if (!ref) { ref = Array.prototype.find.call(document.querySelectorAll('.verticalSection[class*="RecoPlus"] .itemsContainer > .card'), isLib); }
         var m = ref && /(?:^|\s)overflow(\w+)Card(?:\s|$)/.exec(ref.className);
         return m ? m[1] : 'Portrait';
     }
 
-    // Met une carte (de Jellyfin Enhanced ou de Reco+) à la forme voulue ; en paysage, l'image de fond TMDb plutôt que l'affiche
+    // Gives a card (Jellyfin Enhanced's or Reco+'s) the wanted shape; in landscape, the TMDb backdrop rather than the poster
     function fitShape(card, shape, backdrop) {
         if (!shape || shape === 'Portrait') { return card; }
         card.classList.remove('overflowPortraitCard');
@@ -154,20 +154,20 @@
             var url = 'https://image.tmdb.org/t/p/w780' + backdrop;
             if (img.dataset && img.dataset.jePoster) { img.dataset.jePoster = url; } else { img.style.backgroundImage = 'url("' + url + '")'; }
         } else if (img) {
-            img.classList.add('recoplus-whole');   // pas d'image de fond : l'affiche entière, sans la rogner
+            img.classList.add('recoplus-whole');   // no backdrop: the whole poster, not cropped
         }
         return card;
     }
 
-    // Fiche refusée par Jellyfin Enhanced pour ce compte (403 : contrôle parental, droits Seerr) : le titre n'est pas montré.
-    // Autre échec (délai, erreur de Seerr) : il garde une carte Reco+.
+    // Details refused by Jellyfin Enhanced for this account (403: parental control, Seerr rights): the title is not shown.
+    // Other failure (timeout, Seerr error): it keeps a Reco+ card.
     function jeRefused(it) {
         var a = api();
         return a.getJSON(a.getUrl('JellyfinEnhanced/jellyseerr/' + (it.MediaType === 'tv' ? 'tv' : 'movie') + '/' + encodeURIComponent(it.TmdbId)))
             .then(function () { return false; }, function (e) { return !!e && e.status === 403; });
     }
 
-    // fiche Jellyfin Enhanced d'un titre, gardée JE_DETAILS_MS (null : illisible, redemandée la fois suivante)
+    // Jellyfin Enhanced details of a title, kept JE_DETAILS_MS (null: unreadable, asked again the next time)
     var jeDetails = {};
     function jeFetch(j, it) {
         var k = keyOf(it), hit = jeDetails[k];
@@ -179,9 +179,9 @@
         });
     }
 
-    // Remplace chaque carte Reco+ de `cards` (déjà affichées) par celle de Jellyfin Enhanced, à sa place, dès que sa fiche
-    // arrive ; un titre demandé ou disponible entre-temps, ou refusé au compte, quitte la rangée (gone) ; une fiche
-    // illisible garde la carte Reco+. Sans Jellyfin Enhanced prêt à temps : rien (les cartes Reco+ restent).
+    // Replaces each Reco+ card of `cards` (already shown) by Jellyfin Enhanced's, in its place, as soon as its details
+    // arrive; a title requested or available meanwhile, or refused to the account, leaves the row (gone); unreadable
+    // details keep the Reco+ card. Without Jellyfin Enhanced ready in time: nothing (the Reco+ cards stay).
     function upgradeCards(d, cards, shape, gone) {
         var own = cards.filter(function (c) { return c.classList.contains('recoplus-own') && c.__rpItem; });
         if (!own.length) { return Promise.resolve(); }
@@ -222,14 +222,14 @@
         }
     }
 
-    // ---- cartes Reco+ (sans Jellyfin Enhanced)
+    // ---- Reco+ cards (without Jellyfin Enhanced)
 
     function poster(p) {
         return isTmdbPath(p) ? 'https://image.tmdb.org/t/p/w300' + p : '';
     }
 
-    // page du titre : celle de Seerr si son adresse publique est réglée (on peut y demander le titre), sinon celle de TMDb.
-    // Toujours un lien : une carte de Jellyfin (.card, .cardContent) promet un clic par son curseur, elle doit le tenir
+    // page of the title: Seerr's if its public address is set (the title can be requested there), otherwise TMDb's.
+    // Always a link: a Jellyfin card (.card, .cardContent) promises a click by its cursor, it must keep that promise
     function titleLink(d, it) {
         var path = (it.MediaType === 'tv' ? 'tv' : 'movie') + '/' + encodeURIComponent(it.TmdbId);
         return (d.seerrUrl && /^https?:\/\//i.test(d.seerrUrl) ? d.seerrUrl : 'https://www.themoviedb.org') + '/' + path;
@@ -264,7 +264,7 @@
         var box = el('div', 'cardBox cardBox-bottompadded');
         var sc = el('div', 'cardScalable');
         sc.appendChild(el('div', 'cardPadder cardPadder-overflowPortrait'));
-        // un vrai lien : clavier, nouvel onglet, lecteur d'écran
+        // a real link: keyboard, new tab, screen reader
         var img = el('a', 'cardImageContainer coveredImage cardContent');
         img.href = titleLink(d, it);
         img.target = '_blank';
@@ -288,18 +288,18 @@
         return fitShape(c, shape, it.BackdropPath);
     }
 
-    // cartes Reco+ de ces titres, tout de suite (remplacées ensuite par celles de Jellyfin Enhanced, upgradeCards)
+    // Reco+ cards of these titles, at once (replaced later by Jellyfin Enhanced's, upgradeCards)
     function buildCards(d, shape, subset) {
         return (subset || d.items || []).map(function (it) { return ownCard(d, it, shape); });
     }
 
-    // ---- rangées Home Screen Sections avec titres hors bibliothèque
+    // ---- Home Screen Sections rows with titles outside the library
 
     function keyOf(it) { return (it.MediaType === 'tv' ? 'tv' : 'movie') + ':' + it.TmdbId; }
 
-    // Ordre final d'une rangée : « » = la carte suivante de la bibliothèque, « movie:123 » = ce titre hors bibliothèque
-    // (absent s'il a été écarté). Une rangée qui garde des titres de la bibliothèque se complète avec les suivants si un
-    // titre hors bibliothèque manque ; une rangée Seerr seule, non. Jamais plus de `size` cartes.
+    // Final order of a row: "" = the next card of the library, "movie:123" = this title outside the library
+    // (absent if it was set aside). A row that keeps library titles is completed with the next ones if a title outside
+    // the library is missing; a Seerr-only row is not. Never more than `size` cards.
     function compose(lib, layout, byKey, size) {
         var seq = [], li = 0, hasLib = false;
         layout.forEach(function (t) {
@@ -310,13 +310,13 @@
         return seq.slice(0, Math.max(0, size | 0));
     }
 
-    var EMPTY_ROW = {};   // repère d'une rangée traitée qui n'avait aucune carte de la bibliothèque
+    var EMPTY_ROW = {};   // mark of a processed row that had no card of the library
 
     function mix(container, d, layout, size) {
         var isCard = function (c) { return c.classList.contains('card') && !c.classList.contains(EXT); };
         var shape = shapeOf(container);
-        // un titre qui quitte la rangée (demandé entre-temps, refusé au compte) : la carte de la bibliothèque suivante prend
-        // sa place, si la rangée en garde ; une rangée qui n'a plus aucune carte retrouve celles de la bibliothèque
+        // a title that leaves the row (requested meanwhile, refused to the account): the next library card takes its
+        // place, if the row keeps some; a row left without any card gets the library's back
         var refill = function () {
             if (!container.isConnected) { return; }
             var n = (container.__recoPlusSpare || []).shift();
@@ -325,27 +325,27 @@
         };
         var upgrade = function (cards) {
             container.__recoPlusUpgrading = true;
-            upgradeCards(d, cards, shape, refill).then(null, function () { /* cartes Reco+ gardées */ }).then(function () {
+            upgradeCards(d, cards, shape, refill).then(null, function () { /* Reco+ cards kept */ }).then(function () {
                 container.__recoPlusUpgrading = false;
-                // Jellyfin Enhanced pas prêt à temps : une seule autre tentative quand il le sera (check, à la prochaine
-                // mise à jour de la page ou dans 10 s)
+                // Jellyfin Enhanced not ready in time: a single other attempt when it is (check, at the next
+                // update of the page or in 10 s)
                 container.__recoPlusJeTried = jeReady();
                 if (!container.__recoPlusJeTried && container.querySelector('.recoplus-own')) { setTimeout(check, 10000); }
             });
         };
-        // rangée déjà composée dont des cartes Reco+ attendent encore Jellyfin Enhanced, maintenant prêt
+        // row already built whose Reco+ cards still wait for Jellyfin Enhanced, now ready
         if (container.__recoPlusDoneFor && !container.__recoPlusUpgrading && !container.__recoPlusJeTried && jeReady()
             && container.querySelector('.recoplus-own')) {
             upgrade(Array.prototype.slice.call(container.querySelectorAll('.recoplus-own')));
             return;
         }
         var first = Array.prototype.find.call(container.children, isCard);
-        // rangée sans titre de la bibliothèque : Home Screen Sections la crée masquée ; elle vit de ses titres hors bibliothèque
+        // row without any library title: Home Screen Sections creates it hidden; it lives on its titles outside the library
         var marker = first || EMPTY_ROW;
         if (!first && !layout.some(function (t) { return !!t; })) { return; }
-        // déjà traitée pour ce rendu de HSS (même si aucun titre n'a trouvé sa place) : rien à refaire. Une rangée sans titre de
-        // la bibliothèque n'a pas de première carte qui change quand jellyfin-web la recharge dans le même conteneur (retour
-        // sur l'accueil) : elle n'est faite que si les cartes posées y sont encore, sinon elle restait vide et masquée
+        // already processed for this rendering of HSS (even if no title found its place): nothing to redo. A row without any
+        // library title has no first card that changes when jellyfin-web reloads it in the same container (back on the
+        // home screen): it is done only if the cards placed there are still there, otherwise it stayed empty and hidden
         var done = container.__recoPlusDoneFor === marker && (first || !container.__recoPlusPlaced);
         if (done || container.querySelector('.' + EXT)) { return; }
         var wanted = {};
@@ -360,7 +360,7 @@
         ext.forEach(function (c) { byKey[(c.getAttribute('data-rp-id') || '').replace(/^tmdb:/, '')] = c; });
         var seq = compose(lib, layout, byKey, size || d.rowSize || lib.length);
         var spare = lib.filter(function (l) { return seq.indexOf(l) < 0; });
-        spare.forEach(function (l) { l.remove(); });   // sortis de la rangée (gardés pour combler une place libérée)
+        spare.forEach(function (l) { l.remove(); });   // taken out of the row (kept to fill a place left free)
         container.__recoPlusSpare = layout.some(function (t) { return !t; }) ? spare.slice() : [];
         container.__recoPlusRemoved = spare;
         seq.forEach(function (n) { container.appendChild(n); });
@@ -370,7 +370,7 @@
         upgrade(ext.filter(function (c) { return seq.indexOf(c) >= 0; }));
     }
 
-    // ---- rangée à part (sans Home Screen Sections)
+    // ---- separate row (without Home Screen Sections)
 
     function standalone(sections, d) {
         var cards = buildCards(d, 'Portrait');
@@ -380,14 +380,14 @@
         var head = el('div', 'sectionTitleContainer sectionTitleContainer-cards padded-left');
         head.appendChild(el('h2', 'sectionTitle sectionTitle-cards', d.title || TX.title));
         sec.appendChild(head);
-        // le défileur des rangées de Jellyfin (mêmes classes que les siennes, sections/recentlyAdded.ts) : flèches sur
-        // ordinateur, molette, glisser, focus centré sur une TV ; jellyfin-web l'active de lui-même (attribut « is »)
+        // the scroller of Jellyfin's rows (same classes as its own, sections/recentlyAdded.ts): arrows on a
+        // computer, wheel, drag, focus centered on a TV; jellyfin-web activates it by itself ("is" attribute)
         var scroller = el('div', 'padded-top-focusscale padded-bottom-focusscale');
         scroller.setAttribute('is', 'emby-scroller');
         scroller.setAttribute('data-centerfocus', 'true');
-        // pas « emby-itemscontainer » : sélection multiple, menu contextuel et rafraîchissement supposent des titres de
-        // la bibliothèque. Jellyfin appelle pourtant pause() sur chaque .itemsContainer en quittant l'onglet Accueil
-        // (homeSections.pause, sans vérifier qu'elle existe ; resume() vérifie) : une pause vide (ticket #123)
+        // not "emby-itemscontainer": multiple selection, context menu and refresh assume titles of the
+        // library. Jellyfin still calls pause() on each .itemsContainer when leaving the Home tab
+        // (homeSections.pause, without checking it exists; resume() checks): an empty pause (issue #123)
         var row = el('div', 'itemsContainer scrollSlider focuscontainer-x');
         row.pause = function () {};
         cards.forEach(function (c) { row.appendChild(c); });
@@ -395,16 +395,16 @@
         sec.appendChild(scroller);
         var first = sections.firstElementChild;
         if (first && first.nextSibling) { sections.insertBefore(sec, first.nextSibling); } else { sections.appendChild(sec); }
-        // défileur de Jellyfin absent (pas activé à temps, autre version) : défilement natif, barre visible
+        // Jellyfin's scroller missing (not activated in time, other version): native scrolling, visible bar
         setTimeout(function () { if (!scroller.scroller) { scroller.classList.add('recoplus-scrollrow'); } }, typeof window.__recoPlusScrollerMs === 'number' ? window.__recoPlusScrollerMs : SCROLLER_MS);
-        upgradeCards(d, cards, 'Portrait', null).then(null, function () { /* cartes Reco+ gardées */ });
+        upgradeCards(d, cards, 'Portrait', null).then(null, function () { /* Reco+ cards kept */ });
     }
 
     function homeSections() {
         return document.querySelector('#homeTab .sections, #indexPage .tabContent[data-index="0"] .sections');
     }
 
-    // ---- titres des rangées « Parce que tu as aimé … »
+    // ---- titles of the "Because you liked …" rows
 
     function renameRows(d) {
         var t = d && d.rowTitles;
@@ -416,13 +416,13 @@
         });
     }
 
-    // ---- affichages (vu à l'écran / ouvert)
+    // ---- impressions (seen on screen / opened)
 
-    // on : titres montrés (facteur du moteur) ; kinds : sortes notées pour la mesure de l'activité (vide : coupée, le défaut)
+    // on: titles shown (engine factor); kinds: kinds recorded for the home activity measurement (empty: off, the default)
     var track = { on: false, kinds: [], day: '', sent: {}, shown: [], opened: [], events: [], timers: new WeakMap(), io: null };
 
-    // activité de l'accueil : la rangée, la place dans la rangée et si le titre est hors bibliothèque ; le serveur date
-    // l'événement et y joint les réglages de la section
+    // home activity: the row, the place in the row and whether the title is outside the library; the server dates
+    // the event and adds the settings of the section
     function note(kind, card) {
         if (track.kinds.indexOf(kind) < 0 || !card) { return; }
         var sec = recoSection(card), id = cardId(card);
@@ -469,7 +469,7 @@
         if (!a || (!track.shown.length && !track.opened.length && !track.events.length)) { return; }
         var body = { Shown: track.shown.splice(0, 100), Opened: track.opened.splice(0, 100), Events: track.events.splice(0, 200) };
         a.ajax({ type: 'POST', url: a.getUrl('RecoPlus/Impressions'), data: JSON.stringify(body), contentType: 'application/json' })
-            .then(null, function () { /* perdu : sans importance */ });
+            .then(null, function () { /* lost: no matter */ });
     }
 
     function observer() {
@@ -513,11 +513,11 @@
         flush();
     }, true);
 
-    // ---- pourquoi ce titre (fiche du titre ouvert depuis une rangée Reco+)
+    // ---- why this title (page of the title opened from a Reco+ row)
 
     var FROM_KEY = 'recoplus.from', FROM_MS = 30 * 60 * 1000;
     function remember(id) {
-        try { window.sessionStorage.setItem(FROM_KEY, JSON.stringify({ id: id, at: Date.now() })); } catch (e) { /* stockage indisponible */ }
+        try { window.sessionStorage.setItem(FROM_KEY, JSON.stringify({ id: id, at: Date.now() })); } catch (e) { /* storage unavailable */ }
     }
     function cameFrom() {
         try { var f = JSON.parse(window.sessionStorage.getItem(FROM_KEY) || 'null'); return f && Date.now() - f.at < FROM_MS ? f.id : null; } catch (e) { return null; }
@@ -534,7 +534,7 @@
         var name = document.querySelector('.itemDetailPage:not(.hide) .itemName, #itemDetailPage:not(.hide) .itemName, .detailPagePrimaryContainer .itemName');
         if (!name || (old && old.getAttribute('data-rp-for') === id && old.isConnected)) { return; }
         if (old) { old.remove(); }
-        var line = el('div', 'recoplus-reason', why);   // texte du serveur, inséré en texte brut
+        var line = el('div', 'recoplus-reason', why);   // text from the server, inserted as plain text
         line.setAttribute('data-rp-for', id);
         name.insertAdjacentElement('afterend', line);
     }
@@ -544,7 +544,7 @@
     var busy = false;
     function check() {
         if (busy) { return; }
-        if (detailsId()) { load().then(detailsReason); return; }   // fiche d'un titre : la raison seulement
+        if (detailsId()) { load().then(detailsReason); return; }   // page of a title: the reason only
         var sections = homeSections();
         if (!sections || !sections.children.length) { return; }
         busy = true;
@@ -571,19 +571,19 @@
         }, function () { busy = false; });
     }
 
-    window.__recoPlusCompose = compose; // pour les tests
+    window.__recoPlusCompose = compose; // for the tests
     window.__recoPlusCardId = cardId;
     window.__recoPlusFitShape = fitShape;
 
-    // une seule feuille pour tout ce que le script pose sur l'accueil et les fiches : de la mise en page, aucune couleur
-    // (celles du thème de Jellyfin s'appliquent) ; seule l'image d'une carte, une donnée, reste dans son attribut style
+    // a single sheet for all the script sets on the home screen and the title pages: layout only, no color
+    // (those of Jellyfin's theme apply); only the image of a card, a datum, stays in its style attribute
     var style = el('style');
     style.textContent = [
         '.recoplus-scrollrow{overflow-x:auto;overflow-y:hidden}',
         '.recoplus-scrollrow>.itemsContainer{display:flex;flex-wrap:nowrap}',
         '.cardImageContainer.recoplus-whole{background-size:contain;background-repeat:no-repeat;background-position:center}',
-        // .card de Jellyfin montre une main sur toute la carte (les siennes s'ouvrent partout) : sur une carte Reco+, seuls
-        // l'affiche (lien) et le bouton Demander sont cliquables, ils gardent la leur
+        // Jellyfin's .card shows a hand over the whole card (its own open everywhere): on a Reco+ card, only
+        // the poster (link) and the Request button are clickable, they keep theirs
         '.card.recoplus-own{cursor:default}',
         '.recoplus-request{display:block;margin:.3em auto 0;padding:.3em .9em;font-size:.85em}',
         '.recoplus-reason{font-size:.9em;opacity:.6;margin:.25em 0 .4em}'
@@ -596,9 +596,9 @@
         scheduled = true;
         setTimeout(function () { scheduled = false; check(); }, 400);
     }).observe(document.documentElement, { childList: true, subtree: true });
-    // dès le chargement du script : la liste du compte et le module Seerr de Jellyfin Enhanced sont demandés tout de suite,
-    // sans attendre le premier affichage de l'accueil
+    // as soon as the script loads: the account's list and Jellyfin Enhanced's Seerr module are asked at once,
+    // without waiting for the first display of the home screen
     load();
     jeLoad();
-    setTimeout(check, 0); // accueil déjà affiché au chargement du script
+    setTimeout(check, 0); // home screen already shown when the script loads
 })();

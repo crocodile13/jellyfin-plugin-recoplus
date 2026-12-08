@@ -1,11 +1,11 @@
-// Composants communs à la page de configuration et à la page de chaque utilisateur (servi par RecoPlus/ui.js, chargé une
-// fois par page) : la palette --rp-* (couleurs du thème de Jellyfin, avec un repli) et le champ à jetons avec sa feuille de
-// style. Une seule source : ni la page de configuration ni celle des utilisateurs n'en ont de copie.
+// Components shared by the settings page and each user's page (served by RecoPlus/ui.js, loaded once
+// per page): the --rp-* palette (colors of Jellyfin's theme, with a fallback) and the token field with its style
+// sheet. One source: neither the settings page nor the users' page has a copy.
 (function () {
     'use strict';
     if (window.RecoPlusUi) { return; }
 
-    // CSS plat (jsdom ne lit pas l'imbrication), préfixé par la page ; aucune couleur en dur hors des variables --rp-*
+    // flat CSS (jsdom does not read nesting), prefixed by the page; no hard-coded color outside the --rp-* variables
     var CSS = [
         '#RecoPlusConfigPage, #RecoPlusUserPage {',
         '    /* couleurs du thème de Jellyfin, quel qu\'il soit (sombre, clair, personnalisé) : lignes, fonds discrets et texte',
@@ -51,17 +51,17 @@
         if (text !== undefined && text !== null) { e.textContent = text; }
         return e;
     }
-    // propositions par ordre alphabétique dans la langue de la page (sans tenir compte de la casse ni des accents)
+    // suggestions in alphabetical order in the page's language (ignoring case and accents)
     function sortByLabel(items, locale) { return items.slice().sort(function (a, b) { return String(a.label).localeCompare(String(b.label), locale, { sensitivity: 'base' }); }); }
 
-    // champ à jetons (plusieurs valeurs libres ou proposées) : une seule saisie qui cherche et ajoute. Les propositions
-    // viennent de la bibliothèque (liste native du navigateur) ; Entrée, ou un clic sur une proposition, ajoute la valeur ;
-    // × sur un jeton le retire, Retour arrière dans le champ vide retire le dernier. Une valeur inconnue est gardée telle
-    // quelle, un doublon (sans tenir compte de la casse) ignoré, l'ordre de saisie gardé. Le même composant sert à chaque
-    // filtre de liste des sections, aux exclus partout, aux comptes ignorés et aux pays, dans les deux pages.
-    // o : { id, label, values, options() → [{ value, label }], onChange(valeurs), empty : ce que veut dire le champ vide,
-    //       partial : { counts, total } (éditeur de plusieurs sections : chez combien de sections est chaque jeton) }
-    // env : { t(texte), tf(modèle, …), locale } : les textes et la langue de la page qui l'utilise
+    // token field (several free or suggested values): a single input that searches and adds. The suggestions
+    // come from the library (browser's native list); Enter, or a click on a suggestion, adds the value;
+    // × on a token removes it, Backspace in the empty field removes the last one. An unknown value is kept as
+    // it is, a duplicate (ignoring case) ignored, the input order kept. The same component serves each
+    // list filter of the sections, the exclusions everywhere, the ignored accounts and the countries, in both pages.
+    // o: { id, label, values, options() → [{ value, label }], onChange(values), empty: what the empty field means,
+    //       partial: { counts, total } (editor of several sections: in how many sections is each token) }
+    // env: { t(text), tf(template, …), locale }: the texts and the language of the page that uses it
     function tokenField(o, env) {
         var values = (o.values || []).slice();
         var box = el('div', { 'class': 'rp-tokens inputContainer' });
@@ -84,7 +84,7 @@
             chips.innerHTML = '';
             values.forEach(function (v, i) {
                 var li = el('li', { 'class': 'rp-chip' });
-                // éditeur de plusieurs sections : un jeton que seules certaines ont, en pointillé, et combien au survol
+                // editor of several sections: a token only some of them have, dotted, and how many on hover
                 var part = o.partial && o.partial.counts[String(v).toLowerCase()];
                 var some = part && part < o.partial.total;
                 if (some) { li.classList.add('rp-chip-partial'); }
@@ -95,7 +95,7 @@
                 chips.appendChild(li);
             });
             chips.classList.toggle('rp-hidden', !values.length);
-            // vide : ce que cela veut dire (charte : la valeur par défaut en filigrane), sinon de quoi en ajouter
+            // empty: what it means (charter: the default value as a placeholder), otherwise what to add
             inp.placeholder = !values.length && o.empty ? o.empty : env.t('Search or type…');
             renderOptions();
         }
@@ -110,13 +110,13 @@
         }
         function remove(i) { values.splice(i, 1); changed(); }
         inp.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') { e.preventDefault(); add(inp.value); }   // jamais l'envoi du formulaire
+            if (e.key === 'Enter') { e.preventDefault(); add(inp.value); }   // never submit the form
             else if (e.key === 'Backspace' && !inp.value && values.length) { e.preventDefault(); remove(values.length - 1); }
         });
-        // proposition choisie dans la liste du navigateur : ajoutée tout de suite ; texte laissé en quittant le champ : ajouté
+        // suggestion chosen in the browser's list: added at once; text left when leaving the field: added
         inp.addEventListener('input', function (e) { if (e.inputType === 'insertReplacementText') { add(inp.value); } });
         inp.addEventListener('change', function () { if (inp.value.trim()) { add(inp.value); } });
-        // jetons et saisie dans une même zone : un champ vide se lit déjà comme un champ à plusieurs valeurs
+        // tokens and input in one area: an empty field already reads as a field of several values
         var zone = el('div', { 'class': 'rp-tokenzone' });
         zone.appendChild(chips);
         zone.appendChild(inp);
