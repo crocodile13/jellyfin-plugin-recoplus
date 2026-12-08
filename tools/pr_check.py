@@ -19,7 +19,7 @@ import sys
 TYPES = ("feat", "fix", "perf", "security", "refactor", "test", "ci", "docs", "build", "chore")
 SCOPES = ("engine", "home", "config-page", "user-page", "seerr", "hss", "lists", "calibration", "i18n",
           "integration", "ci", "release", "docs", "deps", "repo")
-TITLE = re.compile(rf"^(?P<type>{'|'.join(TYPES)})\((?P<scope>[a-z-]+)\)(?P<bang>!)?: (?P<summary>\S.*)$")
+TITLE = re.compile(rf"^(?P<type>{'|'.join(TYPES)})\((?P<scope>[a-z0-9-]+)\)(?P<bang>!)?: (?P<summary>\S.*)$")
 CHANGELOG = re.compile(r"^Changelog:[ \t]*(?P<text>\S.*)$", re.M | re.I)
 BOTS = ("dependabot[bot]", "github-actions[bot]")
 MAX = 72

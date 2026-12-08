@@ -14,7 +14,8 @@ class PrCheck(unittest.TestCase):
         for t in ("fix(home): pointer only on what a Reco+ card opens",
                   "feat(lists)!: drop the legacy popular list",
                   "docs(readme): companion plugins linked to their repositories".replace("readme", "docs"),
-                  "chore(deps): bump Microsoft.Data.Sqlite.Core"):
+                  "chore(deps): bump Microsoft.Data.Sqlite.Core",
+                  "refactor(i18n): translation inventory"):   # a listed scope with digits
             with self.subTest(t):
                 self.assertEqual([], pr_check.title_problems(t))
 
