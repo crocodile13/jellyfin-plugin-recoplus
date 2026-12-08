@@ -34,7 +34,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 | Rule | Check |
 |---|---|
 | Seerr, TMDb, other plugins, metadata, requests and files: timeouts, size bounds before reading, types and formats checked, bounded regular expressions, no redirect followed with a secret. | **partly**: CodeQL; integration with a malicious Seerr, hostile metadata and damaged plugin files |
-| Text from outside is inserted as text (`textContent`), never as HTML. | **checked**: jsdom tests (no `innerHTML` with data), integration (hostile titles on screen) |
+| Text from outside is inserted as text (`textContent`), never as HTML. | **checked**: a jsdom test reads every page and script of `Web/` (no `innerHTML` other than emptying, no other HTML parsing); integration shows hostile titles on screen |
 | Nothing at startup throws on stored data; an update never loses a setting. | **checked**: upgrade tests from every published series, migration tests on real XML of older versions |
 
 ## Correctness
