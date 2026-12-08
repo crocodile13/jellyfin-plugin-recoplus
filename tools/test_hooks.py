@@ -88,6 +88,12 @@ class Bash(unittest.TestCase):
             self.assertIn("adresse", " ".join(hooks.bash_problems(GOOD_COMMIT)))
         self.assertEqual([], self.blocked('git commit -m "$T"'))   # message en variable : non lisible, pas de faux refus
 
+    def test_title_read_on_the_whole_command(self):
+        # une description qui contient « ; » entre guillemets coupait la commande : titre tronqué, faux refus
+        good = 'gh pr create --base main --title "ci(repo): hooks check the rules" --body "a; b & c | d" 2>&1 | tail -1'
+        self.assertEqual([], self.blocked(good))
+        self.assertTrue(self.blocked(good.replace("ci(repo): hooks", "Hooks")))
+
     def test_title_in_a_variable_is_not_judged_before(self):
         self.assertEqual([], self.blocked('gh pr create --title "$T" --body "$B"'))
 

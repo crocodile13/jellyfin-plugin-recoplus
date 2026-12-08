@@ -276,10 +276,13 @@ def bash_problems(cmd: str) -> list[str]:
     hosts = private_hosts()
     if hosts and any(h in c.lower() for h in hosts):
         bad.append("serveur réel du mainteneur : jamais utilisé par l'assistant (données réelles) ; Docker local seulement")
-    pr = re.search(AT + r"(gh\s+pr\s+(?:create|edit)\b[^|;&]*)", c)
+    pr = re.search(AT + r"gh\s+pr\s+(?:create|edit)\b", c)
     if pr:
-        argv = words(pr.group(1))
-        title = flag(argv, "--title", "-t")
+        # toute la suite de la commande (un « ; » entre guillemets ne la coupe pas) ; illisible : jugée juste après (post)
+        try:
+            title = flag(shlex.split(c[pr.start():]), "--title", "-t")
+        except ValueError:
+            title = None
         if literal(title):
             bad += pr_check.title_problems(title)
     if re.search(AT + r"git\s+commit\b", c) and "--amend" not in c:
