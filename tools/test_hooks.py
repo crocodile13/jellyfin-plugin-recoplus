@@ -129,6 +129,11 @@ class Bash(unittest.TestCase):
         self.assertEqual([], self.blocked(good))
         self.assertTrue(self.blocked(good.replace("ci(repo): hooks", "Hooks")))
 
+    def test_the_commit_heredoc_is_the_one_after_git_commit(self):
+        # une commande qui lance d'abord un script en heredoc puis le commit : seul le message du commit est jugé
+        cmd = "python3 - <<'EOF'\nprint('x')\nEOF\n" + GOOD_COMMIT.replace("git commit -q -F - <<'EOF'", "git add -A && git commit -q -F - <<'EOF'")
+        self.assertEqual([], self.blocked(cmd))
+
     def test_title_in_a_variable_is_not_judged_before(self):
         self.assertEqual([], self.blocked('gh pr create --title "$T" --body "$B"'))
 

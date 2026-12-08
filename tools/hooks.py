@@ -212,8 +212,9 @@ def literal(v: str | None) -> bool:
 
 def commit_message(cmd: str) -> str | None:
     """Message d'un `git commit` écrit en clair : -m, ou le texte d'un heredoc passé par -F -."""
-    m = re.search(r"<<-?\s*'?(\w+)'?\s*\n(.*?)\n\1\b", cmd, re.S)
-    if m and re.search(r"git commit\b[^\n]*-F\s*-", cmd):
+    # le heredoc du commit lui-même (une commande peut en porter d'autres avant, un script par exemple)
+    m = re.search(r"git commit\b[^\n]*-F\s*-[^\n]*<<-?\s*'?(\w+)'?[^\n]*\n(.*?)\n\1\b", cmd, re.S)
+    if m:
         return m.group(2)
     argv = words(cmd.split("&&")[0] if "git commit" in cmd.split("&&")[0] else cmd)
     v = flag(argv, "-m", "--message")
