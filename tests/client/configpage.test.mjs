@@ -1827,4 +1827,55 @@ await test('libellés des cartes clairs hors contexte : taille, minimum, 0 = auc
     assert.ok(sec(d, 'PourToi', 'Genres').closest('.rp-tokenzone').querySelector('.rp-chips'));
 });
 
+// a change within one card rebuilds that card alone: rebuilding them all (1.7.1) lagged and, as Jellyfin upgraded the
+// components of the cards above, scrolled the page once the lag was over ("Source of titles", 2026-12-09)
+await test('cartes de section : un changement ne reconstruit que sa carte, le reste mis à jour en place', async () => {
+    const { d } = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} } });
+    await wait(30);
+    const nodes = () => new Map([...d.querySelectorAll('#rpSections .rp-section')].map((c) => [c.getAttribute('data-id'), c]));
+    const before = nodes();
+    // a setting that changes the settings shown (source): its card only
+    setv(d, sec(d, 'Tendances', 'Source'), 'Ranking');
+    const after = nodes();
+    assert.notEqual(after.get('Tendances'), before.get('Tendances'), 'the changed card is rebuilt');
+    const rebuilt = [...before.keys()].filter((id) => id !== 'Tendances' && after.get(id) !== before.get(id));
+    assert.deepEqual(rebuilt, [], 'the other cards are the same nodes');
+    // turning an anchored section off: the next ones' rank follows in their summary, their cards untouched
+    assert.ok(chipTexts(d, 'ParceQue2').includes('anchored: liked title #2'));
+    const pq2 = nodes().get('ParceQue2');
+    const on = d.getElementById('rp_s_ParceQue1_Enabled'); on.checked = false; on.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    assert.ok(chipTexts(d, 'ParceQue2').includes('anchored: liked title #1'), chipTexts(d, 'ParceQue2').join(' | '));
+    assert.equal(nodes().get('ParceQue2'), pq2);
+    // a move: the card passes its neighbor, nothing rebuilt; possible moves and anchored ranks follow
+    const ids = cardIds(d), kept = nodes();
+    d.querySelector('#rpSections .rp-section[data-id="ParceQue2"] button[data-move="-1"]').click();
+    const moved = cardIds(d), at = ids.indexOf('ParceQue2');
+    assert.deepEqual(moved.slice(at - 1, at + 1), ['ParceQue2', ids[at - 1]]);
+    assert.deepEqual([...nodes()].filter(([id, n]) => kept.get(id) !== n).map(([id]) => id), [], 'no card rebuilt by a move');
+    assert.ok(d.querySelector('#rpSections .rp-section[data-id="' + moved[0] + '"] button[data-move="-1"]').disabled, 'first card cannot move up');
+    assert.ok(!d.querySelector('#rpSections .rp-section[data-id="' + moved[1] + '"] button[data-move="-1"]').disabled);
+    const card = d.querySelector('#rpSections .rp-section[data-id="ParceQue2"]');
+    assert.equal(card.querySelector('button[data-move="-1"]').getAttribute('aria-label'), 'Move up: ' + card.querySelector('.rp-section-name').textContent);
+});
+
+// common settings greyed by what the sections hold: a change within a card re-greys them too (the targeted refresh of a
+// card must not forget them)
+await test('réglages communs grisés selon les sections : suivent un changement dans une carte', async () => {
+    const { d } = await open({ ...cfg, ExtendedEnabled: true, SeerrEnabled: true });
+    await wait(30);
+    const off = (k) => d.getElementById('rp_c_' + k).closest('.rp-field').classList.contains('rp-off');
+    const repeat = (id, v) => setv(d, sec(d, id, 'RepeatPercent'), String(v), 'input');
+    for (const c of d.querySelectorAll('#rpSections .rp-section')) {
+        const e = sec(d, c.getAttribute('data-id'), 'RepeatPercent');
+        if (e) { setv(d, e, '0', 'input'); }
+    }
+    assert.ok(off('RowRepeatMax'), 'no section repeats titles: RowRepeatMax without effect');
+    repeat('Tendances', 30);
+    assert.ok(!off('RowRepeatMax'), 'a section repeats titles: RowRepeatMax counts again');
+    setv(d, sec(d, 'PourToi', 'Content'), 'Local');
+    assert.ok(off('StandaloneRow'), 'main section library only: the standalone row has nothing to show');
+    setv(d, sec(d, 'PourToi', 'Content'), 'Mix');
+    assert.ok(!off('StandaloneRow'));
+});
+
 finish();

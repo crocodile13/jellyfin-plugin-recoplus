@@ -1207,7 +1207,14 @@
             $('#rp_c_ExtendedBoldness_lbl').textContent = custom ? t('set by hand') : a < 35 ? t('cautious') : a > 65 ? t('bold') : t('balanced');
         }
 
+        // greying of the whole page: the common settings, then every section card (their reasons read common settings)
         function applyWhen() {
+            commonWhen();
+            sectionsWhen();
+        }
+        // greying of the common settings; some read the sections (StandaloneRow: the main section's content; RowRepeatMax:
+        // whether a section repeats titles), so a section change runs it too (secChanged)
+        function commonWhen() {
             holders();
             G = { enabled: sw('Enabled'), seerr: sw('SeerrEnabled'), ext: sw('ExtendedEnabled') };
             F.forEach(function (f, k) {
@@ -1236,10 +1243,15 @@
                 if (all && !n) { n = el('p', { 'class': 'rp-boxwhy' }); var h3 = b.querySelector(':scope > h3'); if (h3) { h3.after(n); } else { b.prepend(n); } }
                 if (n) { n.textContent = all ? tf('No effect: {0}.', whys[0]) : ''; n.classList.toggle('rp-hidden', !all); }
             });
-            sectionsWhen();
         }
-        page.addEventListener('change', applyWhen);
-        page.addEventListener('input', applyWhen);
+        // a common setting changed: the greying of the page follows. A section card (or the editor of several sections)
+        // has its own targeted refresh (secChanged): every keystroke in a card re-greyed the whole page
+        function commonChanged(e) {
+            if (e && e.target && e.target.closest && e.target.closest('#rpSections, #rpBulkHost')) { return; }
+            applyWhen();
+        }
+        page.addEventListener('change', commonChanged);
+        page.addEventListener('input', commonChanged);
         page.addEventListener('input', checkCountries);
 
         // checklists (accounts, genres): built when the data arrive, ticked from the configuration
@@ -1596,20 +1608,26 @@
 
         // a change: the menus of the uses and the reasons follow; the card is only rebuilt for a choice that
         // changes its settings shown, never while typing
+        // rebuild: 'all' when the cards changed (added, removed, duplicated), true when this card's settings shown changed
         function secChanged(c, rebuild) {
             if (c && c.__bulk) { return; }   // editor of several sections: nothing changes before "Apply"
             usageOptions();
-            if (rebuild) { renderSections(); } else { sectionsWhen(); }
+            if (rebuild === 'all') { renderSections(); } else if (rebuild) { renderSection(c); } else { refreshHeads(c); sectionsWhen(c); }
+            commonWhen();
             applyTpl();
         }
         function secMove(i, d) {
             var j = i + d, x = SECS[i];
             SECS[i] = SECS[j]; SECS[j] = x;
-            renderSections();
+            // the card moves past its neighbor (nothing rebuilt); anchored ranks, names and possible moves follow
+            var card = $('#rpSections .rp-section[data-id="' + x.Id + '"]'), other = $('#rpSections .rp-section[data-id="' + SECS[i].Id + '"]');
+            if (card && other) { card.parentNode.insertBefore(card, d < 0 ? other : other.nextSibling); refreshHeads(); } else { renderSections(); }
+            usageOptions();
+            commonWhen();   // the main section may change (StandaloneRow)
+            applyTpl();
             // the focus follows the moved card (same arrow if still possible, otherwise the other one)
-            var card = $('#rpSections .rp-section[data-id="' + x.Id + '"]');
             var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector('button[data-move]:not(:disabled)'));
-            if (again) { again.focus(); }
+            if (again) { again.focus({ preventScroll: true }); }
         }
         // body of a section card (and of the editor of several sections): a frame per group, a frame per subset
         // and per filter, the note of the settings hidden by the level; shows(f): the setting exists in this card
@@ -1765,7 +1783,7 @@
                         picked.forEach(function (c) { c[k] = JSON.parse(JSON.stringify(V[k])); });
                     }
                 });
-                secChanged(null, true);
+                secChanged(null, 'all');
             });
             cancel.addEventListener('click', function () { renderSections(); });
             var row = el('div', { 'class': 'rp-row' });
@@ -1775,13 +1793,67 @@
         }
         // summary of a card's header; in choice mode, without its switch, a section turned off says so
         function headChips(c) { return secChips(c).concat(BULK && c.Enabled === false ? [t('off|feminine')] : []); }
+        // Every card rebuilt: only when the structure changes (a card added, removed or duplicated, grouped editing switched,
+        // defaults restored). A change within one card rebuilds that card alone (renderSection), the others are updated in
+        // place (refreshHeads): rebuilding them all lagged and shifted the page while Jellyfin upgraded their components.
         function renderSections() {
             var host = $('#rpSections');
             if (!host) { return; }
             var focus = document.activeElement && document.activeElement.id;
             host.innerHTML = '';
             if (!SECS.length) { host.appendChild(el('p', { 'class': 'mute' }, t('No section: the home screen has no Reco+ row. Add one, or restore the default sections.'))); }
-            SECS.forEach(function (c, i) {
+            SECS.forEach(function (c) { host.appendChild(buildCard(c)); });
+            refreshHeads();
+            renderBulk();
+            levelHints();
+            if (focus && $('#' + focus)) { $('#' + focus).focus({ preventScroll: true }); }
+            // card added or duplicated: unfolded, and brought on screen
+            var shown = REVEAL && $('#rpSections .rp-section[data-id="' + REVEAL + '"]');
+            REVEAL = null;
+            if (shown && typeof shown.scrollIntoView === 'function') { shown.scrollIntoView({ block: 'nearest' }); }
+            sectionsWhen();
+            renderAddOptions();
+        }
+        // One card rebuilt in its place (its settings shown depend on the change), the others untouched
+        function renderSection(c) {
+            var old = $('#rpSections .rp-section[data-id="' + c.Id + '"]');
+            if (BULK || !old) { renderSections(); return; }
+            var focus = document.activeElement && old.contains(document.activeElement) && document.activeElement.id;
+            old.parentNode.replaceChild(buildCard(c), old);
+            refreshHeads();
+            levelHints();
+            if (focus && $('#' + focus)) { $('#' + focus).focus({ preventScroll: true }); }
+            sectionsWhen(c);
+        }
+        // What a card shows from the others, updated in place: its name and summary (the rank of an anchored section counts
+        // the active anchored ones before it), the labels naming it, and which moves are possible
+        function refreshHeads(only) {
+            page.querySelectorAll(only ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : '#rpSections .rp-section').forEach(function (card) {
+                var c = SECS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];
+                if (!c) { return; }
+                var i = SECS.indexOf(c), name = secTitle(c);
+                card.classList.toggle('rp-cs-off', c.Enabled === false);
+                var chips = card.querySelector('.rp-section-chips');
+                if (chips) {
+                    var want = headChips(c), have = Array.prototype.map.call(chips.children, function (x) { return x.textContent; });
+                    if (want.join('\u0000') !== have.join('\u0000')) {
+                        chips.innerHTML = '';
+                        want.forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); });
+                    }
+                }
+                card.querySelectorAll('.rp-section-name').forEach(function (x) { if (x.textContent !== name) { x.textContent = name; } });
+                card.querySelectorAll('button[data-move]').forEach(function (b) {
+                    var d = +b.getAttribute('data-move');
+                    b.disabled = i + d < 0 || i + d >= SECS.length;
+                    b.setAttribute('aria-label', tf('{0}: {1}', t(d < 0 ? 'Move up' : 'Move down'), name));
+                });
+                var on = card.querySelector('input[id$="_Enabled"]');
+                if (on) { on.setAttribute('aria-label', tf('Enabled: {0}', name)); }
+                var tog = card.querySelector('.rp-toggle');
+                if (tog) { tog.setAttribute('aria-label', tf('Section settings: {0}', name)); }
+            });
+        }
+        function buildCard(c) {
                 var card = el('div', { 'class': 'rp-section' + (c.Enabled !== false ? '' : ' rp-cs-off'), 'data-id': c.Id });
                 var head = el('div', { 'class': 'rp-section-head' });
                 var open = secIsOpen(c.Id);
@@ -1802,13 +1874,11 @@
                     head.appendChild(pt);
                     card.classList.toggle('rp-picked', pcb.checked);
                     card.appendChild(head);
-                    host.appendChild(card);
-                    return;
+                    return card;
                 }
                 [[-1, '↑', 'Move up'], [1, '↓', 'Move down']].forEach(function (m) {
                     var b = el('button', { type: 'button', 'class': 'rp-move', 'data-move': String(m[0]), 'aria-label': tf('{0}: {1}', t(m[2]), secTitle(c)) }, m[1]);
-                    b.disabled = i + m[0] < 0 || i + m[0] >= SECS.length;
-                    b.addEventListener('click', function () { secMove(i, m[0]); });
+                    b.addEventListener('click', function () { secMove(SECS.indexOf(c), m[0]); });
                     head.appendChild(b);
                 });
                 var on = el('label', { 'class': 'checkboxContainer' });
@@ -1827,15 +1897,15 @@
                     var cp = copy(c);
                     cp.Id = 'Perso' + NEXT++;
                     cp.Title = tf('{0} (copy)', (c.Title || '').trim() || secDefaultTitle(c));
-                    SECS.splice(i + 1, 0, cp);
+                    SECS.splice(SECS.indexOf(c) + 1, 0, cp);
                     secReveal(cp.Id);
-                    secChanged(cp, true);
+                    secChanged(cp, 'all');
                 });
                 var del = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); del.appendChild(el('span', {}, t('Delete')));
                 del.addEventListener('click', function () {
                     if (!window.confirm(tf('Delete the section “{0}”? It also leaves Home Screen Sections.', secTitle(c)))) { return; }
                     SECS = SECS.filter(function (x) { return x.Id !== c.Id; });
-                    secChanged(c, true);
+                    secChanged(c, 'all');
                 });
                 head.appendChild(dup);
                 head.appendChild(del);
@@ -1855,22 +1925,14 @@
                 card.appendChild(el('p', { 'class': 'rp-why rp-section-why' }));
                 card.appendChild(body);
                 secBody(c, body, function (f) { return sfShows(c, f); });
-                host.appendChild(card);
-            });
-            renderBulk();
-            levelHints();
-            if (focus && $('#' + focus)) { $('#' + focus).focus(); }
-            // card added or duplicated: unfolded, and brought on screen
-            var shown = REVEAL && $('#rpSections .rp-section[data-id="' + REVEAL + '"]');
-            REVEAL = null;
-            if (shown && typeof shown.scrollIntoView === 'function') { shown.scrollIntoView({ block: 'nearest' }); }
-            sectionsWhen();
-            renderAddOptions();
+                return card;
         }
 
         // what has no effect in each section: greyed with the reason; reason common to the card said at the top
-        function sectionsWhen() {
-            page.querySelectorAll('#rpSections .rp-section').forEach(function (card) {
+        // greying of the section settings (and the card's own reason), for one card or every card; a section's reasons
+        // depend on its own settings and on the common ones (applyWhen), never on another section
+        function sectionsWhen(only) {
+            page.querySelectorAll(only ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : '#rpSections .rp-section').forEach(function (card) {
                 var c = SECS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];
                 if (!c) { return; }
                 card.querySelectorAll('.rp-field[data-key]').forEach(function (h) {
@@ -1882,10 +1944,6 @@
                     if (w) { w.textContent = why ? tf('No effect: {0}.', why) : ''; w.classList.toggle('rp-hidden', !why); }
                     h.querySelectorAll('input, select').forEach(function (x) { x.disabled = !!why; });
                 });
-                var name = card.querySelector('.rp-section-name');
-                if (name) { name.textContent = secTitle(c); }
-                var chips = card.querySelector('.rp-section-chips');
-                if (chips) { var cs = headChips(c); if (Array.prototype.map.call(chips.children, function (x) { return x.textContent; }).join('|') !== cs.join('|')) { chips.innerHTML = ''; cs.forEach(function (x) { chips.appendChild(el('span', { 'class': 'rp-badge' }, x)); }); } }
                 var msgs = [];
                 if (!G.enabled) { msgs.push(t('plugin off (General tab)')); }
                 if (c.Source === 'List' && !G.seerr) { msgs.push(t('Seerr not used (Seerr tab): row absent from the home screen')); }
@@ -1916,12 +1974,12 @@
             p.Enabled = true;
             SECS.push(p);
             secReveal(p.Id);
-            secChanged(p, true);
+            secChanged(p, 'all');
         }
         function secReset() {
             if (!PRESETS.length || !window.confirm(t('Restore the default sections? Added sections and section settings are replaced by the original ones.'))) { return; }
             SECS = PRESETS.map(function (p) { return secNormalize(copy(p)); });
-            secChanged(null, true);
+            secChanged(null, 'all');
         }
 
         // menus of the uses: the sections (by their title) before the values specific to the use; a section deleted since:
