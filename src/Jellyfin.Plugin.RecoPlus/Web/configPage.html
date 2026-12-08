@@ -2001,7 +2001,12 @@
         }
         function renderStatus(s) {
             lastStatus = s;
-            if (Array.isArray(s.countries)) { COUNTRIES = s.countries; fillCountrySelects(); refreshTokens(); checkCountries(); applyWhen(); }
+            // pays : seulement quand la liste a changé. L'état est relu toutes les 5 s, et refaire chaque champ à jetons (liste
+            // de propositions triée de chaque filtre de chaque section) occupait un cœur entier sur une vraie bibliothèque
+            if (Array.isArray(s.countries) && JSON.stringify(s.countries) !== countriesSeen) {
+                countriesSeen = JSON.stringify(s.countries);
+                COUNTRIES = s.countries; fillCountrySelects(); refreshTokens(); checkCountries(); applyWhen();
+            }
             renderHealth(s);
             if (waitPreview && s.engine && !s.engine.Running && s.engine.LastFullRun && s.engine.LastFullRun !== waitPreview.last) {
                 waitPreview = null;
@@ -2095,7 +2100,10 @@
             if (names !== users.map(function (u) { return u.id + u.name; }).join('|')) { users = s.users || []; refreshTokens(); }
         }
 
+        var countriesSeen = null;
         function refresh() {
+            // onglet du navigateur caché : rien à relire (l'état revient au retour, à la relecture suivante)
+            if (document.hidden) { return Promise.resolve(); }
             return api('GET', 'Status').then(renderStatus).catch(function () { $('#rpVersion').textContent = t('(état indisponible)'); });
         }
         function load() {
