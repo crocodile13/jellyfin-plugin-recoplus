@@ -121,8 +121,11 @@ les diagnostics avant et après. La vraie compilation est celle de la CI.
 
 ## Conventions
 
-- Commentaires et docs XML : français, phrases complètes. Commits, PR, notes de version, journaux du serveur, catalogue,
-  noms de fichiers exportés : anglais. Interface : français (langue source), anglais, allemand, espagnol.
+- **Anglais par défaut pour tout** (décision du mainteneur, 2026-12-08) : code, commentaires et docs XML (phrases
+  complètes), noms des tests, documentation, fichiers, commits, PR, notes de version, journaux, catalogue. Le français est
+  une traduction (interface, README.fr, wiki fr). Tout nouveau texte suit cette règle dès maintenant ; l'existant encore
+  en français (commentaires, clés de traduction, ce fichier) bascule pour 1.8.0 sans changement visible. Interface :
+  anglais, français, allemand, espagnol.
 - **Traduction** : le texte français est la clé de `english.json`, `german.json`, `spanish.json` (moteur) ; un nouveau
   texte se traduit dans les trois (test), avec les mêmes paramètres. Un texte affiché passe par `Texts.Pack` / `Texts.T` /
   `Texts.Translatable`, jamais `$"…"` ni concaténation ; un état gardé en mémoire reste emballé et se rend à la frontière
