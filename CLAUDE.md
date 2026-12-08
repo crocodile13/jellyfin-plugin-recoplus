@@ -106,7 +106,9 @@ les diagnostics avant et après. La vraie compilation est celle de la CI.
   résumé` en anglais, minuscule après les deux-points, 72 caractères au plus ; types et domaines de la liste de
   `tools/pr_check.py` (CONTRIBUTING et le modèle de PR la répètent : les changer ensemble). La description se termine par
   `Changelog: …` (phrase pour l'administrateur) ou `Changelog: none`, exigée quand `src/` change. Vérifié par
-  `.github/workflows/pr.yml`, qui pose l'étiquette du type ; robots exemptés, contributeur extérieur averti seulement.
+  `.github/workflows/pr.yml`, qui pose l'étiquette du type (une seule source : `.github/labels.json`, `tools/labels.py`
+  check en CI, `sync` aligne les étiquettes du dépôt) ; robots exemptés, contributeur extérieur averti seulement. Jalon
+  GitHub de la version (`1.x.y`) sur chaque PR qui part dans une version.
   Auteur : `crocodile13 <134718087+crocodile13@users.noreply.github.com>`.
 - **PR des autres** : contributeurs extérieurs vérifiés par la CI, validés et mergés **par le mainteneur seulement** (jamais
   moi, sauf demande explicite). Dependabot : je vérifie (CI verte, nombre de tests inchangé, intégration verte si `src/`
