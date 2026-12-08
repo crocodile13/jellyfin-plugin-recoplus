@@ -5,8 +5,7 @@ from __future__ import annotations
 
 import os
 import sys
-import unittest
-from unittest import mock
+from unittest import TestCase, main, mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hooks  # noqa: E402
@@ -31,7 +30,7 @@ def on_branch(name: str, mail: str = "1+x@users.noreply.github.com"):
     return mock.patch.object(hooks, "git", side_effect=fake)
 
 
-class Bash(unittest.TestCase):
+class Bash(TestCase):
     def blocked(self, cmd: str, branch: str = "work") -> list[str]:
         with on_branch(branch), mock.patch.object(hooks, "private_hosts", return_value=["private.example.invalid"]):
             return hooks.bash_problems(cmd)
@@ -171,14 +170,14 @@ class Bash(unittest.TestCase):
             self.assertIn(why, bad)
 
 
-class Edits(unittest.TestCase):
+class Edits(TestCase):
     def test_manifest_edit_is_blocked(self):
         with on_branch("work"):
             self.assertTrue(hooks.edit_problems(str(hooks.ROOT / "manifest.json")))
             self.assertEqual([], hooks.edit_problems(str(hooks.ROOT / "meta.json")))
 
 
-class Reminders(unittest.TestCase):
+class Reminders(TestCase):
     def test_common_then_each_domain_once_per_session(self):
         state = {"session": "s", "given": [], "files": {}}
         first = hooks.reminders(["src/Jellyfin.Plugin.RecoPlus/Web/configPage.html"], state)
@@ -216,4 +215,4 @@ class Reminders(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main()

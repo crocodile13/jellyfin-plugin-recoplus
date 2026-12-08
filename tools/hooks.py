@@ -15,7 +15,6 @@ qu'aux contrôles qui en ont besoin (fusion, relecture d'une PR), avec un délai
 from __future__ import annotations
 
 import json
-import os
 import re
 import shlex
 import subprocess
