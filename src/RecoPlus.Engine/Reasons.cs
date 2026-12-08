@@ -51,13 +51,13 @@ public static class Reasons
 
             if (hist.TryGetValue(id, out var px) && Pins.Arrived(px, t))
             {
-                res[id] = Texts.Pack("Tu l'as demandé : il vient d'arriver");
+                res[id] = Texts.Pack("You requested it: it just arrived");
                 continue;
             }
 
             if (t.Kind == TitleKind.Series)
             {
-                res[id] = Texts.Pack("Nouveaux épisodes");
+                res[id] = Texts.Pack("New episodes");
                 continue;
             }
 
@@ -65,7 +65,7 @@ public static class Reasons
             var prev = Recommender.Franchise(ctx.Ds, id) is { } f && ctx.Ds.Collections.TryGetValue(f.Id, out var parts)
                 ? parts.Where(p => p != id && T.TryGetValue(p, out var pt) && Sagas.Order(pt, t) < 0 && sig.GetValueOrDefault(p) > 0).OrderBy(p => T[p], Comparer<Title>.Create(Sagas.Order)).LastOrDefault()
                 : null;
-            res[id] = prev is null ? Texts.Pack("Volet suivant d'une saga que tu suis") : Texts.Pack("Suite de {0}", T[prev].Name);
+            res[id] = prev is null ? Texts.Pack("Next part of a saga you follow") : Texts.Pack("Sequel to {0}", T[prev].Name);
         }
 
         // titres qui peuvent servir d'explication : regardés ou aimés (un titre seulement demandé explique mal un autre)

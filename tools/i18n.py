@@ -6,14 +6,15 @@ dictionaries src/RecoPlus.Engine/french.json, german.json, spanish.json; a key m
 - keys no code uses (tools/i18n_scan.py: string literals, HTML text and translated attributes, comments excluded):
   leftovers of removed or renamed texts;
 - dictionaries out of step (a key missing in one language);
-- texts of the code still written in French (French keys of 1.7, read through the reverse of french.json): the server
-  texts not switched yet.
+- texts of the code written as a French key of 1.7 (they would still render, through the reverse of french.json, but
+  the code is English): none outside the files of DATA, whose French words are data.
 
 `compare BEFORE AFTER` checks two snapshots of the settings page taken with
 `RP_SNAPSHOT=file.json TEST_ONLY='^snapshot' node configpage.test.mjs` (every text and readable attribute, in the four
 languages, expert level, every card unfolded): a change of the keys must leave them identical, character for character.
 
-Exit code 1 when a dictionary is out of step or holds a key no source uses (checked in CI: no leftover translations).
+Exit code 1 when a dictionary is out of step, holds a key no source uses, or a text of the code is a French key outside
+DATA (checked in CI).
 """
 from __future__ import annotations
 
@@ -29,6 +30,11 @@ SOURCES = ("src/**/*.cs", "src/**/*.html", "src/**/*.js")
 # keys used only through a text assembled at run time (none today: every key appears literally in the sources); a key
 # added here says where it is built
 RUNTIME: frozenset[str] = frozenset()
+# files whose French words are data, not texts to translate: the only places a French key of 1.7 may stay in the code
+DATA = {
+    "src/RecoPlus.Engine/HomeRows.cs": "row ids registered with Home Screen Sections (« Films », « Tendances »)",
+    "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.Legacy.cs": "default titles written by 1.x, compared as data",
+}
 
 
 def load() -> dict[str, dict[str, str]]:
@@ -94,8 +100,9 @@ def inventory() -> int:
     by_file: dict[str, int] = {}
     for lit in french:
         by_file[lit.path] = by_file.get(lit.path, 0) + 1
-    print(f"texts still written in French: {len(french)}" + "".join(f"\n  {f}: {n}" for f, n in sorted(by_file.items())))
-    return 1 if step or leftovers else 0
+    stray = [lit for lit in french if lit.path not in DATA]
+    print(f"texts written as a French key: {len(french)}" + "".join(f"\n  {f}: {n}{'' if f in DATA else '  <- not data: switch to English'}" for f, n in sorted(by_file.items())))
+    return 1 if step or leftovers or stray else 0
 
 
 def compare(before: str, after: str) -> int:

@@ -77,7 +77,7 @@ public class JellyfinEnhancedReaderTests
 
             var none = new JellyfinEnhancedReader(Path.Join(d, "absent"), NullLogger<JellyfinEnhancedReader>.Instance);
             Assert.Empty(none.ReadAll(new[] { Alice }));
-            Assert.Contains("absent", none.State, StringComparison.Ordinal);
+            Assert.Contains("absent", Texts.Render(none.State, "fr"), StringComparison.Ordinal);
         }
         finally
         {

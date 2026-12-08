@@ -45,20 +45,20 @@ public static class Dependencies
 
         if (!hss)
         {
-            w.Add(new("hss", Texts.Pack("Home Screen Sections n'est pas installé"),
-                Texts.Pack("Les sections de l'onglet Accueil n'apparaissent pas sur l'accueil de Jellyfin : seuls les suggestions et « Plus comme ceci » viennent de Reco+. Ajoutez le dépôt {0} aux dépôts de plugins de Jellyfin, installez Home Screen Sections et File Transformation, puis redémarrez Jellyfin. À défaut, la « Rangée à part sans Home Screen Sections » (onglet Mode étendu, avec Seerr) ajoute une seule rangée de titres hors bibliothèque : bien moins complet.", Repository)));
+            w.Add(new("hss", Texts.Pack("Home Screen Sections is not installed"),
+                Texts.Pack("The sections of the Home tab do not appear on the Jellyfin home screen: only the suggestions and “More like this” come from Reco+. Add the repository {0} to Jellyfin's plugin repositories, install Home Screen Sections and File Transformation, then restart Jellyfin. Otherwise, the “Standalone row without Home Screen Sections” (Extended mode tab, with Seerr) adds a single row of titles outside the library: far less complete.", Repository)));
         }
 
         if (!fileTransformation && (hss || (pluginPages && cfg.UserPageEnabled)))
         {
-            w.Add(new("ft", Texts.Pack("File Transformation n'est pas installé"),
-                Texts.Pack("Home Screen Sections et Plugin Pages en ont besoin pour s'afficher. Installez-le depuis le dépôt {0}, puis redémarrez Jellyfin.", Repository)));
+            w.Add(new("ft", Texts.Pack("File Transformation is not installed"),
+                Texts.Pack("Home Screen Sections and Plugin Pages need it to show up. Install it from the repository {0}, then restart Jellyfin.", Repository)));
         }
 
         if (!pluginPages && cfg.UserPageEnabled)
         {
-            w.Add(new("pages", Texts.Pack("Plugin Pages n'est pas installé"),
-                Texts.Pack("La page Reco+ des utilisateurs (onglet Général, « Page des utilisateurs et pays ») n'apparaît pas dans leur menu. Installez Plugin Pages et File Transformation depuis le dépôt {0}, puis redémarrez Jellyfin, ou coupez cette page.", Repository)));
+            w.Add(new("pages", Texts.Pack("Plugin Pages is not installed"),
+                Texts.Pack("The users' Reco+ page (General tab, “User page and country”) does not appear in their menu. Install Plugin Pages and File Transformation from the repository {0}, then restart Jellyfin, or turn this page off.", Repository)));
         }
 
         return w;

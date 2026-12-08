@@ -43,16 +43,16 @@ public static class ChoiceModel
     /// <summary>Poids appris (5 de goût, puis 5 bonus réservés).</summary>
     public static IReadOnlyList<Weight> Weights { get; } = new List<Weight>
     {
-        new("Goûts d'ensemble", s => s.WCentroid, (s, v) => s.WCentroid = v, 10),
-        new("Titre aimé le plus proche", s => s.WMaxSim, (s, v) => s.WMaxSim = v, 10),
-        new("Vus ensemble", s => s.WCollab, (s, v) => s.WCollab = v, 10),
-        new("Écart aux abandons", s => s.WNegative, (s, v) => s.WNegative = v, 10),
-        new("Goût du moment", s => s.WShortTerm, (s, v) => s.WShortTerm = v, 10),
-        new("Nouveauté", s => s.WFresh, (s, v) => s.WFresh = v, EngineSettings.FreshCeiling),
-        new("Popularité", s => s.WPopularity, (s, v) => s.WPopularity = v, 10),
-        new("Note", s => s.WQuality, (s, v) => s.WQuality = v, 10),
-        new("Sortie récente", s => s.WRelease, (s, v) => s.WRelease = v, 10),
-        new("Avis du foyer", s => s.WHousehold, (s, v) => s.WHousehold = v, 10),
+        new("Overall tastes", s => s.WCentroid, (s, v) => s.WCentroid = v, 10),
+        new("Closest liked title", s => s.WMaxSim, (s, v) => s.WMaxSim = v, 10),
+        new("Watched together", s => s.WCollab, (s, v) => s.WCollab = v, 10),
+        new("Distance from abandons", s => s.WNegative, (s, v) => s.WNegative = v, 10),
+        new("Current taste", s => s.WShortTerm, (s, v) => s.WShortTerm = v, 10),
+        new("Freshness", s => s.WFresh, (s, v) => s.WFresh = v, EngineSettings.FreshCeiling),
+        new("Popularity", s => s.WPopularity, (s, v) => s.WPopularity = v, 10),
+        new("Rating", s => s.WQuality, (s, v) => s.WQuality = v, 10),
+        new("Recent release", s => s.WRelease, (s, v) => s.WRelease = v, 10),
+        new("Household reviews", s => s.WHousehold, (s, v) => s.WHousehold = v, 10),
     };
 
     /// <summary>Forces de régularisation essayées (× somme des poids des cas).</summary>

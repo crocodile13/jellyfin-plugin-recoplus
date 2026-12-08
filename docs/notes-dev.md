@@ -555,8 +555,10 @@ Les règles sont dans `CLAUDE.md` ; ce qui suit en donne le détail et les noms 
   traduit dans les trois langues (test `FrenchGermanAndSpanishCoverEveryTextWithTheSamePlaceholders`). Contexte après
   « | » pour deux textes que l'anglais écrit pareil (`on` / `on|feminine` : activé / activée ; `English|endonym` : le
   nom de la langue en elle-même), retiré en anglais par `Texts.T` et par `t()` / `tr()` côté page. Clé française de
-  1.7 (message emballé enregistré, texte du serveur pas encore basculé) : relue par l'inverse de `french.json`
-  (`Texts.KeyOf`) ; `tools/i18n.py inventory` compte les textes du code encore en français, la page n'en a plus (test). Page : virgule décimale et « 50 % » hors anglais (`comma()`),
+  1.7 (message emballé enregistré par une ancienne version) : relue par l'inverse de `french.json`
+  (`Texts.KeyOf`). Le code n'a plus de clé française, sauf les mots français qui sont des données (`DATA` de
+  `tools/i18n.py` : identifiants des rangées, titres de 1.x relus par les migrations) ; l'inventaire échoue sinon (CI).
+  Page : virgule décimale et « 50 % » hors anglais (`comma()`),
   guillemets propres à chaque langue (`quote`). Ton : vouvoiement dans la page (Sie, usted), tutoiement dans les
   rangées de l'accueil (du, tú). Langues de `UiLanguage` ajoutées en fin d'énumération (valeurs enregistrées stables).
   - Un texte affiché passe par `Texts.Pack` (message avec paramètres `{0}`, rendu plus tard dans la langue du lecteur ;
