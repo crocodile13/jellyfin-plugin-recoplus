@@ -460,6 +460,11 @@ par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellé
   jamais proposées (`EnableNewRows` : au démarrage, à chaque enregistrement, dans l'assistant) ; décochée, elle le reste.
   L'aperçu dit quelles rangées HSS ne montre pas au compte. Une section sans élément est créée masquée (`hide`) : le
   script de l'accueil la remplit et la démasque quand elle ne vit que hors bibliothèque.
+- **Cache de HSS par compte** (`UserSectionsDataCache`, 3.0.4) : la liste des sections d'un compte est gardée une heure
+  après sa dernière visite, prolongée à chaque visite ; un compte qui ouvre l'accueil avant que Reco+ ait déclaré ses
+  rangées (redémarrage, mise à jour) ne les voit plus tant qu'il revient dans l'heure (1.7.0, chez le mainteneur).
+  `ExpireHssCache` la fait expirer après chaque déclaration (`ExpireAll` dans les versions qui l'ont, sinon chaque page
+  marquée expirée) ; le test d'intégration le vérifie (section supprimée puis remise, servie de nouveau sans redémarrage).
 - **Piège HSS 3.0** (`HomeScreenSectionService.GetCachedSectionsForUser`) : les places (`OrderIndex`) du tableau doivent se
   suivre après la place 0 ; un écart juste après elle et HSS ne sert plus **aucune** section à personne (accueil vide,
   « Il n'y a rien ici »). Supprimer une section retire son entrée du tableau : `SyncSectionRows` referme la place laissée vide

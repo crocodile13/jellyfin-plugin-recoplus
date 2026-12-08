@@ -463,6 +463,49 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     }
 
     /// <summary>
+    /// Fait expirer la liste des sections que HSS garde pour chaque compte (<c>UserSectionsDataCache</c>, une heure après la
+    /// dernière visite, prolongée à chaque visite) : sinon un compte qui a ouvert l'accueil avant que Reco+ ait déclaré ses
+    /// rangées (pendant un redémarrage, une mise à jour) ne les voit pas tant qu'il revient dans l'heure (1.7.0, constaté chez
+    /// le mainteneur). <c>ExpireAll</c> si HSS l'a (après 3.0.4), sinon ce qu'elle fait : chaque page marquée expirée, la
+    /// suivante reconstruite. Rien si HSS est absent ou d'une autre forme.
+    /// </summary>
+    /// <returns>Vrai si le cache a été trouvé et expiré.</returns>
+    internal static bool ExpireHssCache(Assembly? asm, IServiceProvider sp)
+    {
+        try
+        {
+            var t = asm?.GetType("Jellyfin.Plugin.HomeScreenSections.Data.UserSectionsDataCache");
+            var cache = t is null ? null : sp.GetService(t);
+            if (t is null || cache is null)
+            {
+                return false;
+            }
+
+            if (t.GetMethod("ExpireAll", Type.EmptyTypes) is { } expireAll)
+            {
+                expireAll.Invoke(cache, null);
+                return true;
+            }
+
+            if (t.GetProperty("PageHashExpiry")?.GetValue(cache) is System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTime> expiry)
+            {
+                foreach (var page in expiry.Keys.ToArray())
+                {
+                    expiry[page] = DateTime.MinValue;
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is TargetInvocationException or InvalidOperationException or InvalidCastException or ArgumentException or MissingMethodException or MemberAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Modifie le choix des comptes qui ont enregistré le leur, et seulement eux : enregistrer un compte qui suit le
     /// tableau de l'administrateur le figerait. <paramref name="edit"/> change la liste des sections cochées et dit si elle
     /// a changé ; seuls ceux-là sont réenregistrés.
@@ -897,6 +940,8 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             ReconcileSplits(asm, cfg);
             SyncSectionRows(cfg);
             EnableNewRows();
+            // sections déclarées ou changées : HSS reconstruit la liste de chaque compte à sa prochaine visite
+            ExpireHssCache(asm, _services);
             State = Texts.Pack("{0} rangées déclarées ({1}) — à choisir et ordonner dans la configuration de Home Screen Sections", sections.Count, string.Join(" · ", sections.Select(x => x.Title).Distinct()));
             _notifier.Clear("off-" + Feature.HomeScreenSection);
             _log.LogInformation("Reco+: {N} rows registered with Home Screen Sections", sections.Count);
