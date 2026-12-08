@@ -40,6 +40,8 @@ le lire, ne jamais l'exécuter localement (la CI le fait isolée)."""
 # ---- rappels : un commun à tout le code, puis un par domaine (sans répéter le commun)
 
 COMMON = """Règles communes à tout le code (CLAUDE.md, « Travail propre », « Conventions ») :
+- English by default for everything new: code, comments, test names, docs, files, commits, PRs (French is a translation
+  only; existing French text is being switched for 1.8.0).
 - Réutiliser avant d'écrire : chercher (grep) la fonction, la classe, le composant ou la règle CSS qui le fait déjà ; jamais
   une deuxième classe pour le même rôle. Existants : JsonFile (écriture atomique, lecture bornée), PerUserFile<T>, control(),
   tokenField (ui.js), el(), stored/store/storedIds, numberOf, alertBox, sim.publish / problem_lines, harness.mjs, ConfigXml.
