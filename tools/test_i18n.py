@@ -73,6 +73,12 @@ class Scan(unittest.TestCase):
         attr = lits[0]
         self.assertEqual('"Aide &amp; plus"', src[attr.start:attr.end], "positions point at the raw text")
 
+    def test_malformed_tag_reads_fast(self):
+        import time
+        t0 = time.time()
+        i18n_scan.scan_html("<A " + '"" !=' * 3000)        # CodeQL py/redos: exponential before names lost their quotes
+        self.assertLess(time.time() - t0, 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
