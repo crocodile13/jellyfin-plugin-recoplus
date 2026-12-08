@@ -10,7 +10,7 @@ __pycache__/
 .vs/
 .idea/
 *.user
-node_modules/
+node_modules
 
 # copies de travail et réglages locaux de Claude Code
 # Claude Code : seuls les hooks du projet sont publics ; réglages personnels et liste privée (private-hosts) restent ici

@@ -1353,6 +1353,17 @@ await test('état relu toutes les 5 s : les champs à jetons ne sont pas refaits
     assert.equal(calls, 0, 'aucun champ à jetons refait par la relecture de l\'état');
 });
 
+await test('phone: no grid column wider than its container, section card header wraps', async () => {
+    // gallery of 2026-12-08 (390 px wide): fields overflowed their frame (columns of at least 280 px) and the summary of a
+    // section card got a few pixels, one letter per line (header on one line)
+    const css = HTML.slice(HTML.indexOf('<style'), HTML.indexOf('</style>'));
+    const fixed = [...css.matchAll(/minmax\((\d+(?:px|em))\s*,/g)].map((m) => m[1]).filter((v) => parseFloat(v) * (v.endsWith('em') ? 16 : 1) > 200);
+    assert.deepEqual(fixed, [], 'a column minimum wider than a phone column must be written min(…, 100%)');
+    const phone = css.slice(css.indexOf('@media (max-width: 600px)'));
+    assert.match(phone, /\.rp-section-head \{ flex-wrap: wrap; \}/);
+    assert.match(phone, /\.rp-section-title \{ flex: 1 1 100%; order: -1; \}/);
+});
+
 // ---- champs à jetons (plusieurs valeurs libres ou proposées) : un seul composant pour chaque filtre de liste
 await test('jetons : frappe caractère par caractère puis Entrée, propositions, retrait par clic et Retour arrière, valeur inconnue gardée', async () => {
     const { d, w, saved } = await open(cfg, FACETS);

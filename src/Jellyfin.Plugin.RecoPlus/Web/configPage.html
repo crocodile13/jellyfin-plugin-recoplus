@@ -69,7 +69,7 @@
 
                 /* grilles de réglages : colonnes régulières */
                 #RecoPlusConfigPage .rp-grid, #RecoPlusConfigPage .rp-kpis { display: grid; }
-                #RecoPlusConfigPage .rp-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 var(--rp-gap); align-items: end; }
+                #RecoPlusConfigPage .rp-grid { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 var(--rp-gap); align-items: end; }
                 /* liste aux options longues (méthode du calibrage et l'historique de chacune) : toute la ligne, sans s'étirer au-delà de la lecture */
                 #RecoPlusConfigPage .rp-grid > .rp-wide { grid-column: 1 / -1; max-width: 46em; }
                 /* facteurs : colonnes qui s'écoulent librement (un facteur et ses réglages fins ne se coupent pas) ; une grille alignait les
@@ -141,7 +141,7 @@
                 #RecoPlusConfigPage .rp-factor > .rp-why { grid-column: 1 / -1; margin: 0; }
 
                 /* onglet Accueil : usages (une petite carte chacun), sections (une carte chacune, dans l'ordre de priorité) */
-                #RecoPlusConfigPage .rp-usages { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1em; }
+                #RecoPlusConfigPage .rp-usages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 1em; }
                 #RecoPlusConfigPage .rp-usage, #RecoPlusConfigPage .rp-section { border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .8em 1em; }
                 #RecoPlusConfigPage .rp-usage .rp-h4 { margin-top: 0; }
                 #RecoPlusConfigPage .rp-section { margin: 0 0 1em; }
@@ -209,6 +209,10 @@
                 /* petits écrans */
                 @media (max-width: 600px) {
                     #RecoPlusConfigPage .rp-factor { grid-template-columns: 1fr 1fr 1.6em; }
+                    /* en-tête d'une carte de section : titre et résumé sur toute la largeur d'abord, outils dessous (sur une
+                       seule ligne, le résumé n'avait plus que quelques pixels : une lettre par ligne) */
+                    #RecoPlusConfigPage .rp-section-head { flex-wrap: wrap; }
+                    #RecoPlusConfigPage .rp-section-title { flex: 1 1 100%; order: -1; }
                     #RecoPlusConfigPage .rp-factor .rp-mult { grid-column: 1 / 3; }
                 }
             </style>
