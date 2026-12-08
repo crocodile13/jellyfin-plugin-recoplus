@@ -65,11 +65,11 @@ class Scan(unittest.TestCase):
         self.assertEqual(["l'ordre", "deux", "oui"], self.values(i18n_scan.scan_js(src)))
 
     def test_html(self):
-        src = ('<!-- <b>non</b> --><label title="Aide &amp; plus" data-x="non">  Pour toi  </label>'
+        src = ('<!-- <b>non</b> --><label title="Aide &amp; plus" data-x="non">  Pour toi  </label><span data-t="Enregistrer"></span>'
                "<script>t('oui'); // 'non'\n</script><style>.a{content:'non'}</style><p>fin</p>")
         lits = i18n_scan.scan_html(src)
-        self.assertEqual(["Aide & plus", "  Pour toi  ", "oui", "fin"], self.values(lits))
-        self.assertEqual(["attr", "text", "js", "text"], [x.kind for x in lits])
+        self.assertEqual(["Aide & plus", "  Pour toi  ", "Enregistrer", "oui", "fin"], self.values(lits))
+        self.assertEqual(["attr", "text", "attr", "js", "text"], [x.kind for x in lits])
         attr = lits[0]
         self.assertEqual('"Aide &amp; plus"', src[attr.start:attr.end], "positions point at the raw text")
 

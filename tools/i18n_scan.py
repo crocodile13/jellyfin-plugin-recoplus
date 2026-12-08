@@ -12,8 +12,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-# attributes that translateDom translates (configPage.html, userPage.html)
-ATTRS = ("title", "placeholder", "aria-label", "data-tpl")
+# attributes whose value is a key: those translateDom translates (configPage.html), and data-t (userPage.html)
+ATTRS = ("title", "placeholder", "aria-label", "data-tpl", "data-t")
 
 
 @dataclass(frozen=True)
