@@ -185,6 +185,9 @@
                 #RecoPlusConfigPage .rp-steps { list-style: none; margin: .4em 0 0; padding: 0; }
                 #RecoPlusConfigPage .rp-steps li { display: flex; gap: .7em; align-items: center; flex-wrap: wrap; padding: .35em 0; border-top: var(--rp-rule); }
                 #RecoPlusConfigPage .rp-steps li > b { min-width: 1.4em; }
+                /* the text takes the room left beside its icon (at least 12em, below that the row wraps): asking for its
+                   whole width, a long text went under the icon on a phone and left it alone on its line */
+                #RecoPlusConfigPage .rp-steps .rp-step-text { flex: 1 1 12em; }
                 #RecoPlusConfigPage .rp-steps .rp-result { margin-left: auto; }
                 #RecoPlusConfigPage .rp-kpi { padding: .7em .9em; }
                 #RecoPlusConfigPage .rp-kpi span { display: block; font-size: .8em; }
@@ -2207,7 +2210,7 @@
         function step(list, state, text, label, action) {
             var li = el('li');
             li.appendChild(el('b', { 'class': state === 'ok' ? 'ok' : state === 'warn' ? 'ko' : 'mute' }, state === 'ok' ? '✔' : state === 'warn' ? '⚠' : 'ℹ'));
-            li.appendChild(el('span', {}, text));
+            li.appendChild(el('span', { 'class': 'rp-step-text' }, text));
             if (label) {
                 var b = el('button', { type: 'button', 'class': 'raised' }, label);
                 b.classList.add('emby-button');
