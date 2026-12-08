@@ -50,6 +50,7 @@ désormais et ce qui ne correspond plus au code.
 ./build.sh                                                     # tests, compilation, paquet (SDK .NET 10)
 dotnet test tests/RecoPlus.Tests -c Release
 cd tests/client && npm install --no-save jsdom@24.1.3 && node web.test.mjs && node ui.test.mjs && node client.test.mjs && node configpage.test.mjs && node userpage.test.mjs
+python3 tools/web.py build                                     # page de réglages : générée depuis Web/configPage/ (gabarit + modules ES)
 TEST_ONLY='^pays' node configpage.test.mjs                         # seulement les tests dont le nom correspond
 npx --yes jscpd@4.0.5 --config .jscpd.json                     # code répété (la CI échoue s'il y en a)
 cd prototype && python golden.py ../tests/RecoPlus.Tests/golden.json

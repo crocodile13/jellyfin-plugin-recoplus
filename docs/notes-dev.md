@@ -286,6 +286,15 @@ même commit que le changement.
 
 ## Page de configuration (`configPage.html`)
 
+- Générée (`tools/web.py build`, vérifiée en CI) depuis `Web/configPage/` : `page.html` (balisage et mise en page, un
+  marqueur `/* SCRIPT */`) et des modules ES regroupés par esbuild : `i18n` (langue), `util` (éléments, appels, stockage
+  du navigateur), `settings` (définitions `F`), `fields` (rendu, lecture et écriture des réglages, signaux des champs),
+  `greying` (raisons et grisage par signaux), `countries`, `boldness`, `tokens`, `sections` (modèle), `section-cards`,
+  `section-bulk`, `status`, `modes` (niveaux, développeur, expérimental), `log`, `preview`, `main` (câblage et
+  démarrage). Une variable partagée n'est réassignée que par son module (un import ne se réassigne pas) ; une
+  instruction exécutée au chargement ne lit que des modules évalués avant elle. On modifie les sources, jamais la page
+  générée (le hook le refuse) ; les tests exécutent la page générée et lisent les sources pour la structure.
+
 - Chaque réglage : une ligne du tableau `F` (clé, libellé, type, aide, pas, min, max, groupe, cible, défaut affiché).
   Le test `configpage.test.mjs` vérifie que chaque clé existe côté serveur.
 - Aide au survol pour chaque réglage, valeur par défaut indiquée ; « 0 = automatique » quand il y a un mode auto.

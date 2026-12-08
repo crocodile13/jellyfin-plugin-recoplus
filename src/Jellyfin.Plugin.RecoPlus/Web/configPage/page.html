@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Reco+</title>
+</head>
+<body>
+<div id="RecoPlusConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button,emby-select,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <style>
+                /* Charter (CLAUDE.md): Jellyfin's components, classes and colors first; what follows is layout only.
+                   Flat CSS (jsdom does not read nesting), a single @media query per width, repeated values in variables. */
+                /* shared palette (--rp-*): in ui.js, shared with the users' page */
+                #RecoPlusConfigPage {
+                    --rp-gap: 2em;                               /* between two columns of settings */
+                    --rp-tipw: 1.9em;                            /* room left for the "?" help bubble */
+                }
+                #RecoPlusConfigPage .rp-hidden { display: none !important; }
+                #RecoPlusConfigPage:not(.rp-devmode) .rp-dev { display: none !important; }
+                /* experimental settings: visible only in experimental mode (Diagnostics box); a chosen option stays */
+                #RecoPlusConfigPage:not(.rp-expmode) .rp-is-exp, #RecoPlusConfigPage:not(.rp-expmode) option[data-exp]:not(:checked) { display: none !important; }
+                /* display levels: 1 basic, 2 advanced, 3 expert (hidden settings kept and saved) */
+                #RecoPlusConfigPage.rp-lvl-1 [data-level="2"], #RecoPlusConfigPage.rp-lvl-1 [data-level="3"], #RecoPlusConfigPage.rp-lvl-2 [data-level="3"] { display: none !important; }
+
+                /* secondary texts */
+                #RecoPlusConfigPage .rp-sub, #RecoPlusConfigPage .rp-box > p, #RecoPlusConfigPage .rp-h4, #RecoPlusConfigPage .rp-h5, #RecoPlusConfigPage .rp-why, #RecoPlusConfigPage .rp-kpi span, #RecoPlusConfigPage .rp-factor .rp-mult, #RecoPlusConfigPage .mute { color: var(--rp-mute); }
+                #RecoPlusConfigPage .rp-sub, #RecoPlusConfigPage .rp-box > p { max-width: 60em; }
+                #RecoPlusConfigPage .rp-sub { font-size: .9em; margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-box > p { font-size: .88em; margin: 0 0 .9em; }
+                #RecoPlusConfigPage .rp-h4, #RecoPlusConfigPage .rp-h5 { font-weight: 600; }
+                #RecoPlusConfigPage .rp-h4 { margin: 1em 0 .3em; font-size: .9em; text-transform: uppercase; letter-spacing: .04em; }
+                #RecoPlusConfigPage .rp-h5 { margin: .6em 0 .2em; font-size: .82em; }
+                #RecoPlusConfigPage .ok { color: var(--rp-ok-text); } #RecoPlusConfigPage .ko { color: var(--rp-err-text); }
+                #RecoPlusConfigPage .rp-result { font-size: .9em; }
+
+                /* header, tabs, boxes */
+                #RecoPlusConfigPage .rp-head { display: flex; align-items: baseline; gap: .8em; flex-wrap: wrap; margin: 1em 0 .2em; }
+                #RecoPlusConfigPage .rp-head h2 { margin: 0; }
+                #RecoPlusConfigPage .rp-links { margin-left: auto; display: flex; gap: 1.2em; font-size: .9em; }
+                #RecoPlusConfigPage .rp-links a { color: inherit; opacity: .75; text-decoration: none; }
+                #RecoPlusConfigPage .rp-links a:hover, #RecoPlusConfigPage .rp-links a:focus { opacity: 1; text-decoration: underline; }
+                #RecoPlusConfigPage .rp-alert { background: color-mix(in srgb, var(--rp-err) 18%, transparent); border-left: 4px solid var(--rp-err); padding: .7em 1em; border-radius: var(--rp-r-s); margin: .5em 0; }
+                /* a long word with no break (a repository address in a warning, a server address in the status) is cut
+                   only where it would stick out: on a phone it made the whole page wider than the screen. break-word, not
+                   anywhere: the minimum width of a box stays that of its words (no column squeezed to a letter) */
+                #RecoPlusConfigPage .rp-alert, #RecoPlusConfigPage .rp-health, #RecoPlusConfigPage .rp-kpi { overflow-wrap: break-word; }
+                #RecoPlusConfigPage .rp-alert b { display: block; }
+                #RecoPlusConfigPage .rp-alert-big { font-size: 1.1em; padding: 1em 1.2em; border-left-width: 6px; }
+                #RecoPlusConfigPage .rp-alert-big b { font-size: 1.2em; margin-bottom: .3em; }
+                /* experimental setting (EXPERIMENTAL list): a discreet badge, the theme's warning color */
+                #RecoPlusConfigPage .rp-exp { display: inline-block; margin-left: .45em; padding: 0 .45em; border: 1px solid var(--rp-warn-text); border-radius: var(--rp-r-s); color: var(--rp-warn-text); font-size: .75em; line-height: 1.45; vertical-align: .1em; white-space: nowrap; }
+                #RecoPlusConfigPage .rp-tabs { display: flex; gap: .3em; flex-wrap: wrap; border-bottom: var(--rp-rule); margin: 1em 0; position: sticky; top: 0; z-index: 3; background: inherit; }
+                #RecoPlusConfigPage .rp-tab { background: none; border: none; color: inherit; padding: .7em 1em; cursor: pointer; border-bottom: 2px solid transparent; font: inherit; opacity: .75; }
+                #RecoPlusConfigPage .rp-tab.on { border-bottom-color: var(--rp-accent); opacity: 1; }
+                #RecoPlusConfigPage .rp-pane { display: none; }
+                #RecoPlusConfigPage .rp-pane.on { display: block; }
+                #RecoPlusConfigPage .rp-box, #RecoPlusConfigPage .rp-kpi, #RecoPlusConfigPage .rp-health { background: var(--rp-soft); border-radius: var(--rp-r); }
+                #RecoPlusConfigPage .rp-box, #RecoPlusConfigPage .rp-health { margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-box { padding: 1em 1.2em; }
+                #RecoPlusConfigPage .rp-box h3 { margin: 0 0 .3em; font-size: 1.05em; }
+                /* Jellyfin bounds the forms of configuration pages (`.content-primary form`, about 54em): the tabs
+                   of the form took half the width of the Status tab, and their lists cut their text */
+                #RecoPlusConfigPage #rpForm { max-width: none; }
+                #RecoPlusConfigPage .rp-row, #RecoPlusConfigPage .rp-saved, #RecoPlusConfigPage .rp-addsection, #RecoPlusConfigPage .rp-section-head { display: flex; flex-wrap: wrap; align-items: center; }
+                #RecoPlusConfigPage .rp-row { gap: .6em; margin-top: .6em; }
+                #RecoPlusConfigPage .rp-saved { gap: 1em; margin-top: .6em; }
+                #RecoPlusConfigPage .rp-save { position: sticky; bottom: 0; padding: .8em 0; background: inherit; z-index: 2; }
+                #RecoPlusConfigPage .rp-level { align-self: center; font-size: .9em; }
+                #RecoPlusConfigPage .rp-devtoggle { margin-left: auto; align-self: center; font-size: .9em; opacity: .8; cursor: pointer; white-space: nowrap; }
+                /* level selector: Jellyfin's menu (emby-select), small, in the tab bar */
+                #RecoPlusConfigPage .rp-level-select { display: inline-block; margin: 0 0 0 .3em; vertical-align: middle; }
+                #RecoPlusConfigPage .rp-level-select select { width: auto; font-size: inherit; padding: .25em 2em .25em .6em; }
+
+                /* grids of settings: regular columns */
+                #RecoPlusConfigPage .rp-grid, #RecoPlusConfigPage .rp-kpis { display: grid; }
+                #RecoPlusConfigPage .rp-grid { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 var(--rp-gap); align-items: end; }
+                /* list with long options (calibration method and the history of each): the whole line, without stretching past reading width */
+                #RecoPlusConfigPage .rp-grid > .rp-wide { grid-column: 1 / -1; max-width: 46em; }
+                /* factors: columns that flow freely (a factor and its fine settings are not split); a grid aligned the
+                   lines and left a large gap beside a factor that has fine settings */
+                #RecoPlusConfigPage .rp-factors { column-width: 420px; column-gap: var(--rp-gap); }
+                #RecoPlusConfigPage .rp-factorcell { break-inside: avoid; }
+                #RecoPlusConfigPage .rp-kpis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6em; margin-bottom: 1em; }
+                /* fine settings under what they tune (exploration source, factor), indented; block of a current list */
+                #RecoPlusConfigPage .rp-src { margin: 0 0 .4em; }
+                /* section card: a frame per group, a lighter frame per subset and per filter (include and exclude
+                   side by side); the filters in two columns on a large screen */
+                #RecoPlusConfigPage .rp-sgroup { border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .3em 1em .4em; margin: 0 0 .9em; min-width: 0; }
+                #RecoPlusConfigPage .rp-sgroup > legend { padding: 0 .4em; margin: 0 0 0 -.4em; }
+                #RecoPlusConfigPage .rp-subgroup, #RecoPlusConfigPage .rp-filterpair { border: var(--rp-rule); border-radius: var(--rp-r-s); background: var(--rp-soft); padding: .5em .8em .1em; margin: .2em 0 .8em; min-width: 0; }
+                #RecoPlusConfigPage .rp-subname, #RecoPlusConfigPage .rp-pairname { font-weight: 600; margin: 0 0 .5em; }
+                #RecoPlusConfigPage .rp-cs-filters { grid-template-columns: repeat(auto-fill, minmax(min(100%, 32em), 1fr)); gap: 0 1em; align-items: start; }
+                #RecoPlusConfigPage .rp-filterpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr)); gap: 0 1em; }
+                #RecoPlusConfigPage .rp-filterpair > .rp-pairname { grid-column: 1 / -1; }
+                #RecoPlusConfigPage .rp-bulk { border-color: var(--rp-accent); }
+                #RecoPlusConfigPage .rp-bulkpick { display: flex; flex-wrap: wrap; gap: .3em .8em; align-items: center; }
+                #RecoPlusConfigPage .rp-levelhint { margin: .2em 0 .4em; font-size: .85em; color: var(--rp-mute); }
+                #RecoPlusConfigPage .rp-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--rp-accent); text-decoration: underline; cursor: pointer; }
+                #RecoPlusConfigPage .rp-src-adv { margin: .5em 0 .8em 2.2em; padding-left: .8em; border-left: 2px solid var(--rp-line); }
+                /* exception to the charter: Jellyfin gives the label of a checkbox a fixed height (emby-checkbox.scss, height: 2.35em),
+                   made for one line; a label that wraps on two or three lines spilled out of its settings line */
+                #RecoPlusConfigPage .emby-checkbox-label { height: auto; min-height: 2.35em; }
+
+                /* a setting: Jellyfin component + help bubble at the top right */
+                #RecoPlusConfigPage .rp-field { position: relative; }
+                #RecoPlusConfigPage .rp-field .inputContainer, #RecoPlusConfigPage .rp-field .selectContainer, #RecoPlusConfigPage .rp-field .checkboxContainer { margin-bottom: 1.2em; }
+                #RecoPlusConfigPage .rp-field .checkboxContainer { padding-right: 2em; }
+                #RecoPlusConfigPage .rp-field .inputLabel, #RecoPlusConfigPage .rp-field .selectLabel { display: block; padding-right: var(--rp-tipw); }
+                /* Jellyfin checkboxes in a grid, a factor line, the log toolbar or a header: without the bottom
+                   margin meant for a form */
+                #RecoPlusConfigPage .rp-factor .checkboxContainer, #RecoPlusConfigPage label.checkboxContainer:has(#rpLogAll),
+                #RecoPlusConfigPage .rp-section-head .checkboxContainer { margin: 0; }
+                /* a factor and its fine settings never spill out of their column */
+                #RecoPlusConfigPage .rp-factorcell { min-width: 0; }
+                /* help on hover (and on touch / keyboard: focus) */
+                #RecoPlusConfigPage .rp-tip { position: absolute; top: 0; right: 0; width: 1.35em; height: 1.35em; border-radius: 50%; border: 1px solid var(--rp-mute); color: var(--rp-mute); font-size: .78em; line-height: 1.3em; text-align: center; cursor: help; user-select: none; z-index: 1; }
+                #RecoPlusConfigPage .rp-tip:hover, #RecoPlusConfigPage .rp-tip:focus-visible { z-index: 50; color: var(--jf-palette-primary-contrastText, #fff); border-color: var(--rp-accent); background: var(--rp-accent); outline: none; }
+                #RecoPlusConfigPage .rp-tip .rp-bubble { display: none; position: absolute; right: 0; top: 1.7em; width: min(24em, 80vw); background: var(--rp-paper); color: var(--rp-paper-text); border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .7em .85em; font-size: 1.15em; line-height: 1.4; text-align: left; box-shadow: var(--rp-shadow); white-space: normal; cursor: auto; }
+                /* on hover, or with the keyboard (focus-visible): a mouse click gives the focus to the "?", the bubble stayed open
+                   after the mouse left until the next click */
+                #RecoPlusConfigPage .rp-tip:hover .rp-bubble, #RecoPlusConfigPage .rp-tip:focus-visible .rp-bubble { display: block; }
+                /* setting without effect in the current configuration: greyed, reason below (or once at the top of the box) */
+                #RecoPlusConfigPage .rp-off > :not(.rp-why):not(.rp-tip) { opacity: .4; }
+                #RecoPlusConfigPage .rp-off input, #RecoPlusConfigPage .rp-off select { cursor: not-allowed; }
+                #RecoPlusConfigPage .rp-why { font-size: .8em; font-style: italic; margin: -.9em 0 1em; }
+                #RecoPlusConfigPage .rp-box-off .rp-why { display: none; }
+                #RecoPlusConfigPage .rp-boxwhy { font-style: italic; color: var(--rp-warn-text) !important; }
+
+                /* sliders: a share or a dose, value shown right of the label; engine factors: switch + strength */
+                #RecoPlusConfigPage input[type=range] { width: 100%; accent-color: var(--rp-accent); }
+                #RecoPlusConfigPage input[type=range]:disabled { opacity: .3; }
+                #RecoPlusConfigPage .rp-slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; padding-right: var(--rp-tipw); }
+                #RecoPlusConfigPage .rp-slider-head .inputLabel { padding-right: 0; }
+                #RecoPlusConfigPage .rp-slider-value, #RecoPlusConfigPage .rp-slider-ends output { font-weight: 600; }
+                #RecoPlusConfigPage .rp-slider-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+                #RecoPlusConfigPage .rp-slider-ends { display: flex; justify-content: space-between; font-size: .85em; opacity: .75; }
+                #RecoPlusConfigPage .rp-slider-ends output { opacity: 1; }
+                /* the factor's name keeps the widest column (on two lines at most): with a wider slider, long names
+                   went on three lines and spilled out of their line (screenshots of 1.2.0) */
+                #RecoPlusConfigPage .rp-factor { display: grid; grid-template-columns: minmax(12em, 1.7fr) minmax(6em, 1fr) 7.5em 1.6em; gap: .8em; align-items: center; padding: .45em 0; border-bottom: var(--rp-rule); }
+                #RecoPlusConfigPage .rp-factor .checkboxContainer { padding-right: 0; }
+                #RecoPlusConfigPage .rp-factor .rp-mult { font-size: .85em; white-space: nowrap; }
+                #RecoPlusConfigPage .rp-factor.off .rp-mult { opacity: .5; }
+                #RecoPlusConfigPage .rp-factor .rp-tip { position: relative; }
+                #RecoPlusConfigPage .rp-factor > .rp-why { grid-column: 1 / -1; margin: 0; }
+
+                /* Home tab: uses (a small card each), sections (a card each, in priority order) */
+                #RecoPlusConfigPage .rp-usages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 1em; }
+                #RecoPlusConfigPage .rp-usage, #RecoPlusConfigPage .rp-section { border: var(--rp-rule); border-radius: var(--rp-r-m); padding: .8em 1em; }
+                #RecoPlusConfigPage .rp-usage .rp-h4 { margin-top: 0; }
+                #RecoPlusConfigPage .rp-section { margin: 0 0 1em; }
+                #RecoPlusConfigPage .rp-section.rp-cs-off > :not(.rp-section-head) { opacity: .5; }
+                #RecoPlusConfigPage .rp-section-head { gap: .6em; }
+                #RecoPlusConfigPage .rp-section-name { font-weight: 600; }
+                #RecoPlusConfigPage .rp-badge { font-size: .8em; padding: .1em .6em; border-radius: var(--rp-r-s); background: var(--rp-line); max-width: 100%; overflow-wrap: anywhere; }
+                #RecoPlusConfigPage .rp-section.rp-picked { border-color: var(--rp-accent); }
+                #RecoPlusConfigPage .rp-section-head { flex-wrap: nowrap; }
+                #RecoPlusConfigPage .rp-section-head .emby-button, #RecoPlusConfigPage .rp-section-head button.raised { margin: 0; flex: none; }
+                #RecoPlusConfigPage .rp-section-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .25em; }
+                #RecoPlusConfigPage .rp-section-title > .checkboxContainer { margin: 0; }
+                #RecoPlusConfigPage .rp-section-chips { display: flex; flex-wrap: wrap; gap: .3em; padding-left: 2.4em; }
+                #RecoPlusConfigPage .rp-toggle { background: none; border: var(--rp-rule); border-radius: var(--rp-r-s); color: inherit; font: inherit; cursor: pointer; padding: .2em .6em; flex: none; }
+                #RecoPlusConfigPage .rp-toggle:focus-visible { outline: 2px solid var(--rp-accent); }
+                /* collapsible box: its title is a button (arrow on the right, like the section cards); collapsed, only the title stays */
+                #RecoPlusConfigPage .rp-boxtoggle { display: flex; align-items: center; justify-content: space-between; gap: 1em; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+                /* collapse arrow: the same for a box and a section card, drawn from the button's state (aria-expanded) */
+                #RecoPlusConfigPage .rp-boxtoggle::after, #RecoPlusConfigPage .rp-toggle::after { content: '▴'; color: var(--rp-mute); }
+                #RecoPlusConfigPage .rp-boxtoggle[aria-expanded="false"]::after, #RecoPlusConfigPage .rp-toggle[aria-expanded="false"]::after { content: '▾'; }
+                #RecoPlusConfigPage .rp-boxtoggle:focus-visible { outline: 2px solid var(--rp-accent); }
+                #RecoPlusConfigPage .rp-box.rp-folded > :not(h3) { display: none !important; }
+                #RecoPlusConfigPage .rp-box.rp-folded > h3 { margin: 0; }
+                #RecoPlusConfigPage .rp-section-body { margin-top: .6em; }
+                #RecoPlusConfigPage .rp-move { background: none; border: var(--rp-rule); color: inherit; border-radius: var(--rp-r-s); cursor: pointer; padding: .1em .55em; font: inherit; }
+                #RecoPlusConfigPage .rp-move:disabled { opacity: .3; cursor: default; }
+                #RecoPlusConfigPage .rp-splitnote { margin: -.4em 0 .8em; font-size: .85em; color: var(--rp-accent); }
+                #RecoPlusConfigPage .rp-addsection { gap: 1em; }
+                #RecoPlusConfigPage .rp-addsection .selectContainer { flex: 1 1 28em; max-width: 44em; }
+
+                /* Status tab: health, indicators, tables */
+                #RecoPlusConfigPage .rp-health { padding: .9em 1.2em; border-left: 4px solid var(--rp-ok); }
+                #RecoPlusConfigPage .rp-health.warn { border-left-color: var(--rp-warn); }
+                #RecoPlusConfigPage .rp-health h3 { margin: 0 0 .4em; }
+                #RecoPlusConfigPage .rp-steps { list-style: none; margin: .4em 0 0; padding: 0; }
+                #RecoPlusConfigPage .rp-steps li { display: flex; gap: .7em; align-items: center; flex-wrap: wrap; padding: .35em 0; border-top: var(--rp-rule); }
+                #RecoPlusConfigPage .rp-steps li > b { min-width: 1.4em; }
+                /* the text takes the room left beside its icon (at least 12em, below that the row wraps): asking for its
+                   whole width, a long text went under the icon on a phone and left it alone on its line */
+                #RecoPlusConfigPage .rp-steps .rp-step-text { flex: 1 1 12em; }
+                #RecoPlusConfigPage .rp-steps .rp-result { margin-left: auto; }
+                #RecoPlusConfigPage .rp-kpi { padding: .7em .9em; }
+                #RecoPlusConfigPage .rp-kpi span { display: block; font-size: .8em; }
+                #RecoPlusConfigPage .rp-kpi b { font-size: 1.05em; }
+                #RecoPlusConfigPage table { border-collapse: collapse; width: 100%; }
+                #RecoPlusConfigPage td, #RecoPlusConfigPage th { padding: .45em .6em; border-bottom: var(--rp-rule); text-align: left; vertical-align: top; }
+
+                /* preview: posters */
+                #RecoPlusConfigPage .rp-pv h4 { margin: 1em 0 .4em; }
+                #RecoPlusConfigPage .rp-pv-strip { display: flex; gap: .6em; overflow-x: auto; padding-bottom: .4em; }
+                /* title or reason made of a single very long word (library metadata): cut within its card, never over its neighbor */
+                #RecoPlusConfigPage .rp-pv-card { flex: 0 0 7.5em; font-size: .8em; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
+                #RecoPlusConfigPage .rp-pv-img { position: relative; width: 7.5em; height: 11.25em; border-radius: var(--rp-r-s); background: var(--rp-soft) center/cover no-repeat; overflow: hidden; }
+                #RecoPlusConfigPage .rp-pv-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+                /* label set on a poster: dark and white whatever the theme, the poster being the background */
+                #RecoPlusConfigPage .rp-pv-tag { position: absolute; top: .3em; left: .3em; background: var(--rp-onimage-bg); color: var(--rp-onimage-text); border-radius: var(--rp-r-s); padding: 0 .35em; font-size: .85em; }
+                #RecoPlusConfigPage .rp-pv-name { margin-top: .3em; font-weight: 600; }
+                #RecoPlusConfigPage .rp-pv-why { opacity: .65; margin-top: .15em; }
+                /* three lines at most: a title of a thousand characters does not make a column of the whole page */
+                #RecoPlusConfigPage .rp-pv-name, #RecoPlusConfigPage .rp-pv-why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+
+                /* log (developer mode) */
+                #RecoPlusConfigPage .rp-log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8em; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 65vh; overflow: auto; padding: .6em; border: var(--rp-rule); border-radius: var(--rp-r-m); margin-top: .8em; }
+                #RecoPlusConfigPage .rp-logline { padding: .1em 0; border-bottom: var(--rp-rule); }
+                #RecoPlusConfigPage .rp-logline.lv-WRN b { color: var(--rp-warn-text); }
+                #RecoPlusConfigPage .rp-logline.lv-ERR b, #RecoPlusConfigPage .rp-logline.lv-FTL b { color: var(--rp-err-text); }
+                #RecoPlusConfigPage .rp-logline.lv-ERR, #RecoPlusConfigPage .rp-logline.lv-FTL { background: color-mix(in srgb, var(--rp-err) 10%, transparent); }
+                #RecoPlusConfigPage .rp-log input, #RecoPlusConfigPage #rpLogFilter { font: inherit; }
+
+                /* small screens */
+                @media (max-width: 600px) {
+                    #RecoPlusConfigPage .rp-factor { grid-template-columns: 1fr 1fr 1.6em; }
+                    /* header of a section card: title and summary on the whole width first, tools below (on a
+                       single line, the summary had only a few pixels left: one letter per line) */
+                    #RecoPlusConfigPage .rp-section-head { flex-wrap: wrap; }
+                    #RecoPlusConfigPage .rp-section-title { flex: 1 1 100%; order: -1; }
+                    #RecoPlusConfigPage .rp-factor .rp-mult { grid-column: 1 / 3; }
+                }
+            </style>
+
+            <div class="rp-head"><h2>Reco+</h2><span class="mute" id="rpVersion"></span>
+                <span class="rp-links"><a id="rpLinkDocs" href="https://github.com/crocodile13/jellyfin-plugin-recoplus/wiki" target="_blank" rel="noopener noreferrer">Documentation</a><a href="https://github.com/crocodile13/jellyfin-plugin-recoplus/issues/new?template=bug_report.yml" target="_blank" rel="noopener noreferrer">Report a problem</a><a href="https://github.com/crocodile13/jellyfin-plugin-recoplus" target="_blank" rel="noopener noreferrer">GitHub</a></span></div>
+            <p class="rp-sub">Personal recommendations instead of Jellyfin's, computed in the background and cached: no page waits. A part that no longer fits the Jellyfin version disables itself and Jellyfin resumes its normal behavior for it. Hover over “?” for help on a setting.</p>
+            <div id="rpAlerts"></div>
+
+            <div class="rp-tabs">
+                <button type="button" class="rp-tab on" data-tab="etat">Status</button>
+                <button type="button" class="rp-tab" data-tab="general">General</button>
+                <button type="button" class="rp-tab" data-tab="accueil">Home</button>
+                <button type="button" class="rp-tab" data-tab="seerr">Seerr</button>
+                <button type="button" class="rp-tab" data-tab="etendu">Extended mode</button>
+                <button type="button" class="rp-tab" data-tab="notif">Notifications</button>
+                <button type="button" class="rp-tab" data-tab="apercu">Preview</button>
+                <button type="button" class="rp-tab" data-tab="moteur" data-level="2">Engine</button>
+                <button type="button" class="rp-tab" data-tab="calibrage" data-level="2">Calibration</button>
+                <button type="button" class="rp-tab rp-dev" data-tab="journal">Log</button>
+                <label class="rp-level rp-devtoggle" title="Basic: what it takes for everything to work. Advanced: to fine-tune (engine factors, current lists, discovery sources, calibration). Expert: every detailed setting. Hidden settings keep their value. Setting of this browser.">Settings: <span class="selectContainer selectContainer-inline rp-level-select"><select is="emby-select" id="rpLevel"><option value="1">basic</option><option value="2">advanced</option><option value="3">expert</option></select></span></label>
+            </div>
+
+            <!-- STATUS -->
+            <div class="rp-pane on" data-pane="etat">
+                <div class="rp-health" id="rpHealth"><h3 id="rpHealthHead">…</h3><ul class="rp-steps" id="rpSteps"></ul></div>
+                <div class="rp-kpis" id="rpKpis"></div>
+                <div class="rp-box">
+                    <h3>Compatibility and dependencies</h3>
+                    <table id="rpChecks"></table>
+                </div>
+                <div class="rp-box">
+                    <h3>Effect of the recommendations</h3>
+                    <p class="mute">What accounts do with the library titles offered in their rows: started within 7 days of the first time they were offered, watched in full within 30 days. A title offered more recently is not counted yet. Nothing is asked of the accounts: the watch history is enough.</p>
+                    <div id="rpMeasure"></div>
+                </div>
+                <div class="rp-box" id="rpActivitySummaryBox">
+                    <h3>Home activity</h3>
+                    <p class="mute">What the measured accounts see, open and request in each section (General tab, “Home activity measurement”), and what they start or finish afterwards. Per settings set: the same section before and after a change.</p>
+                    <div id="rpActivity"></div>
+                </div>
+                <div class="rp-row">
+                    <button is="emby-button" type="button" class="raised" id="rpRecompute"><span>Recompute now</span></button>
+                    <button is="emby-button" type="button" class="raised" id="rpRecheck"><span>Check compatibility again</span></button>
+                    <span class="mute rp-result">Full computations and calibration also appear in Dashboard → Scheduled Tasks (Reco+ category).</span>
+                </div>
+                <div class="rp-box rp-diag">
+                    <h3>Diagnostics</h3>
+                    <p>Developer mode: tools to understand or report a problem (live log, calibration dataset export, detailed calibration path, contribution of each source in the preview). Experimental mode: settings whose gain is not measured yet, hidden otherwise (they keep their value); settings of this browser.</p>
+                    <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpDev"><span>Developer mode</span></label></div>
+                    <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpExp"><span>Experimental mode</span></label></div>
+                </div>
+            </div>
+
+            <!-- novalidate: a greyed field that becomes active again (extended mode ticked, value written by the calibration) must
+                 never block saving silently; the server brings each value back within its bounds -->
+            <form id="rpForm" novalidate>
+                <!-- GENERAL -->
+                <div class="rp-pane" data-pane="general">
+                    <div class="rp-box"><h3>Plugin</h3><p>What Reco+ fills in Jellyfin (suggestions, movie recommendations, “More like this”) is set in the Home tab, with the sections.</p><div class="rp-grid" data-fields="plugin"></div></div>
+                    <div class="rp-box" data-level="2"><h3>What is read besides the history</h3><p>Besides the watch history and favorites (movies, series, seasons and episodes): what accounts said explicitly, and TMDb data read through Seerr.</p><div class="rp-grid" data-fields="sources"></div></div>
+                    <div class="rp-box"><h3>Ignored accounts</h3><p>These accounts get no Reco+ recommendations (Jellyfin answers them normally) and their history doesn't count for the household: guest, test or child account…</p><div class="rp-grid" data-fields="users"></div></div>
+                    <div class="rp-box"><h3>Language</h3><div class="rp-grid" data-fields="lang"></div></div>
+                    <div class="rp-box"><h3>User page and country</h3><p>With Plugin Pages, each user has a “Reco+” page in their menu to set what you open to them here; without Plugin Pages, these settings stay the server's. An account's country is used for the dates of the “New releases” sections (released in theaters, on video or on TV in that country) and gives a little more room to titles from its country and in its language (“Title origin” factor, Engine tab), without leaving the rest out.</p><div class="rp-grid" data-fields="userpage"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Accounts' country detection</h3><p>When an account's country is neither chosen nor set, each clue votes for a country with its weight and the strongest wins. Turning a clue off ignores it; stronger, it weighs more against the others.</p><div class="rp-factors" data-fields="regionw"></div><div class="rp-grid" data-fields="regioncap"></div></div>
+                    <div class="rp-box" data-level="2" id="rpActivityBox"><h3>Home activity measurement</h3>
+                        <p>What each account sees, opens and requests in the Reco+ sections, with the settings of the moment, to retune the settings (table in the Status tab, export). Off by default, not advised for a small household: with few accounts, the figures stay too thin to conclude for a long time.</p>
+                        <div class="rp-grid" data-fields="activity"></div>
+                        <h4 class="rp-h4">Erase data</h4>
+                        <p class="rp-sub">Erases, at once, what Reco+ keeps about the chosen accounts. Jellyfin's history is never touched.</p>
+                        <div class="rp-grid">
+                            <div class="rp-field" id="rpEraseAccountsBox"></div>
+                            <div class="rp-field"><div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpEraseAll"><span>All accounts</span></label></div></div>
+                        </div>
+                        <div class="rp-row">
+                            <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpEraseActivity" checked><span>Home activity</span></label></div>
+                            <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpEraseImpressions"><span>Titles shown without being opened</span></label></div>
+                            <div class="checkboxContainer"><label><input type="checkbox" is="emby-checkbox" id="rpEraseLedger"><span>Suggestion ledger (Status tab report)</span></label></div>
+                        </div>
+                        <div class="rp-row">
+                            <button is="emby-button" type="button" class="raised" id="rpErase"><span>Erase</span></button>
+                            <button is="emby-button" type="button" class="raised" id="rpActivityExport"><span>Export the activity (pseudonymised)</span></button>
+                            <span class="mute" id="rpActivityState" role="status"></span>
+                        </div>
+                    </div>
+                    <div class="rp-box" data-level="3"><h3>Operation</h3><p>“More like this”, recomputations, time zone, performance.</p><div class="rp-grid" data-fields="genadv"></div></div>
+                </div>
+
+                <!-- HOME -->
+                <div class="rp-pane" data-pane="accueil">
+                    <div class="rp-box" id="rpUsages"><h3>What Reco+ fills in Jellyfin</h3>
+                        <p>Each use reads a home section and keeps its filters and order; its own settings are below it. Jellyfin: as without the plugin. For every account that is not ignored.</p>
+                        <div class="rp-usages">
+                            <div class="rp-usage"><h4 class="rp-h4">Suggestions</h4><p class="rp-sub">Banners such as Media Bar Enhanced (“Personalized Recommendations” option), some apps. Library titles only: a banner cannot show a missing title.</p><div class="rp-grid" data-fields="u_sugg"></div><p class="rp-usage-why ko rp-hidden"></p></div>
+                            <div class="rp-usage"><h4 class="rp-h4">Movie recommendations</h4><p class="rp-sub">The “Suggestions” tab of the movie library (web and apps), and Media Bar Enhanced with the same option. Library movies only.</p><div class="rp-grid" data-fields="u_recs"></div><p class="rp-usage-why ko rp-hidden"></p></div>
+                            <div class="rp-usage"><h4 class="rp-h4">“More like this”</h4><p class="rp-sub">On the page of a movie or series. Reads no section: what resembles the opened title.</p><div class="rp-grid" data-fields="u_similar"></div></div>
+                        </div>
+                        <p id="rpReplaceState" class="rp-sub"></p>
+                    </div>
+                    <div class="rp-box rp-common"><h3>Settings shared by all sections</h3>
+                        <p>What applies to every section and every use at once. Everything else is set in each section, below.</p>
+                        <h4 class="rp-h4">Filters</h4>
+                        <p class="rp-sub">A filtered title is offered nowhere: not in the sections, not by the uses, not on top (new episodes, next part), not in “More like this”. They add to each section's own filters. A title without a rating or a year passes.</p>
+                        <div class="rp-grid" data-fields="filters"></div>
+                        <div class="rp-grid" data-fields="excl"></div>
+                        <div data-level="2">
+                            <h4 class="rp-h4">Diversity and sagas</h4>
+                            <p class="rp-sub">Personalized (default, best evaluated): the list is as varied as what the account watches. Calibrated: each genre's share follows its share in the history. Fixed: the same diversity strength for everyone.</p>
+                            <div class="rp-grid" data-fields="diversmode"></div><div class="rp-factors" data-fields="divers"></div><div class="rp-grid" data-fields="sagas"></div><div class="rp-grid" data-level="3" data-fields="diversadv"></div>
+                            <h4 class="rp-h4">Rows</h4>
+                            <div class="rp-grid" data-fields="common"></div>
+                            <h4 class="rp-h4">At the top of the ranking sections that carry the pinned titles</h4>
+                            <p class="rp-sub">Go before everything else for a while: a title the account requested that has just arrived, then what is new in what it follows (new episodes or a new season of a series it caught up with, the next part of a saga). Then they are ranked like any title. Each section chooses to carry them (its source), each use whether to include arrived requests.</p>
+                            <div class="rp-grid" data-fields="pins"></div>
+                        </div>
+                    </div>
+                    <div class="rp-box" id="rpSectionsBox"><h3>Home sections</h3>
+                        <p>One card per section, in priority order: when a title would suit several sections, the highest takes it and the next ones choose among what is left (unless a section allows repeats). Each section becomes a Home Screen Sections row (two if split into movies and series), where their display order and the accounts that see them are set.</p>
+                        <p>A switched-off section no longer exists on the home screen: not computed, not read from TMDb, and gone from Home Screen Sections at the next Jellyfin restart (until then, empty and so hidden); its settings are kept. A deleted section also leaves the Home Screen Sections table and the accounts' choices.</p>
+                        <div class="rp-row rp-bulkbar">
+                            <button is="emby-button" type="button" class="raised" id="rpBulk" aria-pressed="false"><span>Edit several sections</span></button>
+                            <span class="rp-bulkpick" id="rpBulkPick"></span>
+                        </div>
+                        <div id="rpBulkHost"></div>
+                        <div id="rpSections"></div>
+                        <div class="rp-row rp-addsection">
+                            <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpSectionFrom">Template</label><select is="emby-select" id="rpSectionFrom"></select></div>
+                            <button is="emby-button" type="button" class="raised" id="rpSectionAdd"><span>Add a section</span></button>
+                            <button is="emby-button" type="button" class="raised" id="rpSectionsReset"><span>Restore the default sections</span></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ENGINE -->
+                <div class="rp-pane" data-pane="moteur" data-level="2">
+                    <p class="rp-sub">Default values = settings kept after evaluation. The safeguard (freshness, popularity and rating bonuses reserved for titles that already match the account's tastes) is always active; freshness is capped (×2 at most). To tune on your data, prefer the Calibration tab.</p>
+                    <div class="rp-box"><h3>Ranking factors</h3><p>Each factor can be switched on or off, and strengthened or weakened (×1 = evaluated value, ×0.25 to ×3). Hover over ? to see what it does.</p>
+                        <h4 class="rp-h4">What counts as a taste</h4><div class="rp-factors" data-fields="fsig"></div>
+                        <h4 class="rp-h4">What pushes a title up</h4><div class="rp-factors" data-fields="fsim"></div>
+                        <h4 class="rp-h4">Bonuses reserved for titles that already match the tastes (safeguard)</h4><div class="rp-factors" data-fields="fbonus"></div>
+                    </div>
+                    <div class="rp-box"><h3>History</h3><p>How long a watched title counts. Durations that belong to a factor (abandons, requests, current taste…) are under that factor.</p><div class="rp-grid" data-fields="durees"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Signals</h3><p>What turns a viewing into a taste: watched, mere zapping, age.</p><div class="rp-grid" data-fields="sigadv"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Series</h3><p>A series' weight depending on how much of it was watched, and when it counts as abandoned.</p><div class="rp-grid" data-fields="seriesadv"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Safeguard and learned correction</h3><p>Bonuses (newness, popularity, rating…) only go to titles that already match the account's tastes.</p><div class="rp-factors" data-fields="bonusfx"></div><div class="rp-grid" data-fields="bonusadv"></div></div>
+                    <div class="rp-box" data-level="3"><h3>What makes two titles similar</h3><p>What the engine compares between two titles, and with what weight.</p><div class="rp-factors" data-fields="contentadv"></div><div class="rp-grid" data-fields="contentnum"></div></div>
+                    <div class="rp-row"><button is="emby-button" type="button" class="raised" id="rpEngineReset"><span>Reset engine settings to default</span></button></div>
+                </div>
+
+                <!-- SEERR -->
+                <div class="rp-pane" data-pane="seerr">
+                    <div class="rp-box">
+                        <h3>Connection to Seerr</h3>
+                        <p>Optional. Without Seerr (or if it can't be reached), everything else works. The key is stored separately (file with 600 permissions) and is never returned by the API.</p>
+                        <div class="rp-grid" data-fields="seerr"></div>
+                        <div class="rp-field">
+                            <div class="inputContainer">
+                                <label class="inputLabel" for="rpSeerrKey">API key — <span id="rpSeerrKeyState" class="mute">…</span></label>
+                                <input is="emby-input" type="password" id="rpSeerrKey" autocomplete="new-password" placeholder="leave empty to keep the saved key">
+                            </div>
+                        </div>
+                        <div class="rp-row">
+                            <button is="emby-button" type="button" class="raised" id="rpSeerrTest"><span>Test</span></button>
+                            <button is="emby-button" type="button" class="raised" id="rpSeerrKeyClear"><span>Clear the saved key</span></button>
+                        </div>
+                        <div class="rp-result" id="rpSeerrTestResult"></div>
+                    </div>
+                    <div class="rp-box" data-level="2"><h3>Language, pace and ratings</h3><div class="rp-grid" data-fields="seerradv"></div></div>
+                </div>
+
+                <!-- EXTENDED -->
+                <div class="rp-pane" data-pane="etendu">
+                    <div class="rp-box">
+                        <h3>Titles missing from the library</h3>
+                        <p>Titles from the TMDb catalog (via Seerr) found from what each account likes and ranked by its tastes; nothing is ever requested automatically. Where they go: the “Titles outside the library” group of each section (Home tab); with Jellyfin Enhanced linked to Seerr, its cards, its detail page and its Request button.</p>
+                        <div class="rp-grid" data-fields="ext"></div>
+                    </div>
+                    <div class="rp-box" data-level="2">
+                        <h3>Where to look</h3>
+                        <p>Sources of suggested titles, in addition to the recommendations of liked titles. Each brings its share, then the engine ranks them all the same way, according to the account's tastes.</p>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_top"></div><div class="rp-grid rp-src-adv" data-level="3" data-fields="xs_topadv"></div></div>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_genre"></div><div class="rp-grid rp-src-adv" data-level="3" data-fields="xs_genreadv"></div></div>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_kw"></div><div class="rp-grid rp-src-adv" data-level="3" data-fields="xs_kwadv"></div></div>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_saga"></div></div>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_people"></div><div class="rp-grid rp-src-adv" data-level="3" data-fields="xs_peopleadv"></div></div>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_studio"></div><div class="rp-grid rp-src-adv" data-level="3" data-fields="xs_studioadv"></div></div>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_cross"></div><div class="rp-grid rp-src-adv" data-level="3" data-fields="xs_crossadv"></div></div>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_gems"></div><div class="rp-grid rp-src-adv" data-level="3" data-fields="xs_gemsadv"></div></div>
+                        <div class="rp-src"><div class="rp-grid" data-fields="xs_lang"></div><div class="rp-grid rp-src-adv" data-level="3" data-fields="xs_langadv"></div></div>
+                        <div class="rp-grid" data-fields="extsrc"></div>
+                    </div>
+                    <div class="rp-box" data-level="3"><h3>Starting point and TMDb reading</h3><p>How many liked titles are the starting point, how many TMDb pages are read, which accounts are explored at each full recomputation.</p><div class="rp-grid" data-fields="xstart"></div></div>
+                    <div class="rp-box" data-level="3"><h3>Filters of all sources</h3><p>What a title found must have to be suggested, whatever its source (hidden gems and “top rated” also have their own minimums, under their source).</p><div class="rp-grid" data-fields="xfilt"></div></div>
+                    <div class="rp-box"><h3>Without Home Screen Sections or Jellyfin Enhanced</h3><div class="rp-grid" data-fields="xalone"></div></div>
+                </div>
+
+                <!-- NOTIFICATIONS -->
+                <div class="rp-pane" data-pane="notif">
+                    <div class="rp-box">
+                        <h3>Alert when a part is disabled</h3>
+                        <p>Always: Jellyfin activity log and red banner on this page. In addition, if configured: webhook. URL and token are secrets (an ntfy topic is one), stored separately.</p>
+                        <div class="rp-grid" data-fields="notif"></div>
+                        <div class="inputContainer">
+                            <label class="inputLabel" for="rpHookUrl">URL — <span id="rpHookUrlState" class="mute">…</span></label>
+                            <input is="emby-input" type="password" id="rpHookUrl" autocomplete="off" placeholder="leave empty to keep the saved URL">
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel" for="rpHookToken">Token (Gotify: application key; ntfy: access token) — <span id="rpHookTokenState" class="mute">…</span></label>
+                            <input is="emby-input" type="password" id="rpHookToken" autocomplete="off" placeholder="leave empty to keep the saved token">
+                        </div>
+                        <div class="rp-row">
+                            <button is="emby-button" type="button" class="raised" id="rpHookTest"><span>Send a test</span></button>
+                            <button is="emby-button" type="button" class="raised" id="rpHookClear"><span>Clear saved URL and token</span></button>
+                        </div>
+                        <div class="rp-result" id="rpHookTestResult"></div>
+                    </div>
+                </div>
+
+                <div class="rp-save" id="rpSaveBar">
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                    <div class="rp-saved rp-hidden" id="rpSaved"><span>Settings saved. They apply to each account at its next computation.</span>
+                        <button is="emby-button" type="button" class="raised" id="rpSavedRecompute"><span>Recompute now and see the preview</span></button></div>
+                </div>
+            </form>
+
+            <!-- CALIBRATION -->
+            <div class="rp-pane" data-pane="calibrage" data-level="2">
+                <div class="rp-box">
+                    <h3>Calibration on history</h3>
+                    <p>Replays the history: each time an account started a new title, at what rank was it in the recommendations computed just before, with what was known at the time? Settings are only recommended if their gain holds, reliably and by at least the minimum gain, for accounts that weren't used to choose them; nothing is applied without your click (only the Engine tab settings are involved, details in the documentation).</p>
+                    <div class="rp-grid"><div class="rp-field rp-wide"><div class="selectContainer">
+                        <label class="selectLabel" for="rpCalMethod">Method</label>
+                        <select is="emby-select" id="rpCalMethod">
+                            <option value="ChoiceModel">Learned choice model (default)</option>
+                            <option value="Auto">Automatic: all methods, the best one kept (long)</option>
+                            <option value="Coordinate">Slider search</option>
+                            <option value="Neural" data-exp="1">Neural network (experimental)</option>
+                        </select>
+                    </div><span class="rp-tip" tabindex="0" role="note" aria-label="Learned choice model: learns the 10 score weights at once (“which title was chosen among all those that could be suggested”), staying close to the current settings without evidence; few parameters, so reliable with little history; about one minute. Slider search: tunes more than 30 settings one by one, content and signals included; needs much more history; up to an hour. Neural network (experimental): small non-linear correction (96 parameters) added to the score, pulled back to zero without evidence; needs a lot of history; a few minutes. Automatic: all of them, keeping the one that generalizes best; long and CPU-hungry (up to an hour). Default: learned choice model.">?<span class="rp-bubble">Learned choice model: learns the 10 score weights at once (“which title was chosen among all those that could be suggested”), staying close to the current settings without evidence; few parameters, so reliable with little history; about one minute. Slider search: tunes more than 30 settings one by one, content and signals included; needs much more history; up to an hour. Neural network (experimental): small non-linear correction (96 parameters) added to the score, pulled back to zero without evidence; needs a lot of history; a few minutes. Automatic: all of them, keeping the one that generalizes best; long and CPU-hungry (up to an hour). Default: learned choice model.</span></span></div></div>
+                    <div data-level="3">
+                        <h4 class="rp-h4">Calibration settings</h4>
+                        <p class="mute">Cross-validation, caution, search (0 = automatic); saved right away.</p>
+                        <div class="rp-grid" data-fields="calib"></div>
+                        <span id="rpCalOptState" class="mute rp-result"></span>
+                    </div>
+                    <div id="rpCalData" class="rp-result mute"></div>
+                    <div class="rp-row">
+                        <button is="emby-button" type="button" class="raised" id="rpCalStart"><span>Start</span></button>
+                        <button is="emby-button" type="button" class="raised" id="rpCalCancel"><span>Stop</span></button>
+                        <span id="rpCalState" class="mute rp-result"></span>
+                    </div>
+                    <div class="rp-row rp-dev">
+                        <button is="emby-button" type="button" class="raised" id="rpCalExport" title="The exact calibration data, to evaluate it elsewhere. Accounts renamed u01, u02… (no name or identifier); what remains is the library and, per account, what it did with each title, with dates."><span>Export the calibration dataset (pseudonymized)</span></button>
+                        <span id="rpCalExportState" class="mute rp-result"></span>
+                    </div>
+                </div>
+                <div class="rp-box" id="rpCalReportBox" style="display:none">
+                    <h3>Result</h3>
+                    <div id="rpCalReport"></div>
+                    <div class="rp-row">
+                        <button is="emby-button" type="button" class="raised" id="rpCalApply"><span>Apply the proposed settings</span></button>
+                        <button is="emby-button" type="button" class="raised" id="rpCalRollback"><span>Go back to the previous settings</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LOG (developer mode) -->
+            <div class="rp-pane rp-dev" data-pane="journal">
+                <div class="rp-box">
+                    <h3>Live log</h3>
+                    <p class="mute">What Reco+ writes to the Jellyfin log, live (Information level and above, set by Jellyfin). Values that look like secrets (key, token, password) are masked. Refreshed every 2 seconds while the tab is open.</p>
+                    <div class="rp-row">
+                        <label class="checkboxContainer"><input type="checkbox" is="emby-checkbox" id="rpLogAll"><span>All of Jellyfin</span></label>
+                        <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpLogLevel">Levels</label><select is="emby-select" id="rpLogLevel">
+                            <option value="">All levels</option>
+                            <option value="WRN">Warnings and errors</option>
+                            <option value="ERR">Errors only</option>
+                        </select></div>
+                        <input type="search" id="rpLogFilter" placeholder="Filter (text)…" style="padding:.4em .6em">
+                        <button is="emby-button" type="button" class="raised" id="rpLogPause"><span>Pause</span></button>
+                        <button is="emby-button" type="button" class="raised" id="rpLogClear"><span>Erase</span></button>
+                        <span id="rpLogState" class="mute rp-result"></span>
+                    </div>
+                    <div id="rpLog" class="rp-log" aria-live="off"></div>
+                </div>
+            </div>
+
+            <!-- PREVIEW -->
+            <div class="rp-pane" data-pane="apercu">
+                <div class="rp-box">
+                    <h3>What an account sees</h3>
+                    <p>The account's home rows, in order, as they are served: titles outside the library in their place, and under each title the reason it is proposed. After Save, click “Recompute now” (otherwise each account is recomputed at its next activity).</p>
+                    <p class="rp-result mute rp-hidden" id="rpPreviewWait">Computing… the preview will show as soon as it is done.</p>
+                    <div class="rp-row">
+                        <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpPreviewUser">Account</label><select is="emby-select" id="rpPreviewUser"></select></div>
+                        <button is="emby-button" type="button" class="raised" id="rpPreviewBtn"><span>Show</span></button>
+                    </div>
+                    <p id="rpPreviewHidden" class="rp-alert" hidden></p>
+                    <div id="rpPreviewCards" style="margin-top:1em"></div>
+                    <div id="rpPreviewSourcesBox" class="rp-hidden rp-dev" style="margin-top:1em">
+                        <h3>Extended mode: contribution of each source</h3>
+                        <p class="mute">Found: titles missing, not requested and not watched. Detailed: kept within the details budget and allowed (parental control, lists). Suggested: ranked among the account's titles outside the library. On the home page: placed in a home row.</p>
+                        <table class="rp-table" id="rpPreviewSources"></table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /* SCRIPT */
+    </script>
+</div>
+</body>
+</html>

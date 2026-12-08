@@ -17,6 +17,7 @@ import tokenize
 from pathlib import Path
 
 import i18n_scan
+import web
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("src/**/*.cs", "src/**/*.js", "src/**/*.html", "tests/**/*.cs", "tests/**/*.mjs", "tests/**/*.py", "tests/**/*.sh",
@@ -89,7 +90,7 @@ def comments(p: Path) -> list[tuple[int, str]]:
 
 
 def check(root: Path = ROOT) -> list[str]:
-    files = sorted({p for pat in FILES for p in root.glob(pat)
+    files = sorted({p for pat in FILES for p in root.glob(pat) if str(p.relative_to(root)) not in web.GENERATED
                     if not any(x in p.parts for x in ("obj", "bin", "node_modules"))})
     bad = []
     for p in files:
