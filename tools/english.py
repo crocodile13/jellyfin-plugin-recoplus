@@ -24,7 +24,15 @@ FILES = ("src/**/*.cs", "src/**/*.js", "src/**/*.html", "tests/**/*.cs", "tests/
 # parts still commented in French, switched one domain at a time; a path here is a prefix
 PENDING = (
     "src/RecoPlus.Engine/",
-    "src/Jellyfin.Plugin.RecoPlus/",
+    "src/Jellyfin.Plugin.RecoPlus/Api/",
+    "src/Jellyfin.Plugin.RecoPlus/Configuration/",
+    "src/Jellyfin.Plugin.RecoPlus/Data/",
+    "src/Jellyfin.Plugin.RecoPlus/Integration/",
+    "src/Jellyfin.Plugin.RecoPlus/Seerr/",
+    "src/Jellyfin.Plugin.RecoPlus/Service/",
+    "src/Jellyfin.Plugin.RecoPlus/Tasks/",
+    "src/Jellyfin.Plugin.RecoPlus/Plugin",          # Plugin.cs, PluginServiceRegistrator.cs
+    "src/Jellyfin.Plugin.RecoPlus/I18n.cs",
     "tests/RecoPlus.Tests/",
     "tests/client/",
     "tests/integration/",
