@@ -58,6 +58,7 @@ python3 tools/privacy.py "origin/main..HEAD"                   # rien de personn
 git config core.hooksPath .githooks                            # une fois par clone : commit refusé s'il publierait du personnel
 python3 tools/changelog.py collect                             # lignes « Changelog: » des PR mergées depuis la release
 python3 -W error tools/test_hooks.py                           # hooks : règles bloquantes et rappels par domaine
+python3 tools/english.py check                                 # commentaires en anglais (hors PENDING, en cours de bascule)
 ```
 
 Sans accès NuGet : le moteur et les tests se compilent avec un projet local qui référence `RecoPlus.Engine.csproj` et un

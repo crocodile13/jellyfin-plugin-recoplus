@@ -1,8 +1,8 @@
 name: Pull request
 
-# Titre `type(domaine): résumé` et ligne `Changelog:` de la description (tools/pr_check.py, charte du nommage dans
-# CLAUDE.md et CONTRIBUTING.md), puis l'étiquette de son type. À part de la CI : se relance quand le titre ou la
-# description change, sans tout recompiler.
+# Title `type(scope): summary` and `Changelog:` line of the description (tools/pr_check.py, naming charter in
+# CLAUDE.md and CONTRIBUTING.md), then the label of its type. Apart from CI: reruns when the title or the
+# description changes, without rebuilding everything.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-# une modification plus récente (push, titre ou description changés) remplace la vérification en cours
+# a newer change (push, title or description edited) replaces the check in progress
 concurrency:
   group: pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write   # l'étiquette du type (refusée par GitHub pour une PR d'un fork : sautée)
+      pull-requests: write   # the label of the type (refused by GitHub for a PR from a fork: skipped)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,8 +39,8 @@ jobs:
           python3 -W error tools/test_pr_check.py
           python3 -W error tools/test_labels.py
           python3 tools/labels.py check
-          # titre et description actuels (l'événement d'un push porte ceux du moment : un titre corrigé juste après
-          # laissait un échec périmé)
+          # current title and description (a push event carries those of its moment: a title fixed right after
+          # left a stale failure)
           PR_TITLE=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json title -q .title)
           PR_BODY=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body -q .body)
           export PR_TITLE PR_BODY
@@ -53,7 +53,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           PR_TITLE=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json title -q .title)
-          # étiquette du type, lue dans .github/labels.json (une seule source) ; type vérifié avant usage
+          # label of the type, read from .github/labels.json (one source); type checked before use
           TYPE="${PR_TITLE%%(*}"
           if [[ "$TYPE" =~ ^[a-z]{2,10}$ ]]; then L=$(python3 tools/labels.py for-type "$TYPE"); else L=""; fi
           if [ -n "$L" ]; then gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --add-label "$L"; fi

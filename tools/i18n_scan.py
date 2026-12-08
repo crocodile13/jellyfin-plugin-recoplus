@@ -22,7 +22,7 @@ class Lit:
     path: str
     start: int
     end: int
-    kind: str      # "cs", "js", "text" (HTML text node), "attr" (HTML attribute value)
+    kind: str      # "cs", "js", "text" (HTML text node), "attr" (HTML attribute value), "comment" (only when asked)
     quote: str     # quote character of a string literal or an attribute ('"' or "'"), "" for a text node
     value: str     # decoded text
 
@@ -65,17 +65,23 @@ def _string(src: str, i: int, q: str) -> int:
     raise ValueError(f"unterminated string at {i}")
 
 
-def scan_cs(src: str, path: str = "", start: int = 0, stop: int | None = None, out: list | None = None) -> list[Lit]:
-    """String literals of C# code src[start:stop] (regular, verbatim, interpolated with their nested code)."""
+def scan_cs(src: str, path: str = "", start: int = 0, stop: int | None = None, out: list | None = None,
+            comments: list | None = None) -> list[Lit]:
+    """String literals of C# code src[start:stop] (regular, verbatim, interpolated with their nested code); its comments
+    go to `comments` when given."""
     out = [] if out is None else out
     i, stop = start, len(src) if stop is None else stop
     while i < stop:
         c = src[i]
         if src.startswith("//", i):
-            i = src.find("\n", i)
-            i = stop if i < 0 else i
+            j = src.find("\n", i)
+            j = stop if j < 0 else j
+            _comment(comments, path, src, i, j)
+            i = j
         elif src.startswith("/*", i):
-            i = src.index("*/", i) + 2
+            j = src.index("*/", i) + 2
+            _comment(comments, path, src, i, j)
+            i = j
         elif c == "'":
             i = _string(src, i, "'")                      # char literal: '"', '\''
         elif src.startswith('@"', i) or src.startswith('@$"', i) or src.startswith('$@"', i):
@@ -134,8 +140,9 @@ def _skip_cs_string(src: str, k: int, path: str, out: list) -> int:
 REGEX_BEFORE = set("(,=:[!&|?{};+-*%<>~^") | {""}
 
 
-def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, out: list | None = None) -> list[Lit]:
-    """String literals of JavaScript src[start:stop]; comments and regular expressions skipped."""
+def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, out: list | None = None,
+            comments: list | None = None) -> list[Lit]:
+    """String literals of JavaScript src[start:stop]; regular expressions skipped, comments to `comments` when given."""
     out = [] if out is None else out
     i, stop = start, len(src) if stop is None else stop
     prev = ""        # last significant character, to tell a regular expression from a division
@@ -146,10 +153,14 @@ def scan_js(src: str, path: str = "", start: int = 0, stop: int | None = None, o
             continue
         if src.startswith("//", i):
             n = src.find("\n", i)
-            i = stop if n < 0 or n > stop else n
+            n = stop if n < 0 or n > stop else n
+            _comment(comments, path, src, i, n)
+            i = n
             continue
         if src.startswith("/*", i):
-            i = src.index("*/", i) + 2
+            n = src.index("*/", i) + 2
+            _comment(comments, path, src, i, n)
+            i = n
             continue
         if c in "'\"":
             j = _string(src, i, c)
@@ -183,8 +194,9 @@ TAG = re.compile(rf"<(/?)([a-zA-Z][\w-]{{0,50}})((?:\s+{NAME}(?:\s*=\s*{VALUE})?
 ATTR = re.compile(rf"({NAME})(?:\s*=\s*({VALUE}))?")
 
 
-def scan_html(src: str, path: str = "") -> list[Lit]:
-    """Text nodes and translated attributes of the markup; <script> scanned as JavaScript, <style> and comments skipped."""
+def scan_html(src: str, path: str = "", comments: list | None = None) -> list[Lit]:
+    """Text nodes and translated attributes of the markup; <script> scanned as JavaScript, <style> skipped; comments (of the
+    markup, the scripts and the styles) to `comments` when given."""
     out: list[Lit] = []
     i = 0
     while i < len(src):
@@ -196,6 +208,7 @@ def scan_html(src: str, path: str = "") -> list[Lit]:
             break
         if src.startswith("<!--", lt):
             i = src.index("-->", lt) + 3
+            _comment(comments, path, src, lt, i)
             continue
         m = TAG.match(src, lt)
         if not m:
@@ -211,16 +224,24 @@ def scan_html(src: str, path: str = "") -> list[Lit]:
         if not m.group(1) and name in ("script", "style"):
             close = src.lower().index(f"</{name}", i)
             if name == "script":
-                scan_js(src, path, i, close, out)
+                scan_js(src, path, i, close, out, comments)
+            elif comments is not None:
+                for m in re.finditer(r"/\*[\s\S]*?\*/", src[i:close]):
+                    _comment(comments, path, src, i + m.start(), i + m.end())
             i = close
     return out
 
 
-def scan_file(p: Path, root: Path) -> list[Lit]:
+def _comment(comments: list | None, path: str, src: str, start: int, end: int) -> None:
+    if comments is not None:
+        comments.append(Lit(path, start, end, "comment", "", src[start:end]))
+
+
+def scan_file(p: Path, root: Path, comments: list | None = None) -> list[Lit]:
     src = p.read_text(encoding="utf-8")
     rel = str(p.relative_to(root))
     if p.suffix == ".cs":
-        return scan_cs(src, rel)
-    if p.suffix == ".js":
-        return scan_js(src, rel)
-    return scan_html(src, rel)
+        return scan_cs(src, rel, comments=comments)
+    if p.suffix in (".js", ".mjs"):
+        return scan_js(src, rel, comments=comments)
+    return scan_html(src, rel, comments)
