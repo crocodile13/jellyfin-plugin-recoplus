@@ -209,6 +209,15 @@ class Reminders(TestCase):
         self.assertIn("core.hooksPath", gaps)
         self.assertIn("privacy-words", gaps)
 
+    def test_reads_and_quoted_text_are_not_commands(self):
+        # 2026-12-08: git merge-base (a read) taken for a merge; a quoted text with "(git push …)" taken for a push
+        self.assertEqual([], hooks.bash_problems("git merge-base --is-ancestor origin/x origin/main && echo yes"))
+        self.assertEqual([], hooks.bash_problems('echo "- [Cleanup](c.md) — I delete them (git push origin --delete); never main" >> M.md'))
+        self.assertEqual([], hooks.bash_problems("echo 'a; git push origin main' > notes.txt"))
+        self.assertTrue(hooks.bash_problems("git merge origin/main"))
+        self.assertTrue(hooks.bash_problems('echo "$(git push origin main)"'), "command substitution inside double quotes runs")
+        self.assertTrue(hooks.bash_problems('git push origin "main"'), "a quoted argument is still read")
+
     def test_new_session_forgets(self):
         with mock.patch.object(hooks, "state_path", return_value=hooks.Path(os.devnull + "-absent")):
             self.assertEqual([], hooks.load_state("new")["given"])

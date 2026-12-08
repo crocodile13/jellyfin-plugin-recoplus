@@ -257,6 +257,22 @@ HEREDOC = re.compile(r"<<-?\s*'?(\w+)'?[^\n]*\n.*?\n\1\b", re.S)
 AT = r"(?:^|[;&|(]\s*|\$\(\s*|\bthen\s+|\bdo\s+)"   # position d'une commande (pas un mot cité dans un texte)
 
 
+def unquoted_separators(cmd: str) -> str:
+    """Inside quotes, `;`, `&`, `|` and `(` separate nothing: they become spaces, so a quoted text such as
+    "(git push origin --delete); …" is not read as a command. `$(` inside double quotes stays: it runs a command."""
+    out, quote = [], ""
+    for i, ch in enumerate(cmd):
+        if quote:
+            if ch == quote and not (quote == '"' and i and cmd[i - 1] == "\\"):
+                quote = ""
+            elif ch in ";&|(" and not (ch == "(" and quote == '"' and i and cmd[i - 1] == "$"):
+                ch = " "
+        elif ch in "'\"":
+            quote = ch
+        out.append(ch)
+    return "".join(out)
+
+
 def code_of(cmd: str) -> str:
     """La commande sans le contenu de ses heredocs (un message de commit qui cite « pkill -f » n'est pas une commande)."""
     return " ".join(HEREDOC.sub(lambda m: "<<" + m.group(1), cmd).split())
@@ -266,45 +282,46 @@ def bash_problems(cmd: str) -> list[str]:
     """Raisons de refuser une commande shell (vide : permise)."""
     bad = []
     c = code_of(cmd)
-    if re.search(AT + r"(pkill|pgrep)\b[^|;&]*\s-f\b", c):
+    k = unquoted_separators(c)   # where a command starts (rules below); c keeps the quoted texts (titles, messages)
+    if re.search(AT + r"(pkill|pgrep)\b[^|;&]*\s-f\b", k):
         bad.append("pkill -f / pgrep -f voient aussi le shell qui porte le motif : viser un PID")
-    if re.search(AT + r"gh\s+release\s+(create|edit|delete|upload|delete-asset)\b", c):
+    if re.search(AT + r"gh\s+release\s+(create|edit|delete|upload|delete-asset)\b", k):
         bad.append("les releases sont publiées par release.yml et immuables : aucune à la main")
-    if re.search(AT + r"gh\s+issue\s+(comment|create)\b", c) or re.search(AT + r"gh\s+api\b[^|;&]*\b(issues/\d+/comments|discussions)\b[^|;&]*(-X\s*POST|-f\s|--field|--raw-field)", c):
+    if re.search(AT + r"gh\s+issue\s+(comment|create)\b", k) or re.search(AT + r"gh\s+api\b[^|;&]*\b(issues/\d+/comments|discussions)\b[^|;&]*(-X\s*POST|-f\s|--field|--raw-field)", k):
         bad.append("jamais de commentaire sur un ticket ou une discussion : le mainteneur répond lui-même")
-    if re.search(AT + r"gh\s+api\b[^|;&]*(code-scanning|secret-scanning|dependabot)/alerts/\d+[^|;&]*(-X\s*PATCH|dismiss|state=(dismissed|resolved))", c):
+    if re.search(AT + r"gh\s+api\b[^|;&]*(code-scanning|secret-scanning|dependabot)/alerts/\d+[^|;&]*(-X\s*PATCH|dismiss|state=(dismissed|resolved))", k):
         bad.append("une alerte de sécurité est fermée par le mainteneur, jamais par l'assistant (donner la commande)")
-    if re.search(AT + r"git\s+merge\b[^|;&]*\b(origin/)?main\b", c):
+    if re.search(AT + r"git\s+merge(?![\w-])[^|;&]*\b(origin/)?main\b", k):   # not git merge-base (a read)
         bad.append("le dépôt n'accepte que les fusions par rebase : `git rebase origin/main`, jamais de commit de fusion")
-    push = re.search(AT + r"(git\s+push\b[^|;&]*)", c)
+    push = re.search(AT + r"(git\s+push\b[^|;&]*)", k)
     if push:
         argv = words(push.group(1))
         if any(a in ("-f", "--force", "--force-with-lease") or a.startswith("+") for a in argv):
             bad.append("pas de force-push : pousser la branche rebasée sous un nouveau nom et remplacer la PR")
         targets = [a for a in argv[2:] if not a.startswith("-")]
-        refs = targets[1:] if targets else []
+        refs = [r.rstrip(")\"'") for r in targets[1:]] if targets else []   # "$(git push origin main)"
         if any(r.split(":")[-1] in ("main", "refs/heads/main") for r in refs) or (not refs and git("branch", "--show-current") == "main"):
             bad.append("jamais de push sur main : une branche, une PR")
     if re.search(r"(?:>\s*|sed\s+-i[^|;&]*|tee\s+(-a\s+)?)manifest\.json\b", c) and not git("branch", "--show-current").startswith("withdraw-"):
         bad.append("manifest.json ne se touche jamais (la publication y ajoute l'entrée) ; retrait : branche withdraw-*")
-    if re.search(AT + r"(curl|wget)\b[^;&]*\|\s*(sudo\s+)?(sh|bash|zsh|python3?|node)\b", c) or re.search(AT + r"(sh|bash)\s+<\(\s*(curl|wget)\b", c):
+    if re.search(AT + r"(curl|wget)\b[^;&]*\|\s*(sudo\s+)?(sh|bash|zsh|python3?|node)\b", k) or re.search(AT + r"(sh|bash)\s+<\(\s*(curl|wget)\b", k):
         bad.append("jamais exécuter un script téléchargé (… | sh) : le télécharger, le lire, puis décider")
-    if re.search(AT + r"(gh\s+auth\s+token|printenv\b|env\s*(?:$|[|;&>]))", c) or re.search(r"\$\{?(GH_TOKEN|GITHUB_TOKEN|PRIVACY_WORDS|[A-Z_]*API_KEY|[A-Z_]*SECRET[A-Z_]*)\b", c):
+    if re.search(AT + r"(gh\s+auth\s+token|printenv\b|env\s*(?:$|[|;&>]))", k) or re.search(r"\$\{?(GH_TOKEN|GITHUB_TOKEN|PRIVACY_WORDS|[A-Z_]*API_KEY|[A-Z_]*SECRET[A-Z_]*)\b", k):
         bad.append("jamais afficher un jeton, un secret ou l'environnement (fuite possible dans un journal ou une réponse)")
-    for m in re.finditer(AT + r"(curl|wget)\b([^|;&]*)", c):
+    for m in re.finditer(AT + r"(curl|wget)\b([^|;&]*)", k):
         args = m.group(2)
         sends = re.search(r"\s(-d|--data(-\w+)?|-F|--form|-T|--upload-file|--post-data|--post-file)\b|-X\s*(POST|PUT|PATCH)", args)
         host = re.search(r"https?://(\[[^\]]+\]|[^/\s:'\"]+)", args)
         if sends and (not host or not SEND_OK.match(host.group(1))):
             bad.append("envoi de données vers une adresse hors liste (GitHub, NuGet, npm, Docker, TMDb, localhost) : fuite possible")
-    co = re.search(AT + r"gh\s+pr\s+checkout\s+(\d+)", c)
+    co = re.search(AT + r"gh\s+pr\s+checkout\s+(\d+)", k)
     if co:
         if pr_author(co.group(1)) not in OWNERS:
             bad.append(f"PR #{co.group(1)} d'un autre auteur : la lire sur GitHub, ne jamais exécuter son code ici (la CI le fait isolée)")
     hosts = private_hosts()
     if hosts and any(h in c.lower() for h in hosts):
         bad.append("serveur réel du mainteneur : jamais utilisé par l'assistant (données réelles) ; Docker local seulement")
-    pr = re.search(AT + r"gh\s+pr\s+(?:create|edit)\b", c)
+    pr = re.search(AT + r"gh\s+pr\s+(?:create|edit)\b", k)
     if pr:
         # toute la suite de la commande (un « ; » entre guillemets ne la coupe pas) ; illisible : jugée juste après (post)
         try:
@@ -313,7 +330,7 @@ def bash_problems(cmd: str) -> list[str]:
             title = None
         if literal(title):
             bad += pr_check.title_problems(title)
-    if re.search(AT + r"git\s+commit\b", c) and "--amend" not in c:
+    if re.search(AT + r"git\s+commit\b", k) and "--amend" not in c:
         msg = commit_message(cmd)
         if msg is not None:
             first = msg.strip().splitlines()[0] if msg.strip() else ""
@@ -323,7 +340,7 @@ def bash_problems(cmd: str) -> list[str]:
         mail = git("config", "user.email")
         if mail and not mail.endswith("@users.noreply.github.com"):
             bad.append("commit : l'adresse d'auteur doit être l'adresse masquée de GitHub (…@users.noreply.github.com)")
-    m = re.search(AT + r"gh\s+pr\s+merge\s+(\d+)", c)
+    m = re.search(AT + r"gh\s+pr\s+merge\s+(\d+)", k)
     if m:
         if "--rebase" not in c:
             bad.append("fusion par rebase seulement (--rebase)")
