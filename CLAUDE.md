@@ -127,13 +127,16 @@ les diagnostics avant et après. La vraie compilation est celle de la CI.
 - **Anglais par défaut pour tout** (décision du mainteneur, 2026-12-08) : code, commentaires et docs XML (phrases
   complètes), noms des tests, documentation, fichiers, commits, PR, notes de version, journaux, catalogue. Le français est
   une traduction (interface, README.fr, wiki fr). Tout nouveau texte suit cette règle dès maintenant ; l'existant encore
-  en français (commentaires, clés de traduction, ce fichier) bascule pour 1.8.0 sans changement visible. Interface :
+  en français (commentaires, textes du serveur, ce fichier) bascule pour 1.8.0 sans changement visible. Interface :
   anglais, français, allemand, espagnol.
-- **Traduction** : le texte français est la clé de `english.json`, `german.json`, `spanish.json` (moteur) ; un nouveau
-  texte se traduit dans les trois (test), avec les mêmes paramètres. Un texte affiché passe par `Texts.Pack` / `Texts.T` /
-  `Texts.Translatable`, jamais `$"…"` ni concaténation ; un état gardé en mémoire reste emballé et se rend à la frontière
-  (contrôleur, notifications, journaux en anglais). Page : `t()` / `tf()`, `translateDom`. Une donnée (titre, genre) ne se
-  traduit jamais. Pas de « .en. » dans le nom d'une ressource (MSBuild en ferait un assembly satellite).
+- **Traduction** : le texte anglais est la clé de `french.json`, `german.json`, `spanish.json` (moteur) ; un nouveau
+  texte se traduit dans les trois (test), avec les mêmes paramètres. Deux textes que l'anglais écrit pareil et le
+  français non (accord) : un contexte après « | » (`on|feminine`), retiré à l'affichage en anglais. Une clé française de
+  1.7 encore trouvée (donnée enregistrée) se relit par l'inverse de `french.json`. Un texte affiché passe par
+  `Texts.Pack` / `Texts.T` / `Texts.Translatable`, jamais `$"…"` ni concaténation ; un état gardé en mémoire reste
+  emballé et se rend à la frontière (contrôleur, notifications, journaux en anglais). Page : `t()` / `tf()`,
+  `translateDom`. Une donnée (titre, genre) ne se traduit jamais. Pas de code de langue (« .fr. », « .de. ») dans le nom
+  d'une ressource (MSBuild en ferait un assembly satellite).
 - `TreatWarningsAsErrors` : un avertissement casse la CI. Dans l'espace de noms `Jellyfin.Plugin.RecoPlus`, `using
   RecoPlus.Engine;` (sinon CS0234). Une méthode ne porte pas le nom d'un type qu'elle renvoie.
 - **Secrets** : magasin à part, liés à l'adresse pour laquelle ils ont été saisis (jamais d'après une valeur de la

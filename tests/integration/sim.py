@@ -2466,14 +2466,15 @@ def index_check():
         problems.append("index.html : balise du script Reco+ absente")
     if "no-cache" not in cc:
         problems.append(f"index.html : Cache-Control « {cc} » (no-cache attendu : sinon un navigateur garde l'ancien script)")
-    # langues : chaque dictionnaire incorporé dans la DLL et servi (allemand, espagnol : complets, pas un repli anglais)
+    # languages: each dictionary embedded in the DLL and served, keyed by the English text (French, German, Spanish:
+    # complete, not an English fallback; English: none, the source)
     langs = {}
-    for lang, probe, want in (("de", "Jetzt neu berechnen", "Recompute now"), ("es", "Recalcular ahora", "Recompute now")):
+    for lang, probe in (("fr", "Recalculer maintenant"), ("de", "Jetzt neu berechnen"), ("es", "Recalcular ahora"), ("en", None)):
         r = call("GET", "/RecoPlus/I18n", query={"lang": lang})
         d = r.get("dict") or {}
         langs[lang] = len(d)
-        if r.get("lang") != lang or d.get("Recalculer maintenant") != probe:
-            problems.append(f"langue {lang} : réponse {r.get('lang')}, « Recalculer maintenant » → {d.get('Recalculer maintenant')!r} (attendu {probe!r})")
+        if r.get("lang") != lang or d.get("Recompute now") != probe:
+            problems.append(f"language {lang}: answer {r.get('lang')}, “Recompute now” → {d.get('Recompute now')!r} (expected {probe!r})")
     return {"script": "RecoPlus/client.js" in page, "cache": cc, "je": "JellyfinEnhanced/script" in page, "langues": langs}
 
 

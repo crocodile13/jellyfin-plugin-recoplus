@@ -26,27 +26,63 @@ public class TextsTests
     }
 
     [Fact]
-    public void GermanAndSpanishCoverEveryTextWithTheSamePlaceholders()
+    public void FrenchGermanAndSpanishCoverEveryTextWithTheSamePlaceholders()
     {
         var ph = new Regex(@"\{[\w:]+\}");
-        static List<string> Of(Regex r, string t) => r.Matches(t).Select(m => m.Value == "{title}" ? "{titre}" : m.Value).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
-        foreach (var lang in new[] { "de", "es" })
+        // {titre} and {title} name the same liked title (both accepted in a row title)
+        static List<string> Of(Regex r, string t) => r.Matches(t).Select(m => m.Value == "{titre}" ? "{title}" : m.Value).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var keys = Texts.Keys.ToHashSet(StringComparer.Ordinal);
+        Assert.True(keys.Count > 1000, "keys: " + keys.Count);
+        foreach (var lang in new[] { "fr", "de", "es" })
         {
             var d = Texts.Dictionary(lang);
-            var missing = Texts.English.Keys.Where(k => !d.ContainsKey(k)).ToList();
-            Assert.True(missing.Count == 0, lang + " : sans traduction :\n" + string.Join("\n", missing.Take(20)));
-            var extra = d.Keys.Where(k => !Texts.English.ContainsKey(k)).ToList();
-            Assert.True(extra.Count == 0, lang + " : clés inconnues :\n" + string.Join("\n", extra.Take(20)));
-            foreach (var (fr, t) in d)
+            var missing = keys.Where(k => !d.ContainsKey(k)).ToList();
+            Assert.True(missing.Count == 0, lang + ": untranslated:\n" + string.Join("\n", missing.Take(20)));
+            var extra = d.Keys.Where(k => !keys.Contains(k)).ToList();
+            Assert.True(extra.Count == 0, lang + ": unknown keys:\n" + string.Join("\n", extra.Take(20)));
+            foreach (var (en, t) in d)
             {
-                Assert.False(string.IsNullOrWhiteSpace(t), lang + " : traduction vide : " + fr);
-                Assert.True(Of(ph, fr).SequenceEqual(Of(ph, t)), lang + " : paramètres différents : « " + fr + " » → « " + t + " »");
+                Assert.False(string.IsNullOrWhiteSpace(t), lang + ": empty translation: " + en);
+                Assert.True(Of(ph, en).SequenceEqual(Of(ph, t)), lang + ": different parameters: “" + en + "” → “" + t + "”");
             }
         }
 
-        Assert.Equal("Discovery boldness", Texts.T("Audace des découvertes", "en"));
-        Assert.NotEqual("Audace des découvertes", Texts.T("Audace des découvertes", "de"));
-        Assert.Equal("Audace des découvertes", Texts.T("Audace des découvertes", "fr"));
+        Assert.Equal("Discovery boldness", Texts.T("Discovery boldness", "en"));
+        Assert.Equal("Audace des découvertes", Texts.T("Discovery boldness", "fr"));
+        Assert.NotEqual("Discovery boldness", Texts.T("Discovery boldness", "de"));
+    }
+
+    [Fact]
+    public void ContextSeparatesTextsEnglishWritesAlikeAndIsDroppedInEnglish()
+    {
+        Assert.Equal("on", Texts.T("on|feminine", "en"));
+        Assert.Equal("activée", Texts.T("on|feminine", "fr"));
+        Assert.Equal("activé", Texts.T("on", "fr"));
+        Assert.Equal("English", Texts.T("English|endonym", "de"));
+        Assert.Equal("Englisch", Texts.T("English", "de"));
+        // data is never cut at a "|" (only a known key carries a context)
+        Assert.Equal("A|b", Texts.T("A|b", "en"));
+        foreach (var k in Texts.Keys.Where(k => k.Contains(Texts.Context, StringComparison.Ordinal)))
+        {
+            Assert.Matches(@"^[^|]+\|[a-z-]+$", k);
+        }
+    }
+
+    [Fact]
+    public void FrenchKeysOfOlderVersionsStillRender()
+    {
+        // a packed message written by 1.7 (French template) in a file, or a French state text: same rendering as then
+        Assert.Equal("read (12 entries)", Texts.Render(Texts.Pack("lue ({0} entrées)", 12), "en"));
+        Assert.Equal("lue (12 entrées)", Texts.Render(Texts.Pack("lue ({0} entrées)", 12), "fr"));
+        Assert.Equal("activée", Texts.T("activée", "fr"));
+        Assert.Equal("on", Texts.T("activée", "en"));
+        // the reverse of french.json is unambiguous: no French text is also the English key of another text. Allowed: a word
+        // written alike in both, whose key only adds a context ("English" for "English|endonym", the language list naming
+        // each language in itself): 1.7 used that French text only in the page's language list, switched with the page
+        foreach (var (en, fr) in Texts.Dictionary("fr"))
+        {
+            Assert.True(fr == Texts.English(en) || !Texts.Dictionary("fr").ContainsKey(fr), "“" + fr + "” is French for “" + en + "” and an English key itself");
+        }
     }
 
     [Fact]
@@ -168,33 +204,19 @@ public class TextsTests
     }
 
     [Fact]
-    public void EveryDisplayedTextOfTheServerHasAnEnglishTranslation()
+    public void EveryDisplayedTextOfTheServerIsKnown()
     {
         var texts = SourceTexts();
         Assert.True(texts.Count > 150, "textes trouvés : " + texts.Count);
         // libellés construits à l'exécution
         foreach (var name in Calibrator.Knobs.Select(k => k.Name).Concat(Calibrator.Choices.Select(c => c.Name)).Concat(ChoiceModel.Weights.Select(w => w.Name))
-                     .Concat(Exploration.LanguageNames.Values).Concat(new[] { "insuffisant", "limite", "suffisant" }))
+                     .Concat(Exploration.LanguageNames.Values).Concat(new[] { "insufficient", "borderline", "sufficient" }))
         {
             texts.TryAdd(name, "exécution");
         }
 
-        var missing = texts.Where(kv => !Texts.English.ContainsKey(kv.Key)).Select(kv => kv.Value + " « " + kv.Key + " »").ToList();
-        Assert.True(missing.Count == 0, "sans traduction anglaise :\n" + string.Join("\n", missing));
-    }
-
-    [Fact]
-    public void TranslationsKeepTheirPlaceholders()
-    {
-        var ph = new Regex(@"\{[\w:]+\}");
-        foreach (var (fr, en) in Texts.English)
-        {
-            Assert.False(string.IsNullOrWhiteSpace(en), "traduction vide : " + fr);
-            // {titre} et {title} désignent le même titre aimé (les deux sont acceptés)
-            static List<string> Of(Regex r, string t) => r.Matches(t).Select(m => m.Value == "{title}" ? "{titre}" : m.Value).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
-            var a = Of(ph, fr);
-            var b = Of(ph, en);
-            Assert.True(a.SequenceEqual(b), "paramètres différents : « " + fr + " » → « " + en + " »");
-        }
+        // an English key, or (until each server text is switched) a French text of 1.7 that the reverse dictionary knows
+        var missing = texts.Where(kv => Texts.KeyOf(kv.Key) is null).Select(kv => kv.Value + " « " + kv.Key + " »").ToList();
+        Assert.True(missing.Count == 0, "untranslated:\n" + string.Join("\n", missing));
     }
 }

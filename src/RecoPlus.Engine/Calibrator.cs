@@ -943,12 +943,12 @@ public static class Calibrator
         };
         if (cases < MinEvents || cases < need.Min)
         {
-            return ("insuffisant", Texts.Pack("{0} cas pour {1} réglages : pas assez d'historique, le calibrage ne proposera rien de fiable (il faut au moins {2} cas, idéalement {3}).", cases, need.Params, Math.Max(MinEvents, need.Min), need.Good));
+            return ("insufficient", Texts.Pack("{0} cas pour {1} réglages : pas assez d'historique, le calibrage ne proposera rien de fiable (il faut au moins {2} cas, idéalement {3}).", cases, need.Params, Math.Max(MinEvents, need.Min), need.Good));
         }
 
         return cases < need.Good
-            ? ("limite", Texts.Pack("{0} cas pour {1} réglages : juste assez pour essayer, mais un gain devra être net pour être recommandé (idéalement {2} cas).", cases, need.Params, need.Good))
-            : ("suffisant", Texts.Pack("{0} cas pour {1} réglages : historique suffisant.", cases, need.Params));
+            ? ("borderline", Texts.Pack("{0} cas pour {1} réglages : juste assez pour essayer, mais un gain devra être net pour être recommandé (idéalement {2} cas).", cases, need.Params, need.Good))
+            : ("sufficient", Texts.Pack("{0} cas pour {1} réglages : historique suffisant.", cases, need.Params));
     }
 
     /// <summary>

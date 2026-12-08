@@ -22,7 +22,8 @@ async function open(me, opts) {
         ajax: (o) => {
             const u = o.url.split('?')[0];
             if (o.type === 'POST') { posts.push({ url: u, body: JSON.parse(o.data) }); return Promise.resolve({ message: 'ok' }); }
-            if (u === '/RecoPlus/I18n') { return Promise.resolve((opts && opts.i18n) || { lang: 'fr', dict: {} }); }
+            // as a French server answers by default (the English text is the key, french.json its translation)
+            if (u === '/RecoPlus/I18n') { return Promise.resolve((opts && opts.i18n) || { lang: 'fr', dict: JSON.parse(repoText('src/RecoPlus.Engine/french.json')) }); }
             if (u === '/RecoPlus/Me') { return Promise.resolve(JSON.parse(JSON.stringify(me))); }
             return Promise.reject(new Error('inattendu : ' + u));
         },
@@ -118,14 +119,13 @@ await test('sans Seerr ou sans le droit : la case des titres hors bibliothèque 
     assert.match(d.getElementById('rpuRegionWhy').textContent, /fixé par l'administrateur/);
 });
 
-await test('en anglais : textes traduits par le dictionnaire du serveur', async () => {
-    const EN = JSON.parse(repoText('src/RecoPlus.Engine/english.json'));
-    const { d } = await open(ME, { lang: 'en', i18n: { lang: 'en', dict: EN } });
+await test('en anglais : les textes sources, sans dictionnaire', async () => {
+    const { d } = await open(ME, { lang: 'en', i18n: { lang: 'en', dict: {} } });
     assert.equal(d.querySelector('h2').textContent, 'Reco+: my settings');
     assert.match(d.getElementById('rpuRegionWhy').textContent, /^Automatic: .*browser time zone/);
 });
 
-await test('langue : chaque texte de la page a sa traduction anglaise, allemande et espagnole (mêmes paramètres)', async () => {
+await test('langue : chaque texte de la page a sa traduction française, allemande et espagnole (mêmes paramètres)', async () => {
     const texts = new Set();
     for (const m of HTML.matchAll(/data-t="([^"]+)"/g)) { texts.add(m[1].replace(/&amp;/g, '&')); }
     for (const m of HTML.matchAll(/\btrf?\('((?:[^'\\]|\\.)*)'/g)) { texts.add(m[1].replace(/\\'/g, '\'')); }
@@ -133,7 +133,7 @@ await test('langue : chaque texte de la page a sa traduction anglaise, allemande
     for (const m of src.matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)) { texts.add(m[1].replace(/\\'/g, '\'')); }
     assert.ok(texts.size > 15, 'textes trouvés : ' + texts.size);
     const ph = (s) => [...s.matchAll(/\{\d+\}/g)].map((m) => m[0]).sort().join();
-    for (const f of ['english', 'german', 'spanish']) {
+    for (const f of ['french', 'german', 'spanish']) {
         const dict = JSON.parse(repoText('src/RecoPlus.Engine/' + f + '.json'));
         const missing = [...texts].filter((s) => !dict[s] || ph(dict[s]) !== ph(s));
         assert.deepEqual(missing, [], f);

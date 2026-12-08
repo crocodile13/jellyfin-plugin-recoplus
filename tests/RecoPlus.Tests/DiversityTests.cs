@@ -164,12 +164,12 @@ public class DiversityTests
     [Fact]
     public void DataSufficiencyIsExplainedPerMethod()
     {
-        Assert.Equal("insuffisant", Calibrator.Sufficiency(CalibrationMethod.ChoiceModel, 30).Level);
-        Assert.Equal("limite", Calibrator.Sufficiency(CalibrationMethod.ChoiceModel, 70).Level);
-        Assert.Equal("suffisant", Calibrator.Sufficiency(CalibrationMethod.ChoiceModel, 150).Level);
-        Assert.Equal("limite", Calibrator.Sufficiency(CalibrationMethod.Coordinate, 300).Level);
-        Assert.Equal("insuffisant", Calibrator.Sufficiency(CalibrationMethod.Coordinate, 150).Level);
-        Assert.Equal("suffisant", Calibrator.Sufficiency(CalibrationMethod.Coordinate, 5000).Level);
+        Assert.Equal("insufficient", Calibrator.Sufficiency(CalibrationMethod.ChoiceModel, 30).Level);
+        Assert.Equal("borderline", Calibrator.Sufficiency(CalibrationMethod.ChoiceModel, 70).Level);
+        Assert.Equal("sufficient", Calibrator.Sufficiency(CalibrationMethod.ChoiceModel, 150).Level);
+        Assert.Equal("borderline", Calibrator.Sufficiency(CalibrationMethod.Coordinate, 300).Level);
+        Assert.Equal("insufficient", Calibrator.Sufficiency(CalibrationMethod.Coordinate, 150).Level);
+        Assert.Equal("sufficient", Calibrator.Sufficiency(CalibrationMethod.Coordinate, 5000).Level);
         Assert.Contains("150 cas", Texts.Render(Calibrator.Sufficiency(CalibrationMethod.Auto, 150).Message, "fr"));
     }
 
