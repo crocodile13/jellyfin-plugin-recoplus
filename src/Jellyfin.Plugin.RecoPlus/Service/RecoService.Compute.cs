@@ -274,11 +274,11 @@ public sealed partial class RecoService
     /// Each account's access rights, Home Screen Sections rows and country: read one account at a time (Jellyfin's library,
     /// another plugin), before the parallel loop.
     /// </summary>
-    private List<(User U, HashSet<string> Accessible, RowOptions Rows, RegionGuess Region)> Jobs(List<User> targets,
+    private List<Job> Jobs(List<User> targets,
         Configuration.PluginConfiguration cfg, EngineSettings s)
     {
-        var prep = targets.Select(u => (U: u, Accessible: _history.Accessible(u), Rows: RowOptionsOf(cfg, HomeScreenSectionsIntegration.EnabledFor(_services, u.Id)),
-            Region: RegionOf(u, cfg))).ToList();
+        var prep = targets.Select(u => new Job(u, _history.Accessible(u), RowOptionsOf(cfg, HomeScreenSectionsIntegration.EnabledFor(_services, u.Id)),
+            RegionOf(u, cfg))).ToList();
         foreach (var p in prep)
         {
             (p.Rows.Saga, p.Rows.SagaMax) = (s.Saga, s.SagaMax);
@@ -326,4 +326,7 @@ public sealed partial class RecoService
         double Now, Dataset Dataset, Context Context, Dictionary<string, ExtCandidates> ExtendedCandidates,
         Dictionary<string, Dictionary<string, double>> LibraryAgreement, Dictionary<string, SparseVector> Vectors,
         SimilarityIndex Similarities, Dictionary<string, HomeSection> Sections, ListOptions MainTop);
+
+    /// <summary>What an account's computation needs that is read from Jellyfin and other plugins before the parallel loop.</summary>
+    private sealed record Job(User User, HashSet<string> Accessible, RowOptions Rows, RegionGuess Region);
 }
