@@ -10,54 +10,54 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Réglages de chaque compte (sa page Reco+, Plugin Pages) et indices de son pays signalés par son navigateur (fuseau
-/// horaire, langues). Seul le compte connecté écrit les siens : l'identité vient du jeton de session. Chaque valeur est
-/// vérifiée (forme, longueur, nombre) ; les comptes disparus sont oubliés. Écrit sur disque à chaque changement
-/// (atomique) : les changements sont rares, un signalement identique au précédent n'écrit rien.
+/// Each account's settings (its Reco+ page, Plugin Pages) and clues to its country reported by its browser (time zone,
+/// languages). Only the signed-in account writes its own: the identity comes from the session token. Each value is
+/// checked (shape, length, number); vanished accounts are forgotten. Written to disk at each change (atomic): changes
+/// are rare, a report identical to the previous one writes nothing.
 /// </summary>
 public sealed partial class UserPrefsStore
 {
-    /// <summary>Langues du navigateur gardées (les premières, par ordre de préférence).</summary>
+    /// <summary>Browser languages kept (the first ones, by order of preference).</summary>
     public const int MaxLanguages = 4;
 
     private readonly Func<string?> _path;
     private readonly ILogger<UserPrefsStore> _log;
     private readonly object _lock = new();
-    private readonly object _saveLock = new();   // deux écritures à la fois se disputeraient le fichier temporaire
+    private readonly object _saveLock = new();   // two writes at once would fight over the temporary file
     private readonly Dictionary<string, Prefs> _byUser = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, DateTime> _lastReport = new(StringComparer.Ordinal);   // en mémoire seulement
+    private readonly Dictionary<string, DateTime> _lastReport = new(StringComparer.Ordinal);   // in memory only
     private bool _loaded;
 
-    /// <summary>Magasin des préférences des comptes, lu au premier usage.</summary>
-    /// <param name="path">Chemin du fichier (null tant que le plugin n'est pas prêt).</param>
+    /// <summary>Store of the accounts' preferences, read on first use.</summary>
+    /// <param name="path">Path of the file (null while the plugin is not ready).</param>
     public UserPrefsStore(Func<string?> path, ILogger<UserPrefsStore> log)
     {
         _path = path;
         _log = log;
     }
 
-    /// <summary>Réglages et indices d'un compte.</summary>
+    /// <summary>An account's settings and clues.</summary>
     public sealed class Prefs
     {
-        /// <summary>Pays choisis par le compte (« FR », « FR,BE », « * » international) ; null = détecté.</summary>
+        /// <summary>Countries chosen by the account (« FR », « FR,BE », « * » international); null = detected.</summary>
         public string? Region { get; set; }
 
-        /// <summary>Titres hors bibliothèque pour ce compte ; null = comme le serveur.</summary>
+        /// <summary>Titles outside the library for this account; null = like the server.</summary>
         public bool? Extended { get; set; }
 
-        /// <summary>Activité de l'accueil : faux = le compte refuse d'être mesuré ; null = comme le serveur.</summary>
+        /// <summary>Home activity: false = the account refuses to be measured; null = like the server.</summary>
         public bool? Activity { get; set; }
 
-        /// <summary>Fuseau horaire IANA du navigateur (seulement un fuseau connu, rattaché à un pays).</summary>
+        /// <summary>The browser's IANA time zone (only a known zone, tied to a country).</summary>
         public string? BrowserZone { get; set; }
 
-        /// <summary>Langues du navigateur (balises BCP 47), par ordre de préférence.</summary>
+        /// <summary>The browser's languages (BCP 47 tags), by order of preference.</summary>
         public List<string>? BrowserLanguages { get; set; }
 
-        /// <summary>Langue de l'interface Jellyfin dans le navigateur (balise BCP 47).</summary>
+        /// <summary>Language of the Jellyfin interface in the browser (BCP 47 tag).</summary>
         public string? UiLanguage { get; set; }
 
-        /// <summary>Copie (rien de partagé avec le magasin).</summary>
+        /// <summary>Copy (nothing shared with the store).</summary>
         public Prefs Clone() => new() { Region = Region, Extended = Extended, Activity = Activity, BrowserZone = BrowserZone, BrowserLanguages = BrowserLanguages?.ToList(), UiLanguage = UiLanguage };
     }
 
@@ -71,10 +71,10 @@ public sealed partial class UserPrefsStore
         return t is { Length: > 0 and <= 35 } && LanguagePattern().IsMatch(t) ? t : null;
     }
 
-    /// <summary>Fuseau acceptable : un fuseau IANA connu, rattaché à un pays ; null sinon.</summary>
+    /// <summary>Acceptable zone: a known IANA zone, tied to a country; null otherwise.</summary>
     public static string? CleanZone(string? zone) => Regions.OfTimeZone(zone) is not null ? zone!.Trim() : null;
 
-    /// <summary>Réglages et indices d'un compte (copie ; vide s'il n'a rien).</summary>
+    /// <summary>An account's settings and clues (copy; empty if it has nothing).</summary>
     public Prefs For(string userKey)
     {
         EnsureLoaded();
@@ -84,10 +84,10 @@ public sealed partial class UserPrefsStore
         }
     }
 
-    /// <summary>Signalements d'un même compte : au plus un écrit par cet intervalle (un client qui boucle n'use pas le disque).</summary>
+    /// <summary>Reports of one account: at most one written per this interval (a looping client does not wear the disk).</summary>
     public TimeSpan ReportInterval { get; init; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>Indices signalés par le navigateur du compte connecté. Renvoie vrai s'ils ont changé (et ont été gardés).</summary>
+    /// <summary>Clues reported by the signed-in account's browser. Returns true if they changed (and were kept).</summary>
     public bool Report(string userKey, string? zone, IEnumerable<string?>? languages, string? ui = null)
     {
         lock (_lock)
@@ -104,7 +104,7 @@ public sealed partial class UserPrefsStore
         var z = CleanZone(zone);
         var langs = (languages ?? Array.Empty<string?>()).Take(20).Select(CleanLanguage).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxLanguages).ToList();
-        // un navigateur qui ne dit rien d'utile (« UTC » d'un navigateur protégé, pas d'Intl) n'efface pas l'indice connu
+        // a browser that says nothing useful (« UTC » from a protected browser, no Intl) does not erase the known clue
         return Change(userKey, p =>
         {
             var zone = z ?? p.BrowserZone;
@@ -117,7 +117,7 @@ public sealed partial class UserPrefsStore
         });
     }
 
-    /// <summary>Le compte refuse (faux) ou accepte (null) que son activité de l'accueil soit mesurée.</summary>
+    /// <summary>The account refuses (false) or accepts (null) the measure of its home activity.</summary>
     public void SetActivity(string userKey, bool? activity) => Change(userKey, p =>
     {
         var before = p.Activity;
@@ -126,8 +126,8 @@ public sealed partial class UserPrefsStore
     });
 
     /// <summary>
-    /// Réglages choisis par le compte connecté dans sa page ; seuls ceux que l'administrateur lui ouvre sont écrits
-    /// (<paramref name="canRegion"/>, <paramref name="canExtended"/>). Un pays mal formé est refusé (faux).
+    /// Settings chosen by the signed-in account on its page; only those the administrator opens to it are written
+    /// (<paramref name="canRegion"/>, <paramref name="canExtended"/>). A malformed country is refused (false).
     /// </summary>
     public bool Set(string userKey, string? region, bool? extended, bool canRegion, bool canExtended)
     {
@@ -155,7 +155,7 @@ public sealed partial class UserPrefsStore
         return true;
     }
 
-    /// <summary>Oublie les comptes qui n'existent plus (seuls ceux de <paramref name="users"/> restent).</summary>
+    /// <summary>Forgets the accounts that no longer exist (only those of <paramref name="users"/> stay).</summary>
     public int Retain(IReadOnlySet<string> users)
     {
         EnsureLoaded();
@@ -266,7 +266,7 @@ public sealed partial class UserPrefsStore
                             continue;
                         }
 
-                        // relu comme s'il venait d'être envoyé : un fichier modifié à la main ne fait rien passer d'invalide
+                        // read back as if it had just been sent: a hand-edited file lets nothing invalid through
                         var langs = p.BrowserLanguages?.Take(MaxLanguages).Select(CleanLanguage).OfType<string>().ToList();
                         _byUser[u] = new Prefs
                         {

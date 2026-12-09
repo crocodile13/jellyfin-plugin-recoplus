@@ -9,15 +9,15 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Registre par compte (titre → entrée), lu au premier usage et écrit sur disque en différé (minuterie, arrêt, oubli
-/// d'un compte), atomiquement. Base commune des titres montrés (<see cref="ImpressionStore"/>) et du registre des
-/// propositions (<see cref="RecoLedger"/>) : verrous, lecture validée, écriture et oubli des comptes au même endroit.
+/// Per-account ledger (title → entry), read on first use and written to disk later (timer, shutdown, forgetting an
+/// account), atomically. Common base of the titles shown (<see cref="ImpressionStore"/>) and of the ledger of offers
+/// (<see cref="RecoLedger"/>): locks, validated read, writing and forgetting accounts in one place.
 /// </summary>
-/// <typeparam name="TEntry">Ce qui est retenu pour un titre.</typeparam>
+/// <typeparam name="TEntry">What is kept for a title.</typeparam>
 public abstract class PerUserFile<TEntry> : IDisposable
     where TEntry : class
 {
-    /// <summary>Taille maximale du fichier relu.</summary>
+    /// <summary>Largest size of the file read back.</summary>
     private const long MaxBytes = 64 * 1024 * 1024;
 
     private readonly Func<string?> _path;
@@ -27,11 +27,11 @@ public abstract class PerUserFile<TEntry> : IDisposable
     private readonly Timer _flush;
     private bool _loaded;
 
-    /// <summary>Registre lu au premier usage.</summary>
-    /// <param name="path">Chemin du fichier (null tant que le plugin n'est pas prêt).</param>
-    /// <param name="log">Journal du serveur.</param>
-    /// <param name="what">Ce que contient le fichier, pour le journal (anglais).</param>
-    /// <param name="flushEvery">Écart entre deux écritures différées.</param>
+    /// <summary>Ledger read on first use.</summary>
+    /// <param name="path">Path of the file (null while the plugin is not ready).</param>
+    /// <param name="log">Server log.</param>
+    /// <param name="what">What the file holds, for the log (English).</param>
+    /// <param name="flushEvery">Gap between two delayed writes.</param>
     protected PerUserFile(Func<string?> path, ILogger log, string what, TimeSpan flushEvery)
     {
         _path = path;
@@ -40,17 +40,17 @@ public abstract class PerUserFile<TEntry> : IDisposable
         _flush = new Timer(_ => Flush(), null, flushEvery, flushEvery);
     }
 
-    /// <summary>Verrou des données (<see cref="ByUser"/>, <see cref="Dirty"/>).</summary>
+    /// <summary>Lock of the data (<see cref="ByUser"/>, <see cref="Dirty"/>).</summary>
     protected object Lock { get; } = new();
 
-    /// <summary>Entrées de chaque compte (clé du compte → titre → entrée), sous <see cref="Lock"/>.</summary>
+    /// <summary>Each account's entries (account key → title → entry), under <see cref="Lock"/>.</summary>
     protected Dictionary<string, Dictionary<string, TEntry>> ByUser { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Changé depuis la dernière écriture (sous <see cref="Lock"/>).</summary>
+    /// <summary>Changed since the last write (under <see cref="Lock"/>).</summary>
     protected bool Dirty { get; set; }
 
-    /// <summary>Oublie les comptes qui n'existent plus (seuls ceux de <paramref name="users"/> restent).</summary>
-    /// <returns>Nombre de comptes oubliés.</returns>
+    /// <summary>Forgets the accounts that no longer exist (only those of <paramref name="users"/> stay).</summary>
+    /// <returns>Number of accounts forgotten.</returns>
     public int Retain(IReadOnlySet<string> users)
     {
         EnsureLoaded();
@@ -67,8 +67,8 @@ public abstract class PerUserFile<TEntry> : IDisposable
         }
     }
 
-    /// <summary>Oublie tous les comptes (effacement demandé par l'administrateur) ; écrit tout de suite.</summary>
-    /// <returns>Nombre de comptes oubliés.</returns>
+    /// <summary>Forgets every account (erasure asked by the administrator); writes right away.</summary>
+    /// <returns>Number of accounts forgotten.</returns>
     public int ForgetAll()
     {
         EnsureLoaded();
@@ -84,8 +84,8 @@ public abstract class PerUserFile<TEntry> : IDisposable
         return n;
     }
 
-    /// <summary>Oublie les comptes donnés (effacement demandé par l'administrateur) ; écrit tout de suite.</summary>
-    /// <returns>Nombre de comptes qui avaient des données.</returns>
+    /// <summary>Forgets the given accounts (erasure asked by the administrator); writes right away.</summary>
+    /// <returns>Number of accounts that had data.</returns>
     public int ForgetUsers(IEnumerable<string> userKeys)
     {
         EnsureLoaded();
@@ -104,11 +104,11 @@ public abstract class PerUserFile<TEntry> : IDisposable
         return n;
     }
 
-    /// <summary>Écrit sur disque si nécessaire (atomique).</summary>
+    /// <summary>Writes to disk if needed (atomic).</summary>
     public void Flush()
     {
-        // une écriture à la fois, contenu compris (minuterie, arrêt, oubli d'un compte) : même fichier temporaire, et
-        // jamais un contenu plus ancien écrit après un plus récent
+        // one write at a time, content included (timer, shutdown, forgetting an account): the same temporary file, and never
+        // older content written after newer
         lock (_writeLock)
         {
             var path = _path();
@@ -152,8 +152,8 @@ public abstract class PerUserFile<TEntry> : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Arrête la minuterie et écrit ce qui reste.</summary>
-    /// <param name="disposing">Appel de <see cref="Dispose()"/>.</param>
+    /// <summary>Stops the timer and writes what is left.</summary>
+    /// <param name="disposing">Call from <see cref="Dispose()"/>.</param>
     protected virtual void Dispose(bool disposing)
     {
         if (disposing)
@@ -163,13 +163,13 @@ public abstract class PerUserFile<TEntry> : IDisposable
         }
     }
 
-    /// <summary>Clé qui n'est pas celle d'un compte (jamais oubliée par <see cref="Retain"/>).</summary>
+    /// <summary>Key that is not an account's (never forgotten by <see cref="Retain"/>).</summary>
     protected virtual bool Reserved(string key) => false;
 
-    /// <summary>Entrée relue du fichier acceptable : un fichier modifié à la main ne fait rien passer d'invalide.</summary>
+    /// <summary>Entry read back from the file that is acceptable: a hand-edited file lets nothing invalid through.</summary>
     protected abstract bool Keep(string key, TEntry entry);
 
-    /// <summary>Lit le fichier au premier usage (une fois) ; illisible : on repart de zéro, et le journal le dit.</summary>
+    /// <summary>Reads the file on first use (once); unreadable: start from scratch, and the log says so.</summary>
     protected void EnsureLoaded()
     {
         if (_loaded)
