@@ -7,33 +7,33 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Integration;
 
 /// <summary>
-/// Plugins dont une partie de Reco+ dépend et qui manquent : dit en tête de la page de configuration, sur chaque onglet
-/// (demande du mainteneur : des avertissements bien visibles, pas une ligne de l'onglet État). Seulement ce qui empêche une
-/// partie réglée de fonctionner ; Jellyfin Enhanced, qui n'est qu'un mieux (cartes et fiche), n'y est pas.
+/// Plugins a part of Reco+ depends on that are missing: said at the top of the configuration page, on every tab (the
+/// maintainer's request: warnings well in sight, not a line of the Status tab). Only what keeps a configured part from
+/// working; Jellyfin Enhanced, which is only a plus (cards and detail page), is not there.
 /// </summary>
 public static class Dependencies
 {
-    /// <summary>Dépôt de plugins d'IAmParadox27 (Home Screen Sections, File Transformation, Plugin Pages), d'après leur README.</summary>
+    /// <summary>IAmParadox27's plugin repository (Home Screen Sections, File Transformation, Plugin Pages), from their README.</summary>
     public const string Repository = "https://www.iamparadox.dev/jellyfin/plugins/manifest.json";
 
-    /// <summary>Un avertissement : titre et explication emballés (<see cref="Texts.Pack"/>), rendus dans la langue du lecteur.</summary>
-    /// <param name="Key">Identifiant stable (tests, page).</param>
-    /// <param name="Title">Ce qui manque.</param>
-    /// <param name="Message">Ce que ça coupe et comment l'installer.</param>
+    /// <summary>A warning: title and explanation packed (<see cref="Texts.Pack"/>), rendered in the reader's language.</summary>
+    /// <param name="Key">Stable identifier (tests, page).</param>
+    /// <param name="Title">What is missing.</param>
+    /// <param name="Message">What it cuts and how to install it.</param>
     public sealed record Warning(string Key, string Title, string Message);
 
-    /// <summary>Plugins chargés par Jellyfin, par nom d'assembly.</summary>
+    /// <summary>Plugins loaded by Jellyfin, by assembly name.</summary>
     public static bool Installed(string assembly)
         => AssemblyLoadContext.All.SelectMany(c => c.Assemblies).Any(a => a.GetName().Name == assembly);
 
-    /// <summary>Avertissements pour les plugins chargés maintenant.</summary>
+    /// <summary>Warnings for the plugins loaded now.</summary>
     public static List<Warning> Current(PluginConfiguration cfg)
         => For(cfg, Installed("Jellyfin.Plugin.HomeScreenSections"), Installed("Jellyfin.Plugin.FileTransformation"), Installed("Jellyfin.Plugin.PluginPages"));
 
     /// <summary>
-    /// Avertissements selon les plugins présents : Home Screen Sections absent (les sections ne s'affichent pas sur
-    /// l'accueil), File Transformation absent alors que Home Screen Sections ou Plugin Pages en a besoin, Plugin Pages absent
-    /// alors que la page des utilisateurs est activée. Rien quand Reco+ est coupé.
+    /// Warnings by the plugins present: Home Screen Sections missing (the sections are not shown on the home screen), File
+    /// Transformation missing while Home Screen Sections or Plugin Pages needs it, Plugin Pages missing while the users page
+    /// is on. Nothing when Reco+ is off.
     /// </summary>
     public static List<Warning> For(PluginConfiguration cfg, bool hss, bool fileTransformation, bool pluginPages)
     {

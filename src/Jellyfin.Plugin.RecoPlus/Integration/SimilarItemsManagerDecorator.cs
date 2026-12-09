@@ -18,8 +18,8 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Integration;
 
 /// <summary>
-/// Enveloppe le gestionnaire de Jellyfin : nos réponses quand elles sont prêtes, sinon (ou en cas d'erreur, ou partie
-/// coupée) exactement celles de Jellyfin. Toutes les autres méthodes passent telles quelles.
+/// Wraps Jellyfin's manager: our answers when they are ready, otherwise (or on an error, or a part turned off) exactly
+/// Jellyfin's. Every other method passes through as is.
 /// </summary>
 public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
 {
@@ -34,7 +34,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         _sp = sp;
     }
 
-    // résolus à la demande : le décorateur est construit très tôt, avant nos propres services
+    // resolved on demand: the decorator is built very early, before our own services
     private RecoService Reco => _reco ??= (RecoService)_sp.GetService(typeof(RecoService))!;
 
     private ILibraryManager Lib => _lib ??= (ILibraryManager)_sp.GetService(typeof(ILibraryManager))!;
@@ -70,12 +70,12 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         return await _inner.GetSimilarItemsAsync(item, excludeArtistIds, user, dtoOptions, limit, libraryOptions, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Ressemblance de contenu (+ part de goût du compte), même type, saga : volet suivant d'abord.</summary>
+    /// <summary>Content likeness (+ the account's taste share), same type, saga: next part first.</summary>
     private IReadOnlyList<BaseItem>? Similar(BaseItem item, User? user, int limit)
     {
         if (user is not null && RecoService.IsExcluded(user.Id))
         {
-            return null; // compte ignoré : réponse de Jellyfin
+            return null; // account ignored: Jellyfin's answer
         }
 
         var vec = Reco.Vectors;
@@ -83,13 +83,13 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         var id = item.Id.ToString("N");
         if (vec is null || lib is null || !vec.TryGetValue(id, out var v) || !lib.Titles.TryGetValue(id, out var src))
         {
-            return null; // pas encore calculé : réponse de Jellyfin
+            return null; // not computed yet: Jellyfin's answer
         }
 
         var taste = user is null ? null : Reco.For(user.Id)?.Taste;
         double maxTaste = taste is { Count: > 0 } ? Math.Max(1e-9, taste.Values.Max()) : 1;
         double pers = Math.Clamp(Plugin.Instance!.Configuration.SimilarPersonalization, 0, 1);
-        // filtres communs (exclus partout, note et année minimales) : « Plus comme ceci » ne lit aucune section
+        // common filters (excluded everywhere, minimum rating and year): « More like this » reads no section
         var filters = (Plugin.Instance!.Configuration.Lists ?? new ListOptions()).Sanitized();
         var scored = new List<(string Id, double S)>();
         foreach (var (tid, t) in lib.Titles)
@@ -109,8 +109,8 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
             scored.Add((tid, ((1 - pers) * sim) + (pers * tasteN * sim)));
         }
 
-        // saga : le volet suivant passe devant (sagas du dernier calcul : collections TMDb, de Jellyfin, règle du nom ;
-        // avant le premier calcul, les collections de Jellyfin)
+        // saga: the next part goes first (sagas of the last computation: TMDb collections, Jellyfin's, the name rule; before
+        // the first computation, Jellyfin's collections)
         var cfg = Plugin.Instance!.Configuration;
         int sagaMax = (cfg.Engine ?? new EngineSettings()).Sanitized().SagaMax;
         var sagas = Reco.SagaCollections ?? new Sagas.Result(lib.Collections, new HashSet<string>(StringComparer.Ordinal));
@@ -125,7 +125,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
             return Array.Empty<BaseItem>();
         }
 
-        // droits du compte (bibliothèques, contrôle parental) appliqués par Jellyfin lui-même
+        // the account's rights (libraries, parental control) applied by Jellyfin itself
         var allowed = Lib.GetItemList(new InternalItemsQuery(user)
         {
             ItemIds = ids,
@@ -167,9 +167,9 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
             return null;
         }
 
-        // usage choisi (onglet Accueil) : « Parce que » = des catégories « Parce que tu as aimé X » tirées de tout
-        // l'historique ; sections ancrées = une catégorie par section ancrée ; une autre section = une seule catégorie, ses
-        // films (bibliothèque) ; pas encore calculée : Jellyfin
+        // use chosen (Home tab): « Because » = « Because you liked X » categories drawn from the whole history; anchored
+        // sections = one category per anchored section; another section = a single category, its films (library); not
+        // computed yet: Jellyfin
         var cfg = Plugin.Instance?.Configuration;
         var section = cfg?.MovieRecsFeed() ?? HomeRows.ParceQue;
         var categories = section == Configuration.PluginConfiguration.AnchoredFeed ? r.AnchoredCategories : r.MovieCategories;
@@ -197,7 +197,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
             return null;
         }
 
-        // filtre bibliothèque (parentId) + droits du compte, en une requête
+        // library filter (parentId) + the account's rights, in one query
         var pins = SuggestionsFilter.PinsFor(r, cfg?.PinsWholeList(section) ?? true, cfg?.MovieRecsArrivedFirst ?? true);
         var all = categories.SelectMany(c => c.Items).Concat(pins).Distinct().Select(x => Guid.ParseExact(x, "N")).ToArray();
         var q = new InternalItemsQuery(user)
@@ -220,7 +220,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
             var items = c.Items.Where(allowed.ContainsKey).Select(x => allowed[x]).ToList();
             if (res.Count == 0 && pinned.Count > 0)
             {
-                items = pinned.Concat(items).ToList(); // demandés et arrivés : en tête de la première catégorie
+                items = pinned.Concat(items).ToList(); // requested and arrived: at the front of the first category
             }
 
             items = items.Take(Math.Clamp(itemLimit, 1, 100)).ToList();
