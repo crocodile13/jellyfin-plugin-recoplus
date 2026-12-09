@@ -10,7 +10,7 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 // Where outside titles land in the rows, and anchor categories.
 public sealed partial class RecoService
 {
-    /// <summary>Une vue des rangées d'accueil (tranche horaire) et ce qui a servi à la calculer.</summary>
+    /// <summary>A view of the home rows (time slot) and what served to compute it.</summary>
     private sealed class HomeView(int? slot, SlotRecs view, List<string> shaped, List<string> ordered, Dictionary<string, double> sc)
     {
         public int? Slot { get; } = slot;
@@ -25,16 +25,16 @@ public sealed partial class RecoService
 
         public bool Default { get; set; }
 
-        /// <summary>Rangées de cette vue (listes TMDb dans l'ordre du compte).</summary>
+        /// <summary>Rows of this view (TMDb lists in the account's order).</summary>
         public RowOptions Opts { get; set; } = new();
     }
 
     /// <summary>
-    /// Titres hors bibliothèque sur l'accueil : chaque rangée reçoit ceux qui lui vont selon sa section (ses sortes et ses
-    /// filtres, sa liste du moment, ses nouveautés sorties récemment, sa ressemblance au titre aimé si elle est ancrée),
-    /// selon son contenu (Seerr seul ou mélange) et sa façon de mélanger ; un titre ne va que dans une rangée. La répartition des rangées est refaite : les
-    /// titres de la bibliothèque sortis d'une rangée passent aux suivantes. Met à jour la vue (rangées et composition) et
-    /// renvoie les titres placés, leur rangée et leur place.
+    /// Titles outside the library on the home screen: each row receives those that suit it according to its section (its
+    /// kinds and filters, its list of the moment, its recently released new titles, its likeness to the liked title if it
+    /// is anchored), its content (Seerr only or a mix) and its way of mixing; a title goes into one row only. The rows'
+    /// allocation is done again: the library titles moved out of a row pass to the next ones. Updates the view (rows and
+    /// composition) and returns the titles placed, their row and their place.
     /// </summary>
     private static List<(ExternalRec Rec, string Row, int After)> PlaceExternals(Context ctx, IReadOnlyDictionary<string, SparseVector> vec,
         string key, List<string> pinned, List<(string Id, ExternalRec Rec)> general, Dictionary<string, ListPool> pools, HomeView hv,
@@ -42,7 +42,7 @@ public sealed partial class RecoService
         string noiseSeed, IReadOnlyDictionary<string, Title> titles, double now)
     {
         var rowOpts = hv.Opts;
-        // titres hors bibliothèque : ceux de l'exploration (toutes les rangées), puis ceux des listes TMDb (leur rangée seule)
+        // titles outside the library: those of the exploration (every row), then those of the TMDb lists (their row only)
         var recs = general.ToList();
         var index = recs.Select((p, i) => (p.Id, i)).ToDictionary(x => x.Id, x => x.i, StringComparer.Ordinal);
         var poolIdx = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
@@ -61,7 +61,7 @@ public sealed partial class RecoService
             }
         }
 
-        // score commun (ce que bibliothèque et hors bibliothèque ont en commun), même bruit du jour pour les titres hors bibliothèque
+        // common score (what library and outside the library have in common), same noise of the day for the titles outside the library
         var joint = Recommender.ScoreAll(ctx, vec, key, hv.Ordered.Concat(recs.Select(p => p.Id)).Distinct().ToList(), Recommender.Shared(s), exposure: expo, shared: true);
         var jointExt = Exploration.Noisy(recs.ToDictionary(p => p.Id, p => joint[p.Id], StringComparer.Ordinal), noise, noiseSeed);
 
@@ -98,13 +98,13 @@ public sealed partial class RecoService
         }
 
         var source = hs.Content;
-        // demandes et nouvelles saisons en tête d'une section à épinglés (« Pour toi ») : jamais déplacées
+        // requests and new seasons on top of a section with pins (« For you »): never moved
         int skip = hs.Pins && !hs.Anchored && hs.Source == SectionSource.Ranking ? shown.TakeWhile(pinnedSet.Contains).Count() : 0;
         var lib = shown.Skip(skip).ToList();
         var kind = rowOpts.KindOf(row);
-        // titres hors bibliothèque possibles : ceux de sa liste du moment (lue avec ses réglages), sinon ceux de
-        // l'exploration ; mêmes filtres que ses titres de la bibliothèque (un titre hors bibliothèque n'est dans aucune
-        // bibliothèque) ; nouveautés : sorties depuis son nombre de jours ; seuils TMDb (une liste les applique à la lecture)
+        // possible titles outside the library: those of its list of the moment (read with its settings), otherwise those of the
+        // exploration; the same filters as its library titles (a title outside the library is in no library); new titles:
+        // released within its number of days; TMDb thresholds (a list applies them when reading)
         var pool = hs.Source == SectionSource.List ? pools.GetValueOrDefault(hs.Id) : null;
         bool fromList = pool is not null;
             var cand = Candidates(hs, kind, fromList);
@@ -127,7 +127,7 @@ public sealed partial class RecoService
 
             return (hs.Source != SectionSource.New || ReleasedRecently(t)) && (fromList || PassesThresholds(t));
         }
-        // goût minimal : un titre hors bibliothèque doit aussi convenir au compte
+        // minimum taste: a title outside the library must suit the account too
         double floor = TasteBar(hs.TasteFloor);
         var cand = Enumerable.Range(0, recs.Count).Where(i => !taken.Contains(i) && (fromList ? poolIdx[hs.Id].Contains(i) : i < general.Count)
             && titles.TryGetValue(recs[i].Id, out var t) && Fits(t) && Key(recs[i].Id) >= floor).ToList();
@@ -137,9 +137,9 @@ public sealed partial class RecoService
         /// <summary>The row's ranking key (anchored: likeness to the liked title; list: its place blended with taste), and the candidates kept.</summary>
         private (Func<string, double> Rank, List<int> Cand) RankOf(HomeSection hs, string? anchor, List<string> lib, List<int> cand, bool fromList, ListPool? pool)
         {
-        // clé de classement : celle de la rangée (section ancrée : surtout la ressemblance avec le titre aimé ; liste du
-        // moment : la place dans la liste mêlée au goût du compte, comme pour ses titres de la bibliothèque)
-        // score commun ramené à 0..1 parmi les titres de la rangée (bibliothèque et candidats) ; tous égaux : flat
+        // ranking key: the row's (anchored section: mostly the likeness to the liked title; list of the moment: the place in
+        // the list mixed with the account's taste, as for its library titles)
+        // common score brought to 0..1 among the row's titles (library and candidates); all equal: flat
         Func<string, double> Normalized(double flat)
         {
             double min = double.PositiveInfinity, max = double.NegativeInfinity;
@@ -165,7 +165,7 @@ public sealed partial class RecoService
         else if (fromList)
         {
             var taste = Normalized(1.0);
-            // même tirage du jour que l'ordre des titres de la bibliothèque (Trending.Order) : une seule liste mêlée
+            // same draw of the day as the order of the library titles (Trending.Order): a single mixed list
             rank = id => Trending.Daily(((1.0 - hs.TasteShare) * pool!.Score.GetValueOrDefault(id)) + (hs.TasteShare * taste(id)), hs.Rotation, noiseSeed + "|" + hs.List + "|" + id);
         }
 
@@ -177,18 +177,18 @@ public sealed partial class RecoService
         {
         if (cand.Count == 0)
         {
-            return -1; // rien pour cette rangée : la bibliothèque seule
+            return -1; // nothing for this row: the library alone
         }
 
         cand = cand.OrderByDescending(i => rank(recs[i].Id)).ThenBy(i => i).ToList();
-        // places découverte : les mieux notés (note fiable, votes minimum des pépites), sinon un 9,2 sur 4 votes passe devant tout
+        // discovery slots: the best rated (reliable rating, minimum votes of the gems), otherwise a 9.2 on 4 votes goes ahead of everything
         var discovery = Enumerable.Range(0, cand.Count)
             .Where(j => (titles[recs[cand[j]].Id].Votes ?? 0) >= discoveryVotes)
             .OrderByDescending(j => Exploration.ConfidentRating(titles[recs[cand[j]].Id].Community, titles[recs[cand[j]].Id].Votes))
             .ThenBy(j => j);
         int rsize = hs.Size > 0 ? Math.Clamp(hs.Size, 5, 60) : Math.Clamp(cfg.RowSize, 5, 60);
         var (after, kept) = HomeRows.PlaceRow(lib.Select(rank).ToList(), cand.Select(i => rank(recs[i].Id)).ToList(), source, MixOptions.Of(hs), discovery, rsize - skip);
-        // mélange : une rangée trop courte (liste du moment, nouveautés d'un mois calme) est complétée à la suite
+        // mix: a row too short (list of the moment, new titles of a quiet month) is completed afterwards
         var mine = source == RowSource.Seerr
             ? Enumerable.Range(0, Math.Min(cand.Count, rsize - skip)).ToList()
             : Enumerable.Range(0, cand.Count).Where(j => after[j] < lib.Count).Concat(HomeRows.FillTail(after, lib.Count, kept, rsize - skip)).ToList();
@@ -197,7 +197,7 @@ public sealed partial class RecoService
             return -1;
         }
 
-        // composition : demandes en tête, puis bibliothèque et hors bibliothèque dans l'ordre des places
+        // composition: requests on top, then library and outside the library in the order of the places
         var layout = Enumerable.Repeat(string.Empty, skip).ToList();
         for (int l = 0; l <= kept; l++)
         {
@@ -221,8 +221,8 @@ public sealed partial class RecoService
 
         private double Key(string id) => jointExt.TryGetValue(id, out var e) ? e : joint.GetValueOrDefault(id);
 
-        // goût minimal : score commun du titre de la bibliothèque du compte placé au quantile voulu (0 = aucun ; 0,5 = la
-        // médiane ; 1 = le meilleur), interpolé entre deux places
+        // minimum taste: common score of the account's library title placed at the wanted quantile (0 = none; 0.5 = the
+        // median; 1 = the best), interpolated between two places
         private double TasteBar(double q)
         {
             if (q <= 0 || libKeys.Length == 0)
@@ -237,7 +237,7 @@ public sealed partial class RecoService
         }
     }
 
-    /// <summary>Catégories « Parce que tu as aimé X » : chaque film recommandé va sous le titre aimé dont il est le plus proche.</summary>
+    /// <summary>« Because you liked X » categories: each recommended movie goes under the liked title it is closest to.</summary>
     private static List<AnchorCategory> Categories(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user, List<string> ranked, Dictionary<string, Title> titles)
     {
         var sig = ctx.Sig.GetValueOrDefault(user) ?? new Dictionary<string, double>();
