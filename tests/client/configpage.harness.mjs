@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoText, track, ROOT } from './harness.mjs';
+import { repoText, track, ROOT, wait } from './harness.mjs';
 
 const HTML = repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage.html');
 // bloc <script> de la page et page sans code, lus par l'analyseur HTML de jsdom (qui n'exécute rien par défaut), jamais par
@@ -122,4 +122,7 @@ function typeToken(d, id, text, key = 'Enter') {
     if (key) { inp.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); }
 }
 
-export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken };
+// submits the form for real (requestSubmit runs the browser's validation, as a click on Save does)
+const submit = async (d) => { d.getElementById('rpForm').requestSubmit(); await wait(50); };
+
+export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit };

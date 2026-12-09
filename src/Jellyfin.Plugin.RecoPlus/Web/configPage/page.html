@@ -96,11 +96,13 @@
                 #RecoPlusConfigPage .rp-filterpair > .rp-pairname { grid-column: 1 / -1; }
                 #RecoPlusConfigPage .rp-bulk { border-color: var(--rp-accent); }
                 #RecoPlusConfigPage .rp-bulkpick { display: flex; flex-wrap: wrap; gap: .3em .8em; align-items: center; }
+                #RecoPlusConfigPage .rp-bulkpick .checkboxContainer { margin: 0; }
+                #RecoPlusConfigPage .rp-bulkstate { margin-left: .5em; font-size: .85em; font-weight: normal; color: var(--rp-mute); }
+                #RecoPlusConfigPage .rp-bulkstate-on { font-weight: 600; color: inherit; }
                 #RecoPlusConfigPage .rp-levelhint { margin: .2em 0 .4em; font-size: .85em; color: var(--rp-mute); }
                 /* jellyfin-web colours a focused .raised button, a mouse click included, until something else takes the focus; its
                    own dashboard (MUI buttons) marks the focus from the keyboard only: same here */
                 #RecoPlusConfigPage .raised:not(.button-submit):focus:not(:focus-visible):not(:hover) { background: var(--jf-palette-Button-inheritContainedBg, #424242); }
-                #RecoPlusConfigPage .rp-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--rp-accent); text-decoration: underline; cursor: pointer; }
                 #RecoPlusConfigPage .rp-src-adv { margin: .5em 0 .8em 2.2em; padding-left: .8em; border-left: 2px solid var(--rp-line); }
                 /* exception to the charter: Jellyfin gives the label of a checkbox a fixed height (emby-checkbox.scss, height: 2.35em),
                    made for one line; a label that wraps on two or three lines spilled out of its settings line */
@@ -344,10 +346,9 @@
                         </div>
                     </div>
                     <div class="rp-box" id="rpSectionsBox"><h3>Home sections</h3>
-                        <p>One card per section, in priority order: when a title would suit several sections, the highest takes it and the next ones choose among what is left (unless a section allows repeats). Each section becomes a Home Screen Sections row (two if split into movies and series), where their display order and the accounts that see them are set.</p>
-                        <p>A switched-off section no longer exists on the home screen: not computed, not read from TMDb, and gone from Home Screen Sections at the next Jellyfin restart (until then, empty and so hidden); its settings are kept. A deleted section also leaves the Home Screen Sections table and the accounts' choices.</p>
+                        <p>One card per section, in priority order: when a title would suit several sections, the highest takes it. Each section becomes a Home Screen Sections row, whose display order and viewers are set there.</p>
                         <div class="rp-row rp-bulkbar">
-                            <button is="emby-button" type="button" class="raised" id="rpBulk" aria-pressed="false"><span>Edit several sections</span></button>
+                            <button is="emby-button" type="button" class="raised" id="rpBulk"><span>Edit several sections</span></button>
                             <span class="rp-bulkpick" id="rpBulkPick"></span>
                         </div>
                         <div id="rpBulkHost"></div>
