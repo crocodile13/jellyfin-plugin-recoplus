@@ -4,19 +4,19 @@ using System.Linq;
 
 namespace RecoPlus.Engine;
 
-/// <summary>Tout ce qui est connu à l'instant Now (aucune information postérieure).</summary>
+/// <summary>Everything known at the instant Now (no later information).</summary>
 public sealed class Context
 {
-    /// <summary>Construit le contexte : signaux de chaque utilisateur, titres aimés, « vus ensemble ».</summary>
+    /// <summary>Builds the context: each user's signals, liked titles, « watched together ».</summary>
     public Context(Dataset ds, double now, IReadOnlyDictionary<string, Dictionary<string, Interaction>> hist, EngineSettings p)
         : this(ds, now, hist, p, null)
     {
     }
 
     /// <summary>
-    /// Contexte qui ne servira qu'à noter <paramref name="onlyFor"/> (calibrage : un contexte par cas, gardé pour tous
-    /// les cas) : « vus ensemble » réduit à ce que lit son score (<see cref="Core.ItemCooc(IEnumerable{IReadOnlyCollection{string}}, double, int, IReadOnlyCollection{string}?, IReadOnlyDictionary{string, Interaction}?)"/>),
-    /// même score qu'avec le contexte complet. Null : complet.
+    /// Context that will only score <paramref name="onlyFor"/> (calibration: one context per case, kept for every case):
+    /// « watched together » reduced to what its score reads (<see cref="Core.ItemCooc(IEnumerable{IReadOnlyCollection{string}}, double, int, IReadOnlyCollection{string}?, IReadOnlyDictionary{string, Interaction}?)"/>),
+    /// same score as with the full context. Null: full.
     /// </summary>
     public Context(Dataset ds, double now, IReadOnlyDictionary<string, Dictionary<string, Interaction>> hist, EngineSettings p, string? onlyFor)
     {
@@ -50,15 +50,15 @@ public sealed class Context
     }
 
     /// <summary>
-    /// Copie qui partage tout (en lecture seule) sauf la tranche horaire : un calcul par fil d'exécution, sans refaire
-    /// signaux ni « vus ensemble ».
+    /// Copy that shares everything (read-only) except the time slot: one computation per thread, without redoing the
+    /// signals nor « watched together ».
     /// </summary>
     public Context Fork() => new(this);
 
-    /// <summary>Jeu de données.</summary>
+    /// <summary>Dataset.</summary>
     public Dataset Ds { get; }
 
-    /// <summary>Instant de référence.</summary>
+    /// <summary>Reference time.</summary>
     public double Now { get; }
 
     /// <summary>Réglages.</summary>
@@ -67,31 +67,31 @@ public sealed class Context
     /// <summary>Historique connu.</summary>
     public IReadOnlyDictionary<string, Dictionary<string, Interaction>> Hist { get; }
 
-    /// <summary>Signaux signés par utilisateur.</summary>
+    /// <summary>Signed signals per user.</summary>
     public Dictionary<string, Dictionary<string, double>> Sig { get; }
 
-    /// <summary>Titres aimés par utilisateur.</summary>
+    /// <summary>Liked titles per user.</summary>
     public Dictionary<string, IReadOnlyCollection<string>> Pos { get; }
 
     /// <summary>Similarité « vus ensemble ».</summary>
     public Dictionary<string, Dictionary<string, double>> Cooc { get; }
 
-    /// <summary>Tranche horaire imposée (0-3) pour le terme « heure de la journée » ; null = celle de Now.</summary>
+    /// <summary>Time slot imposed (0-3) for the « time of day » term; null = that of Now.</summary>
     public int? Slot { get; set; }
 
     /// <summary>Tranche horaire du calcul.</summary>
     public int CurrentSlot => Slot ?? Recommender.Slot(Ds.HourOf(Now));
 }
 
-/// <summary>Détail d'un score (pour l'aperçu et le diagnostic).</summary>
+/// <summary>Detail of a score (for the preview and diagnosis).</summary>
 public readonly record struct ScoreParts(double Taste, double Fresh, double Popularity, double Quality, double Tmdb, double Release = 0);
 
 /// <summary>Score et liste finale.</summary>
 public static class Recommender
 {
     /// <summary>
-    /// Note sur 10 selon la source choisie ; absente = 6,5 (neutre). Une note nulle compte comme absente. La note de la
-    /// communauté est ramenée vers 6,5 d'autant plus qu'elle repose sur peu de votes (moyenne bayésienne, priorVotes).
+    /// Rating out of 10 from the chosen source; missing = 6.5 (neutral). A zero rating counts as missing. The community
+    /// rating is pulled toward 6.5 the more it rests on few votes (Bayesian mean, priorVotes).
     /// </summary>
     public static double Quality(Title t, RatingSource src, double priorVotes = 0)
     {
@@ -113,8 +113,8 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Avis du foyer sur un titre, sans ceux du compte lui-même, ramenés à -1..+1 : moyenne bayésienne des étoiles avec
-    /// <paramref name="prior"/> avis neutres (3) — un seul avis 5 étoiles pèse peu, cinq avis concordants pleinement.
+    /// The household's reviews of a title, without the account's own, brought to -1..+1: Bayesian mean of the stars with
+    /// <paramref name="prior"/> neutral reviews (3) — a single 5-star review weighs little, five agreeing reviews fully.
     /// </summary>
     public static double Household(Dataset ds, string title, string user, double prior)
     {
@@ -138,8 +138,8 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Composantes brutes du score de chaque candidat (avant pondération) : profil, titre aimé le plus proche, vus
-    /// ensemble, ressemblance aux abandons, goût du moment, puis les bases des bonus réservés.
+    /// Raw components of each candidate's score (before weighting): profile, closest liked title, watched together,
+    /// likeness to abandons, current taste, then the bases of the reserved bonuses.
     /// </summary>
     public sealed class Components
     {
@@ -160,31 +160,31 @@ public static class Recommender
             Or = new double[n];
         }
 
-        /// <summary>Écart de familiarité avec l'origine du titre (langue, pays ; <see cref="Origin"/>).</summary>
+        /// <summary>Familiarity gap with the title's origin (language, country; <see cref="Origin"/>).</summary>
         public double[] Or { get; }
 
-        /// <summary>Proximité aux titres aimés regardés dans la même tranche horaire.</summary>
+        /// <summary>Closeness to the liked titles watched in the same time slot.</summary>
         public double[] Tod { get; }
 
-        /// <summary>Proximité au profil moyen.</summary>
+        /// <summary>Closeness to the mean profile.</summary>
         public double[] Cen { get; }
 
-        /// <summary>Proximité au titre aimé le plus proche.</summary>
+        /// <summary>Closeness to the closest liked title.</summary>
         public double[] Ms { get; }
 
         /// <summary>Vus ensemble.</summary>
         public double[] Col { get; }
 
-        /// <summary>Ressemblance au titre abandonné le plus proche.</summary>
+        /// <summary>Likeness to the closest abandoned title.</summary>
         public double[] Neg { get; }
 
-        /// <summary>Proximité au goût du moment.</summary>
+        /// <summary>Closeness to the current taste.</summary>
         public double[] St { get; }
 
         /// <summary>Nouveauté (0..1).</summary>
         public double[] Fr { get; }
 
-        /// <summary>Popularité dans le foyer (0..1).</summary>
+        /// <summary>Popularity in the household (0..1).</summary>
         public double[] Pop { get; }
 
         /// <summary>Note (-1..1).</summary>
@@ -200,8 +200,8 @@ public static class Recommender
         public double[] Hh { get; }
     }
 
-    /// <summary>Calcule les composantes brutes (le profil moyen dépend de WNegative, le reste non).</summary>
-    /// <param name="signals">Facultatif : signaux du compte à utiliser à la place des siens (voir <see cref="ScoreAll"/>).</param>
+    /// <summary>Computes the raw components (the mean profile depends on WNegative, the rest does not).</summary>
+    /// <param name="signals">Optional: the account's signals to use instead of its own (see <see cref="ScoreAll"/>).</param>
     public static Components Compute(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user,
         IReadOnlyList<string> cands, EngineSettings w, IReadOnlyDictionary<string, double>? tmdbAgreement = null, SimilarityIndex? sim = null,
         IReadOnlyDictionary<string, double>? signals = null)
@@ -248,7 +248,7 @@ public static class Recommender
         var negVec = neg.Where(e => vec.ContainsKey(e.Key)).Select(e => (S: e.Value, V: vec[e.Key])).ToList();
         var (prof, pn) = Profile(posVec, negVec.Select(e => (w.WNegative * e.S, e.V)));
 
-        // goût du moment : les ShortTermTitles derniers titres aimés (dernière activité), profil des seuls aimés
+        // current taste: the ShortTermTitles latest liked titles (last activity), profile of the liked ones only
         var hist = ctx.Hist.TryGetValue(user, out var hu) ? hu : null;
         var shortIds = w.WShortTerm > 0
             ? pos.Where(e => vec.ContainsKey(e.Key))
@@ -258,7 +258,7 @@ public static class Recommender
             : new List<KeyValuePair<string, double>>();
         var (stProf, stn) = Profile(shortIds.Select(e => (e.Value, vec[e.Key])), Enumerable.Empty<(double, SparseVector)>());
 
-        // heure de la journée : titres aimés regardés dans la même tranche que maintenant (début ou dernière lecture)
+        // time of day: liked titles watched in the same slot as now (start or last play)
         var todProf = new Dictionary<string, double>(StringComparer.Ordinal);
         if (w.WTimeOfDay > 0 && hist is not null)
         {
@@ -304,7 +304,7 @@ public static class Recommender
 
         int maxPop = othersPop.Count > 0 ? othersPop.Values.Max() : 1;
 
-        // avec l'index : mêmes calculs, produits scalaires lus dans des lignes précalculées
+        // with the index: same computations, dot products read from precomputed rows
         (double S, double[] R)[]? posRows = null, negRows = null, stRows = null;
         if (sim is not null && ReferenceEquals(sim.Vectors, vec))
         {
@@ -313,7 +313,7 @@ public static class Recommender
             stRows = shortIds.Select(e => (e.Value, sim.Row(e.Key)!)).ToArray();
             if (posRows.Any(r => r.R is null) || negRows.Any(r => r.R is null) || stRows.Any(r => r.R is null))
             {
-                posRows = negRows = stRows = null; // budget mémoire de l'index atteint : calcul direct
+                posRows = negRows = stRows = null; // the index's memory budget reached: direct computation
             }
         }
 
@@ -415,7 +415,7 @@ public static class Recommender
             c.Neg[ci] = negPen;
             c.St[ci] = st;
             c.Tod[ci] = todProf.Count > 0 ? v.Dot(todProf) : 0;
-            // popularité : dans le foyer, et tendance TMDb du moment (OU probabiliste : chacune peut la porter seule)
+            // popularity: in the household, and TMDb trend of the moment (probabilistic OR: either can carry it alone)
             double house = Math.Log(1 + othersPop.GetValueOrDefault(id)) / Math.Log(1 + maxPop);
             double trend = ctx.Ds.Trending.TryGetValue(id, out var tr) ? Math.Clamp(tr, 0.0, 1.0) * Math.Clamp(w.TrendingShare, 0.0, 1.0) : 0.0;
             c.Pop[ci] = trend > 0 ? 1.0 - ((1.0 - house) * (1.0 - trend)) : house;
@@ -438,10 +438,10 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Réglages pour comparer des titres de la bibliothèque à des titres hors bibliothèque (mélange libre) : seulement les
-    /// ingrédients que les deux ont (profil, titre aimé le plus proche, abandons, goût du moment, heure, qualité, sortie
-    /// récente, affichages). Vus ensemble, nouveauté, popularité, foyer et accord TMDb n'existent que d'un côté et
-    /// fausseraient la comparaison ; la correction apprise s'appuie sur eux et est donc mise de côté aussi.
+    /// Settings to compare library titles with titles outside the library (free mix): only the ingredients both have
+    /// (profile, closest liked title, abandons, current taste, time of day, quality, recent release, showings). Watched
+    /// together, novelty, popularity, household and TMDb agreement exist on one side only and would skew the comparison;
+    /// the learned correction relies on them and is therefore set aside too.
     /// </summary>
     public static EngineSettings Shared(EngineSettings w)
     {
@@ -455,7 +455,7 @@ public static class Recommender
         return r.Sanitized();
     }
 
-    /// <summary>Goût d'un candidat : seul juge de l'ordre avant les bonus.</summary>
+    /// <summary>A candidate's taste: the only judge of the order before the bonuses.</summary>
     public static double Taste(Components c, int i, EngineSettings w)
         => (w.WCentroid * c.Cen[i]) + (w.WMaxSim * c.Ms[i]) + (w.WCollab * c.Col[i]) - (w.WNegative * c.Neg[i]) + (w.WShortTerm * c.St[i]) + (w.WTimeOfDay * c.Tod[i])
            + (w.WOrigin * c.Or[i]);
@@ -463,7 +463,7 @@ public static class Recommender
     /// <summary>Tranche horaire : 0 nuit (0-6 h), 1 matin (6-12 h), 2 après-midi (12-18 h), 3 soirée (18-24 h).</summary>
     public static int Slot(int hour) => Math.Clamp(hour, 0, 23) / 6;
 
-    /// <summary>Rang de chaque candidat par goût (stable : ordre des candidats en cas d'égalité) et facteur de garde-fou.</summary>
+    /// <summary>Rank of each candidate by taste (stable: candidates' order on a tie) and safeguard factor.</summary>
     public static double[] Gate(double[] taste, int gateTop)
     {
         var order = Enumerable.Range(0, taste.Length).OrderByDescending(i => taste[i]).ToArray();
@@ -478,8 +478,8 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Part retirée du score d'un titre montré sans être ouvert : 1 − e^(−jours/ImpressionDays), effacée de moitié
-    /// toutes les ImpressionRecoveryDays depuis le dernier affichage ; × WImpression.
+    /// Share taken off the score of a title shown without being opened: 1 − e^(−days/ImpressionDays), halved every
+    /// ImpressionRecoveryDays since the last showing; × WImpression.
     /// </summary>
     public static double ImpressionPenalty(Exposure e, double now, EngineSettings w)
     {
@@ -493,18 +493,18 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Score de chaque candidat. Le goût (profil, titre aimé le plus proche, vus ensemble, ressemblance aux abandons,
-    /// goût du moment) décide seul de l'ordre ; nouveauté, popularité, qualité, accord TMDb, sortie récente et avis du
-    /// foyer sont des bonus multiplicatifs réservés aux GateTop premiers par goût (garde-fou toujours actif). Enfin, un
-    /// titre déjà montré sans être ouvert perd une part de son score.
+    /// Score of each candidate. Taste (profile, closest liked title, watched together, likeness to abandons, current taste)
+    /// alone decides the order; novelty, popularity, quality, TMDb agreement, recent release and household reviews are
+    /// multiplicative bonuses reserved to the GateTop first by taste (safeguard always on). Finally, a title already shown
+    /// without being opened loses a share of its score.
     /// </summary>
-    /// <param name="tmdbAgreement">Facultatif : candidat → part des titres aimés dont TMDb le recommande (mode étendu).</param>
-    /// <param name="exposure">Facultatif : affichages sans ouverture, par titre.</param>
-    /// <param name="signals">Facultatif : signaux du compte à utiliser à la place des siens.</param>
-    /// <param name="prior">Poids de l'a priori d'un compte qui démarre (<see cref="ColdStart"/>) ; 0 = aucun.</param>
+    /// <param name="tmdbAgreement">Optional: candidate → share of the liked titles for which TMDb recommends it (extended mode).</param>
+    /// <param name="exposure">Optional: showings without opening, per title.</param>
+    /// <param name="signals">Optional: the account's signals to use instead of its own.</param>
+    /// <param name="prior">Weight of the prior of an account starting out (<see cref="ColdStart"/>); 0 = none.</param>
     /// <param name="priorPopularity">
-    /// Part de la popularité dans cet a priori (le reste : la note de la communauté). 0 pour comparer des titres de la
-    /// bibliothèque à des titres hors bibliothèque (<see cref="Shared"/>) : la popularité n'existe que d'un côté.
+    /// Share of popularity in that prior (the rest: the community rating). 0 to compare library titles with titles outside
+    /// the library (<see cref="Shared"/>): popularity exists on one side only.
     /// </param>
     public static Dictionary<string, double> Score(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user,
         IReadOnlyList<string> cands, EngineSettings w, IReadOnlyDictionary<string, double>? tmdbAgreement = null,
@@ -529,7 +529,7 @@ public static class Recommender
             double sc = taste[ci] + (tp * g * ((wf * c.Fr[ci]) + (w.WPopularity * c.Pop[ci]) + (w.WQuality * c.Q[ci]) + (w.WTmdbAgreement * c.Tm[ci]) + (w.WRelease * c.Re[ci]) + (w.WHousehold * c.Hh[ci])));
             if (w.Neural is { Length: NeuralNet.Size } net && w.WNeural > 0)
             {
-                // correction apprise (calibrage « réseau de neurones ») sur les 10 ingrédients du score
+                // learned correction (« neural network » calibration) on the score's 10 ingredients
                 double b = tp * g;
                 var x = feat;
                 x[0] = c.Cen[ci];
@@ -547,7 +547,7 @@ public static class Recommender
 
             if (prior > 0)
             {
-                // a priori sans goût connu : ce que le foyer regarde, puis la note de la communauté
+                // prior without a known taste: what the household watches, then the community rating
                 sc += prior * ((priorPopularity * c.Pop[ci]) + ((1.0 - priorPopularity) * (c.Q[ci] + 1.0) / 2.0));
             }
 
@@ -564,13 +564,13 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Part du score que garde un titre demandé (Seerr) ou mis en liste de suivi, jamais regardé : 0 juste après (le
-    /// compte sait déjà qu'il le veut, ce n'est pas une découverte), puis 1 − ½^(âge / demi-vie d'une demande) : plus il
-    /// reste longtemps sans être regardé, plus le rappeler a du sens. L'âge part de la demande, ou de l'arrivée du titre
-    /// dans la bibliothèque si elle est plus tardive (un titre demandé il y a un an et arrivé hier est une nouvelle que
-    /// le compte attendait, pas un oubli). 1 pour tout autre titre, et pour un titre demandé arrivé dans la bibliothèque après
-    /// la demande : il passe quelques jours en tête (<see cref="PinOptions.ArrivedDays"/>), puis reprend la place de
-    /// n'importe quel titre (choix du mainteneur).
+    /// Share of the score kept by a title requested (Seerr) or on the watchlist, never watched: 0 right after (the account
+    /// already knows it wants it, it is not a discovery), then 1 − ½^(age / half-life of a request): the longer it stays
+    /// unwatched, the more sense a reminder makes. The age starts at the request, or at the title's arrival in the library
+    /// if later (a title requested a year ago that arrived yesterday is news the account was waiting for, not something
+    /// forgotten). 1 for any other title, and for a requested title that arrived in the library after the request: it
+    /// spends a few days in front (<see cref="PinOptions.ArrivedDays"/>), then takes the place of any title again (the
+    /// maintainer's choice).
     /// </summary>
     public static double IntentFactor(Interaction? x, Title? t, double now, EngineSettings w)
     {
@@ -587,18 +587,18 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Titre demandé ou mis de côté encore « retenu » : moins d'une demi-vie depuis la demande ou l'arrivée
-    /// (<see cref="IntentFactor"/> sous ½). Il n'est proposé dans aucune rangée — même une petite rangée
-    /// (nouveautés, « Parce que … ») où son score réduit ne suffirait pas à l'écarter.
+    /// Requested title or one put aside still « held back »: less than a half-life since the request or the arrival
+    /// (<see cref="IntentFactor"/> under ½). It is offered in no row — not even a small row (new titles, « Because … »)
+    /// where its reduced score would not be enough to keep it out.
     /// </summary>
     public static bool HeldBack(Interaction? x, Title? t, double now, EngineSettings w) => IntentFactor(x, t, now, w) < 0.5;
 
     /// <summary>
-    /// <see cref="Score"/> pour une liste qui peut contenir des titres demandés ou en liste de suivi (jamais regardés) :
-    /// ceux-ci sont notés sans leur propre signal (sinon ils ressembleraient parfaitement à eux-mêmes), puis réduits
-    /// selon <see cref="IntentFactor"/>. Les autres titres gardent leur score normal.
+    /// <see cref="Score"/> for a list that may hold titles requested or on the watchlist (never watched): those are scored
+    /// without their own signal (otherwise they would look perfectly like themselves), then reduced by
+    /// <see cref="IntentFactor"/>. The other titles keep their normal score.
     /// </summary>
-    /// <param name="shared">Classement commun bibliothèque / hors bibliothèque (<see cref="Shared"/>) : a priori sans popularité.</param>
+    /// <param name="shared">Common ranking library / outside the library (<see cref="Shared"/>): prior without popularity.</param>
     public static Dictionary<string, double> ScoreAll(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user,
         IReadOnlyList<string> cands, EngineSettings w, IReadOnlyDictionary<string, double>? tmdbAgreement = null, SimilarityIndex? sim = null,
         IReadOnlyDictionary<string, Exposure>? exposure = null, bool shared = false)
@@ -630,20 +630,20 @@ public static class Recommender
         return sc;
     }
 
-    /// <summary>Masse de goût (somme des signaux positifs) à laquelle l'a priori d'un compte qui démarre ne pèse plus que la moitié.</summary>
+    /// <summary>Taste mass (sum of positive signals) at which the prior of an account starting out weighs only half.</summary>
     public const double ColdStartMass = 2.0;
 
-    /// <summary>Poids de l'a priori pour un compte sans aucun goût connu.</summary>
+    /// <summary>Weight of the prior for an account without any known taste.</summary>
     public const double ColdStartWeight = 0.3;
 
-    /// <summary>Part de la popularité dans l'a priori d'un compte qui démarre (le reste : la note de la communauté).</summary>
+    /// <summary>Share of popularity in the prior of an account starting out (the rest: the community rating).</summary>
     public const double ColdStartPopularity = 0.6;
 
     /// <summary>
-    /// Poids de l'a priori d'un compte qui démarre : sans goût connu, tous les titres ont le même score de goût et le
-    /// garde-fou ne réserve aucun bonus, l'ordre serait arbitraire. On ajoute alors ce que le foyer regarde et la note de
-    /// la communauté, avec un poids ColdStartWeight / (1 + (m / ColdStartMass)²) où m est la masse de goût du compte :
-    /// plein pour un nouveau compte, la moitié vers deux titres aimés, négligeable ensuite (fonction continue, aucun palier).
+    /// Weight of the prior of an account starting out: without a known taste, every title has the same taste score and the
+    /// safeguard reserves no bonus, the order would be arbitrary. What the household watches and the community rating are
+    /// then added, with a weight ColdStartWeight / (1 + (m / ColdStartMass)²) where m is the account's taste mass: full for
+    /// a new account, half around two liked titles, negligible after (a continuous function, no steps).
     /// </summary>
     public static double ColdStart(IReadOnlyDictionary<string, double>? signals)
     {
@@ -652,8 +652,8 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Collection la plus précise (la plus petite, au moins 2 titres) contenant t : une saga d'abord, un regroupement
-    /// thématique (<see cref="Dataset.Thematic"/>) seulement à défaut.
+    /// The most precise collection (the smallest, at least 2 titles) containing t: a saga first, a thematic grouping
+    /// (<see cref="Dataset.Thematic"/>) only lacking one.
     /// </summary>
     public static (int Size, string Id)? Franchise(Dataset ds, string t)
     {
@@ -674,11 +674,11 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Classement + diversité + règle de saga : une seule entrée par saga (deux par regroupement thématique), et pour une
-    /// saga le premier volet pas encore vu plutôt qu'un volet au milieu. La diversité suit <see cref="EngineSettings.Diversity"/>
-    /// (fixe, personnalisée ou calibrée) quand le compte est donné, sinon elle est fixe.
+    /// Ranking + diversity + saga rule: a single entry per saga (two per thematic grouping), and for a saga the first part
+    /// not yet watched rather than a part in the middle. Diversity follows <see cref="EngineSettings.Diversity"/> (fixed,
+    /// personalized or calibrated) when the account is given, otherwise it is fixed.
     /// </summary>
-    /// <param name="sim">Facultatif : index des produits scalaires (mêmes vecteurs), pour aller plus vite.</param>
+    /// <param name="sim">Optional: index of dot products (same vectors), to go faster.</param>
     public static List<string> Rank(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, IReadOnlyList<string> cands,
         IReadOnlyDictionary<string, double> sc, int k, EngineSettings w, string? user = null, SimilarityIndex? sim = null)
     {
@@ -693,8 +693,8 @@ public static class Recommender
         var pool = ranked.Take(k * 8).ToList();
         if (mode == DiversityMode.Personalized && HistorySimilarity(ctx, vec, user!) is double target)
         {
-            // plusieurs forces de diversité ; on garde la liste dont la ressemblance interne est la plus proche de celle
-            // de l'historique du compte (à égalité, la force de base)
+            // several diversity strengths; the list kept is the one whose internal likeness is closest to that of the account's
+            // history (on a tie, the base strength)
             List<string>? best = null;
             double bestGap = double.PositiveInfinity;
             foreach (var f in PersonalFactors)
@@ -718,7 +718,7 @@ public static class Recommender
         return Greedy(ctx, cands, pool, k, w, new MmrPicker(sc, dot, w.Mmr));
     }
 
-    /// <summary>Produit scalaire entre deux titres : lu dans l'index s'il porte sur ces vecteurs, calculé sinon (même valeur).</summary>
+    /// <summary>Dot product between two titles: read from the index if it covers these vectors, computed otherwise (same value).</summary>
     private static Func<string, string, double> Dotter(IReadOnlyDictionary<string, SparseVector> vec, SimilarityIndex? sim)
     {
         if (sim is null || !ReferenceEquals(sim.Vectors, vec))
@@ -733,15 +733,15 @@ public static class Recommender
         };
     }
 
-    /// <summary>Diversité personnalisée : la variété se juge sur le début de la liste, celui qui est affiché.</summary>
+    /// <summary>Personalized diversity: variety is judged on the start of the list, the part that is shown.</summary>
     public const int ShownForVariety = 20;
 
-    /// <summary>Forces essayées par la diversité personnalisée (multiples de Mmr), la force de base d'abord.</summary>
+    /// <summary>Strengths tried by the personalized diversity (multiples of Mmr), the base strength first.</summary>
     internal static readonly double[] PersonalFactors = { 1.0, 0.5, 2.0, 0.0, 4.0 };
 
     /// <summary>
-    /// Ressemblance moyenne entre les titres aimés du compte (les 30 plus forts), pondérée par leurs signaux ; null s'il
-    /// en a moins de 3 (pas de quoi juger de sa variété).
+    /// Mean likeness between the account's liked titles (the 30 strongest), weighted by their signals; null if it has
+    /// fewer than 3 (not enough to judge its variety).
     /// </summary>
     public static double? HistorySimilarity(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user)
     {
@@ -771,7 +771,7 @@ public static class Recommender
         return den > 0 ? num / den : null;
     }
 
-    /// <summary>Ressemblance moyenne entre les titres d'une liste.</summary>
+    /// <summary>Mean likeness between the titles of a list.</summary>
     public static double ListSimilarity(IReadOnlyDictionary<string, SparseVector> vec, IReadOnlyList<string> l)
         => ListSimilarity((a, b) => vec[a].Dot(vec[b]), l);
 
@@ -791,7 +791,7 @@ public static class Recommender
         return n == 0 ? 0 : s / n;
     }
 
-    /// <summary>Répartition des genres de ce que le compte aime (chaque titre réparti entre ses genres, pondéré par son signal).</summary>
+    /// <summary>Distribution of the genres of what the account likes (each title shared among its genres, weighted by its signal).</summary>
     public static Dictionary<string, double> GenreDistribution(Context ctx, string user)
     {
         var p = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -825,7 +825,7 @@ public static class Recommender
         return p;
     }
 
-    /// <summary>Choix glouton du titre suivant d'une liste.</summary>
+    /// <summary>Greedy choice of a list's next title.</summary>
     private interface IPicker
     {
         int Pick(List<string> pool);
@@ -833,7 +833,7 @@ public static class Recommender
         void Added(string id, List<string> pool);
     }
 
-    /// <summary>MMR : score − λ × ressemblance maximale avec la liste déjà formée.</summary>
+    /// <summary>MMR: score − λ × greatest likeness to the list already built.</summary>
     private sealed class MmrPicker : IPicker
     {
         private readonly IReadOnlyDictionary<string, double> _sc;
@@ -884,8 +884,8 @@ public static class Recommender
     }
 
     /// <summary>
-    /// Calibrée (Steck, RecSys 2018) : (1 − λ) × score normalisé − λ × KL(p ‖ q̃), p = genres de l'historique,
-    /// q̃ = (1 − α) q(liste) + α p, α = 0,01.
+    /// Calibrated (Steck, RecSys 2018): (1 − λ) × normalized score − λ × KL(p ‖ q̃), p = genres of the history,
+    /// q̃ = (1 − α) q(list) + α p, α = 0.01.
     /// </summary>
     private sealed class CalibratedPicker : IPicker
     {
@@ -983,7 +983,7 @@ public static class Recommender
             pool.RemoveAt(bi);
             if (w.Saga)
             {
-                // suite dont le début manque à la bibliothèque : après tout le reste
+                // sequel whose beginning is missing from the library: after everything else
                 if (Sagas.IsOrphanSequel(ctx.Ds, best))
                 {
                     deferred.Add(best);
@@ -1001,7 +1001,7 @@ public static class Recommender
 
                     if (saga)
                     {
-                        // le premier volet pas encore vu, film ou série (la série d'abord quand le film la prolonge)
+                        // the first part not yet watched, film or series (the series first when the film continues it)
                         string? first = null;
                         (int, string)? fk = null;
                         foreach (var t in ctx.Ds.Collections[f.Id])
