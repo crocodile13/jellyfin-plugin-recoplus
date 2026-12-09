@@ -6,27 +6,27 @@ using System.Linq;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Exploration du catalogue hors bibliothèque (mode étendu) : choix des pistes à explorer (genres, thèmes, auteurs,
-/// studios, langues) à partir des titres aimés, pages tirées au hasard du jour, fusion équilibrée des sources et bruit
-/// reproductible. Tout est déterministe pour un compte et un jour : la rangée change d'un jour à l'autre, pas à chaque
-/// affichage.
+/// Exploration of the catalogue outside the library (extended mode): choosing the leads to explore (genres, themes,
+/// authors, studios, languages) from the liked titles, pages drawn at random each day, balanced merging of the sources
+/// and reproducible noise. Everything is deterministic for an account and a day: the row changes from one day to the
+/// next, not at each display.
 /// </summary>
 public static class Exploration
 {
     /// <summary>
-    /// Faut-il refaire l'exploration Seerr d'un compte à ce calcul complet ? Oui s'il n'a aucun titre hors bibliothèque,
-    /// si ses titres ne sont placés dans aucune rangée qui en reçoit, s'ils datent de plus de <paramref name="refreshDays"/>
-    /// jours (ou d'avant que la date soit notée), ou s'il a été actif depuis <paramref name="activeDays"/> jours : une
-    /// lecture, ou simplement une connexion. Sinon ses titres précédents restent (l'exploration est la partie longue).
+    /// Should an account's Seerr exploration be redone at this full computation? Yes if it has no title outside the
+    /// library, if its titles are placed in no row that takes them, if they are more than <paramref name="refreshDays"/>
+    /// days old (or from before the date was recorded), or if it was active within <paramref name="activeDays"/> days: a
+    /// play, or simply a sign-in. Otherwise its previous titles stay (exploration is the long part).
     /// </summary>
-    /// <param name="prevCount">Titres hors bibliothèque gardés.</param>
-    /// <param name="prevPlaced">Au moins un est placé dans une rangée (ou aucune rangée n'en reçoit).</param>
-    /// <param name="prevAt">Date de la dernière exploration (secondes Unix), null si inconnue.</param>
-    /// <param name="lastActivity">Dernière activité Jellyfin du compte (connexion), null si inconnue.</param>
-    /// <param name="lastPlay">Dernière lecture (secondes Unix, 0 si aucune).</param>
-    /// <param name="now">Maintenant (secondes Unix).</param>
-    /// <param name="activeDays">Fenêtre d'activité (0 = toujours explorer).</param>
-    /// <param name="refreshDays">Âge maximal des titres gardés.</param>
+    /// <param name="prevCount">Titles outside the library kept.</param>
+    /// <param name="prevPlaced">At least one is placed in a row (or no row takes them).</param>
+    /// <param name="prevAt">Date of the last exploration (Unix seconds), null if unknown.</param>
+    /// <param name="lastActivity">The account's last Jellyfin activity (sign-in), null if unknown.</param>
+    /// <param name="lastPlay">Last play (Unix seconds, 0 if none).</param>
+    /// <param name="now">Now (Unix seconds).</param>
+    /// <param name="activeDays">Activity window (0 = always explore).</param>
+    /// <param name="refreshDays">Largest age of the titles kept.</param>
     public static bool Due(int prevCount, bool prevPlaced, double? prevAt, double? lastActivity, double lastPlay, double now, double activeDays, double refreshDays)
     {
         if (activeDays <= 0 || prevCount == 0 || !prevPlaced || prevAt is not { } at || now - at > refreshDays * Core.Day)
@@ -39,9 +39,9 @@ public static class Exploration
     }
 
     /// <summary>
-    /// Phrase qui explique une proposition venue d'un titre de départ (modèle à traduire, {0} = ce titre) : « Parce que tu
-    /// as aimé » s'il a été regardé ou aimé, « Parce que tu attends » s'il est seulement demandé ou en liste de suivi —
-    /// dire « tu as aimé » d'un titre jamais vu serait faux.
+    /// Sentence explaining an offer that came from a starting title (template to translate, {0} = that title): « Because you
+    /// liked » if it was watched or liked, « Because you're waiting for » if it is only requested or on the watchlist —
+    /// saying « you liked » about a title never watched would be wrong.
     /// </summary>
     public static string BecauseTemplate(Interaction? x)
     {
@@ -51,7 +51,7 @@ public static class Exploration
         return !viewed && !liked && wanted ? "Because you're waiting for {0}" : "Because you liked {0}";
     }
 
-    /// <summary>Noms (français : clés de traduction, voir <see cref="Texts"/>) des langues d'origine explorées, par code ISO 639-1.</summary>
+    /// <summary>Names (translation keys, see <see cref="Texts"/>) of the original languages explored, by ISO 639-1 code.</summary>
     public static IReadOnlyDictionary<string, string> LanguageNames { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["ja"] = "Japanese", ["ko"] = "Korean", ["zh"] = "Chinese", ["cn"] = "Cantonese", ["fr"] = "French", ["en"] = "English",
@@ -59,7 +59,7 @@ public static class Exploration
         ["sv"] = "Swedish", ["da"] = "Danish", ["no"] = "Norwegian", ["pl"] = "Polish", ["tr"] = "Turkish", ["th"] = "Thai",
     };
 
-    /// <summary>Empreinte stable d'une chaîne (FNV-1a 64 bits ; string.GetHashCode change à chaque démarrage).</summary>
+    /// <summary>Stable fingerprint of a string (64-bit FNV-1a; string.GetHashCode changes at each start).</summary>
     public static ulong Hash(string s)
     {
         ulong h = 14695981039346656037UL;
@@ -80,12 +80,12 @@ public static class Exploration
         return z ^ (z >> 31);
     }
 
-    /// <summary>Jour (UTC) d'un instant, pour les graines.</summary>
+    /// <summary>Day (UTC) of an instant, for the seeds.</summary>
     public static string Day(DateTime utc) => utc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Pages à lire d'une liste triée (par note) : la page 1, puis <paramref name="count"/> − 1 pages distinctes tirées
-    /// parmi 2…<paramref name="depth"/>, propres à la graine (compte, jour, liste). Triées.
+    /// Pages to read from a sorted list (by rating): page 1, then <paramref name="count"/> − 1 distinct pages drawn among
+    /// 2…<paramref name="depth"/>, specific to the seed (account, day, list). Sorted.
     /// </summary>
     public static int[] DailyPages(string seed, int count, int depth)
     {
@@ -111,14 +111,14 @@ public static class Exploration
         return picks.ToArray();
     }
 
-    /// <summary>Tirage de Gumbel standard, reproductible pour une graine (−ln(−ln U)).</summary>
+    /// <summary>Standard Gumbel draw, reproducible for a seed (−ln(−ln U)).</summary>
     public static double Gumbel(string seed)
     {
         double u = ((Hash(seed) >> 11) + 0.5) / 9007199254740992.0;   // ]0, 1[
         return -Math.Log(-Math.Log(u));
     }
 
-    /// <summary>Tirage gaussien centré réduit, reproductible pour une graine (Box-Muller).</summary>
+    /// <summary>Standard Gaussian draw, reproducible for a seed (Box-Muller).</summary>
     public static double Gaussian(string seed)
     {
         ulong a = Hash(seed), b = Mix(a);
@@ -128,9 +128,9 @@ public static class Exploration
     }
 
     /// <summary>
-    /// Ajoute aux scores un bruit gaussien d'écart-type <paramref name="level"/> × (écart-type des scores), propre à
-    /// chaque titre et à la graine (compte, jour). 0 = aucun bruit. Les titres proches échangent leur place, un titre
-    /// très moins bon ne passe pas devant un très bon.
+    /// Adds Gaussian noise to the scores with standard deviation <paramref name="level"/> × (standard deviation of the
+    /// scores), specific to each title and the seed (account, day). 0 = no noise. Close titles swap places, a much worse
+    /// title does not pass a very good one.
     /// </summary>
     public static Dictionary<string, double> Noisy(IReadOnlyDictionary<string, double> scores, double level, string seed)
     {
@@ -155,13 +155,13 @@ public static class Exploration
         return res;
     }
 
-    /// <summary>Une source de candidats : ses titres du plus au moins prometteur, et son poids dans la fusion.</summary>
+    /// <summary>A source of candidates: its titles from most to least promising, and its weight in the merge.</summary>
     public sealed record Source(string Name, IReadOnlyList<string> Keys, int Weight);
 
     /// <summary>
-    /// Fusion équilibrée des sources : à chaque tour, chaque source donne autant de titres que son poids (dans son ordre),
-    /// sans doublon, jusqu'à <paramref name="budget"/> titres. Aucune source ne peut ainsi prendre toutes les places.
-    /// Renvoie aussi la source retenue pour chaque titre (la première qui l'a apporté).
+    /// Balanced merge of the sources: each round, each source gives as many titles as its weight (in its order), without
+    /// duplicates, up to <paramref name="budget"/> titles. No source can thus take every place.
+    /// Also returns the source kept for each title (the first that brought it).
     /// </summary>
     public static List<(string Key, string Source)> Merge(IReadOnlyList<Source> sources, int budget)
     {
@@ -193,11 +193,11 @@ public static class Exploration
     }
 
     /// <summary>
-    /// Pistes les plus fortes : chaque élément reçoit le poids des titres aimés qui l'ont ; on garde ceux présents dans
-    /// au moins <paramref name="minTitles"/> œuvres, les <paramref name="max"/> plus lourds (à égalité, le plus petit
-    /// identifiant). Une œuvre est un titre, ou une saga entière (même <c>Work</c>) : deux volets d'une saga ne sont pas
-    /// deux preuves d'aimer son réalisateur, son studio ou ses mots-clés (Harry Potter 1 et 2 ne font pas aimer toute la
-    /// filmographie de Chris Columbus) ; une saga pèse le poids de son volet le plus aimé.
+    /// Strongest leads: each element gets the weight of the liked titles that have it; those present in at least
+    /// <paramref name="minTitles"/> works are kept, the <paramref name="max"/> heaviest (on a tie, the smallest
+    /// identifier). A work is a title, or a whole saga (same <c>Work</c>): two parts of a saga are not two proofs of liking
+    /// its director, its studio or its keywords (Harry Potter 1 and 2 do not make one like all of Chris Columbus's
+    /// filmography); a saga weighs the weight of its most liked part.
     /// </summary>
     public static List<(T Item, double Weight)> Top<T>(IEnumerable<(IEnumerable<T> Items, double Weight, string Work)> liked, int minTitles, int max)
         where T : notnull
@@ -223,9 +223,9 @@ public static class Exploration
     }
 
     /// <summary>
-    /// Note fiable pour comparer des titres à la note TMDb : moyenne bayésienne, la note ramenée vers
-    /// <paramref name="prior"/> tant que le titre a peu de votes (poids <paramref name="m"/> votes fictifs). Un 8,8 sur
-    /// 4 votes vaut ~7,0 ; un 8,5 sur 20 000 votes reste ~8,5. Sans nombre de votes connu : la moyenne a priori.
+    /// Reliable rating to compare titles against the TMDb rating: Bayesian mean, the rating pulled toward
+    /// <paramref name="prior"/> as long as the title has few votes (weight of <paramref name="m"/> virtual votes). An 8.8 on
+    /// 4 votes is worth ~7.0; an 8.5 on 20,000 votes stays ~8.5. Without a known number of votes: the prior mean.
     /// </summary>
     public static double ConfidentRating(double? rating, int? votes, double prior = 7.0, double m = 300)
     {
@@ -238,9 +238,9 @@ public static class Exploration
     }
 
     /// <summary>
-    /// Croisements de deux pistes (genre × thème, genre × langue…) : les <paramref name="max"/> couples dont le produit
-    /// des poids est le plus fort (à égalité, l'ordre des listes). Explore ce qui est au cœur des goûts, plus précis
-    /// qu'une piste seule.
+    /// Crossings of two leads (genre × theme, genre × language…): the <paramref name="max"/> pairs whose product of
+    /// weights is strongest (on a tie, the lists' order). Explores what is at the heart of the tastes, more precise than a
+    /// single lead.
     /// </summary>
     public static List<(TA A, TB B, double Weight)> Pairs<TA, TB>(IReadOnlyList<(TA Item, double Weight)> a, IReadOnlyList<(TB Item, double Weight)> b, int max)
     {
@@ -258,9 +258,9 @@ public static class Exploration
     }
 
     /// <summary>
-    /// Bilan par source d'une exploration : titres trouvés (après exclusion des titres déjà là, demandés ou vus), détaillés
-    /// et autorisés (dans le budget de fiches), proposés (classés parmi les titres hors bibliothèque du compte) et placés
-    /// dans la rangée (mélange libre ; null sinon).
+    /// Summary by source of an exploration: titles found (after excluding titles already there, requested or watched),
+    /// detailed and allowed (within the budget of detail pages), offered (ranked among the account's titles outside the
+    /// library) and placed in the row (free mix; null otherwise).
     /// </summary>
     public static Dictionary<string, SourceStat> Stats(
         IReadOnlyDictionary<string, int> found, IEnumerable<string> detailed, IEnumerable<string> proposed, IEnumerable<string>? placed)
@@ -290,7 +290,7 @@ public static class Exploration
         return res;
     }
 
-    // Genres TMDb : identifiants différents pour les films et les séries ; correspondances entre les deux
+    // TMDb genres: different identifiers for films and series; matches between the two
     private static readonly Dictionary<int, int[]> TvToMovie = new()
     {
         [10759] = new[] { 28, 12 },     // Action & Adventure
@@ -308,9 +308,9 @@ public static class Exploration
 
     private static readonly HashSet<int> TvGenres = new() { 10759, 16, 35, 80, 99, 18, 10751, 10762, 9648, 10765, 10768, 37 };
 
-    // Mots-clés TMDb qui décrivent la fabrication d'un titre, pas son contenu : ils ne font pas un thème à explorer
-    // (« based on novel or book » menait un fan de Harry Potter au montage télé du Parrain, « aftercreditsstinger » un
-    // fan de Marvel à n'importe quel film avec une scène après le générique). Noms TMDb (données, pas des textes).
+    // TMDb keywords that describe how a title was made, not its content: they do not make a theme to explore
+    // (« based on novel or book » led a Harry Potter fan to the TV edit of The Godfather, « aftercreditsstinger » a Marvel
+    // fan to any film with a scene after the credits). TMDb names (data, not texts).
     private static readonly HashSet<string> MetaKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "based on novel or book", "based on comic", "based on manga", "based on true story", "based on play or musical", // i18n:skip
@@ -319,15 +319,15 @@ public static class Exploration
         "edited from film", "edited from tv series", "compilation film", "live action remake", // i18n:skip
     };
 
-    // Remontage de films ou d'épisodes existants (« The Godfather Trilogy: 1901-1980 », 9 h 43) : pas une découverte.
+    // Re-edit of existing films or episodes (« The Godfather Trilogy: 1901-1980 », 9 h 43): not a discovery.
     private static readonly HashSet<string> ReEditKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "edited from film", "edited from tv series", "compilation film", // i18n:skip
     };
 
     /// <summary>
-    /// Lit une clé TMDb « movie:123 » ou « tv:123 » (aussi avec le préfixe « tmdb: »). Faux pour toute autre forme : une
-    /// clé mal formée est ignorée, jamais une exception.
+    /// Reads a TMDb key « movie:123 » or « tv:123 » (also with the « tmdb: » prefix). False for any other form: a malformed
+    /// key is ignored, never an exception.
     /// </summary>
     public static bool TryTmdbKey(string? key, out string type, out int id)
     {
@@ -352,17 +352,17 @@ public static class Exploration
         return true;
     }
 
-    /// <summary>Le mot-clé décrit-il le contenu (thème à explorer) plutôt que la fabrication du titre ?</summary>
+    /// <summary>Does the keyword describe the content (a theme to explore) rather than how the title was made?</summary>
     public static bool IsThemeKeyword(string name) => !MetaKeywords.Contains(name.Trim());
 
-    /// <summary>Le titre est-il un remontage de films ou d'épisodes existants (jamais proposé hors bibliothèque) ?</summary>
+    /// <summary>Is the title a re-edit of existing films or episodes (never offered outside the library)?</summary>
     public static bool IsReEdit(IEnumerable<string> keywordNames) => keywordNames.Any(k => ReEditKeywords.Contains(k.Trim()));
 
     /// <summary>
-    /// Une œuvre d'une filmographie est-elle dans la veine des titres aimés qui ont désigné la personne ? Elle doit
-    /// partager deux genres avec eux (ou tous, si l'œuvre ou ces titres en ont moins) : un seul genre large comme
-    /// « aventure » ne suffit pas (Andrew Stanton, venu de Toy Story et du Monde de Nemo, mène à 1001 pattes, pas à John
-    /// Carter ni à Obi-Wan Kenobi). Genres de l'œuvre inconnus : gardée (rien d'écarté sans preuve).
+    /// Is a work from a filmography in the vein of the liked titles that pointed to the person? It must share two genres
+    /// with them (or all, if the work or those titles have fewer): a single broad genre such as « adventure » is not enough
+    /// (Andrew Stanton, reached from Toy Story and Finding Nemo, leads to A Bug's Life, not to John Carter nor to Obi-Wan
+    /// Kenobi). The work's genres unknown: kept (nothing set aside without proof).
     /// </summary>
     public static bool SharesGenre(IEnumerable<int> likedGenres, IReadOnlyList<int>? workGenres, string workType)
     {
@@ -377,8 +377,8 @@ public static class Exploration
     }
 
     /// <summary>
-    /// Identifiants de genre TMDb à utiliser pour une sorte (« movie » / « tv ») à partir d'un genre d'un titre aimé
-    /// (film ou série). Vide si le genre n'a pas d'équivalent (horreur pour les séries, actualités pour les films…).
+    /// TMDb genre identifiers to use for a kind (« movie » / « tv ») from a genre of a liked title (film or series). Empty
+    /// if the genre has no equivalent (horror for series, news for films…).
     /// </summary>
     public static IEnumerable<int> GenreFor(int genreId, string mediaType)
     {
@@ -401,35 +401,35 @@ public static class Exploration
     }
 }
 
-/// <summary>Bilan d'une source d'exploration pour un compte (aperçu de la configuration).</summary>
+/// <summary>Summary of an exploration source for an account (configuration preview).</summary>
 public sealed class SourceStat
 {
-    /// <summary>Titres trouvés par la source (hors titres déjà là, demandés ou vus).</summary>
+    /// <summary>Titles found by the source (excluding titles already there, requested or watched).</summary>
     public int Found { get; set; }
 
-    /// <summary>Titres retenus dans le budget de fiches, détaillés et autorisés (contrôle parental).</summary>
+    /// <summary>Titles kept within the budget of detail pages, detailed and allowed (parental control).</summary>
     public int Detailed { get; set; }
 
-    /// <summary>Titres classés parmi les titres hors bibliothèque proposés au compte.</summary>
+    /// <summary>Titles ranked among the titles outside the library offered to the account.</summary>
     public int Proposed { get; set; }
 
-    /// <summary>Titres placés dans la rangée (mélange libre) ; null : mélange à intervalle fixe.</summary>
+    /// <summary>Titles placed in the row (free mix); null: mix at a fixed interval.</summary>
     public int? Placed { get; set; }
 }
 
 /// <summary>
-/// Contrôle parental d'un titre hors bibliothèque, aligné sur Jellyfin et Jellyfin Enhanced : classification du pays
-/// choisi seulement (pas de repli sur un autre pays), titre sans classification autorisé sauf si le compte bloque les
-/// titres non classés de cette sorte, et quand le compte a une limite de sous-niveau, les DEUX plafonds s'appliquent.
+/// Parental control of a title outside the library, aligned with Jellyfin and Jellyfin Enhanced: rating of the chosen
+/// country only (no fallback to another country), a title without a rating allowed unless the account blocks unrated
+/// titles of that kind, and when the account has a sub-level limit, BOTH caps apply.
 /// </summary>
 public static class Parental
 {
-    /// <summary>Décision sur la classification.</summary>
-    /// <param name="score">Niveau du titre (null : non classé ou classification inconnue).</param>
-    /// <param name="subScore">Sous-niveau du titre (null = 0).</param>
-    /// <param name="blockUnrated">Le compte bloque les titres non classés de cette sorte.</param>
-    /// <param name="maxScore">Limite du compte (null : aucune).</param>
-    /// <param name="maxSubScore">Limite de sous-niveau du compte (null : aucune).</param>
+    /// <summary>Decision on the rating.</summary>
+    /// <param name="score">The title's level (null: unrated or unknown rating).</param>
+    /// <param name="subScore">The title's sub-level (null = 0).</param>
+    /// <param name="blockUnrated">The account blocks unrated titles of that kind.</param>
+    /// <param name="maxScore">The account's limit (null: none).</param>
+    /// <param name="maxSubScore">The account's sub-level limit (null: none).</param>
     public static bool IsAllowed(int? score, int? subScore, bool blockUnrated, int? maxScore, int? maxSubScore)
     {
         if (score is null)
@@ -448,8 +448,8 @@ public static class Parental
     }
 
     /// <summary>
-    /// Étiquettes bloquées / autorisées du compte (comparées sans tenir compte de la casse) : une étiquette bloquée parmi
-    /// les mots-clés ou les genres exclut le titre ; une liste d'autorisées non vide exige un mot-clé autorisé.
+    /// The account's blocked / allowed tags (compared ignoring case): a blocked tag among the keywords or genres excludes
+    /// the title; a non-empty list of allowed tags requires an allowed keyword.
     /// </summary>
     public static bool TagsAllowed(IEnumerable<string> keywords, IEnumerable<string> genres, IReadOnlyCollection<string> blocked, IReadOnlyCollection<string> allowed)
     {
