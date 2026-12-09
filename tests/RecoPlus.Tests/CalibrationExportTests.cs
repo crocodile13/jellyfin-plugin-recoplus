@@ -34,7 +34,7 @@ public class CalibrationExportTests
         using var ms = new MemoryStream();
         CalibrationExport.Write(src, ms);
         var json = Encoding.UTF8.GetString(ms.ToArray());
-        Assert.All(real, r => Assert.DoesNotContain(r.Item2, json));                 // aucun identifiant de compte
+        Assert.All(real, r => Assert.DoesNotContain(r.Item2, json));                 // no account identifier
 
         var back = ParityTests.LoadDataset(JsonDocument.Parse(json).RootElement);
         Assert.Equal(src.Users.Count, back.Users.Count);

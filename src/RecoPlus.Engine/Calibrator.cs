@@ -11,7 +11,7 @@ public readonly record struct EvalEvent(string User, string Target, double T0);
 /// <summary>Result of an evaluation.</summary>
 public sealed class EvalResult
 {
-    /// <summary>Nombre de cas.</summary>
+    /// <summary>Number of cases.</summary>
     public int Events { get; init; }
 
     /// <summary>Accounts involved.</summary>
@@ -106,7 +106,7 @@ public sealed class CalibrationOptions
     /// <summary>Affinages effectifs.</summary>
     public int RefineEff => Refine >= 1 ? Math.Min(Refine, 12) : 4;
 
-    /// <summary>Gain minimal effectif (part, pas %).</summary>
+    /// <summary>Effective minimum gain (a share, not a %).</summary>
     public double MinGain => MinGainPercent > 0 ? Math.Min(MinGainPercent, 50) / 100.0 : Calibrator.MinPracticalGain;
 }
 

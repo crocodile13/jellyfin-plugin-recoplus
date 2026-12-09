@@ -114,7 +114,7 @@ public sealed class Interaction
     /// <summary>Episodes watched (series).</summary>
     public int Episodes { get; set; }
 
-    /// <summary>Nombre de lectures.</summary>
+    /// <summary>Number of plays.</summary>
     public int Plays { get; set; }
 
     /// <summary>Favori.</summary>

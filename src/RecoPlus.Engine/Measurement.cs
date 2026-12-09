@@ -103,7 +103,7 @@ public static class Measurement
     /// <summary>Row brought back to its type (« ParceQue2 » → « ParceQue », « TendancesFilms » → « Tendances »).</summary>
     public static string RowKind(string row) => row is HomeRows.Films or HomeRows.Series ? row : HomeRows.KindOfRow(row);   // films and series counted apart
 
-    /// <summary>Tranche de places.</summary>
+    /// <summary>Range of places.</summary>
     public static string Bucket(int position)
     {
         int lo = 1;

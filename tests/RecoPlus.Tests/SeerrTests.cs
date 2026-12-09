@@ -124,7 +124,7 @@ public class SeerrTests
         Assert.Equal("T", r[1].Name);
         Assert.Equal(900, r[0].VoteCount);
         Assert.Equal(new[] { 16, 10751 }, r[0].Genres);                       // the work's genres
-        Assert.Null(r[1].Genres);                                              // absents : inconnus, pas vides
+        Assert.Null(r[1].Genres);                                              // missing: unknown, not empty
     }
 
     [Fact]

@@ -64,7 +64,7 @@ public sealed partial class UserPrefsStore
     [GeneratedRegex("^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,3}$", RegexOptions.CultureInvariant)]
     private static partial Regex LanguagePattern();
 
-    /// <summary>Balise de langue acceptable (« fr-FR », « pt-BR », « zh-Hant-TW ») ; null sinon.</summary>
+    /// <summary>An acceptable language tag (« fr-FR », « pt-BR », « zh-Hant-TW »); null otherwise.</summary>
     public static string? CleanLanguage(string? tag)
     {
         var t = tag?.Trim().Replace('_', '-');

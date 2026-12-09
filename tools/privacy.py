@@ -59,7 +59,7 @@ def file_text(path: str) -> bytes | None:
 def tracked_leaks() -> list[str]:
     bad = []
     for path in git("ls-files", "-z").split("\0"):
-        if not path or path == "tools/privacy.py":   # ses propres motifs
+        if not path or path == "tools/privacy.py":   # its own patterns
             continue
         data = file_text(path)
         if data is None:

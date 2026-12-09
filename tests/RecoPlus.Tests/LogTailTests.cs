@@ -54,7 +54,7 @@ public class LogTailTests
             var a = LogTail.Read(dir, null, all: false);
             Assert.Equal(3, a.Entries.Count);
             Assert.Equal("log_20261020.log", a.File);
-            Assert.Empty(LogTail.Read(dir, a.Cursor, all: false).Entries);                     // rien de neuf
+            Assert.Empty(LogTail.Read(dir, a.Cursor, all: false).Entries);                     // nothing new
 
             File.AppendAllText(f, "[18:06:00] [INF] [3] Jellyfin.Plugin.RecoPlus.Service.RecoService: Reco+ : calcul complet terminé\n[18:06:01] [INF] [3] Jellyfin.Plugin.RecoPlus.Service.RecoService: ligne incompl");
             var b = LogTail.Read(dir, a.Cursor, all: false);

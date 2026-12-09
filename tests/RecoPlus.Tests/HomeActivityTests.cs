@@ -114,7 +114,7 @@ public class HomeActivityTests
                 Assert.All(st.Snapshot()[Bob], e => Assert.Equal(Now, e.T));
                 st.Expire(90, 1, Now);
                 Assert.Single(st.Snapshot()[Bob]);
-                // totaux seulement : ni compte ni titre
+                // totals only: neither account nor title
                 st.Record(HomeActivity.Anonymous, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances") }, sectionOf, keepItem: false, 90, 1000, Now);
                 Assert.Equal(string.Empty, st.Snapshot()[HomeActivity.Anonymous].Single().Item);
                 // the section's settings kept once, under the events' fingerprint

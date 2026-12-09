@@ -74,7 +74,7 @@ public class SagasTests
         var r = Sagas.Refine(t, box, new Dictionary<string, int> { ["ts1"] = 10194, ["ts2"] = 10194, ["ts5"] = 10194 });
         var saga = Assert.Single(r.Collections);
         Assert.Equal("tmdbc:10194", saga.Key);
-        Assert.Equal(new[] { "ts1", "ts2", "ts5" }, saga.Value);                          // ordre de sortie
+        Assert.Equal(new[] { "ts1", "ts2", "ts5" }, saga.Value);                          // release order
         Assert.Empty(r.Thematic);
     }
 
@@ -92,7 +92,7 @@ public class SagasTests
         var r = Sagas.Refine(t, box, new Dictionary<string, int> { ["gg"] = 284433, ["gg2"] = 284433, ["xm"] = 748, ["lo"] = 453993 });
         Assert.Equal(new[] { "marvel" }, r.Thematic.Order(StringComparer.Ordinal));
         Assert.Equal(new[] { "gg", "gg2" }, r.Collections["tmdbc:284433"]);               // the real saga stays
-        Assert.Equal(new[] { "t1", "t2", "gs" }, r.Collections.Values.Single(l => l.Contains("gs")));   // ordre de sortie
+        Assert.Equal(new[] { "t1", "t2", "gs" }, r.Collections.Values.Single(l => l.Contains("gs")));   // release order
 
         var ds = Dataset(t, r);
         Assert.Equal(("tmdbc:284433", 2), (Recommender.Franchise(ds, "gg")!.Value.Id, Recommender.Franchise(ds, "gg")!.Value.Size));
@@ -178,7 +178,7 @@ public class SagasTests
         Assert.Single(r.Rows.Values, l => l.Contains("h1"));                              // the 1st part, once
         Assert.DoesNotContain(r.Rows[HomeRows.Films], id => id is "h2" or "h3" or "h4");
         Assert.DoesNotContain("h3", r.Rows.GetValueOrDefault(HomeRows.Nouveautes) ?? new List<string>()); // new item in the middle of the saga
-        Assert.DoesNotContain("Liked Only", r.Anchors.Values);                           // jamais vu : pas « tu as aimé »
+        Assert.DoesNotContain("Liked Only", r.Anchors.Values);                           // never watched: not « you liked »
     }
 
     [Fact]

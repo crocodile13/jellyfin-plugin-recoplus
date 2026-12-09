@@ -100,7 +100,7 @@ public class SectionFeedTests
         c.HomeSections.First(x => x.Id == HomeRows.PourToi).Kind = KindFilter.Movies;
         Assert.False(c.ReadsRankedList(HomeRows.PourToi));
         Assert.Contains(HomeRows.PourToi, RecoService.FeedSections(c));
-        // tranche horaire : ses propres sections
+        // time slot: its own sections
         var slot = r.WithSlot(new SlotRecs { Feeds = new Dictionary<string, List<string>> { [HomeRows.Tendances] = new() { "s" } } });
         Assert.Equal(new[] { "s" }, SuggestionsFilter.Feed(slot, HomeRows.Tendances, false));
     }

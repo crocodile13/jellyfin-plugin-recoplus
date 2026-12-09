@@ -84,7 +84,7 @@ class Title:
     n_episodes: int = 0
     colls: list = field(default_factory=list)   # collections Jellyfin contenant ce titre
     released: float | None = None               # release date (not the date added)
-    critic: float | None = None                 # note des critiques, 0-100
+    critic: float | None = None                 # critics' rating, 0-100
     countries: list = field(default_factory=list)
     language: str | None = None                 # langue originale (ISO 639-1)
     votes: int | None = None                    # votes behind the community rating (TMDb)
@@ -102,7 +102,7 @@ class Interaction:
     plays: int = 0
     fav: bool = False
     requested: float = 0.0        # demande Seerr (date), 0 sinon
-    watchlisted: float = 0.0      # liste de suivi Seerr (date), 0 sinon
+    watchlisted: float = 0.0      # Seerr watchlist (date), 0 otherwise
     rewatch: float = 0.0          # revisionnage 0..1
     fav_seasons: int = 0          # seasons in favorites (series)
     fav_episodes: int = 0         # episodes in favorites (series)

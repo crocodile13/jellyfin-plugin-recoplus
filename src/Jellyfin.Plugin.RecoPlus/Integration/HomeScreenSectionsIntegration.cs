@@ -335,7 +335,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         Instance = this;
     }
 
-    /// <summary>Instance en service (assistant de mise en route).</summary>
+    /// <summary>The instance in service (setup assistant).</summary>
     public static HomeScreenSectionsIntegration? Instance { get; private set; }
 
     /// <summary>Base rows already offered to each account that has its own choice of sections (see <see cref="OfferedRows"/>).</summary>
