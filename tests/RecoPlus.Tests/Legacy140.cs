@@ -7,13 +7,13 @@ namespace RecoPlus.Tests;
 
 #pragma warning disable SA1402, SA1649
 /// <summary>
-/// Répartition des rangées de 1.4.0, gardée telle quelle comme référence : la répartition par sections de 1.5.0 doit donner
-/// exactement les mêmes rangées pour les sections par défaut (identité de l'accueil après la mise à jour,
-/// <see cref="LegacyAllocationTests"/>). Les tests écrits avec les options d'avant s'en servent aussi (conversion implicite).
+/// Allocation of the 1.4.0 rows, kept as is as a reference: the 1.5.0 allocation by sections must give exactly the same
+/// rows for the default sections (identity of the home screen after the update, <see cref="LegacyAllocationTests"/>).
+/// The tests written with the options from before use it too (implicit conversion).
 /// </summary>
 public sealed class LegacyRowOptions
 {
-    /// <summary>Titres par rangée.</summary>
+    /// <summary>Titles per row.</summary>
     public int Size { get; set; } = 20;
 
     /// <summary>« Films pour toi ».</summary>
@@ -25,76 +25,76 @@ public sealed class LegacyRowOptions
     /// <summary>« Nouveautés pour toi ».</summary>
     public bool New { get; set; }
 
-    /// <summary>« Nouveautés » : arrivés depuis ce nombre de jours.</summary>
+    /// <summary>« New titles »: arrived in the last this many days.</summary>
     public int NewDays { get; set; } = 30;
 
-    /// <summary>Rangées « Parce que tu as aimé … » (0 à 3).</summary>
+    /// <summary>« Because you liked … » rows (0 to 3).</summary>
     public int Because { get; set; }
 
-    /// <summary>Règle de saga dans chaque rangée (un volet par saga, le premier pas encore vu).</summary>
+    /// <summary>Saga rule in each row (one part per saga, the first not yet watched).</summary>
     public bool Saga { get; set; } = true;
 
-    /// <summary>Au-delà de cette taille, une collection est un regroupement thématique (voir EngineSettings.SagaMax).</summary>
+    /// <summary>Beyond this size, a collection is a thematic grouping (see EngineSettings.SagaMax).</summary>
     public int SagaMax { get; set; } = 12;
 
     /// <summary>
-    /// Rangées tirées d'une liste TMDb (« Tendances », « Populaires », « Sorties », « AVenir ») : titres de la bibliothèque de la liste,
-    /// dans l'ordre de la rangée pour ce compte (Trending.Order). Rangée absente = pas de rangée.
+    /// Rows drawn from a TMDb list (« Tendances », « Populaires », « Sorties », « AVenir »): the list's library titles, in the
+    /// row's order for this account (Trending.Order). Missing row = no row.
     /// </summary>
     public Dictionary<string, IReadOnlyList<string>> Lists { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Sortes de titres par rangée (« PourToi », « Tendances », « Populaires », « Sorties », « AVenir », « Nouveautes », « ParceQue ») ;
-    /// absente = films et séries ensemble. KindFilter.Split : deux rangées, suffixes « Films » et « Series ».
+    /// Kinds of titles per row (« PourToi », « Tendances », « Populaires », « Sorties », « AVenir », « Nouveautes », « ParceQue »);
+    /// missing = films and series together. KindFilter.Split: two rows, suffixes « Films » and « Series ».
     /// </summary>
     public Dictionary<string, KindFilter> Kinds { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Reprises entre rangées : un titre déjà montré dans une rangée peut revenir dans une autre s'il fait partie de cette
-    /// part des meilleurs titres de celle-ci, selon sa propre question (ressemblance au titre aimé, place dans la liste,
-    /// goût…), jamais dans la rangée juste au-dessus. 0 = aucun titre dans deux rangées.
+    /// Repeats between rows: a title already shown in a row may come back in another if it is within this share of that
+    /// row's best titles, by its own question (likeness to the liked title, place in the list, taste…), never in the row
+    /// right above. 0 = no title in two rows.
     /// </summary>
     public double RepeatShare { get; set; }
 
-    /// <summary>Reprises entre rangées : nombre maximal de rangées où un même titre apparaît (1 = aucune reprise).</summary>
+    /// <summary>Repeats between rows: most rows in which one title appears (1 = no repeat).</summary>
     public int RepeatMax { get; set; } = 1;
 
-    /// <summary>Rangées que Home Screen Sections montre au compte (identifiants complets) ; null = toutes.</summary>
+    /// <summary>Rows Home Screen Sections shows to the account (full identifiers); null = all.</summary>
     public HashSet<string>? Shown { get; set; }
 
     /// <summary>
-    /// Ordre de priorité des sections (rangées de base, préréglées et personnalisées) ; null ou incomplet : réparé par
-    /// SectionOrder.Effective (par défaut, celui d'avant 1.4.0, sections personnalisées avant la suite).
+    /// Priority order of the sections (base rows, preset and custom); null or incomplete: repaired by
+    /// SectionOrder.Effective (by default, the one from before 1.4.0, custom sections before the rest).
     /// </summary>
     public List<string>? Order { get; set; }
 
-    /// <summary>Sections personnalisées (réglées par Kinds comme les autres pour leurs sortes).</summary>
+    /// <summary>Custom sections (set by Kinds like the others for their kinds).</summary>
     /// <summary>
-    /// Titres vus il y a très longtemps qui peuvent revenir dans les listes du moment (réglage « vus il y a longtemps ») :
-    /// acceptés dans les rangées des listes et les sections qui lisent une liste, bien qu'ils ne soient plus candidats.
+    /// Titles watched very long ago that may come back in the lists of the moment (setting « watched long ago »): accepted
+    /// in the list rows and the sections that read a list, although they are no longer candidates.
     /// </summary>
     public HashSet<string> Revivable { get; set; } = new(StringComparer.Ordinal);
 
     public List<SectionSpec> Custom { get; set; } = new();
 
-    /// <summary>Réglage de sortes d'une rangée de base (« ParceQue2 » → celui de « ParceQue »).</summary>
+    /// <summary>Kinds setting of a base row (« ParceQue2 » → that of « ParceQue »).</summary>
     public KindFilter KindSetting(string baseRow)
     {
         var b = baseRow.StartsWith(HomeRows.ParceQue, StringComparison.Ordinal) ? HomeRows.ParceQue : baseRow;
         return Kinds.TryGetValue(b, out var k) ? k : (b == HomeRows.Suite ? KindFilter.Split : KindFilter.Both);
     }
 
-    /// <summary>Sortes de titres effectivement admises dans une rangée (« TendancesFilms » : films ; « Films » : films).</summary>
+    /// <summary>Kinds of titles actually allowed in a row (« TendancesFilms »: films; « Films »: films).</summary>
     public KindFilter KindOf(string row)
     {
         var (b, sfx) = HomeRows.SplitOf(row);
         return sfx ?? (KindSetting(b) == KindFilter.Split ? KindFilter.Both : KindSetting(b));
     }
 
-    /// <summary>Copie (les listes et sortes sont partagées, à remplacer et non à modifier).</summary>
+    /// <summary>Copy (lists and kinds are shared, to replace and not to modify).</summary>
     public LegacyRowOptions Clone() => (LegacyRowOptions)MemberwiseClone();
 
-    /// <summary>Mêmes rangées avec les sections de 1.5.0 (sections par défaut, dans l'ordre de priorité réparé).</summary>
+    /// <summary>Same rows with the 1.5.0 sections (default sections, in the repaired priority order).</summary>
     public RowOptions ToNew()
     {
         var specs = new List<SectionSpec>();
@@ -148,7 +148,7 @@ public sealed class LegacyRowOptions
             }
         }
 
-        // une seule moitié de la suite du classement demandée : l'autre n'est pas montrée
+        // a single half of the rest of the ranking asked: the other is not shown
         var shown = Shown;
         if ((Movies || Series) && !(Movies && Series))
         {
@@ -159,29 +159,29 @@ public sealed class LegacyRowOptions
         return new RowOptions { Size = Size, Saga = Saga, SagaMax = SagaMax, RepeatMax = RepeatMax, Shown = shown, Revivable = Revivable, Sections = specs };
     }
 
-    /// <summary>Les tests écrits avec les options d'avant passent tels quels.</summary>
+    /// <summary>The tests written with the options from before pass as they are.</summary>
     public static implicit operator RowOptions(LegacyRowOptions o) => o.ToNew();
 }
 
-/// <summary>Répartition de 1.4.0 (copie de référence).</summary>
+/// <summary>1.4.0 allocation (reference copy).</summary>
 public static class HomeRows140
 {
-    /// <summary>Part du haut du classement des nouveautés de 1.4.0.</summary>
+    /// <summary>Share of the top of the ranking for the 1.4.0 new titles.</summary>
     public const double NewTopShare = 0.25;
 
-    /// <summary>Répartit les titres entre les rangées, une section après l'autre dans l'ordre de priorité, sans doublon.</summary>
-    /// <param name="ctx">Contexte du calcul.</param>
-    /// <param name="vec">Vecteurs de contenu.</param>
-    /// <param name="user">Compte.</param>
-    /// <param name="pourToi">« Pour toi » tel qu'il sera affiché (demandes en tête, puis la liste présentée).</param>
-    /// <param name="ordered">Ordre de présentation des titres de la bibliothèque (liste présentée puis le reste par score).</param>
-    /// <param name="sc">Score de chaque candidat.</param>
-    /// <param name="o">Rangées demandées.</param>
+    /// <summary>Shares the titles among the rows, one section after the other in priority order, without duplicates.</summary>
+    /// <param name="ctx">Computation context.</param>
+    /// <param name="vec">Content vectors.</param>
+    /// <param name="user">Account.</param>
+    /// <param name="pourToi">« For you » as it will be shown (requests first, then the presented list).</param>
+    /// <param name="ordered">Presentation order of the library titles (presented list then the rest by score).</param>
+    /// <param name="sc">Score of each candidate.</param>
+    /// <param name="o">Rows asked.</param>
     /// <param name="fit">
-    /// Titres hors bibliothèque : appelé pour chaque rangée, même sans titre de la bibliothèque (identifiant, titre aimé
-    /// des rangées « Parce que … », ses titres de la bibliothèque dans la limite de sa taille), renvoie combien de ces titres restent (les premiers) ;
-    /// une valeur négative ou ≥ au nombre reçu ne change rien. Les titres qui sortent redeviennent libres pour les rangées
-    /// suivantes ; quelques-uns restent en réserve à la fin de la rangée, sans y être réservés (secours de l'affichage).
+    /// Titles outside the library: called for each row, even without a library title (identifier, liked title of the
+    /// « Because … » rows, its library titles within its size), returns how many of these titles stay (the first ones);
+    /// a negative value or one ≥ the number received changes nothing. The titles that leave become free again for the next
+    /// rows; a few stay in reserve at the end of the row, without being held there (display fallback).
     /// </param>
     public static HomeRows.Result Allocate(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user, IReadOnlyList<string> pourToi,
         IReadOnlyList<string> ordered, IReadOnlyDictionary<string, double> sc, LegacyRowOptions o, Func<string, string?, IReadOnlyList<string>, int>? fit = null)
@@ -193,13 +193,13 @@ public static class HomeRows140
         var anchors = new Dictionary<string, string>(StringComparer.Ordinal);
         var anchorIds = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        // reprises : rangées où chaque titre apparaît déjà ; un titre déjà pris revient dans une rangée s'il est parmi ses
-        // `strong` premiers (dans l'ordre propre de la rangée, titres déjà pris compris), jamais dans la rangée juste au-dessus
+        // repeats: rows where each title already appears; a title already taken comes back in a row if it is among its
+        // `strong` first (in the row's own order, titles already taken included), never in the row right above
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         int maxRows = Math.Clamp(o.RepeatMax, 1, 10);
         int strong = maxRows > 1 ? (int)Math.Round(size * Math.Clamp(o.RepeatShare, 0.0, 1.0), MidpointRounding.AwayFromZero) : 0;
         IReadOnlyCollection<string> above = Array.Empty<string>();
-        IReadOnlyCollection<string> forbid = Array.Empty<string>();   // jamais repris dans la rangée en cours
+        IReadOnlyCollection<string> forbid = Array.Empty<string>();   // never repeated in the current row
 
         List<string> Take(IEnumerable<string> src, int n, int visible, HashSet<string> repeats)
         {
@@ -228,14 +228,14 @@ public static class HomeRows140
             return l;
         }
 
-        // une rangée : ses titres (taille propre d'une section personnalisée, sinon celle des rangées)
+        // a row: its titles (own size of a custom section, otherwise the rows' size)
         List<string> Row(string id, string? anchor, IEnumerable<string> src, int rowSize = 0)
         {
             int rs = rowSize > 0 ? Math.Clamp(rowSize, 5, 60) : size;
             var repeats = new HashSet<string>(StringComparer.Ordinal);
             var l = Take(src, rs + HomeRows.Spare, rs, repeats);
-            // aussi une rangée sans titre de la bibliothèque : « À venir » ne vit presque que hors bibliothèque, une liste du
-            // moment dont le compte a déjà vu les titres de la bibliothèque aussi (sans cet appel, elles restaient vides)
+            // also a row without a library title: « Upcoming » lives almost only outside the library, so does a list of the
+            // moment whose library titles the account already watched (without this call, they stayed empty)
             if (fit is not null)
             {
                 var shown = l.Take(rs).ToList();
@@ -269,9 +269,9 @@ public static class HomeRows140
             return l;
         }
 
-        // règle de saga d'une rangée : un seul volet par saga, et jamais un volet dont un précédent n'est pas encore vu —
-        // le premier volet non vu le remplace s'il est libre et va dans la rangée (substitute), sinon le titre est écarté ;
-        // une suite dont le début manque à la bibliothèque passe après le reste
+        // saga rule of a row: a single part per saga, and never a part with an earlier one not yet watched — the first
+        // unwatched part replaces it if it is free and goes in the row (substitute), otherwise the title is set aside; a sequel
+        // whose beginning is missing from the library goes after the rest
         var candidates = new HashSet<string>(ordered, StringComparer.Ordinal);
         IEnumerable<string> Sagaed(IEnumerable<string> src, Func<string, bool>? substitute)
         {
@@ -313,8 +313,8 @@ public static class HomeRows140
 
                     if (first is not null && first != id)
                     {
-                        // volet plus loin : remplacé par le premier non vu s'il peut aller ici, écarté sinon (le premier
-                        // pourra encore venir plus bas dans la rangée)
+                        // part further on: replaced by the first unwatched one if it can go here, set aside otherwise (the first one may
+                        // still come lower in the row)
                         if (substitute is not null && !used.Contains(first) && substitute(first))
                         {
                             sagas.Add(f.Id);
@@ -339,7 +339,7 @@ public static class HomeRows140
         bool Kind(KindFilter k, string id) => T.TryGetValue(id, out var t) && Trending.Allows(k, t.Kind);
         bool Visible(string id) => o.Shown is null || o.Shown.Contains(id);
 
-        // une rangée de base donne une rangée, ou deux (films, séries) si elle est séparée ; src(sorte) = ses titres possibles
+        // a base row gives one row, or two (films, series) if it is split; src(kind) = its possible titles
         void Emit(string baseRow, string? anchor, Func<KindFilter, IEnumerable<string>> src, bool always = false, int rowSize = 0)
         {
             foreach (var id in HomeRows.Expand(baseRow, o.KindSetting(baseRow)))
@@ -351,13 +351,13 @@ public static class HomeRows140
             }
         }
 
-        // « Pour toi » : ce que HSS affichera, réserves comprises (aucune rangée ne les reprend). Pas montrée au compte (HSS,
-        // rangée coupée) : rien de réservé, la suite du classement commence à son premier titre (avant 1.4.0, ses titres
-        // restaient réservés : masquer « Pour toi » faisait disparaître de l'accueil les meilleurs titres du compte)
+        // « For you »: what HSS will show, reserves included (no row repeats them). Not shown to the account (HSS, row off):
+        // nothing held, the rest of the ranking starts at its first title (before 1.4.0, its titles stayed held: hiding « For
+        // you » made the account's best titles disappear from the home screen)
         void DoPourToi() => Emit(HomeRows.PourToi, null, k => pourToi.Where(id => Kind(k, id)));
 
-        // rangées des listes TMDb (tendances, populaires, nouvelles sorties, à venir) : par défaut juste après « Pour toi »,
-        // pour garder leur identité
+        // rows of the TMDb lists (trending, popular, new releases, upcoming): by default right after « For you », to keep their
+        // identity
         void DoList(string lr)
         {
             if (o.Lists.TryGetValue(lr, out var list))
@@ -399,7 +399,7 @@ public static class HomeRows140
             var sagas = new HashSet<string>(StringComparer.Ordinal);
             var kb = o.KindSetting(HomeRows.ParceQue) == KindFilter.Split ? KindFilter.Both : o.KindSetting(HomeRows.ParceQue);
             int k = 0;
-            // point de départ : un titre réellement regardé (pas seulement mis en favori, liké ou demandé)
+            // starting point: a title really watched (not only marked favorite, liked or requested)
             foreach (var (a, _) in sig.Where(e => e.Value > 0 && T.TryGetValue(e.Key, out var t) && !t.External && vec.ContainsKey(e.Key)
                                                    && hist.TryGetValue(e.Key, out var ax) && HomeRows.Watched(ax, t))
                          .OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).Take(HomeRows.AnchorCandidates))
@@ -412,11 +412,11 @@ public static class HomeRows140
                 var fr = Recommender.Franchise(ctx.Ds, a);
                 if (fr is { } f && sagas.Contains(f.Id))
                 {
-                    continue; // un seul titre de départ par saga
+                    continue; // a single starting title per saga
                 }
 
                 var av = vec[a];
-                var free = ordered.Where(id => id != a && Kind(kb, id))     // jamais le titre aimé dans sa propre rangée
+                var free = ordered.Where(id => id != a && Kind(kb, id))     // never the liked title in its own row
                     .Select(id => (Id: id, Sim: av.Dot(vec[id]))).ToList();
                 double best = free.Where(x => !used.Contains(x.Id)).Select(x => x.Sim).DefaultIfEmpty(0).Max();
                 double floor = Math.Max(HomeRows.MinSimilarity, HomeRows.RelativeSimilarity * best);
@@ -425,7 +425,7 @@ public static class HomeRows140
                     .OrderByDescending(x => (0.7 * x.Sim) + (0.3 * (span > 0 ? (sc[x.Id] - min) / span : 0)))
                     .ThenBy(x => x.Id, StringComparer.Ordinal)
                     .Select(x => x.Id), null).ToList();
-                // titres que la rangée montrerait : libres, ou repris (parmi ses premiers, pas dans la rangée au-dessus)
+                // titles the row would show: free, or repeated (among its first, not in the row above)
                 if (near.Where((x, i) => !used.Contains(x) || (i < strong && seen.GetValueOrDefault(x) < maxRows && !above.Contains(x))).Count() < HomeRows.MinBecause)
                 {
                     continue;
@@ -434,7 +434,7 @@ public static class HomeRows140
                 k++;
                 if (fr is { } f2)
                 {
-                    sagas.Add(f2.Id); // la saga n'est prise que si la rangée existe : un autre volet peut servir sinon
+                    sagas.Add(f2.Id); // the saga is taken only if the row exists: another part can serve otherwise
                 }
 
                 Emit(HomeRows.ParceQue + k, a, kk => near.Where(id => Kind(kk, id)), always: true);
@@ -454,8 +454,8 @@ public static class HomeRows140
             }
         }
 
-        // suite du classement : « HomeRows.Films » et « Séries » (séparée), une seule sorte, ou les deux réunies. C'est la suite de
-        // « Pour toi » : ses meilleurs titres sont ceux de « Pour toi », qu'elle ne reprend donc jamais
+        // rest of the ranking: « HomeRows.Films » and « Series » (split), a single kind, or both joined. It is the continuation
+        // of « For you »: its best titles are those of « For you », which it therefore never repeats
         void DoSuite()
         {
             forbid = HomeRows.Expand(HomeRows.PourToi, o.KindSetting(HomeRows.PourToi)).SelectMany(r => rows.GetValueOrDefault(r) ?? new List<string>()).ToHashSet(StringComparer.Ordinal);
@@ -471,12 +471,12 @@ public static class HomeRows140
             forbid = Array.Empty<string>();
         }
 
-        // section personnalisée : sa source, ses filtres, son ordre, sa taille ; règle de saga comme les autres rangées
+        // custom section: its source, its filters, its order, its size; saga rule like the other rows
         void DoCustom(SectionSpec c)
         {
             if (!HomeRows.Expand(c.Id, o.KindSetting(c.Id)).Any(Visible))
             {
-                return;   // aucune de ses formes montrée à ce compte : rien à filtrer ni à trier
+                return;   // none of its forms shown to this account: nothing to filter or sort
             }
 
             IEnumerable<string> pool = c.Source switch
@@ -503,8 +503,8 @@ public static class HomeRows140
             Emit(c.Id, null, k => Sagaed(list.Where(id => Kind(k, id)), c.Source == SectionSource.New ? null : id => Kind(k, id)), rowSize: c.Size);
         }
 
-        // dans l'ordre de priorité (par défaut : « Pour toi », listes du moment, nouveautés, « Parce que », sections
-        // personnalisées, suite du classement) : chaque section prend ses titres parmi ceux que les précédentes ont laissés
+        // in priority order (by default: « For you », lists of the moment, new titles, « Because », custom sections, rest of
+        // the ranking): each section takes its titles from those the previous ones left
         var customs = o.Custom.ToDictionary(c => c.Id, StringComparer.Ordinal);
         foreach (var b in SectionOrder.Effective(o.Order, SectionOrder.LegacyRows, o.Custom.Select(c => c.Id).ToList()))
         {
