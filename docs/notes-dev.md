@@ -95,8 +95,11 @@ même commit que le changement.
     (+ `Sanitized()`, bornes de chaque réglage).
   - `Texts.cs` + `french.json`, `german.json`, `spanish.json` : textes de l'interface (voir Conventions).
 - `src/Jellyfin.Plugin.RecoPlus/` : intégration.
-  - `Service/RecoService.cs` : calcul complet ou d'un compte (`ComputeCore`), données (`Assemble`), jeu de calibrage,
-    aperçu. `RecoWorker.cs` : quand recalculer (activité du compte regroupée, écart minimal, au démarrage).
+  - `Service/RecoService*.cs` : une classe partielle, un fichier par domaine — `RecoService.cs` (état, cache, lancement
+    d'un calcul), `.Compute` (`ComputeCore`, calcul complet ou d'un compte), `.Library` (`Assemble`, jeu de calibrage,
+    Playback Reporting, sagas), `.Lists` (listes TMDb), `.Extended` (hors bibliothèque), `.Placement` (place des titres
+    hors bibliothèque dans les rangées), `.Rows` (sections, options des rangées), `.Region` (pays, fuseau), `.Preview`
+    (aperçus de la page) ; `EngineStatus.cs` (état du moteur). `RecoWorker.cs` : quand recalculer (activité du compte regroupée, écart minimal, au démarrage).
     `CalibrationService.cs` : tâche de calibrage. `RecoModels.cs` : `UserRecs` (listes, rangées, compositions).
     `RecoService.RegionOf` (pays d'un compte) et `ExtendedFor` (mode étendu coupé par le compte) : à utiliser partout à la
     place de `cfg.ExtendedEnabled` pour ce qui vaut pour un compte.
