@@ -11,15 +11,15 @@ using static RecoPlus.Tests.ConfigXml;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Usages (suggestions, recommandations de films) : chacun lit la section choisie ; anciens interrupteurs migrés sans
-/// perte ; « Pour toi » masquée ou coupée ne réserve plus ses titres.
+/// Uses (suggestions, movie recommendations): each reads the chosen section; old switches migrated without loss; « For
+/// you » hidden or off no longer holds its titles.
 /// </summary>
 public class SectionFeedTests
 {
     [Fact]
     public void AnOldConfigurationKeepsWhatItDidAfterTheUpdate()
     {
-        // configuration enregistrée par 1.3.0 : suggestions coupées, recommandations de films actives
+        // configuration stored by 1.3.0: suggestions off, movie recommendations on
         var c = Read("<?xml version=\"1.0\"?><PluginConfiguration xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">"
             + "<Enabled>true</Enabled><OverrideMovieRecommendations>true</OverrideMovieRecommendations><OverrideSuggestions>false</OverrideSuggestions>"
             + "<RowNewTitle>Mes nouveautés</RowNewTitle><KindTendances>Split</KindTendances></PluginConfiguration>");
@@ -28,7 +28,7 @@ public class SectionFeedTests
         Assert.Equal(HomeRows.ParceQue, c.MovieRecsFeed());
         Assert.Null(c.OverrideSuggestions);
         Assert.False(c.MigrateFeeds(), "une seule fois");
-        // le reste de la configuration est intact, et les anciens interrupteurs ne sont plus écrits
+        // the rest of the configuration is intact, and the old switches are no longer written
         Assert.Equal("Mes nouveautés", c.RowNewTitle);
         Assert.Equal(KindFilter.Split, c.KindTendances);
         var xml = Write(c);
@@ -48,7 +48,7 @@ public class SectionFeedTests
         var old = Read("<?xml version=\"1.0\"?><PluginConfiguration><OverrideMovieRecommendations>true</OverrideMovieRecommendations><OverrideSuggestions>true</OverrideSuggestions></PluginConfiguration>");
         Assert.True(old.MigrateFeeds());
         Assert.Equal((HomeRows.PourToi, HomeRows.ParceQue), (old.SuggestionsFeed(), old.MovieRecsFeed()));
-        Assert.Empty(RecoService.FeedSections(old));   // rien à calculer de plus qu'avant
+        Assert.Empty(RecoService.FeedSections(old));   // nothing more to compute than before
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class SectionFeedTests
         Assert.Equal(HomeRows.Tendances, Sugg("Tendances"));
         Assert.Equal(HomeRows.ParceQue, Sugg("ParceQue"));
         Assert.Equal(PluginConfiguration.AnchoredFeed, new PluginConfiguration { MovieRecsSection = "Ancrees" }.MovieRecsFeed());
-        Assert.Equal(PluginConfiguration.JellyfinAnswers, Sugg("Ancrees"));   // pas une valeur des suggestions
+        Assert.Equal(PluginConfiguration.JellyfinAnswers, Sugg("Ancrees"));   // not a value of the suggestions
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class SectionFeedTests
         Assert.True(RecoService.RowShown(suite, HomeRows.Films) && RecoService.RowShown(suite, HomeRows.Series));
         Assert.Equal(new[] { HomeRows.Films, HomeRows.Series }, RecoService.FeedForms(c, HomeRows.Suite));
         Assert.Equal(new[] { "ParceQue1", "ParceQue2", "ParceQue3" }, RecoService.FeedOptions(c, HomeRows.ParceQue).Sections.Select(s => s.Id));
-        // les mêmes sections pour les deux usages : un seul calcul ; « Parce que » des recommandations de films : ses catégories
+        // the same sections for both uses: a single computation; « Because » of the movie recommendations: its categories
         Assert.Single(RecoService.FeedSections(new PluginConfiguration { SuggestionsSection = "Nouveautes", MovieRecsSection = "Nouveautes" }));
         Assert.Empty(RecoService.FeedSections(new PluginConfiguration { SuggestionsSection = "Jellyfin", MovieRecsSection = "ParceQue" }));
     }
@@ -91,9 +91,9 @@ public class SectionFeedTests
         var r = new UserRecs { Ranked = new List<string> { "a", "b" }, Feeds = new Dictionary<string, List<string>> { [HomeRows.Tendances] = new() { "t" } } };
         Assert.Equal(new[] { "a", "b" }, SuggestionsFilter.Feed(r, HomeRows.PourToi, true));
         Assert.Equal(new[] { "t" }, SuggestionsFilter.Feed(r, HomeRows.Tendances, false));
-        Assert.Null(SuggestionsFilter.Feed(r, HomeRows.Nouveautes, false));                 // pas encore calculée : Jellyfin
+        Assert.Null(SuggestionsFilter.Feed(r, HomeRows.Nouveautes, false));                 // not computed yet: Jellyfin
         Assert.Null(SuggestionsFilter.Feed(r, PluginConfiguration.JellyfinAnswers, false));
-        // « Pour toi » lue telle quelle seulement sans filtre ni autre ordre ; films seuls : calculée à part
+        // « For you » read as is only without a filter or another order; films only: computed apart
         var c = new PluginConfiguration();
         Assert.True(c.ReadsRankedList(HomeRows.PourToi));
         Assert.False(c.ReadsRankedList(HomeRows.Suite));
@@ -113,14 +113,14 @@ public class SectionFeedTests
         var o = RecoService.RowOptionsOf(c, null);
         Assert.DoesNotContain(o.Sections, s => s.Id == HomeRows.PourToi);
         Assert.Contains(o.Sections, s => s.Id == HomeRows.Suite);
-        // l'usage qui la lit la garde : c'est la liste classée elle-même
+        // the use that reads it keeps it: it is the ranked list itself
         Assert.Equal(HomeRows.PourToi, c.SuggestionsFeed());
     }
 
     [Fact]
     public void AnotherSectionOnlyKeepsArrivedRequestsOnTopNotNewEpisodesOrTheNextSagaPart()
     {
-        // épinglés : un nouvel épisode, le volet suivant d'une saga, une demande arrivée
+        // pinned titles: a new episode, the next part of a saga, an arrived request
         var r = new UserRecs { Pinned = new List<string> { "episode", "suite", "demande" }, PinnedArrived = new List<string> { "demande" } };
         var c = new PluginConfiguration();
         IReadOnlyList<string> Pins(string section, bool arrived = true) => SuggestionsFilter.PinsFor(r, c.PinsWholeList(section), arrived);
@@ -129,10 +129,10 @@ public class SectionFeedTests
         Assert.Equal(new[] { "episode", "suite", "demande" }, Pins(PluginConfiguration.AnchoredFeed));
         Assert.Equal(new[] { "demande" }, Pins(HomeRows.Nouveautes));
         Assert.Equal(new[] { "demande" }, Pins("Perso1"));
-        // demande arrivée coupée pour cet usage : jamais en tête
+        // arrived request off for this use: never in front
         Assert.Equal(new[] { "episode", "suite" }, Pins(HomeRows.PourToi, false));
         Assert.Empty(Pins(HomeRows.Nouveautes, false));
-        // cache d'avant 1.4.0 : aucune demande arrivée retenue à part, rien en tête d'une autre section
+        // cache from before 1.4.0: no arrived request kept apart, nothing in front of another section
         Assert.Empty(SuggestionsFilter.PinsFor(new UserRecs { Pinned = new List<string> { "episode" } }, c.PinsWholeList("Perso1"), true));
     }
 

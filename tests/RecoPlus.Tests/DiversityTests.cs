@@ -6,12 +6,12 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>1.0.5 : goût du moment, affichages sans ouverture, diversité personnalisée et calibrée, méthodes de calibrage.</summary>
+/// <summary>1.0.5: current taste, showings without opening, personalized and calibrated diversity, calibration methods.</summary>
 public class DiversityTests
 {
     private const double Now = 1_790_000_000;
 
-    // bibliothèque : 4 « mondes » (genres + mots-clés propres), 30 titres chacun
+    // library: 4 « worlds » (genres + own keywords), 30 titles each
     private static Dataset World(Dictionary<string, Dictionary<string, Interaction>> users)
     {
         var titles = new Dictionary<string, Title>(StringComparer.Ordinal);
@@ -54,10 +54,10 @@ public class DiversityTests
     [Fact]
     public void ShortTermFavoursTheCurrentStreak()
     {
-        // aimé autrefois : beaucoup d'horreur ; ces derniers jours : de l'animation
+        // liked in the past: a lot of horror; these last days: animation
         var h = Enumerable.Range(0, 6).Select(i => Liked($"0{i:00}", 200 + i))
             .Concat(Enumerable.Range(0, 2).Select(i => Liked($"2{i:00}", 1 + i))).ToArray();
-        var off = new EngineSettings { RecencyFloor = 1 };     // même poids pour l'ancien et le récent : seul le goût du moment les distingue
+        var off = new EngineSettings { RecencyFloor = 1 };     // same weight for the old and the recent: only the current taste tells them apart
         var on = new EngineSettings { RecencyFloor = 1, WShortTerm = 2, ShortTermTitles = 2 };
         var (_, ctxOff, vec, cands) = Setup(off, h);
         var (_, ctxOn, _, _) = Setup(on, h);
@@ -70,7 +70,7 @@ public class DiversityTests
         Assert.True(Gap(ctxOn, on) > Gap(ctxOff, off) + 0.1, "l'animation du moment remonte face à l'horreur d'autrefois");
         var comp = Recommender.Compute(ctxOn, vec, "u", cands, on);
         Assert.True(comp.St[cands.IndexOf("210")] > 0.5 && comp.St[cands.IndexOf("010")] < 0.05);
-        Assert.All(Recommender.Compute(ctxOff, vec, "u", cands, off).St, v => Assert.Equal(0, v)); // coupé : rien calculé
+        Assert.All(Recommender.Compute(ctxOff, vec, "u", cands, off).St, v => Assert.Equal(0, v)); // off: nothing computed
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class DiversityTests
         Assert.Equal(s.WImpression * (1 - Math.Exp(-1)), week, 12);
         Assert.Equal(week / 2, Recommender.ImpressionPenalty(new Exposure(7, Now - (s.ImpressionRecoveryDays * Core.Day)), Now, s), 12);
         Assert.Equal(0, Recommender.ImpressionPenalty(new Exposure(30, Now), Now, new EngineSettings { WImpression = 0 }));
-        Assert.Equal(0.9, new EngineSettings { WImpression = 5 }.Sanitized().WImpression);  // jamais tout le score
+        Assert.Equal(0.9, new EngineSettings { WImpression = 5 }.Sanitized().WImpression);  // never the whole score
 
         var (_, ctx, vec, cands) = Setup(s, Liked("000", 3), Liked("001", 4), Liked("002", 5));
         var plain = Recommender.Score(ctx, vec, "u", cands, s);
@@ -100,7 +100,7 @@ public class DiversityTests
     public void PersonalizedDiversityFollowsTheAccountsVariety()
     {
         var s = new EngineSettings { Diversity = DiversityMode.Personalized, Mmr = 0.3 };
-        // spécialiste : 8 films d'horreur ; éclectique : 2 de chaque monde
+        // specialist: 8 horror films; eclectic: 2 from each world
         var (_, cf, vec, cands) = Setup(s, Enumerable.Range(0, 8).Select(i => Liked($"0{i:00}", i + 1)).ToArray());
         var eclectic = Enumerable.Range(0, 4).SelectMany(g => new[] { Liked($"{g}00", g + 1), Liked($"{g}01", g + 5) }).ToArray();
         var (_, ce, vecE, candsE) = Setup(s, eclectic);
@@ -112,7 +112,7 @@ public class DiversityTests
         var le = Recommender.Rank(ce, vecE, candsE, Recommender.Score(ce, vecE, "u", candsE, s), 10, s, "u");
         Assert.True(Recommender.ListSimilarity(vec, lf) > Recommender.ListSimilarity(vecE, le), "liste resserrée pour le spécialiste, variée pour l'éclectique");
 
-        // la liste retenue est celle dont la ressemblance interne est la plus proche de celle de l'historique
+        // the list kept is the one whose internal likeness is closest to that of the history
         var sc = Recommender.Score(ce, vecE, "u", candsE, s);
         double gap = Math.Abs(Recommender.ListSimilarity(vecE, le) - varied);
         foreach (var f in new[] { 0.0, 0.5, 1.0, 2.0, 4.0 })
@@ -121,7 +121,7 @@ public class DiversityTests
             Assert.True(gap <= Math.Abs(Recommender.ListSimilarity(vecE, fixedL) - varied) + 1e-12);
         }
 
-        // moins de 3 titres aimés : diversité fixe
+        // fewer than 3 liked titles: fixed diversity
         var (_, c2, v2, k2) = Setup(s, Liked("000", 1), Liked("100", 2));
         Assert.Null(Recommender.HistorySimilarity(c2, v2, "u"));
         var sc2 = Recommender.Score(c2, v2, "u", k2, s);
@@ -131,7 +131,7 @@ public class DiversityTests
     [Fact]
     public void CalibratedListMirrorsTheGenresOfTheHistory()
     {
-        // 6 horreurs, 2 comédies : un tri par score ne propose presque que de l'horreur
+        // 6 horror, 2 comedies: sorting by score offers almost only horror
         var h = Enumerable.Range(0, 6).Select(i => Liked($"0{i:00}", i + 1)).Concat(new[] { Liked("100", 2), Liked("101", 3) }).ToArray();
         var plainS = new EngineSettings { Diversity = DiversityMode.Fixed, Mmr = 0 };
         var calS = new EngineSettings { Diversity = DiversityMode.Calibrated, CalibrationStrength = 0.6 };
@@ -183,15 +183,15 @@ public class DiversityTests
         var cases = Calibrator.Cases(ds);
         Assert.NotEmpty(cases);
         var strong = ChoiceModel.Learn(ds, sim, cases, start, 1e6);
-        Assert.All(ChoiceModel.Weights, w => Assert.Equal(w.Get(start), w.Get(strong)));   // sans preuve : rien ne bouge, pas même du bruit
+        Assert.All(ChoiceModel.Weights, w => Assert.Equal(w.Get(start), w.Get(strong)));   // without proof: nothing moves, not even noise
         var free = ChoiceModel.Learn(ds, sim, cases, start, 1e-4);
         Assert.All(ChoiceModel.Weights, w => Assert.InRange(w.Get(free), 0, w.Hi));
-        Assert.Equal(free.WFresh, ChoiceModel.Learn(ds, sim, cases, start, 1e-4).WFresh); // déterministe
+        Assert.Equal(free.WFresh, ChoiceModel.Learn(ds, sim, cases, start, 1e-4).WFresh); // deterministic
 
         Assert.True(NeuralNet.IsZero(null) && NeuralNet.IsZero(new double[NeuralNet.Size]));
         Assert.Null(NeuralNet.With(start, new double[NeuralNet.Size]).Neural);              // correction nulle : aucune
         var rep = Calibrator.Calibrate(ds, start, method: CalibrationMethod.ChoiceModel);
-        Assert.False(rep.Recommended);   // trop peu de cas synthétiques
+        Assert.False(rep.Recommended);   // too few synthetic cases
         Assert.Equal(CalibrationMethod.ChoiceModel, rep.Method);
     }
 }
