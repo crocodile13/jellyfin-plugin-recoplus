@@ -9,7 +9,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 
 | Rule | Check |
 |---|---|
-| A code file holds at most 600 lines, a function at most 80. Today's offenders are listed and may only shrink. | **checked**: `tools/health.py check` (CI); the hook says "split before adding" before an edit of an over-budget file |
+| A code file holds at most 600 lines, a function at most 80. Today's offenders are listed and may only shrink. | **checked**: `tools/health.py check` (CI, and the git pre-commit hook refuses the commit); the hook says "split before adding" before an edit of an over-budget file |
 | One domain per file; a file that mixes domains is split, not extended. | **partly**: size budget; the settings page moves to one ES module per domain |
 | No dead code, no ghost setting: what is removed leaves no caller, no translation, no test. | **partly**: unused translations fail CI (`tools/i18n.py`); linters for the rest: **not yet** (ESLint, ruff, .NET analyzers) |
 

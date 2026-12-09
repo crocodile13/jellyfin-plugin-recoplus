@@ -2,4 +2,10 @@
 # Nothing personal or private in a commit: the staged content as git stores it (a link by its target), checked by
 # tools/privacy.py against its patterns and the private words (.git/privacy-words, local only). Enabled once per clone:
 #   git config core.hooksPath .githooks
+# Size budgets first (tools/health.py, on the working tree): a listed file or function may not grow, a new one may not
+# pass its budget; split before adding rather than finding out in CI.
+if ! python3 tools/health.py check >/dev/null; then
+    python3 tools/health.py check | grep '::error'
+    exit 1
+fi
 exec python3 tools/privacy.py --staged
