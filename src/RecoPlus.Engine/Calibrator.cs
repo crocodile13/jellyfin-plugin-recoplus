@@ -39,7 +39,6 @@ public sealed class EvalResult
 /// <summary>A calibration step, for display.</summary>
 public sealed record CalibrationStep(string Parameter, string Value, double Hit10, double Hit20, bool Kept);
 
-/// <summary>Calibration result.</summary>
 /// <summary>How far a method may move from the current setting, according to cross-validation.</summary>
 public enum CalibrationPrudence
 {
@@ -111,6 +110,7 @@ public sealed class CalibrationOptions
     public double MinGain => MinGainPercent > 0 ? Math.Min(MinGainPercent, 50) / 100.0 : Calibrator.MinPracticalGain;
 }
 
+/// <summary>Calibration result.</summary>
 public sealed class CalibrationReport
 {
     /// <summary>Groups of accounts for cross-validation (effective).</summary>
