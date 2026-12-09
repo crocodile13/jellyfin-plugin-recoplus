@@ -138,7 +138,6 @@ public sealed class LibraryIndex
 
     private static string N(Guid g) => g.ToString("N");
 
-    private static double Unix(DateTime d) => new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToUnixTimeMilliseconds() / 1000.0;
 
     private LibrarySnapshot Build()
     {
@@ -182,13 +181,13 @@ public sealed class LibraryIndex
                         epAdded[e.SeriesId] = l = new List<double>();
                     }
 
-                    l.Add(Unix(e.DateCreated));
+                    l.Add(Core.Unix(e.DateCreated));
                     if (!epDates.TryGetValue(e.SeriesId, out var dl))
                     {
                         epDates[e.SeriesId] = dl = new List<(Guid, double, double)>();
                     }
 
-                    dl.Add((e.Id, Unix(e.DateCreated), e.PremiereDate is DateTime pd && pd != default ? Unix(pd) : 0));
+                    dl.Add((e.Id, Core.Unix(e.DateCreated), e.PremiereDate is DateTime pd && pd != default ? Core.Unix(pd) : 0));
                 }
             }
         }
@@ -253,7 +252,7 @@ public sealed class LibraryIndex
                 Community = it.CommunityRating,
                 Added = it.DateCreated == default ? null : new DateTimeOffset(DateTime.SpecifyKind(it.DateCreated, DateTimeKind.Utc)).ToUnixTimeSeconds(),
                 EpisodeCount = kind == TitleKind.Series ? epCount.GetValueOrDefault(it.Id) : 0,
-                Released = it.PremiereDate is { } pd && pd != default ? Unix(pd) : null,
+                Released = it.PremiereDate is { } pd && pd != default ? Core.Unix(pd) : null,
                 Critic = it.CriticRating is float cr && cr > 0 ? cr : null,
                 Countries = it.ProductionLocations ?? Array.Empty<string>(),
                 Language = string.IsNullOrWhiteSpace(it.OriginalLanguage) ? null : it.OriginalLanguage,

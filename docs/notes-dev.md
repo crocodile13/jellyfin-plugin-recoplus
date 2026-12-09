@@ -100,7 +100,7 @@ removed in the same commit as the change.
     computation), `.Compute` (`ComputeCore`, full or one-account computation, its phases), `.Account` (one account's
     computation), `.Library` (`Assemble`, calibration dataset, Playback Reporting, sagas), `.Lists` (TMDb lists),
     `.Extended` (outside the library), `.Exploration` (Seerr exploration and its leads), `.Placement` (place of the titles
-    outside the library in the rows), `.Rows` (sections, row options), `.Region` (country, time zone), `.Preview` (the
+    outside the library in the rows), `.Rows` (sections, row options), `.Region` (country, time zone); what an account's history rules out: `HistoryRules` (engine); what the users page offers: `Integration/UserPagePolicy`, `.Preview` (the
     page's previews); `EngineStatus.cs` (engine status). `RecoWorker.cs`: when to compute again (account activity
     grouped, minimum gap, at startup).
     `CalibrationService.cs`: calibration task. `RecoModels.cs`: `UserRecs` (lists, rows, compositions).

@@ -112,6 +112,9 @@ public static class Core
     /// <summary>Seconds per day.</summary>
     public const double Day = 86400.0;
 
+    /// <summary>A date as Unix seconds (an unspecified kind is read as UTC, as Jellyfin stores its dates).</summary>
+    public static double Unix(DateTime d) => new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToUnixTimeMilliseconds() / 1000.0;
+
     /// <summary>
     /// A Jellyfin « Like » on a title of the watchlist (Seerr and Jellyfin Enhanced copy the list there) is a wish to
     /// watch, not an opinion — as long as the title is not watched: film watched or half watched, series half watched.

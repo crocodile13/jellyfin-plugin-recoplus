@@ -34,7 +34,7 @@ public sealed partial class RecoService
             return res;
         }
 
-        double now = Unix(DateTime.UtcNow);
+        double now = Core.Unix(DateTime.UtcNow);
         var policy = PolicyOf(u);
         var country = cfg.ClassificationCountry();
         var wished = seerr.Wished(u.Id.ToString("N"));
@@ -55,7 +55,7 @@ public sealed partial class RecoService
             {
                 var k = x[5..];
                 var d = Exploration.TryTmdbKey(k, out var type, out var tid) ? _seerr.CachedDetails(type, tid) : null;
-                if (d is null || !titles.TryGetValue(x, out var t) || Known(h, x, cfg.ProposeMarked) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
+                if (d is null || !titles.TryGetValue(x, out var t) || HistoryRules.Known(h, x, cfg.ProposeMarked) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
                     || hidden?.Contains(k) == true || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ListPolicy.Allows(t, lo) || !ParentalAllowed(policy, d, country)
                     || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime) || Exploration.IsReEdit(d.KeywordRefs.Select(kw => kw.Name)) || !nextPart(x))
                 {
@@ -303,7 +303,7 @@ public sealed partial class RecoService
         // only the titles that count (popularity, votes by age and kind, reliable rating); those dismissed take no room: at
         // most twice as many pages are read to keep the number wanted. Library titles pass, unless the thresholds apply to
         // them too (new releases: that is what makes the row)
-        double nowUnix = Unix(DateTime.UtcNow);
+        double nowUnix = Core.Unix(DateTime.UtcNow);
         // era correction (setting of the section, « of all time » lists): votes compared with those of the titles of the
         // same era, references read on TMDb (one page per range, cached)
         bool era = hs.EraCorrection > 0 && hs.List is HomeRows.Populaires or HomeRows.Meilleurs;
