@@ -58,14 +58,14 @@ public sealed partial class RecoService
     }
 
     /// <summary>One account of a computation: its lists, rows and titles outside the library, stored in the cache.</summary>
-    private void ComputeAccount(Run run, (User U, HashSet<string> Accessible, RowOptions Rows, RegionGuess Region) job)
+    private void ComputeAccount(Run run, Job job)
     {
         var a = StartAccount(run, job);
         Rank(run, a);
         Explore(run, a);
         KeepPrevious(run, a);
         PlaceListsOnly(run, a);
-        var (_, _, _, _, _, _, _, titles, _, _, now, _, _, _, _, vec, _, secs, _) = run;
+        var (titles, now, vec, secs) = (run.Titles, run.Now, run.Vectors, run.Sections);
         var uc = a.Uc;
         var key = a.Key;
         var r = a.R;
@@ -78,10 +78,12 @@ public sealed partial class RecoService
     }
 
     /// <summary>An account's candidates, pinned titles, rows and country: what every next step reads.</summary>
-    private Account StartAccount(Run run, (User U, HashSet<string> Accessible, RowOptions Rows, RegionGuess Region) job)
+    private Account StartAccount(Run run, Job job)
     {
-        var (cfg, s, lib, lo, seerr, hist, rows, titles, _, _, now, ds, ctx, _, _, _, _, _, _) = run;
-        var u = job.U;
+        var (cfg, s, lib, lo, seerr) = (run.Cfg, run.Settings, run.Library, run.ListOptions, run.Seerr);
+        var (hist, rows, titles, now, ds) = (run.Histories, run.UserData, run.Titles, run.Now, run.Dataset);
+        var ctx = run.Context;
+        var u = job.User;
         var uc = ctx.Fork(); // time slot specific to this computation, the rest shared (read only)
         var key = u.Id.ToString("N");
         var h = hist[key];
@@ -141,61 +143,97 @@ public sealed partial class RecoService
         }
     }
 
-    /// <summary>The account's list for one time slot: scored, ranked, shaped; its home rows; the rows its uses read.</summary>
-    private void SlotView(Run run, Account a, int? slot)
+    /// <summary>
+    /// An account's ranking for one time slot: scores, ranked list, the presented list (chance of the day, minimum movies
+    /// and series), the full order of the library titles, and the presented lists of the sections that compose their top
+    /// of the list otherwise (one per composition, shared between the sections that have the same).
+    /// </summary>
+    private sealed class SlotRanking
     {
-        var (cfg, s, lib, _, _, _, _, titles, _, lists, now, _, _, _, libAgree, vec, simIdx, secs, mainTop) = run;
-        var uc = a.Uc;
-        var key = a.Key;
-        var cands = a.Cands;
-        var pinned = a.Pinned;
-        var homePins = a.HomePins;
-        var rowOpts = a.RowOpts;
-        var region = a.Region;
-        var expo = a.Expo;
-        var sc = Recommender.ScoreAll(uc, vec, key, cands, s, tmdbAgreement: libAgree.GetValueOrDefault(key), exposure: expo);
-        var ranked = Recommender.Rank(uc, vec, cands, sc, Math.Clamp(cfg.ListSize, 20, 1000), s, key, simIdx).Where(id => !pinned.Contains(id)).ToList();
+        private readonly Run _run;
+        private readonly Account _a;
+        private readonly ulong _topSeed;
+        private readonly bool _pinsAhead;
+        private readonly List<(ListOptions Top, List<string> Presented, List<string> Ordered, List<string> Feed)> _tops = new();
 
-        // presentation: chance of the day and minimum movies/series (the taste ranking stays intact for the categories)
-        var pool = cands.Where(id => !pinned.Contains(id)).ToList();
-        var topSeed = ListPolicy.Seed(key, DateTime.UtcNow);
-        List<string> Shaped(ListOptions top) => ListPolicy.Shape(ranked, pool, id => titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, topSeed);
-        var shaped = Shaped(mainTop);
+        public SlotRanking(Run run, Account a)
+        {
+            (_run, _a) = (run, a);
+            var (cfg, s) = (run.Cfg, run.Settings);
+            Scores = Recommender.ScoreAll(a.Uc, run.Vectors, a.Key, a.Cands, s, tmdbAgreement: run.LibraryAgreement.GetValueOrDefault(a.Key), exposure: a.Expo);
+            Ranked = Recommender.Rank(a.Uc, run.Vectors, a.Cands, Scores, Math.Clamp(cfg.ListSize, 20, 1000), s, a.Key, run.Similarities).Where(id => !a.Pinned.Contains(id)).ToList();
 
-        bool pinsAhead = PinsAhead(rowOpts);
+            // presentation: chance of the day and minimum movies/series (the taste ranking stays intact for the categories)
+            Pool = a.Cands.Where(id => !a.Pinned.Contains(id)).ToList();
+            _topSeed = ListPolicy.Seed(a.Key, DateTime.UtcNow);
+            Shaped = Shape(run.MainTop);
+            _pinsAhead = PinsAhead(a.RowOpts);
+            Ordered = OrderOf(Shaped, false);
+            FeedOrdered = OrderOf(Shaped, true);
+        }
+
+        /// <summary>The account's taste for each candidate.</summary>
+        public Dictionary<string, double> Scores { get; }
+
+        /// <summary>Ranked library titles, without the pins.</summary>
+        public List<string> Ranked { get; }
+
+        /// <summary>Candidates without the pins.</summary>
+        public List<string> Pool { get; }
+
+        /// <summary>The presented list (top of the list composed by the main ranking section).</summary>
+        public List<string> Shaped { get; }
+
+        /// <summary>Order of the library titles on the home screen: the presented list, then the rest by score.</summary>
+        public List<string> Ordered { get; }
+
+        /// <summary>The same order for the uses (their ranking, without pins in front).</summary>
+        public List<string> FeedOrdered { get; }
+
+        /// <summary>The ranking with a composition of the top of the list.</summary>
+        public List<string> Shape(ListOptions top) => ListPolicy.Shape(Ranked, Pool, id => _run.Titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, _topSeed);
 
         // order of the library titles: the presented list, then the rest by score; the uses do not depend on
         // what HSS shows the account (feed: their ranking, without pins in front)
-        List<string> OrderOf(List<string> sh, bool feed)
+        private List<string> OrderOf(List<string> sh, bool feed)
         {
             var shownSet = new HashSet<string>(sh, StringComparer.Ordinal);
-            var o = sh.Concat(pool.Where(id => !shownSet.Contains(id)).OrderByDescending(id => sc[id]).ThenBy(id => id, StringComparer.Ordinal)).ToList();
-            return !feed && pinsAhead ? homePins.Where(id => !shownSet.Contains(id)).Concat(o).ToList() : o;
+            var o = sh.Concat(Pool.Where(id => !shownSet.Contains(id)).OrderByDescending(id => Scores[id]).ThenBy(id => id, StringComparer.Ordinal)).ToList();
+            return !feed && _pinsAhead ? _a.HomePins.Where(id => !shownSet.Contains(id)).Concat(o).ToList() : o;
         }
 
-        var ordered = OrderOf(shaped, false);
-        var feedOrdered = OrderOf(shaped, true);
-
-        // ranking sections with another composition of the top of the list: their own presented list (one per
-        // composition, shared between the sections that have the same)
-        var tops = new List<(ListOptions Top, List<string> Presented, List<string> Ordered, List<string> Feed)>();
-        (List<string> Presented, List<string> Ordered, List<string> Feed)? OwnTop(HomeSection hs)
+        /// <summary>A ranking section composing its top of the list otherwise: its own presented list and orders; null for the main composition.</summary>
+        public (List<string> Presented, List<string> Ordered, List<string> Feed)? OwnTop(HomeSection hs)
         {
-            if (!hs.ComposesTop || HomeSection.SameTop(hs.Top(cfg.RowSize), mainTop))
+            var cfg = _run.Cfg;
+            if (!hs.ComposesTop || HomeSection.SameTop(hs.Top(cfg.RowSize), _run.MainTop))
             {
                 return null;
             }
 
             var top = hs.Top(cfg.RowSize);
-            foreach (var x in tops.Where(x => HomeSection.SameTop(x.Top, top)))
+            foreach (var x in _tops.Where(x => HomeSection.SameTop(x.Top, top)))
             {
                 return (x.Presented, x.Ordered, x.Feed);
             }
 
-            var sh = Shaped(top);
-            tops.Add((top, homePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
-            return (tops[^1].Presented, tops[^1].Ordered, tops[^1].Feed);
+            var sh = Shape(top);
+            _tops.Add((top, _a.HomePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
+            return (_tops[^1].Presented, _tops[^1].Ordered, _tops[^1].Feed);
         }
+    }
+
+    /// <summary>What is computed for one time slot: the home rows (and their options), the rows the uses read, the anchored categories.</summary>
+    private sealed record SlotRows(RowOptions Opts, HomeRows.Result Home, Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored);
+
+    /// <summary>The account's list for one time slot: scored, ranked, shaped; its home rows; the rows its uses read.</summary>
+    private void SlotView(Run run, Account a, int? slot)
+    {
+        var (cfg, s, lib, titles, lists, now) = (run.Cfg, run.Settings, run.Library, run.Titles, run.Lists, run.Now);
+        var (vec, simIdx, secs) = (run.Vectors, run.Similarities, run.Sections);
+        var (uc, key, cands, rowOpts, region) = (a.Uc, a.Key, a.Cands, a.RowOpts, a.Region);
+        var rk = new SlotRanking(run, a);
+        var sc = rk.Scores;
 
         // sections of this account: titles of their list of the moment in its order (trend and taste), filters
         var ro = rowOpts.Clone();
@@ -214,13 +252,13 @@ public sealed partial class RecoService
         {
             var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
             Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
-            var own = OwnTop(hs);
+            var own = rk.OwnTop(hs);
             return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed, own?.Presented, feed ? own?.Feed : own?.Ordered);
         }).ToList();
         ro.Sections = Complete(rowOpts, false);
-        var home = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, ro);
-        var (feeds, anchoredCategories) = Feeds(run, a, ro, shaped, feedOrdered, sc, Complete);
-        AddView(run, a, slot, ranked, shaped, ordered, sc, ro, home, feeds, anchoredCategories);
+        var home = HomeRows.Allocate(uc, vec, key, a.HomePins.Concat(rk.Shaped).ToList(), rk.Ordered, sc, ro);
+        var (feeds, anchoredCategories) = Feeds(run, a, ro, rk, Complete);
+        AddView(run, a, slot, rk, new SlotRows(ro, home, feeds, anchoredCategories));
     }
 
     /// <summary>
@@ -237,10 +275,10 @@ public sealed partial class RecoService
     }
 
     /// <summary>The rows each use (suggestions, movies by liked title) reads, computed alone; the anchored categories.</summary>
-    private (Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored) Feeds(Run run, Account a, RowOptions ro,
-        List<string> shaped, List<string> feedOrdered, Dictionary<string, double> sc, Func<RowOptions, bool, List<SectionSpec>> complete)
+    private (Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored) Feeds(Run run, Account a, RowOptions ro, SlotRanking rk,
+        Func<RowOptions, bool, List<SectionSpec>> complete)
     {
-        var (cfg, _, _, _, _, _, _, titles, _, _, _, _, _, _, _, vec, _, _, _) = run;
+        var (cfg, titles, vec) = (run.Cfg, run.Titles, run.Vectors);
         var uc = a.Uc;
         var key = a.Key;
         var homePins = a.HomePins;
@@ -257,7 +295,7 @@ public sealed partial class RecoService
             fo.Saga = ro.Saga;          // saga rule of the setting, as on the home screen
             fo.SagaMax = ro.SagaMax;
             fo.Sections = complete(fo, true);
-            var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), feedOrdered, sc, fo);
+            var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(rk.Shaped).ToList(), rk.FeedOrdered, rk.Scores, fo);
             var forms = FeedForms(cfg, fs).ToList();
             feeds[fs] = HomeRows.RoundRobin(forms.Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
             if (fs == Configuration.PluginConfiguration.AnchoredFeed)
@@ -277,25 +315,23 @@ public sealed partial class RecoService
     }
 
     /// <summary>The view of one time slot kept for the account; the slot of the hour is also its default view.</summary>
-    private void AddView(Run run, Account a, int? slot, List<string> ranked, List<string> shaped, List<string> ordered,
-        Dictionary<string, double> sc, RowOptions ro, HomeRows.Result home, Dictionary<string, List<string>> feeds,
-        List<AnchorCategory> anchoredCategories)
+    private void AddView(Run run, Account a, int? slot, SlotRanking rk, SlotRows rows)
     {
-        var (_, _, _, _, _, _, _, titles, _, _, now, _, _, _, _, vec, _, _, _) = run;
+        var (titles, now, vec) = (run.Titles, run.Now, run.Vectors);
         var uc = a.Uc;
         var key = a.Key;
         var r = a.R;
         var views = a.Views;
         var view = new SlotRecs
         {
-            Ranked = shaped,
-            Taste = shaped.ToDictionary(id => id, id => Math.Round(sc[id], 5), StringComparer.Ordinal),
-            Rows = home.Rows,
-            RowAnchors = home.Anchors,
-            RowAnchorIds = home.AnchorIds,
-            Feeds = feeds,
+            Ranked = rk.Shaped,
+            Taste = rk.Shaped.ToDictionary(id => id, id => Math.Round(rk.Scores[id], 5), StringComparer.Ordinal),
+            Rows = rows.Home.Rows,
+            RowAnchors = rows.Home.Anchors,
+            RowAnchorIds = rows.Home.AnchorIds,
+            Feeds = rows.Feeds,
         };
-        views.Add(new HomeView(slot, view, shaped, ordered, sc) { Opts = ro });
+        views.Add(new HomeView(slot, view, rk.Shaped, rk.Ordered, rk.Scores) { Opts = rows.Opts });
         if (slot is int sl)
         {
             r.Slots[sl] = view;
@@ -305,8 +341,8 @@ public sealed partial class RecoService
         {
             // default view (and the only view without time of day)
             (r.Ranked, r.Taste, r.Rows, r.RowAnchors, r.RowAnchorIds, r.Feeds) = (view.Ranked, view.Taste, view.Rows, view.RowAnchors, view.RowAnchorIds, view.Feeds);
-            r.MovieCategories = Categories(uc, vec, key, ranked, titles);
-            r.AnchoredCategories = anchoredCategories;
+            r.MovieCategories = Categories(uc, vec, key, rk.Ranked, titles);
+            r.AnchoredCategories = rows.Anchored;
             views[^1].Default = true;
         }
     }
@@ -315,7 +351,8 @@ public sealed partial class RecoService
     // returns the source of each title placed in the default view (preview summary)
     private List<string>? PlaceAll(Run run, Account a, List<(string Id, ExternalRec Rec)> general, Dictionary<string, ListPool> pools, double noise, string noiseSeed)
     {
-        var (cfg, s, _, _, _, _, _, titles, _, _, now, _, _, _, _, vec, _, secs, _) = run;
+        var (cfg, s, titles, now, vec) = (run.Cfg, run.Settings, run.Titles, run.Now, run.Vectors);
+        var secs = run.Sections;
         var uc = a.Uc;
         var key = a.Key;
         var r = a.R;
@@ -357,7 +394,9 @@ public sealed partial class RecoService
     /// <summary>Titles outside the library explored for the account: ranked, placed in the rows, sources counted.</summary>
     private void Explore(Run run, Account a)
     {
-        var (cfg, s, lib, lo, seerr, _, _, titles, hiddenTmdb, lists, _, ds, _, extCands, _, vec, simIdx, secs, _) = run;
+        var (cfg, s, lib, lo, seerr) = (run.Cfg, run.Settings, run.Library, run.ListOptions, run.Seerr);
+        var (titles, hiddenTmdb, lists, ds) = (run.Titles, run.HiddenTmdb, run.Lists, run.Dataset);
+        var (extCands, vec, simIdx, secs) = (run.ExtendedCandidates, run.Vectors, run.Similarities, run.Sections);
         var u = a.U;
         var uc = a.Uc;
         var key = a.Key;
@@ -410,7 +449,7 @@ public sealed partial class RecoService
     /// <summary>No exploration for the account this time: its previous titles outside the library stay, minus what changed.</summary>
     private void KeepPrevious(Run run, Account a)
     {
-        var (cfg, _, lib, _, seerr, _, _, _, _, _, _, _, _, extCands, _, _, _, _, _) = run;
+        var (cfg, lib, seerr, extCands) = (run.Cfg, run.Library, run.Seerr, run.ExtendedCandidates);
         var u = a.U;
         var key = a.Key;
         var h = a.H;
@@ -441,7 +480,8 @@ public sealed partial class RecoService
     /// <summary>No exploration: the lists of the moment still get their titles outside the library, kept ones placed again.</summary>
     private void PlaceListsOnly(Run run, Account a)
     {
-        var (cfg, _, lib, lo, seerr, _, _, titles, _, lists, _, _, _, _, _, _, _, secs, _) = run;
+        var (cfg, lib, lo, seerr, titles) = (run.Cfg, run.Library, run.ListOptions, run.Seerr, run.Titles);
+        var (lists, secs) = (run.Lists, run.Sections);
         var u = a.U;
         var key = a.Key;
         var h = a.H;
