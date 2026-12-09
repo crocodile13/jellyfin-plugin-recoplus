@@ -58,6 +58,7 @@ var SF = [
     ['DiversityPercent', 'Diversity strength', 'pct', 'Pushes back a title too close to those already placed above in this section, as a share of the common strength: 100 % = the same, 0 = pure taste order, 300 % at most.', 10, 0, 300, 'order', '2', '100 %'],
     ['Anchored', 'Anchored on a title the account liked', 'bool', 'The section is built around a title the account liked (“Because you liked …”): the titles of its source that most resemble it. Anchored sections take the liked titles in card order (the first the most significant, the next the following one), never the same one nor two from the same saga.', 0, 0, 0, 'order', '2', 'off'],
     ['SimilarityShare', 'Share of similarity', 'share', 'Anchored section: similarity to the liked title versus the account\'s taste. 1 = similarity alone.', 0.05, 0, 1, 'order', '2', '70%'],
+    ['AnchorRows', 'Number of rows', 'int', 'Rows this anchored section gives on the home screen, each around the next liked title, in place of duplicating the section. Default 1, at most 5. Without effect for a section that is not anchored.', 1, 1, 5, 'order', '1', '1'],
     ['Genres', 'Include (at least one)', 'tokens', 'Only titles that have at least one of them. Empty: all. The library\'s genres are suggested as you type.', 0, 0, 0, 'filter', '2', 'all', '', 'Genres'],
     ['ExcludeGenres', 'Exclude', 'tokens', 'No title that has one of them. Empty: none. An unknown value is kept as typed.', 0, 0, 0, 'filter', '2', 'none', '', 'Genres'],
     ['Tags', 'Include (at least one)', 'tokens', 'Only titles that have at least one of them. Empty: all. Tags (Jellyfin) or keywords (TMDb), independent of genres.', 0, 0, 0, 'filter', '2', 'all', '', 'Tags and keywords'],
@@ -88,7 +89,7 @@ var SF = [
     ['TasteFloor', 'Minimum taste', 'share', 'A title outside the library must rank, for this account, at least as well as this share of its library: 0 = no minimum, 0.5 = better than half its titles.', 0.05, 0, 1, 'ext', '3', '0']
 ];
 // subsets of a group, each in its frame under the group's settings
-var SEC_SUB = { TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top', TopWindow: 'top', Anchored: 'anchor', SimilarityShare: 'anchor',
+var SEC_SUB = { TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top', TopWindow: 'top', Anchored: 'anchor', SimilarityShare: 'anchor', AnchorRows: 'anchor',
     YearMin: 'years', YearMax: 'years', MinRating: 'years', MinVotesMovies: 'tmdb', MinVotesSeries: 'tmdb', MinTmdbRating: 'tmdb', MinPopularity: 'tmdb', TasteFloor: 'tmdb' };
 var SEC_SUB_NAMES = { top: 'Top of the list', anchor: 'Anchoring', years: 'Years and audience rating', tmdb: 'Thresholds for titles outside the library' };
 var SEC_GROUPS = [['src', 'Source'], ['kind', 'Shape'], ['show', 'Display'], ['order', 'Order and anchoring'], ['filter', 'Filters (empty: none)'], ['ext', 'Titles outside the library']];
@@ -115,14 +116,16 @@ function sfOption(key, v) {
     var o = f && f[2].substring(5).split(',').map(function (x) { return x.split('='); }).filter(function (kv) { return kv[0] === v; })[0];
     return o ? t(o[1]) : String(v);
 }
+function anchorRows(c) { return Math.min(5, Math.max(1, Math.round(+c.AnchorRows || 1))); }
 function secChips(c) {
     var src = c.Source === 'List' ? tf('list: {0}', t(LIST_NAMES[c.List] || 'Trending')) : c.Source === 'New' ? t('new arrivals') : t('ranking');
     if (c.Pins && c.Source === 'Ranking' && !c.Anchored) { src += ' · ' + t('pinned on top'); }
     var out = [src, sfOption('Kind', c.Kind), sfOption('Content', c.Content)];
-    // anchored section: which liked title it takes (the active anchored ones take the liked titles in card order)
+    // anchored section: which liked titles it takes (the active anchored ones take them in card order, one per row)
     if (c.Anchored) {
-        var rank = SECS.filter(function (x) { return x.Anchored && x.Enabled !== false; }).indexOf(c) + 1;
-        out.push(rank > 0 ? tf('anchored: liked title #{0}', rank) : t('anchored'));
+        var before = SECS.filter(function (x) { return x.Anchored && x.Enabled !== false; }), at = before.indexOf(c), rows = anchorRows(c);
+        var first = before.slice(0, at).reduce(function (n, x) { return n + anchorRows(x); }, 1);
+        out.push(at < 0 ? t('anchored') : rows > 1 ? tf('anchored: liked titles #{0} to #{1}', first, first + rows - 1) : tf('anchored: liked title #{0}', first));
     }
     return out;
 }
@@ -186,7 +189,8 @@ function sfWhy(c, k) {
         case 'OrderBy': return c.Anchored ? t('anchored section: similarity and taste make the order') : '';
         case 'TopRandomPercent': case 'TopMinMovies': case 'TopMinSeries': case 'TopWindow':
             return c.Anchored ? t('anchored section: similarity and taste make the order') : c.OrderBy !== 'Taste' ? t('another order chosen') : kindOff(c, k);
-        case 'SimilarityShare': return c.Anchored ? '' : t('section not anchored');
+        case 'SimilarityShare':
+        case 'AnchorRows': return c.Anchored ? '' : t('section not anchored');
         case 'DiversityPercent':
             return !sw('SectionDiversity') ? t('diversity applied to the account\'s list (common settings)') : !sw('Mmr') ? t('diversity off (common settings)')
                 : c.Anchored ? t('anchored section: similarity and taste make the order') : list ? t('current list: trend and taste order')

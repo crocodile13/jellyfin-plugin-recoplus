@@ -2,17 +2,17 @@
  "files": {
   "prototype/engine.py": 693,
   "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs": 1010,
-  "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs": 806,
+  "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs": 684,
   "src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs": 957,
   "src/Jellyfin.Plugin.RecoPlus/Seerr/SeerrService.cs": 637,
   "src/Jellyfin.Plugin.RecoPlus/Web/client.js": 605,
   "src/RecoPlus.Engine/Calibrator.cs": 1256,
   "src/RecoPlus.Engine/HomeRows.cs": 853,
   "src/RecoPlus.Engine/Recommender.cs": 1055,
-  "src/RecoPlus.Engine/Sections.cs": 721,
+  "src/RecoPlus.Engine/Sections.cs": 649,
   "tests/client/client.test.mjs": 603,
   "tests/client/configpage.test.mjs": 1773,
-  "tests/integration/sim.py": 3155
+  "tests/integration/sim.py": 3151
  },
  "functions": {
   "prototype/data.py::load": 103,
@@ -51,7 +51,7 @@
   "tests/integration/shots.py::take": 227,
   "tests/integration/sim.py::browser_check": 132,
   "tests/integration/sim.py::config_page_check": 196,
-  "tests/integration/sim.py::custom_section_check": 190,
+  "tests/integration/sim.py::custom_section_check": 185,
   "tests/integration/sim.py::report": 122,
   "tests/integration/sim.py::run": 178,
   "tests/integration/sim.py::webhook_check": 82,

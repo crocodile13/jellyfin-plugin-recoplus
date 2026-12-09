@@ -172,16 +172,23 @@ public class SectionMigrationTests
         var c = new PluginConfiguration();
         Assert.Equal(HomeRows.PresetIds.Where(id => id != HomeRows.Meilleurs), c.Sections().Select(s => s.Id));
         Assert.Equal(1, c.SectionsVersion);
-        // new installation: the default sections added since 1.5.0 are on
+        // new installation: the default sections added since 1.5.0 are on, one « Because » section of three rows (1.8.0)
         Assert.True(c.AddNewPresets(fresh: true));
-        Assert.Equal(HomeRows.PresetIds, c.Sections().Select(s => s.Id));
+        Assert.Equal(AnchorRowsTests.NewInstall, c.Sections().Select(s => s.Id));
         Assert.True(c.Section(HomeRows.Meilleurs)!.Enabled);
         // deleted afterwards, it does not come back
         c.HomeSections.RemoveAll(s => s.Id == HomeRows.Meilleurs);
         Assert.False(c.AddNewPresets(fresh: true));
         Assert.DoesNotContain(c.Sections(), s => s.Id == HomeRows.Meilleurs);
-        c.HomeSections = HomeSection.Presets();   // each default section has its template's values
-        Assert.All(c.Sections(), s => Assert.Equal(System.Text.Json.JsonSerializer.Serialize(HomeSection.Preset(s.Id).Sanitized()), System.Text.Json.JsonSerializer.Serialize(s)));
+        c.HomeSections = HomeSection.Presets();   // each default section has its template's values (its number of rows apart)
+        static string Json(HomeSection s)
+        {
+            var x = s.Sanitized();
+            x.AnchorRows = 1;
+            return System.Text.Json.JsonSerializer.Serialize(x);
+        }
+
+        Assert.All(c.HomeSections, s => Assert.Equal(Json(HomeSection.Preset(s.Id)), Json(s)));
     }
 
     /// <summary>1.4.0 options the old version would have computed for this configuration (its RowOptionsOf function).</summary>

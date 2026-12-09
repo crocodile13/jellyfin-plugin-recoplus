@@ -185,8 +185,9 @@ function renderSection(c) {
 }
 // What a card shows from the others, updated in place: its name and summary (the rank of an anchored section counts
 // the active anchored ones before it), the labels naming it, and which moves are possible
+// only: the card that changed; an anchored one also renumbers the liked titles of the anchored cards after it
 function refreshHeads(only) {
-    page.querySelectorAll(only ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : '#rpSections .rp-section').forEach(function (card) {
+    page.querySelectorAll(only && !only.Anchored ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : '#rpSections .rp-section').forEach(function (card) {
         var c = SECS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];
         if (!c) { return; }
         var i = SECS.indexOf(c), name = secTitle(c);
