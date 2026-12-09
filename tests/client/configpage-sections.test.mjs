@@ -39,4 +39,10 @@ await test('anchored section of several rows: switched off, it no longer takes l
     assert.ok(chipTexts(d, 'ParceQue2').includes('ancrée : titre aimé n° 1'), chipTexts(d, 'ParceQue2').join(' | '));
 });
 
+await test('row size: a basic setting of every card (the maintainer looked for it there)', async () => {
+    const { d } = await open(cfg);
+    await wait(50);
+    for (const id of PRESETS.map((x) => x.Id)) { assert.ok(!sec(d, id, 'Size').closest('[data-level]'), id); }
+});
+
 finish();
