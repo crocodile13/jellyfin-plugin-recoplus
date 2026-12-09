@@ -13,27 +13,27 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Integration;
 
 /// <summary>
-/// Page « Reco+ » dans le menu de chaque utilisateur, par Plugin Pages (s'il est installé) : ses propres réglages, ceux
-/// que l'administrateur lui ouvre. Déclarée par réflexion (aucune dépendance de compilation), comme Home Screen Sections
-/// le fait pour la sienne : <c>PluginInterface.RegisterPage(JObject)</c>, Plugin Pages 3 ou plus. Plugin Pages charge la
-/// page (<c>RecoPlus/UserPage</c>) avec la session de l'utilisateur et demande à <see cref="IsEnabled"/> s'il faut la
-/// montrer. Forme inattendue : rien n'est déclaré, l'état le dit.
+/// « Reco+ » page in each user's menu, through Plugin Pages (if installed): their own settings, those the administrator
+/// opens to them. Declared by reflection (no compile dependency), as Home Screen Sections does for its own:
+/// <c>PluginInterface.RegisterPage(JObject)</c>, Plugin Pages 3 or later. Plugin Pages loads the page
+/// (<c>RecoPlus/UserPage</c>) with the user's session and asks <see cref="IsEnabled"/> whether to show it. Unexpected
+/// shape: nothing is declared, the status says so.
 /// </summary>
 public sealed class PluginPagesIntegration : BackgroundService
 {
-    /// <summary>Identifiant de la page chez Plugin Pages.</summary>
+    /// <summary>Identifier of the page at Plugin Pages.</summary>
     public const string PageId = "Jellyfin.Plugin.RecoPlus";
 
     private readonly ILogger<PluginPagesIntegration> _log;
 
     public PluginPagesIntegration(ILogger<PluginPagesIntegration> log) => _log = log;
 
-    private static int _registered;   // 0 : pas encore tenté ; 1 : page déclarée ; 2 : Plugin Pages absent ou déclaration refusée
+    private static int _registered;   // 0: not tried yet; 1: page declared; 2: Plugin Pages missing or declaration refused
 
     /// <summary>
-    /// La page des utilisateurs existe : déclarée à Plugin Pages (après la tentative), ou Plugin Pages chargé tant que la
-    /// déclaration n'a pas encore été tentée (premières secondes après le démarrage). Gardé une fois la tentative faite : lu
-    /// à chaque calcul et à chaque accueil.
+    /// The users page exists: declared to Plugin Pages (after the attempt), or Plugin Pages loaded while the declaration has
+    /// not been tried yet (first seconds after startup). Kept once the attempt is made: read at each computation and each
+    /// home screen.
     /// </summary>
     public static bool Available => Volatile.Read(ref _registered) switch
     {
@@ -42,12 +42,12 @@ public sealed class PluginPagesIntegration : BackgroundService
         _ => AssemblyLoadContext.All.SelectMany(c => c.Assemblies).Any(a => a.GetName().Name == "Jellyfin.Plugin.PluginPages"),
     };
 
-    /// <summary>État lisible (emballé : traduit à l'affichage).</summary>
+    /// <summary>Readable status (packed: translated when shown).</summary>
     public static string State { get; private set; } = "not attempted";
 
     /// <summary>
-    /// Appelé par Plugin Pages à chaque menu : la page n'apparaît que si Reco+ est actif et que l'administrateur ouvre au
-    /// moins un réglage aux utilisateurs.
+    /// Called by Plugin Pages at each menu: the page appears only if Reco+ is on and the administrator opens at least one
+    /// setting to users.
     /// </summary>
     public static bool IsEnabled(string id)
         => Plugin.Instance?.Configuration is { } c && RecoService.UserPageOpen(c);
@@ -55,7 +55,7 @@ public sealed class PluginPagesIntegration : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // comme pour Home Screen Sections : les autres plugins sont chargés et démarrés
+        // as for Home Screen Sections: the other plugins are loaded and started
         await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken).ConfigureAwait(false);
         Register();
     }
@@ -81,7 +81,7 @@ public sealed class PluginPagesIntegration : BackgroundService
                 throw new InvalidOperationException("PluginInterface.RegisterPage(JObject) introuvable");
             }
 
-            // l'adresse commence par « / » : Plugin Pages y ajoute lui-même le chemin de base du serveur
+            // the address starts with « / »: Plugin Pages adds the server's base path itself
             var payload = JsonSerializer.Serialize(new
             {
                 Id = PageId,
