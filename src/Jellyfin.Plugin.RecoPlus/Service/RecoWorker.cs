@@ -16,11 +16,11 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.RecoPlus.Service;
 
 /// <summary>
-/// Planifie les recalculs, sans réagir à tout : un compte est recalculé après son activité (lecture terminée, vu, favori,
-/// note), une fois l'activité calmée (délai regroupant les actions rapprochées) et au plus une fois par écart minimal ;
-/// tous les comptes après des ajouts à la bibliothèque, épisodes compris (au plus une fois par heure). Au démarrage, seulement les comptes
-/// sans liste (tous d'un coup s'il n'y en a aucune). Enregistrer les réglages ou appliquer un calibrage ne relance rien :
-/// bouton « Recalculer ».
+/// Schedules the computations, without reacting to everything: an account is computed again after its activity (play
+/// finished, watched, favorite, rating), once the activity has calmed down (a delay grouping close actions) and at most
+/// once per minimum gap; every account after additions to the library, episodes included (at most once an hour). At
+/// startup, only the accounts without a list (all at once if there are none). Saving the settings or applying a
+/// calibration starts nothing: « Compute again » button.
 /// </summary>
 public sealed class RecoWorker : BackgroundService
 {
@@ -48,12 +48,12 @@ public sealed class RecoWorker : BackgroundService
         Instance = this;
     }
 
-    /// <summary>Instance (pour les consommateurs d'événements, de portée « scoped »).</summary>
+    /// <summary>Instance (for the event consumers, of « scoped » lifetime).</summary>
     public static RecoWorker? Instance { get; private set; }
 
     private static bool Enabled => Plugin.Instance?.Configuration.Enabled == true;
 
-    /// <summary>Demande le recalcul d'un compte (regroupé).</summary>
+    /// <summary>Asks for an account's computation (grouped).</summary>
     public void ScheduleUser(Guid user)
     {
         if (!Enabled)
@@ -67,8 +67,8 @@ public sealed class RecoWorker : BackgroundService
     }
 
     /// <summary>
-    /// Échéance d'un recalcul : <paramref name="quiet"/> après la dernière action (chaque nouvelle action repousse),
-    /// et jamais moins de <paramref name="minGap"/> après le recalcul précédent.
+    /// Due time of a computation: <paramref name="quiet"/> after the last action (each new action pushes it back), and never
+    /// less than <paramref name="minGap"/> after the previous computation.
     /// </summary>
     internal static DateTime Due(DateTime now, TimeSpan quiet, DateTime? lastRun, TimeSpan minGap)
     {
@@ -76,11 +76,11 @@ public sealed class RecoWorker : BackgroundService
         return lastRun is { } l && l + minGap > due ? l + minGap : due;
     }
 
-    /// <summary>La tâche « Recalcul des recommandations » tourne (ou s'arrête) en ce moment.</summary>
+    /// <summary>The « Compute recommendations » task is running (or stopping) right now.</summary>
     private bool FullRunActive
         => _tasks.ScheduledTasks.FirstOrDefault(t => t.ScheduledTask is Tasks.NightlyTask)?.State is TaskState.Running or TaskState.Cancelling;
 
-    /// <summary>Demande un recalcul complet (regroupé ; si un calcul complet tourne déjà, celui-ci suivra).</summary>
+    /// <summary>Asks for a full computation (grouped; if a full computation is already running, this one will follow).</summary>
     public void ScheduleAll(TimeSpan delay)
     {
         if (!Enabled)
@@ -97,10 +97,10 @@ public sealed class RecoWorker : BackgroundService
 
     private void OnItemAdded(object? sender, ItemChangeEventArgs e)
     {
-        // un épisode compte aussi : nouvelle saison ou nouveaux épisodes d'une série suivie (titres placés en tête)
+        // an episode counts too: new season or new episodes of a followed series (titles placed in front)
         if (e.Item is Movie or Series or Episode && Enabled)
         {
-            // ajouts en rafale regroupés ; au plus un recalcul complet par heure pour cette raison
+            // additions in bursts grouped; at most one full computation per hour for this reason
             lock (_allLock)
             {
                 var due = Due(DateTime.UtcNow, LibraryDelay, _lastLibraryRun == DateTime.MinValue ? (DateTime?)null : _lastLibraryRun, LibraryMinGap);
@@ -110,13 +110,13 @@ public sealed class RecoWorker : BackgroundService
         }
     }
 
-    /// <summary>Mode étendu au dernier enregistrement des réglages (null : pas encore lu).</summary>
+    /// <summary>Extended mode at the last save of the settings (null: not read yet).</summary>
     private bool? _extendedWas;
 
     private void OnConfigChanged(object? sender, MediaBrowser.Model.Plugins.BasePluginConfiguration e)
     {
-        // mode étendu rallumé : un compte recalculé pendant qu'il était coupé n'a plus de titres hors bibliothèque, et rien
-        // ne les rendrait avant le prochain calcul complet (constaté : accueil sans eux après l'avoir rallumé)
+        // extended mode turned back on: an account computed while it was off has no more titles outside the library, and
+        // nothing would give them back before the next full computation (seen: home without them after turning it back on)
         if (e is Configuration.PluginConfiguration c)
         {
             bool was = _extendedWas ?? c.ExtendedEnabled;
@@ -131,7 +131,7 @@ public sealed class RecoWorker : BackgroundService
 
     private void OnUserData(object? sender, UserDataSaveEventArgs e)
     {
-        // marqué vu / non vu, favori : signaux forts
+        // marked watched / unwatched, favorite: strong signals
         if (e.SaveReason is UserDataSaveReason.TogglePlayed or UserDataSaveReason.UpdateUserRating
             or UserDataSaveReason.PlaybackFinished or UserDataSaveReason.UpdateUserData)
         {
@@ -155,8 +155,8 @@ public sealed class RecoWorker : BackgroundService
             await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken).ConfigureAwait(false);
             if (Enabled)
             {
-                // listes reprises du cache disque ; on ne calcule que celles qui manquent : tout d'un coup si aucune
-                // n'existe (première installation, cache perdu), sinon compte par compte (nouveau compte)
+                // lists taken back from the disk cache; only the missing ones are computed: all at once if none exists (first
+                // installation, cache lost), otherwise account by account (new account)
                 var (tracked, missing) = _reco.UsersWithoutRecs();
                 if (_reco.CachedFromOlderVersion)
                 {
@@ -188,8 +188,8 @@ public sealed class RecoWorker : BackgroundService
 
                 var now = DateTime.UtcNow;
                 bool runAll = false;
-                // un calcul complet déjà en cours ne prend pas les changements faits depuis son départ (réglages, Seerr) :
-                // la demande attend sa fin, au lieu d'être perdue (Jellyfin ignore une tâche déjà lancée)
+                // a full computation already running does not take the changes made since its start (settings, Seerr): the request
+                // waits for its end, instead of being lost (Jellyfin ignores a task already started)
                 bool fullRunning = FullRunActive;
                 lock (_allLock)
                 {
@@ -209,7 +209,7 @@ public sealed class RecoWorker : BackgroundService
                 {
                     _dueUsers.Clear();
 
-                    // calcul complet = tâche planifiée « Recalcul des recommandations » (visible, avec sa progression)
+                    // full computation = scheduled task « Compute recommendations » (visible, with its progress)
                     _log.LogInformation("Reco+: recomputation of all accounts queued (Scheduled Tasks)");
                     _tasks.QueueIfNotRunning<Tasks.NightlyTask>();
                     continue;
@@ -226,7 +226,7 @@ public sealed class RecoWorker : BackgroundService
                         }
                         catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                         {
-                            // jamais d'arrêt du planificateur pour un calcul raté : l'erreur est dans l'état du moteur
+                            // never stop the scheduler for a failed computation: the error is in the engine status
                             _log.LogError(ex, "Reco+: account recomputation failed");
                         }
                     }
@@ -235,7 +235,7 @@ public sealed class RecoWorker : BackgroundService
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // arrêt de Jellyfin : fin normale de la boucle
+            // Jellyfin shutting down: normal end of the loop
         }
         finally
         {
@@ -250,7 +250,7 @@ public sealed class RecoWorker : BackgroundService
     }
 }
 
-/// <summary>Début de lecture : date du premier lancement.</summary>
+/// <summary>Play start: date of the first start.</summary>
 public sealed class PlaybackStartConsumer : IEventConsumer<PlaybackStartEventArgs>
 {
     private readonly HistoryStore _store;
@@ -272,8 +272,8 @@ public sealed class PlaybackStartConsumer : IEventConsumer<PlaybackStartEventArg
 
         foreach (var u in e.Users)
         {
-            // un épisode : seule la série est notée (c'est elle que lit l'historique ; noter chaque épisode ferait grossir
-            // le fichier sans rien apporter)
+            // an episode: only the series is recorded (it is what the history reads; recording each episode would grow the file
+            // without bringing anything)
             _store.Record(u.Id, e.Item is Episode ep && ep.SeriesId != Guid.Empty ? ep.SeriesId : e.Item.Id, DateTime.UtcNow);
         }
 
@@ -281,7 +281,7 @@ public sealed class PlaybackStartConsumer : IEventConsumer<PlaybackStartEventArg
     }
 }
 
-/// <summary>Fin de lecture : recalcul du compte (regroupé).</summary>
+/// <summary>Play end: the account's computation (grouped).</summary>
 public sealed class PlaybackStopConsumer : IEventConsumer<PlaybackStopEventArgs>
 {
     /// <inheritdoc />
