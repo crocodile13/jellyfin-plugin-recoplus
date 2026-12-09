@@ -25,11 +25,11 @@ public class OriginTests
         var cands = new[] { "comedie", "drame", "film", "inconnu" };
         var d = Origin.Deviation(Ds(titles, new[] { "l:fr", "c:france" }), "u", Array.Empty<KeyValuePair<string, double>>(), cands, 5);
         Assert.True(d[0] > 0 && d[1] < 0, string.Join(" ", d));
-        Assert.Equal(d[1], d[2], 9);       // sans historique : rien ne distingue l'anglais du biélorusse
+        Assert.Equal(d[1], d[2], 9);       // without history: nothing tells English from Belarusian
         Assert.Equal(0, d[3]);             // origine inconnue : neutre
-        Assert.Equal(0, d.Take(3).Sum(), 9);   // centré sur les candidats d'origine connue
+        Assert.Equal(0, d.Take(3).Sum(), 9);   // centered on the candidates of known origin
 
-        // mode international (aucune langue du pays) et sans historique : rien de favorisé
+        // international mode (no language of the country) and without history: nothing favored
         Assert.All(Origin.Deviation(Ds(titles, Array.Empty<string>()), "u", Array.Empty<KeyValuePair<string, double>>(), cands, 5), x => Assert.Equal(0, x));
     }
 
@@ -56,12 +56,12 @@ public class OriginTests
         Assert.Contains("fr", be);
         Assert.Contains("nl", be);
         Assert.Empty(Regions.LanguagesOf(new RegionGuess(Array.Empty<string>(), true, false, Array.Empty<RegionClue>())));
-        // noms de pays de TMDb et de Jellyfin (« United States of America ») : la préférence de départ les reconnaît
+        // country names of TMDb and Jellyfin (« United States of America »): the starting preference recognizes them
         var us = Regions.HomeOrigins(new RegionGuess(new[] { "US" }, false, false, Array.Empty<RegionClue>()));
         Assert.Contains("c:united states of america", us);
         Assert.Contains("l:en", us);
         Assert.Contains("c:south korea", Regions.HomeOrigins(new RegionGuess(new[] { "KR" }, false, false, Array.Empty<RegionClue>())));
-        // titre sans langue (fiches de Jellyfin) : son pays suffit
+        // title without a language (Jellyfin metadata): its country is enough
         var titles = new Dictionary<string, Title>(StringComparer.Ordinal) { ["a"] = T("a", null, "France"), ["b"] = T("b", null, "Japan") };
         var d = Origin.Deviation(Ds(titles, Regions.HomeOrigins(new RegionGuess(new[] { "FR" }, false, false, Array.Empty<RegionClue>()))), "u",
             Array.Empty<KeyValuePair<string, double>>(), new[] { "a", "b" }, 5);

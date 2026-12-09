@@ -8,7 +8,7 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Le moteur C# doit reproduire exactement le prototype Python (golden.json, données synthétiques).</summary>
+/// <summary>The C# engine must reproduce the Python prototype exactly (golden.json, synthetic data).</summary>
 public class ParityTests
 {
     private const double Tol = 1e-9;

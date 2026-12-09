@@ -12,9 +12,9 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Corps de requête d'un compte : annoncé trop grand → 413 avant lecture ; illisible à la lecture (navigateur fermé pendant
-/// l'envoi, corps plus grand que la limite) → son propre code, pas une erreur 500 dans le journal de l'administrateur
-/// (intégration du 7 décembre 2026 : « Unexpected end of request content » sur RecoPlus/Impressions).
+/// An account's request body: announced too large → 413 before reading; unreadable while reading (browser closed during
+/// the upload, body larger than the limit) → its own code, not a 500 error in the administrator's log (integration of
+/// 7 December 2026: « Unexpected end of request content » on RecoPlus/Impressions).
 /// </summary>
 public class MaxBodyTests
 {

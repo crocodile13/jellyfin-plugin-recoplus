@@ -7,8 +7,8 @@ using Xunit;
 namespace Jellyfin.Plugin.HomeScreenSections.Data
 {
     /// <summary>
-    /// Forme du cache de Home Screen Sections 3.0.4 (relue dans ses sources, étiquette 3.0.4.0) : les pages de chaque compte
-    /// et leur date d'expiration, sans <c>ExpireAll</c> (ajouté après).
+    /// Shape of the Home Screen Sections 3.0.4 cache (read in its sources, tag 3.0.4.0): each account's pages and their
+    /// expiry date, without <c>ExpireAll</c> (added later).
     /// </summary>
     public class UserSectionsDataCache
     {
@@ -21,8 +21,8 @@ namespace RecoPlus.Tests
     using Jellyfin.Plugin.HomeScreenSections.Data;
 
     /// <summary>
-    /// Rangées Reco+ absentes de l'accueil d'un compte après la mise à jour vers 1.7.0 : HSS gardait la liste des sections
-    /// de ce compte, faite avant que Reco+ déclare ses rangées. Reco+ fait expirer ce cache après chaque déclaration.
+    /// Reco+ rows missing from an account's home after the update to 1.7.0: HSS kept that account's list of sections, made
+    /// before Reco+ declared its rows. Reco+ expires this cache after each declaration.
     /// </summary>
     public class HssCacheTests
     {
@@ -55,7 +55,7 @@ namespace RecoPlus.Tests
         public void WithoutHssOrWithAnotherShapeNothingHappens()
         {
             Assert.False(HomeScreenSectionsIntegration.ExpireHssCache(null, new Services()));
-            Assert.False(HomeScreenSectionsIntegration.ExpireHssCache(typeof(UserSectionsDataCache).Assembly, new Services()));   // pas dans ses services
+            Assert.False(HomeScreenSectionsIntegration.ExpireHssCache(typeof(UserSectionsDataCache).Assembly, new Services()));   // not in its services
             Assert.False(HomeScreenSectionsIntegration.ExpireHssCache(typeof(HssCacheTests).Assembly, new Services().Add("autre chose")));
         }
     }

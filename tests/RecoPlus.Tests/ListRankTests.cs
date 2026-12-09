@@ -5,8 +5,8 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Rang de liste (rangs relatifs du public et de la note, meilleure part gardée) : neutre par défaut (ordre de TMDb),
-/// chaque titre comparé aux autres titres lus plutôt qu'à un seuil fixe.
+/// List rank (relative ranks of audience and rating, best share kept): neutral by default (TMDb's order), each title
+/// compared with the other titles read rather than with a fixed threshold.
 /// </summary>
 public class ListRankTests
 {
@@ -31,21 +31,21 @@ public class ListRankTests
     [Fact]
     public void TheBestShareIsKeptAndTheRatingWeighsAgainstTheAudience()
     {
-        // 0 : très regardé, mal noté ; 1 : peu regardé, très bien noté ; 2 : moyen partout ; 3 : ni l'un ni l'autre
+        // 0: much watched, badly rated; 1: little watched, very well rated; 2: average everywhere; 3: neither
         var items = new[] { new ListRank.Item(300, 5.0, 900), new ListRank.Item(20, 8.5, 900), new ListRank.Item(100, 7.0, 900), new ListRank.Item(10, 4.0, 900) };
         Assert.Equal(new[] { 0, 2 }, ListRank.Order(items, qualityShare: 0, keepShare: 0.5, Raw));   // public seul
         Assert.Equal(new[] { 1, 2 }, ListRank.Order(items, qualityShare: 1, keepShare: 0.5, Raw));   // note seule
-        // part de la note 40 % : public 1 et note 0,5 → 0,8 ; moyen partout → 0,75 ; peu regardé très bien noté → 0,7 ;
-        // ni public ni note → 0,25, écarté
+        // rating share 40 %: audience 1 and rating 0.5 → 0.8; average everywhere → 0.75; little watched very well rated → 0.7;
+        // neither audience nor rating → 0.25, dropped
         Assert.Equal(new[] { 0, 2, 1 }, ListRank.Order(items, 0.4, 0.75, Raw));
-        Assert.Single(ListRank.Order(items, 0.4, 0.0, Raw));                                         // au moins un titre
+        Assert.Single(ListRank.Order(items, 0.4, 0.0, Raw));                                         // at least one title
         Assert.Empty(ListRank.Order(System.Array.Empty<ListRank.Item>(), 0.4, 0.7, Raw));
     }
 
     [Fact]
     public void AFewVotesDoNotMakeARatingTrusted()
     {
-        // 9,5 sur 2 votes ne bat pas 8,0 sur 5 000 votes avec la note fiable des sorties récentes
+        // 9.5 on 2 votes does not beat 8.0 on 5,000 votes with the reliable rating of recent releases
         var items = new[] { new ListRank.Item(50, 9.5, 2), new ListRank.Item(50, 8.0, 5000) };
         Assert.Equal(1, ListRank.Order(items, qualityShare: 1, keepShare: 0.5, Releases.ConfidentRating).Single());
     }

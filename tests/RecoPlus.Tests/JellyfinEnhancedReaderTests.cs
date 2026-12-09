@@ -27,7 +27,7 @@ public class JellyfinEnhancedReaderTests
         try
         {
             Directory.CreateDirectory(Path.Join(d, Alice.ToString("N")));
-            // écrit par Newtonsoft (PascalCase), identifiant TMDb en texte ou en nombre selon les versions
+            // written by Newtonsoft (PascalCase), TMDb identifier as text or as a number depending on the versions
             File.WriteAllText(Path.Join(d, Alice.ToString("N"), "hidden-content.json"), @"{
               ""Items"": {
                 ""a"": { ""ItemId"": ""11111111-1111-1111-1111-111111111111"", ""Type"": ""Movie"", ""TmdbId"": ""603"", ""HideScope"": ""global"" },

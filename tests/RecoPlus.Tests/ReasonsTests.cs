@@ -6,7 +6,7 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Pourquoi un titre est proposé (fiche du titre) : vrai et net, sinon rien.</summary>
+/// <summary>Why a title is offered (the title's page): true and clear, otherwise nothing.</summary>
 public class ReasonsTests
 {
     private const double Now = 1_790_000_000;
@@ -63,16 +63,16 @@ public class ReasonsTests
         var r = Reasons.For(ctx, vec, "u", rows, anchors, new[] { "ts3", "show" }, row => row == HomeRows.Tendances ? Texts.Pack("En tendance cette semaine") : row == HomeRows.Nouveautes ? Texts.Pack("Arrivé récemment") : null);
         string R(string id) => Texts.Render(r[id], "fr");
 
-        Assert.Equal("Suite de Toy Story 2", R("ts3"));                   // le dernier volet vu avant lui
+        Assert.Equal("Suite de Toy Story 2", R("ts3"));                   // the last part watched before it
         Assert.Equal("Nouveaux épisodes", R("show"));
-        Assert.Equal("Parce que tu as aimé Chihiro", R("ponyo"));        // titre aimé de la rangée
-        Assert.Equal("Parce que tu as aimé Chihiro", R("kiki"));         // première rangée qui le montre : titre aimé le plus proche
+        Assert.Equal("Parce que tu as aimé Chihiro", R("ponyo"));        // liked title of the row
+        Assert.Equal("Parce que tu as aimé Chihiro", R("kiki"));         // first row that shows it: the closest liked title
         Assert.Equal("En tendance cette semaine", R("trend"));
         Assert.Equal("Arrivé récemment", R("new"));
         Assert.False(r.ContainsKey("doc"), "sans lien net avec un titre aimé : aucune raison");
         Assert.Equal("Sequel to Toy Story 2", Texts.Render(r["ts3"], "en"));
 
-        // rangée « Parce que … » partie d'un titre seulement demandé : « tu attends »
+        // « Because … » row started from a title only requested: « you're waiting for »
         var r2 = Reasons.For(ctx, vec, "u", new Dictionary<string, List<string>>(StringComparer.Ordinal) { ["ParceQue2"] = new() { "ponyo" } },
             anchors, Array.Empty<string>(), _ => null);
         Assert.Equal("Parce que tu attends Wanted", Texts.Render(r2["ponyo"], "fr"));

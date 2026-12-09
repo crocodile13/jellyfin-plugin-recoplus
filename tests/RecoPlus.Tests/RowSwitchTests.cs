@@ -10,16 +10,16 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Interrupteur de chaque section d'accueil (onglet Accueil) : une section coupée n'est ni déclarée ni calculée. Les
-/// configurations sont réglées avec les anciens interrupteurs, repris par la conversion en sections au premier accès.
+/// Switch of each home section (Home tab): a section turned off is neither declared nor computed. The configurations are
+/// set with the old switches, taken over by the conversion into sections on first access.
 /// </summary>
 public class RowSwitchTests
 {
     private static PluginConfiguration Cfg(Action<PluginConfiguration>? set = null)
     {
         var c = new PluginConfiguration { SeerrEnabled = true };
-        set?.Invoke(c);                 // anciens réglages d'abord : la conversion en sections les lit
-        c.AddNewPresets(fresh: true);   // nouvelle installation : toutes les sections par défaut
+        set?.Invoke(c);                 // old settings first: the conversion into sections reads them
+        c.AddNewPresets(fresh: true);   // new installation: every default section
         return c;
     }
 
@@ -70,12 +70,12 @@ public class RowSwitchTests
             Assert.DoesNotContain(HomeRows.Sorties, ids);
             Assert.Contains(HomeRows.Tendances, ids);
             Assert.True(RecoService.RowShown(o, HomeRows.Tendances));
-            // les trois sections « Parce que » restent actives ; HSS n'en montre qu'une
+            // the three « Because » sections stay on; HSS shows only one
             Assert.Equal(3, ids.Count(i => i.StartsWith(HomeRows.ParceQue, StringComparison.Ordinal)));
             Assert.Equal(shown is null, RecoService.RowShown(o, "ParceQue2"));
         }
 
-        // rien de coupé : sans HSS, toutes les sections (comme avant), dans l'ordre par défaut
+        // nothing off: without HSS, every section (as before), in default order
         var all = RecoService.RowOptionsOf(Cfg(), null);
         Assert.Null(all.Shown);
         Assert.Equal(HomeRows.PresetIds, all.Sections.Select(s => s.Id));
