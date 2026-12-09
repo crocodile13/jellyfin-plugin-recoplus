@@ -5,45 +5,45 @@ using System.Linq;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Mesure de l'effet des recommandations, sans rien demander aux comptes : chaque calcul note, pour chaque compte, les
-/// titres de la bibliothèque proposés dans ses rangées (rangée et place à la première proposition, première et dernière
-/// proposition) ; l'historique de lecture dit ensuite ce qu'il en a fait.
+/// Measure of the recommendations' effect, without asking the accounts anything: each computation records, for each
+/// account, the library titles offered in its rows (row and place at the first offer, first and last offer); the play
+/// history then tells what it did with them.
 /// <list type="bullet">
-/// <item>« commencé sous 7 j » : première lecture dans les 7 jours qui suivent la première proposition ;</item>
-/// <item>« fini sous 30 j » : vu en entier (film vu, série vue à 90 %) dans les 30 jours ;</item>
-/// <item>« part des lectures venues d'une proposition » : parmi les titres commencés ces 30 derniers jours, ceux qui
-/// étaient proposés au compte (dans les 14 jours précédant la lecture).</item>
+/// <item>« started within 7 d »: first play within the 7 days after the first offer;</item>
+/// <item>« finished within 30 d »: watched in full (film watched, series 90 % watched) within 30 days;</item>
+/// <item>« share of plays from an offer »: among the titles started in the last 30 days, those that were offered to the
+/// account (within the 14 days before the play).</item>
 /// </list>
-/// Un titre proposé depuis moins de 7 (ou 30) jours n'entre pas encore dans le taux correspondant : il n'a pas eu le temps.
-/// Fonctions pures : le plugin tient le registre, le moteur calcule le bilan.
+/// A title offered less than 7 (or 30) days ago does not yet count in the matching rate: it has not had the time.
+/// Pure functions: the plugin keeps the ledger, the engine computes the summary.
 /// </summary>
 public static class Measurement
 {
-    /// <summary>Délai pour « commencé » (jours).</summary>
+    /// <summary>Delay for « started » (days).</summary>
     public const double StartDays = 7;
 
-    /// <summary>Délai pour « fini » (jours).</summary>
+    /// <summary>Delay for « finished » (days).</summary>
     public const double FinishDays = 30;
 
-    /// <summary>Fenêtre de la part des lectures venues d'une proposition (jours).</summary>
+    /// <summary>Window of the share of plays from an offer (days).</summary>
     public const double RecentDays = 30;
 
-    /// <summary>Une proposition compte pour une lecture si elle date de moins de … jours avant celle-ci.</summary>
+    /// <summary>An offer counts for a play if it is less than … days before it.</summary>
     public const double CreditDays = 14;
 
-    /// <summary>Une proposition plus revue depuis … jours est oubliée.</summary>
+    /// <summary>An offer not seen again for … days is forgotten.</summary>
     public const double ForgetDays = 120;
 
-    /// <summary>Tranches de places (bornes hautes incluses ; la dernière ouverte).</summary>
+    /// <summary>Ranges of places (upper bounds included; the last one open).</summary>
     public static readonly int[] Buckets = { 5, 10, 20 };
 
-    /// <summary>Une proposition : rangée et place (1 = première) à la première fois, première et dernière fois (secondes Unix).</summary>
+    /// <summary>An offer: row and place (1 = first) the first time, first and last time (Unix seconds).</summary>
     public sealed class Entry
     {
         /// <summary>Rangée (« PourToi », « Films », « Series », « Nouveautes », « ParceQue »).</summary>
         public string Row { get; set; } = string.Empty;
 
-        /// <summary>Place dans la rangée (1 = première).</summary>
+        /// <summary>Place in the row (1 = first).</summary>
         public int Position { get; set; }
 
         /// <summary>Première proposition.</summary>
@@ -53,54 +53,54 @@ public static class Measurement
         public double Last { get; set; }
     }
 
-    /// <summary>Compteurs d'un groupe (rangée ou tranche de places).</summary>
+    /// <summary>Counters of a group (row or range of places).</summary>
     public sealed class Counts
     {
-        /// <summary>Titres proposés depuis au moins 7 j.</summary>
+        /// <summary>Titles offered at least 7 d ago.</summary>
         public int Proposed7 { get; set; }
 
-        /// <summary>… dont commencés dans les 7 j.</summary>
+        /// <summary>… of which started within 7 d.</summary>
         public int Started7 { get; set; }
 
-        /// <summary>Titres proposés depuis au moins 30 j.</summary>
+        /// <summary>Titles offered at least 30 d ago.</summary>
         public int Proposed30 { get; set; }
 
-        /// <summary>… dont finis dans les 30 j.</summary>
+        /// <summary>… of which finished within 30 d.</summary>
         public int Finished30 { get; set; }
 
-        /// <summary>Taux de « commencé sous 7 j » (null sans recul).</summary>
+        /// <summary>Rate of « started within 7 d » (null without hindsight).</summary>
         public double? StartRate => Proposed7 > 0 ? Math.Round((double)Started7 / Proposed7, 4) : null;
 
-        /// <summary>Taux de « fini sous 30 j » (null sans recul).</summary>
+        /// <summary>Rate of « finished within 30 d » (null without hindsight).</summary>
         public double? FinishRate => Proposed30 > 0 ? Math.Round((double)Finished30 / Proposed30, 4) : null;
     }
 
     /// <summary>Bilan.</summary>
     public sealed class Report
     {
-        /// <summary>Par rangée.</summary>
+        /// <summary>By row.</summary>
         public SortedDictionary<string, Counts> ByRow { get; } = new(StringComparer.Ordinal);
 
-        /// <summary>Par tranche de places (« 1-5 », « 6-10 », « 11-20 », « 21+ »).</summary>
+        /// <summary>By range of places (« 1-5 », « 6-10 », « 11-20 », « 21+ »).</summary>
         public SortedDictionary<string, Counts> ByPosition { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Toutes rangées.</summary>
         public Counts All { get; } = new();
 
-        /// <summary>Titres commencés ces 30 derniers jours (tous comptes).</summary>
+        /// <summary>Titles started in the last 30 days (all accounts).</summary>
         public int RecentStarts { get; set; }
 
-        /// <summary>… dont proposés au compte peu avant.</summary>
+        /// <summary>… of which offered to the account shortly before.</summary>
         public int RecentFromReco { get; set; }
 
-        /// <summary>Part des lectures venues d'une proposition (null sans lecture récente).</summary>
+        /// <summary>Share of plays from an offer (null without a recent play).</summary>
         public double? RecentShare => RecentStarts > 0 ? Math.Round((double)RecentFromReco / RecentStarts, 4) : null;
 
-        /// <summary>Recul : jours depuis la plus ancienne proposition notée.</summary>
+        /// <summary>Hindsight: days since the oldest offer recorded.</summary>
         public double Days { get; set; }
     }
 
-    /// <summary>Rangée ramenée à son type (« ParceQue2 » → « ParceQue », « TendancesFilms » → « Tendances »).</summary>
+    /// <summary>Row brought back to its type (« ParceQue2 » → « ParceQue », « TendancesFilms » → « Tendances »).</summary>
     public static string RowKind(string row) => row is HomeRows.Films or HomeRows.Series ? row : HomeRows.KindOfRow(row);   // films et séries comptés à part
 
     /// <summary>Tranche de places.</summary>
@@ -121,17 +121,17 @@ public static class Measurement
     }
 
     /// <summary>
-    /// Note les rangées d'un calcul. Un titre déjà noté garde sa première rangée et sa première place (la proposition
-    /// qui l'a fait connaître), sa dernière proposition avance. Les propositions trop anciennes sont oubliées.
+    /// Records the rows of a computation. A title already recorded keeps its first row and first place (the offer that made
+    /// it known), its last offer moves forward. Offers too old are forgotten.
     /// </summary>
-    /// <param name="ledger">Registre du compte (modifié).</param>
-    /// <param name="rows">Rangées calculées (titres dans l'ordre).</param>
-    /// <param name="keep">Titres à noter (bibliothèque) ; les autres sont ignorés.</param>
-    /// <param name="now">Maintenant (secondes Unix).</param>
-    /// <param name="max">Taille maximale du registre (les plus anciennes dernières propositions partent d'abord).</param>
+    /// <param name="ledger">The account's ledger (modified).</param>
+    /// <param name="rows">Computed rows (titles in order).</param>
+    /// <param name="keep">Titles to record (library); the others are ignored.</param>
+    /// <param name="now">Now (Unix seconds).</param>
+    /// <param name="max">Largest ledger size (the oldest last offers leave first).</param>
     public static void Record(Dictionary<string, Entry> ledger, IReadOnlyDictionary<string, List<string>> rows, Func<string, bool> keep, double now, int max = 5000)
     {
-        // la meilleure place du calcul pour chaque titre (à égalité : Pour toi, puis les rangées dans l'ordre alphabétique)
+        // the best place of the computation for each title (on a tie: For you, then the rows in alphabetical order)
         var best = new Dictionary<string, (string Row, int Pos)>(StringComparer.Ordinal);
         foreach (var (row, ids) in rows.OrderBy(kv => kv.Key == HomeRows.PourToi ? 0 : 1).ThenBy(kv => kv.Key, StringComparer.Ordinal))
         {
@@ -170,18 +170,18 @@ public static class Measurement
         }
     }
 
-    /// <summary>Lecture commencée (film entamé ou vu, au moins un épisode) : un « J'aime » ou une liste de suivi ne comptent pas.</summary>
+    /// <summary>Play started (film begun or watched, at least one episode): a « Like » or a watchlist entry do not count.</summary>
     public static bool Began(Interaction x) => x.Played || x.Completion > 0 || x.Episodes > 0;
 
-    /// <summary>Vu en entier : film vu ou lu à 90 % ; série vue à 90 %.</summary>
+    /// <summary>Watched in full: film watched or played to 90 %; series 90 % watched.</summary>
     public static bool Finished(Interaction x, Title? t)
         => t?.Kind == TitleKind.Series ? x.Completion >= 0.9 : x.Played || x.Completion >= 0.9;
 
-    /// <summary>Bilan de tous les comptes.</summary>
-    /// <param name="ledgers">Registre de chaque compte.</param>
-    /// <param name="history">Interactions de chaque compte (Start = première lecture).</param>
-    /// <param name="titles">Titres (type film / série), peut être incomplet.</param>
-    /// <param name="now">Maintenant (secondes Unix).</param>
+    /// <summary>Summary of every account.</summary>
+    /// <param name="ledgers">Each account's ledger.</param>
+    /// <param name="history">Each account's interactions (Start = first play).</param>
+    /// <param name="titles">Titles (film / series type), may be incomplete.</param>
+    /// <param name="now">Now (Unix seconds).</param>
     public static Report Compute(IReadOnlyDictionary<string, Dictionary<string, Entry>> ledgers,
         IReadOnlyDictionary<string, Dictionary<string, Interaction>> history, IReadOnlyDictionary<string, Title> titles, double now)
     {
@@ -195,7 +195,7 @@ public static class Measurement
                 oldest = Math.Min(oldest, e.First);
                 var x = h?.GetValueOrDefault(id);
                 double start = x is not null && x.Start > 0 && Began(x) ? x.Start : double.NaN;
-                // une lecture antérieure à la proposition ne lui doit rien
+                // a play before the offer owes it nothing
                 bool after = !double.IsNaN(start) && start >= e.First;
                 bool started = after && start - e.First <= StartDays * Core.Day;
                 bool finished = after && x is not null && Finished(x, titles.GetValueOrDefault(id))
