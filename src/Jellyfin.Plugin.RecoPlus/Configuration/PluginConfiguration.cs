@@ -6,16 +6,16 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Configuration;
 
-/// <summary>Où une demande arrivée passe en tête.</summary>
+/// <summary>Where an arrived request goes in front.</summary>
 public enum ArrivedPlace
 {
-    /// <summary>En tête de « Pour toi » et des suggestions (bandeaux comme Media Bar Enhanced).</summary>
+    /// <summary>In front of « For you » and of the suggestions (banners like Media Bar Enhanced).</summary>
     Both,
 
-    /// <summary>En tête de « Pour toi » seulement.</summary>
+    /// <summary>In front of « For you » only.</summary>
     Home,
 
-    /// <summary>En tête des suggestions seulement (bandeaux).</summary>
+    /// <summary>In front of the suggestions only (banners).</summary>
     Banner,
 }
 
@@ -25,62 +25,62 @@ public enum WebhookKind
     /// <summary>Aucun.</summary>
     None,
 
-    /// <summary>ntfy (texte brut, en-têtes Title/Priority).</summary>
+    /// <summary>ntfy (plain text, Title/Priority headers).</summary>
     Ntfy,
 
-    /// <summary>Gotify (JSON, jeton dans X-Gotify-Key).</summary>
+    /// <summary>Gotify (JSON, token in X-Gotify-Key).</summary>
     Gotify,
 
     /// <summary>Discord (JSON « content »).</summary>
     Discord,
 
-    /// <summary>JSON générique {title, message, level}.</summary>
+    /// <summary>Generic JSON {title, message, level}.</summary>
     Json
 }
 
 /// <summary>
-/// Configuration. Les secrets (clé Seerr, jeton de webhook) ne sont PAS ici : ils sont dans un fichier séparé
-/// (droits 600) et ne sont jamais renvoyés par l'API.
+/// Configuration. The secrets (Seerr key, webhook token) are NOT here: they are in a separate file (mode 600) and are
+/// never sent back by the API.
 /// </summary>
 public sealed partial class PluginConfiguration : BasePluginConfiguration
 {
-    // ---- interrupteurs généraux
+    // ---- general switches
 
-    /// <summary>Plugin actif. Désactivé : Jellyfin se comporte exactement comme sans le plugin.</summary>
+    /// <summary>Plugin on. Off: Jellyfin behaves exactly as without the plugin.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Valeur d'un usage (<see cref="SuggestionsSection"/>, <see cref="MovieRecsSection"/>) : Jellyfin répond comme sans le plugin.</summary>
+    /// <summary>Value of a use (<see cref="SuggestionsSection"/>, <see cref="MovieRecsSection"/>): Jellyfin answers as without the plugin.</summary>
     public const string JellyfinAnswers = "Jellyfin";
 
     /// <summary>
-    /// Section qui remplit les suggestions de Jellyfin (/Items/Suggestions : bandeaux comme Media Bar Enhanced, certaines
-    /// applications) : son identifiant de rangée de base (« PourToi », « Tendances »… ; titres de la bibliothèque seulement),
-    /// ou <see cref="JellyfinAnswers"/>. Par défaut « Pour toi », comme avant 1.4.0.
+    /// Section that fills Jellyfin's suggestions (/Items/Suggestions: banners like Media Bar Enhanced, some apps): its base
+    /// row identifier (« PourToi », « Tendances »…; library titles only), or <see cref="JellyfinAnswers"/>. « For you » by
+    /// default, as before 1.4.0.
     /// </summary>
     public string SuggestionsSection { get; set; } = HomeRows.PourToi;
 
     /// <summary>
-    /// Section qui remplit /Movies/Recommendations (onglet « Suggestions » des films, Media Bar Enhanced) : « ParceQue » =
-    /// des catégories « Parce que tu as aimé X » (comme avant 1.4.0) ; une autre section = une seule catégorie, ses films ;
+    /// Section that fills /Movies/Recommendations (films « Suggestions » tab, Media Bar Enhanced): « ParceQue » = « Because
+    /// you liked X » categories (as before 1.4.0); another section = a single category, its films;
     /// <see cref="JellyfinAnswers"/> = Jellyfin.
     /// </summary>
     public string MovieRecsSection { get; set; } = HomeRows.ParceQue;
 
-    /// <summary>Ancien interrupteur (avant 1.4.0), lu une fois pour la migration : coupé, <see cref="MovieRecsSection"/> = Jellyfin.</summary>
+    /// <summary>Old switch (before 1.4.0), read once for the migration: off, <see cref="MovieRecsSection"/> = Jellyfin.</summary>
     public bool? OverrideMovieRecommendations { get; set; }
 
-    /// <summary>N'écrit pas l'ancien interrupteur une fois migré.</summary>
+    /// <summary>Does not write the old switch once migrated.</summary>
     public bool ShouldSerializeOverrideMovieRecommendations() => OverrideMovieRecommendations.HasValue;
 
-    /// <summary>Ancien interrupteur (avant 1.4.0), lu une fois pour la migration : coupé, <see cref="SuggestionsSection"/> = Jellyfin.</summary>
+    /// <summary>Old switch (before 1.4.0), read once for the migration: off, <see cref="SuggestionsSection"/> = Jellyfin.</summary>
     public bool? OverrideSuggestions { get; set; }
 
-    /// <summary>N'écrit pas l'ancien interrupteur une fois migré.</summary>
+    /// <summary>Does not write the old switch once migrated.</summary>
     public bool ShouldSerializeOverrideSuggestions() => OverrideSuggestions.HasValue;
 
     /// <summary>
-    /// Anciens interrupteurs « Recommandations de films » et « Suggestions » (avant 1.4.0) : coupés, l'usage revient à
-    /// Jellyfin ; activés (ou absents), il garde sa section par défaut, celle d'avant. Vrai si quelque chose a changé.
+    /// Old « Movie recommendations » and « Suggestions » switches (before 1.4.0): off, the use goes back to Jellyfin; on
+    /// (or missing), it keeps its default section, the one from before. True if something changed.
     /// </summary>
     public bool MigrateFeeds()
     {
@@ -111,17 +111,17 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     }
 
     /// <summary>
-    /// Valeur d'un usage : les sections ancrées (« Parce que tu as aimé … »). Suggestions : leurs titres à tour de rôle ;
-    /// recommandations de films : les catégories « Parce que tu as aimé X » tirées de tout l'historique (comme avant 1.5.0).
+    /// Value of a use: the anchored sections (« Because you liked … »). Suggestions: their titles in turn; movie
+    /// recommendations: the « Because you liked X » categories drawn from the whole history (as before 1.5.0).
     /// </summary>
     public const string BecauseFeed = HomeRows.ParceQue;
 
-    /// <summary>Valeur des recommandations de films : une catégorie par section ancrée (son titre aimé, ses films).</summary>
+    /// <summary>Value of movie recommendations: one category per anchored section (its liked title, its films).</summary>
     public const string AnchoredFeed = "Ancrees";
 
     /// <summary>
-    /// Usage nettoyé : Jellyfin, une valeur spéciale de l'usage (<paramref name="specials"/>), ou une section qui existe
-    /// (même coupée sur l'accueil). Vide : la valeur par défaut ; une section supprimée depuis : Jellyfin (dit sur la page,
+    /// Cleaned use: Jellyfin, a special value of the use (<paramref name="specials"/>), or a section that exists (even off
+    /// on the home screen). Empty: the default value; a section deleted since: Jellyfin (said on the page,
     /// <see cref="FeedMissing"/>).
     /// </summary>
     private string FeedOf(string? value, string fallback, params string[] specials)
@@ -140,38 +140,38 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
         return specials.Contains(v, StringComparer.Ordinal) || Section(v) is not null ? v : JellyfinAnswers;
     }
 
-    /// <summary>Section des suggestions, nettoyée (méthode : rien de plus dans la configuration enregistrée).</summary>
+    /// <summary>Section of the suggestions, cleaned (a method: nothing more in the stored configuration).</summary>
     public string SuggestionsFeed() => FeedOf(SuggestionsSection, HomeRows.PourToi, BecauseFeed);
 
-    /// <summary>Section de /Movies/Recommendations, nettoyée.</summary>
+    /// <summary>Section of /Movies/Recommendations, cleaned.</summary>
     public string MovieRecsFeed() => FeedOf(MovieRecsSection, BecauseFeed, BecauseFeed, AnchoredFeed);
 
-    /// <summary>L'usage lit une section qui n'existe plus : Jellyfin répond à sa place (la page le dit).</summary>
+    /// <summary>The use reads a section that no longer exists: Jellyfin answers in its place (the page says so).</summary>
     public bool FeedMissing(string? value) => (value ?? string.Empty).Trim() is { Length: > 0 } v && !string.Equals(v, JellyfinAnswers, StringComparison.OrdinalIgnoreCase)
         && v is not BecauseFeed and not AnchoredFeed && Section(v) is null;
 
-    /// <summary>Demande arrivée en tête des suggestions (bandeaux comme Media Bar Enhanced).</summary>
+    /// <summary>Arrived request in front of the suggestions (banners like Media Bar Enhanced).</summary>
     public bool SuggestionsArrivedFirst { get; set; } = true;
 
-    /// <summary>Demande arrivée en tête des recommandations de films.</summary>
+    /// <summary>Arrived request in front of the movie recommendations.</summary>
     public bool MovieRecsArrivedFirst { get; set; } = true;
 
     /// <summary>
-    /// L'usage lit la liste présentée elle-même (déjà calculée : <c>UserRecs.Ranked</c>) : section du classement qui porte
-    /// les épinglés, sans ancrage, filtre ni autre ordre, films et séries (« Pour toi » par défaut), avec la composition du
-    /// haut de liste de la liste présentée (<see cref="MainTop"/>).
+    /// The use reads the presented list itself (already computed: <c>UserRecs.Ranked</c>): ranking section that carries
+    /// the pinned titles, without anchoring, filter or another order, films and series (« For you » by default), with the
+    /// composition of the top of the presented list (<see cref="MainTop"/>).
     /// </summary>
     public bool ReadsRankedList(string feed) => Section(feed) is { Source: SectionSource.Ranking, Pins: true, Anchored: false, Filtered: false, OrderBy: SectionOrderBy.Taste } s
         && s.Kind is KindFilter.Both or KindFilter.Split && HomeSection.SameTop(s.Top(RowSize), MainTop());
 
     /// <summary>
-    /// Composition du haut de la liste présentée du compte (<c>UserRecs.Ranked</c>) : celle de la première section active, dans
-    /// l'ordre de priorité, que la composition concerne (<see cref="HomeSection.ComposesTop"/> : « Pour toi » par défaut),
-    /// sinon de la première qu'elle concerne, sinon aucune. Elle ordonne aussi les titres des sections qui suivent le
-    /// classement sans en avoir une propre (nouveautés, sections triées par le goût) ; une section du classement d'une autre
-    /// composition a sa propre liste présentée.
+    /// Composition of the top of the account's presented list (<c>UserRecs.Ranked</c>): that of the first active section, in
+    /// priority order, the composition concerns (<see cref="HomeSection.ComposesTop"/>: « For you » by default), otherwise
+    /// of the first it concerns, otherwise none. It also orders the titles of the sections that follow the ranking without
+    /// one of their own (new titles, sections sorted by taste); a ranking section of another composition has its own
+    /// presented list.
     /// </summary>
-    /// <param name="sections">Sections bornées déjà lues pour un calcul (null : celles de la configuration).</param>
+    /// <param name="sections">Bounded sections already read for a computation (null: those of the configuration).</param>
     public ListOptions MainTop(IReadOnlyList<HomeSection>? sections = null)
     {
         var all = (sections ?? Sections()).Where(x => x.ComposesTop).ToList();
@@ -179,36 +179,36 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
         return main?.Top(RowSize) ?? new ListOptions().Sanitized(RowSize);
     }
 
-    /// <summary>Tous les épinglés en tête de l'usage (section qui les porte, titres aimés) ; sinon les demandes arrivées seules.</summary>
+    /// <summary>Every pinned title in front of the use (section that carries them, liked titles); otherwise arrived requests only.</summary>
     public bool PinsWholeList(string feed) => feed is BecauseFeed or AnchoredFeed || Section(feed) is { Source: SectionSource.Ranking, Pins: true };
 
-    /// <summary>Remplace « Plus comme ceci » pour les films et séries (aujourd'hui : séries au hasard).</summary>
+    /// <summary>Replaces « More like this » for films and series (today: random series).</summary>
     public bool OverrideSimilar { get; set; } = true;
 
-    /// <summary>Part de personnalisation dans « Plus comme ceci » (0 = pure ressemblance).</summary>
+    /// <summary>Share of personalization in « More like this » (0 = pure likeness).</summary>
     public double SimilarPersonalization { get; set; } = 0.25;
 
-    /// <summary>Titres par rangée d'accueil : taille d'une section qui n'a pas la sienne.</summary>
+    /// <summary>Titles per home row: size of a section that has none of its own.</summary>
     public int RowSize { get; set; } = 20;
 
-    /// <summary>Reprises entre sections : nombre maximal de rangées où un même titre apparaît (1 = aucune reprise).</summary>
+    /// <summary>Repeats between sections: most rows in which one title appears (1 = no repeat).</summary>
     public int RowRepeatMax { get; set; } = 3;
 
-    /// <summary>Listes du moment : proposer aussi un titre vu il y a très longtemps (coupé par défaut).</summary>
+    /// <summary>Lists of the moment: also offer a title watched very long ago (off by default).</summary>
     public bool ListsLongAgoWatched { get; set; }
 
-    /// <summary>Listes du moment : « très longtemps » = au moins ce nombre d'années depuis la dernière lecture.</summary>
+    /// <summary>Lists of the moment: « very long ago » = at least this many years since the last play.</summary>
     public int ListsLongAgoYears { get; set; } = 3;
 
-    /// <summary>Seuils des listes passés aux valeurs du relevé TMDb (migration, une seule fois ; 0 = pas encore).</summary>
+    /// <summary>List thresholds moved to the values of the TMDb survey (migration, only once; 0 = not yet).</summary>
     public int ListThresholdsVersion { get; set; }
 
     /// <summary>
-    /// 1.5.1 : seuils de Tendances et d'À venir restés aux valeurs par défaut d'avant, mal réglées (relevé TMDb de décembre
-    /// 2026 : les votes rejetaient les sorties de 1 à 3 mois et laissaient passer celles de la veille ; À venir ne gardait
-    /// que 12 films et 2 séries) : les nouvelles. Une section réglée à la main garde ses valeurs. Une fois.
+    /// 1.5.1: Trending and Upcoming thresholds left at the old, badly tuned default values (TMDb survey of December 2026:
+    /// votes rejected releases from 1 to 3 months old and let through those from the day before; Upcoming kept only 12
+    /// films and 2 series): the new ones. A section tuned by hand keeps its values. Once.
     /// </summary>
-    /// <returns>La configuration a changé.</returns>
+    /// <returns>The configuration changed.</returns>
     public bool MigrateListThresholds()
     {
         if (ListThresholdsVersion >= 3)
@@ -218,8 +218,8 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
 
         foreach (var s in HomeSections.Where(s => s.Source == SectionSource.List))
         {
-            // 1.7.0 (relevé du 6 décembre 2026, comparé aux vrais classements) : dans les tendances, les séries sans saison
-            // récente reculent ; 80 titres lus pour les plus populaires de tous les temps ; une valeur réglée à la main reste
+            // 1.7.0 (survey of 6 December 2026, compared with real charts): in trending, series without a recent season move back;
+            // 80 titles read for the most popular of all time; a value set by hand stays
             if (s.List == HomeRows.Tendances && s.SeriesSeasonDays == 0)
             {
                 s.SeriesSeasonDays = 60;
@@ -248,20 +248,20 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
         return true;
     }
 
-    /// <summary>Sections par défaut ajoutées après 1.5.0 déjà traitées (migration, une seule fois chacune ; 0 = aucune).</summary>
+    /// <summary>Default sections added after 1.5.0 already handled (migration, only once each; 0 = none).</summary>
     public int PresetsVersion { get; set; }
 
     /// <summary>
-    /// Sections par défaut nouvelles (1.7.0 : « Les mieux notés de tous les temps ») : ajoutées une fois, après « Les plus
-    /// populaires de tous les temps » (sinon à la fin), actives sur une nouvelle installation, coupées sinon (la mise à jour
-    /// garde l'accueil ; l'administrateur l'allume s'il la veut, et elle entre alors dans Home Screen Sections comme une
-    /// section nouvelle). Supprimée ensuite, elle ne revient pas.
+    /// New default sections (1.7.0: « Best rated of all time »): added once, after « Most popular of all time » (otherwise
+    /// at the end), on for a new installation, off otherwise (the update keeps the home screen; the administrator turns it
+    /// on if wanted, and it then enters Home Screen Sections as a new section).
+    /// Deleted afterwards, it does not come back.
     /// </summary>
-    /// <param name="fresh">Nouvelle installation (aucune configuration enregistrée).</param>
-    /// <returns>La configuration a changé.</returns>
+    /// <param name="fresh">New installation (no stored configuration).</param>
+    /// <returns>The configuration changed.</returns>
     public bool AddNewPresets(bool fresh)
     {
-        bool migrated = MigrateSections();   // rangées d'avant 1.5.0 converties d'abord (sinon elles remplaceraient l'ajout)
+        bool migrated = MigrateSections();   // rows from before 1.5.0 converted first (otherwise they would replace the addition)
         if (PresetsVersion >= 1)
         {
             return migrated;
@@ -284,45 +284,45 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     }
 
     /// <summary>
-    /// Sections de l'accueil, dans l'ordre de priorité (la première prend ses titres d'abord). Les rangées d'avant 1.5.0 en
-    /// sont les sections par défaut, avec leurs identifiants (<see cref="HomeSection.Presets"/>).
+    /// Home sections, in priority order (the first takes its titles first). The rows from before 1.5.0 are its default
+    /// sections, with their identifiers (<see cref="HomeSection.Presets"/>).
     /// </summary>
     public List<HomeSection> HomeSections { get; set; } = new();
 
-    /// <summary>Version des sections (0 : rangées d'avant 1.5.0 pas encore converties, <see cref="MigrateSections"/>).</summary>
+    /// <summary>Version of the sections (0: rows from before 1.5.0 not converted yet, <see cref="MigrateSections"/>).</summary>
     public int SectionsVersion { get; set; }
 
     /// <summary>
-    /// Sections déjà ajoutées une fois au tableau de Home Screen Sections (tenu par Reco+) : retirées ensuite par
-    /// l'administrateur, elles n'y sont pas remises ; supprimées puis recréées, elles comptent comme nouvelles.
+    /// Sections already added once to the Home Screen Sections table (kept by Reco+): removed afterwards by the
+    /// administrator, they are not put back; deleted then created again, they count as new.
     /// </summary>
     public List<string> SectionsOffered { get; set; } = new();
 
-    /// <summary>Numéro de la prochaine section ajoutée (« Perso7 ») : un identifiant n'est jamais réutilisé.</summary>
+    /// <summary>Number of the next section added (« Perso7 »): an identifier is never reused.</summary>
     public int NextCustomId { get; set; } = 1;
 
     private readonly object _sectionsLock = new();
 
-    /// <summary>Sections valides (bornées), sans doublon d'identifiant, dans l'ordre de priorité ; converties d'abord si besoin.</summary>
+    /// <summary>Valid sections (bounded), without duplicate identifiers, in priority order; converted first if needed.</summary>
     public List<HomeSection> Sections()
     {
         MigrateSections();
         return ValidSections(HomeSections).Select(x => x.Sanitized()).ToList();
     }
 
-    /// <summary>Section (bornée) d'une rangée (« ParceQue2Films » → « ParceQue2 », « Films » → « Suite »), ou null.</summary>
+    /// <summary>Section (bounded) of a row (« ParceQue2Films » → « ParceQue2 », « Films » → « Suite »), or null.</summary>
     public HomeSection? Section(string? row)
         => row is null ? null : Sections().FirstOrDefault(c => c.Id == HomeRows.SectionOf(row));
 
-    // sections d'identifiant valide, la première de chaque identifiant, telles qu'enregistrées
+    // sections with a valid identifier, the first of each identifier, as stored
     private static List<HomeSection> ValidSections(List<HomeSection>? src)
         => (src ?? new List<HomeSection>()).Where(c => c is not null && HomeSection.IsId(c.Id)).GroupBy(c => c.Id, StringComparer.Ordinal)
             .Select(g => g.First()).ToList();
 
     /// <summary>
-    /// Sections : identifiants valides et uniques, numéro suivant au-delà du plus grand (un identifiant n'est jamais
-    /// réutilisé). Seuls les identifiants sont réparés : chaque section garde ses valeurs telles qu'enregistrées (bornées
-    /// seulement à la lecture). Vrai si quelque chose a changé (enregistré par l'appelant).
+    /// Sections: valid and unique identifiers, next number beyond the largest (an identifier is never reused). Only the
+    /// identifiers are repaired: each section keeps its values as stored (bounded only when read). True if something
+    /// changed (saved by the caller).
     /// </summary>
     public bool RepairSections()
     {
@@ -333,8 +333,8 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
             .Select(c => int.TryParse(c.Id[5..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0).DefaultIfEmpty(0).Max();
         NextCustomId = Math.Max(Math.Max(1, NextCustomId), max + 1);
         SectionsOffered ??= new List<string>();
-        // XmlSerializer recrée une liste vide pour une ancienne propriété absente du fichier : déjà convertie, elle reste null
-        // (ni écrite ni montrée, comme juste après la conversion)
+        // XmlSerializer creates an empty list again for an old property missing from the file: already converted, it stays null
+        // (neither written nor shown, as right after the conversion)
         if (SectionsVersion >= 1)
         {
             CustomSections = CustomSections is { Count: > 0 } ? CustomSections : null;
@@ -345,21 +345,21 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
         return migrated || before != (HomeSections.Count, NextCustomId);
     }
 
-    /// <summary>Titres montrés d'une rangée : la taille propre de sa section, sinon celle des rangées.</summary>
+    /// <summary>Titles shown in a row: its section's own size, otherwise the rows' size.</summary>
     public int RowSizeOf(string row) => Section(row) is { Size: > 0 } c ? Math.Clamp(c.Size, 5, 60) : Math.Clamp(RowSize, 5, 60);
 
-    /// <summary>Rangée active : sa section existe et n'est pas coupée.</summary>
+    /// <summary>Active row: its section exists and is not off.</summary>
     public bool RowOn(string row) => Section(row) is { Enabled: true };
 
-    /// <summary>Sortes de titres choisies pour une section (inconnue : films et séries).</summary>
+    /// <summary>Kinds of titles chosen for a section (unknown: films and series).</summary>
     public KindFilter KindOf(string baseRow) => Section(baseRow)?.Kind ?? KindFilter.Both;
 
-    /// <summary>Contenu d'une rangée : bibliothèque, hors bibliothèque ou mélange (section inconnue : bibliothèque).</summary>
+    /// <summary>Content of a row: library, outside the library or mix (unknown section: library).</summary>
     public RowSource SourceOf(string row) => Section(row)?.Content ?? RowSource.Local;
 
     /// <summary>
-    /// Section principale : la première active du classement qui porte les épinglés, sinon la première active du classement.
-    /// Sans Home Screen Sections, son contenu décide de la rangée à part des titres hors bibliothèque.
+    /// Main section: the first active ranking section that carries the pinned titles, otherwise the first active ranking
+    /// section. Without Home Screen Sections, its content decides the separate row of titles outside the library.
     /// </summary>
     public HomeSection? MainSection()
     {
@@ -367,111 +367,111 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
         return on.FirstOrDefault(s => s.Pins) ?? on.FirstOrDefault();
     }
 
-    /// <summary>Au moins une section active reçoit des titres hors bibliothèque.</summary>
+    /// <summary>At least one active section gets titles outside the library.</summary>
     public bool AnyExternalRow() => Sections().Any(c => c.Enabled && c.Content != RowSource.Local);
 
     /// <summary>
-    /// Compter ce qui est montré sans être ouvert (seulement quand une rangée Reco+ est réellement à l'écran du compte
-    /// connecté) : un titre ignoré plusieurs jours descend, puis remonte avec le temps.
+    /// Count what is shown without being opened (only when a Reco+ row is really on the signed-in account's screen): a title
+    /// ignored several days goes down, then comes back up with time.
     /// </summary>
     public bool TrackImpressions { get; set; } = true;
 
     /// <summary>
-    /// Mesure de l'activité de l'accueil (cartes vues, ouvertes, demandées, par section, avec les réglages du moment), pour
-    /// retravailler les réglages ; coupée par défaut. La couper n'efface rien (bouton d'effacement à part).
+    /// Measure of home activity (cards seen, opened, requested, by section, with the settings of the moment), to rework
+    /// the settings; off by default. Turning it off erases nothing (separate erase button).
     /// </summary>
     public bool TrackActivity { get; set; }
 
-    /// <summary>Activité : noter les cartes vues.</summary>
+    /// <summary>Activity: record the cards seen.</summary>
     public bool ActivityShown { get; set; } = true;
 
-    /// <summary>Activité : noter les cartes ouvertes.</summary>
+    /// <summary>Activity: record the cards opened.</summary>
     public bool ActivityOpens { get; set; } = true;
 
-    /// <summary>Activité : noter les demandes faites par le bouton de Reco+.</summary>
+    /// <summary>Activity: record the requests made through Reco+'s button.</summary>
     public bool ActivityRequests { get; set; } = true;
 
-    /// <summary>Activité : garder le compte et le titre de chaque événement (sinon des totaux seulement, sans lectures recoupées).</summary>
+    /// <summary>Activity: keep each event's account and title (otherwise totals only, without matched plays).</summary>
     public bool ActivityPerAccount { get; set; } = true;
 
-    /// <summary>Activité : jours gardés.</summary>
+    /// <summary>Activity: days kept.</summary>
     public int ActivityDays { get; set; } = 90;
 
-    /// <summary>Activité : événements gardés au plus par compte.</summary>
+    /// <summary>Activity: most events kept per account.</summary>
     public int ActivityMaxEvents { get; set; } = 20000;
 
-    /// <summary>Activité : une ouverture compte « commencé » si la lecture suit dans ce nombre de jours.</summary>
+    /// <summary>Activity: an opening counts as « started » if the play follows within this many days.</summary>
     public int ActivityStartDays { get; set; } = 7;
 
-    /// <summary>Activité : … et « fini » si le titre est vu en entier dans ce nombre de jours.</summary>
+    /// <summary>Activity: … and « finished » if the title is watched in full within this many days.</summary>
     public int ActivityFinishDays { get; set; } = 30;
 
-    /// <summary>Activité : seulement ces comptes (identifiants ; vide = tous ceux qui ne sont pas ignorés).</summary>
+    /// <summary>Activity: only these accounts (identifiers; empty = all those not ignored).</summary>
     public List<string> ActivityAccounts { get; set; } = new();
 
-    /// <summary>Activité : seulement ces sections (identifiants ; vide = toutes).</summary>
+    /// <summary>Activity: only these sections (identifiers; empty = all).</summary>
     public List<string> ActivitySections { get; set; } = new();
 
-    /// <summary>Page de l'utilisateur : il peut refuser que son activité soit mesurée.</summary>
+    /// <summary>Users page: the user can refuse that their activity is measured.</summary>
     public bool UserCanSetActivity { get; set; } = true;
 
-    /// <summary>Sortes d'événements notées (vide : mesure coupée).</summary>
+    /// <summary>Kinds of events recorded (empty: measure off).</summary>
     public HashSet<string> ActivityKinds() => !TrackActivity ? new HashSet<string>()
         : new[] { (ActivityShown, HomeActivity.Shown), (ActivityOpens, HomeActivity.Open), (ActivityRequests, HomeActivity.Request) }.Where(x => x.Item1).Select(x => x.Item2).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>Jours gardés, bornés.</summary>
+    /// <summary>Days kept, bounded.</summary>
     public int ActivityKeepDays() => Math.Clamp(ActivityDays, 7, 730);
 
-    /// <summary>Événements par compte, bornés.</summary>
+    /// <summary>Events per account, bounded.</summary>
     public int ActivityMaxPerAccount() => Math.Clamp(ActivityMaxEvents, 1000, 200000);
 
     /// <summary>
-    /// Le compte (clé « N ») figure dans une liste d'identifiants de la configuration (avec ou sans tirets) ; une liste ou
-    /// une entrée absente ou mal formée ne compte pas (la configuration peut arriver en JSON par l'API).
+    /// The account (« N » key) is in a list of identifiers of the configuration (with or without dashes); a missing or
+    /// malformed list or entry does not count (the configuration may arrive as JSON through the API).
     /// </summary>
     public static bool ListsAccount(IEnumerable<string?>? ids, string userKey)
         => ids is not null && ids.Any(e => Guid.TryParse(e, out var g) && g.ToString("N") == userKey);
 
-    /// <summary>Le compte est mesuré : mesure active, compte ni ignoré ni hors de la liste choisie, et il n'a pas refusé.</summary>
+    /// <summary>The account is measured: measure on, account neither ignored nor outside the chosen list, and it did not refuse.</summary>
     public bool ActivityFor(string userKey, bool refused)
         => TrackActivity && !ListsAccount(ExcludedUsers, userKey)
            && ((ActivityAccounts?.Count ?? 0) == 0 || ListsAccount(ActivityAccounts, userKey))
            && !(UserCanSetActivity && refused);
 
-    /// <summary>Section mesurée (vide : toutes).</summary>
+    /// <summary>Section measured (empty: all).</summary>
     public bool ActivitySection(string sectionId) => (ActivitySections?.Count ?? 0) == 0 || ActivitySections!.Contains(sectionId, StringComparer.Ordinal);
 
-    /// <summary>Fuseau horaire des visionnages (identifiant IANA, ex. Europe/Paris) ; vide = celui du serveur.</summary>
+    /// <summary>Time zone of the viewings (IANA identifier, e.g. Europe/Paris); empty = the server's.</summary>
     public string TimeZone { get; set; } = string.Empty;
 
-    /// <summary>Langue de l'interface du plugin (page de configuration, accueil, notifications) ; système = celle de Jellyfin.</summary>
+    /// <summary>Language of the plugin's interface (configuration page, home screen, notifications); system = Jellyfin's.</summary>
     public UiLanguage Language { get; set; } = UiLanguage.System;
 
-    /// <summary>Méthode du calibrage.</summary>
-    public CalibrationMethod CalibrationMethod { get; set; } = CalibrationMethod.ChoiceModel;   // rapide ; Auto lance aussi les méthodes longues
+    /// <summary>Calibration method.</summary>
+    public CalibrationMethod CalibrationMethod { get; set; } = CalibrationMethod.ChoiceModel;   // fast; Auto also runs the long methods
 
-    /// <summary>Calibrage : groupes de comptes de la validation croisée (2-10) ; 0 = automatique (√comptes).</summary>
+    /// <summary>Calibration: groups of accounts for cross-validation (2-10); 0 = automatic (√accounts).</summary>
     public int CalibrationFolds { get; set; }
 
-    /// <summary>Calibrage : groupes pour la recherche par curseurs et le réseau (2-10) ; 0 = automatique (√(2 × groupes)).</summary>
+    /// <summary>Calibration: groups for the slider search and the network (2-10); 0 = automatic (√(2 × groups)).</summary>
     public int CalibrationSlowFolds { get; set; }
 
-    /// <summary>Calibrage : groupes du choix de régularisation imbriqué (2-10) ; 0 = automatique (2).</summary>
+    /// <summary>Calibration: groups of the nested regularization choice (2-10); 0 = automatic (2).</summary>
     public int CalibrationInnerFolds { get; set; }
 
-    /// <summary>Calibrage : choix de l'étape du chemin (automatique = prudent).</summary>
+    /// <summary>Calibration: choice of the step of the path (automatic = cautious).</summary>
     public CalibrationPrudence CalibrationPrudence { get; set; } = CalibrationPrudence.Auto;
 
-    /// <summary>Calibrage : passes de la recherche par curseurs ; 0 = automatique (2).</summary>
+    /// <summary>Calibration: passes of the slider search; 0 = automatic (2).</summary>
     public int CalibrationPasses { get; set; }
 
-    /// <summary>Calibrage : affinages par réglage de la recherche par curseurs ; 0 = automatique (4).</summary>
+    /// <summary>Calibration: refinements per setting of the slider search; 0 = automatic (4).</summary>
     public int CalibrationRefine { get; set; }
 
-    /// <summary>Calibrage : gain minimal en validation croisée pour recommander (%) ; 0 = automatique (1 %).</summary>
+    /// <summary>Calibration: minimum gain in cross-validation to recommend (%); 0 = automatic (1 %).</summary>
     public double CalibrationMinGain { get; set; }
 
-    /// <summary>Réglages du calibrage lui-même.</summary>
+    /// <summary>Settings of the calibration itself.</summary>
     public CalibrationOptions BuildCalibrationOptions() => new()
     {
         Folds = CalibrationFolds,
@@ -484,297 +484,297 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     };
 
     /// <summary>
-    /// Proposer aussi ce que le compte a déjà marqué sans l'avoir lu : noté, en favori, en liste de suivi, demandé. Non
-    /// par défaut : une note ou un favori, c'est un titre vu ; une liste de suivi, c'est déjà une liste.
+    /// Also offer what the account already marked without playing it: rated, favorite, on the watchlist, requested. No by
+    /// default: a rating or a favorite is a title watched; a watchlist is already a list.
     /// </summary>
     public bool ProposeMarked { get; set; }
 
-    /// <summary>Taille de la liste calculée par utilisateur.</summary>
+    /// <summary>Size of the list computed per user.</summary>
     public int ListSize { get; set; } = 200;
 
-    /// <summary>Délai avant recalcul d'un compte après une lecture (secondes).</summary>
+    /// <summary>Delay before computing an account again after a play (seconds).</summary>
     public int DebounceSeconds { get; set; } = 120;
 
-    /// <summary>Écart minimal entre deux recalculs d'un même compte, en minutes (0 = aucun).</summary>
+    /// <summary>Minimum gap between two computations of the same account, in minutes (0 = none).</summary>
     public int UserMinIntervalMinutes { get; set; } = 15;
 
-    /// <summary>Réglages du moteur.</summary>
+    /// <summary>Engine settings.</summary>
     public EngineSettings Engine { get; set; } = new();
 
     /// <summary>
-    /// Nouveautés de ce que le compte suit placées en tête (0 = jamais) : nouveaux épisodes ou nouvelle saison d'une
-    /// série qu'il a rattrapée, volet suivant d'une saga. Jamais un titre qu'il a demandé lui-même.
+    /// New items of what the account follows placed in front (0 = never): new episodes or a new season of a series it
+    /// caught up with, next part of a saga. Never a title it requested itself.
     /// </summary>
     public int NewEpisodesPinned { get; set; } = 3;
 
-    /// <summary>Pendant ce nombre de jours après l'arrivée de la nouveauté.</summary>
+    /// <summary>For this many days after the new item arrived.</summary>
     public int NewEpisodesMaxDays { get; set; } = 45;
 
     /// <summary>
-    /// Titre demandé par le compte (Seerr) qui vient d'arriver dans la bibliothèque : en tête de « Pour toi » (et des
-    /// suggestions lues par les bandeaux) pendant ce nombre de jours, puis classé comme n'importe quel titre (0 = jamais).
+    /// Title requested by the account (Seerr) that just arrived in the library: in front of « For you » (and of the
+    /// suggestions read by the banners) for this many days, then ranked like any title (0 = never).
     /// </summary>
     public int RequestArrivedDays { get; set; } = 3;
 
-    /// <summary>Demande arrivée en tête de l'accueil, dans les sections du classement qui portent les épinglés (« Pour toi »).</summary>
+    /// <summary>Arrived request in front of the home screen, in the ranking sections that carry the pinned titles (« For you »).</summary>
     public bool HomeArrivedFirst { get; set; } = true;
 
-    /// <summary>Lire les masquages (« pas intéressé ») et les avis notés de Jellyfin Enhanced.</summary>
+    /// <summary>Read Jellyfin Enhanced's hidden items (« not interested ») and rated reviews.</summary>
     public bool UseJellyfinEnhanced { get; set; } = true;
 
-    /// <summary>Lire le nombre de votes TMDb dans les fiches Seerr (confiance dans les notes).</summary>
+    /// <summary>Read the number of TMDb votes in Seerr's detail pages (trust in the ratings).</summary>
     public bool UseSeerrVotes { get; set; } = true;
 
-    /// <summary>Lire les listes de suivi Seerr (intention, plus faible qu'une demande).</summary>
+    /// <summary>Read the Seerr watchlists (intention, weaker than a request).</summary>
     public bool UseSeerrWatchlist { get; set; } = true;
 
     /// <summary>
-    /// Recommandations TMDb des titres aimés (via Seerr, en cache) pour classer aussi les titres de la bibliothèque :
-    /// « Accord TMDb » (onglet Moteur).
+    /// TMDb recommendations of liked titles (through Seerr, cached) to rank the library titles too: « TMDb agreement »
+    /// (Engine tab).
     /// </summary>
     public bool UseTmdbLibrarySignal { get; set; } = true;
 
-    /// <summary>Titres aimés par compte dont on lit les recommandations TMDb pour la bibliothèque.</summary>
+    /// <summary>Liked titles per account whose TMDb recommendations are read for the library.</summary>
     public int TmdbLibraryAnchors { get; set; } = 30;
 
     /// <summary>
-    /// Filtres communs à toutes les sections et à tous les usages (genres jamais proposés, note et année minimales). Avant
-    /// 1.5.0, aussi la composition du haut de liste : elle est passée dans les sections du classement (<see cref="MigrateSections"/>).
+    /// Filters common to every section and every use (genres never offered, minimum rating and year). Before 1.5.0, also
+    /// the composition of the top of the list: it moved to the ranking sections (<see cref="MigrateSections"/>).
     /// </summary>
     public ListOptions Lists { get; set; } = new();
 
-    /// <summary>Comptes ignorés par Reco+ (identifiants) : Jellyfin leur répond normalement et leur historique ne compte pas pour le foyer.</summary>
+    /// <summary>Accounts ignored by Reco+ (identifiers): Jellyfin answers them normally and their history does not count for the household.</summary>
     public List<string> ExcludedUsers { get; set; } = new();
 
-    /// <summary>Réglages précédents (retour arrière après un calibrage appliqué).</summary>
+    /// <summary>Previous settings (going back after an applied calibration).</summary>
     public EngineSettings? PreviousEngine { get; set; }
 
-    /// <summary>Chemin de la base Playback Reporting (vide = détection automatique).</summary>
+    /// <summary>Path of the Playback Reporting database (empty = automatic detection).</summary>
     public string PlaybackReportingDbPath { get; set; } = string.Empty;
 
     // ---- Seerr
 
-    /// <summary>Utiliser Seerr (demandes = signal, titres demandés arrivés en tête).</summary>
+    /// <summary>Use Seerr (requests = signal, requested titles that arrived in front).</summary>
     public bool SeerrEnabled { get; set; }
 
-    /// <summary>URL interne de Seerr, vue depuis le serveur Jellyfin.</summary>
+    /// <summary>Internal URL of Seerr, as seen from the Jellyfin server.</summary>
     public string SeerrUrl { get; set; } = string.Empty;
 
-    /// <summary>URL publique de Seerr pour les liens (vide = URL interne).</summary>
+    /// <summary>Public URL of Seerr for links (empty = internal URL).</summary>
     public string SeerrPublicUrl { get; set; } = string.Empty;
 
-    /// <summary>Langue des métadonnées TMDb (doit correspondre à celle de la bibliothèque) ; vide = celle des métadonnées de Jellyfin.</summary>
+    /// <summary>Language of the TMDb metadata (must match the library's); empty = that of Jellyfin's metadata.</summary>
     public string SeerrLanguage { get; set; } = string.Empty;
 
-    /// <summary>Langue TMDb effective : le réglage, sinon la langue préférée des métadonnées du serveur, sinon l'anglais.</summary>
+    /// <summary>Effective TMDb language: the setting, otherwise the server's preferred metadata language, otherwise English.</summary>
     public string TmdbLanguage() => !string.IsNullOrWhiteSpace(SeerrLanguage) ? SeerrLanguage.Trim() : I18n.Metadata().Language ?? "en";
 
-    /// <summary>Appels de Reco+ à Seerr par seconde, au plus (2 en cours au plus) : laisse Seerr répondre aux utilisateurs.</summary>
+    /// <summary>Reco+ calls to Seerr per second, at most (2 in progress at most): leaves Seerr room to answer users.</summary>
     public int SeerrRate { get; set; } = 8;
 
-    /// <summary>Pays de référence des classifications (contrôle parental des titres hors bibliothèque) ; vide = celui des métadonnées de Jellyfin.</summary>
+    /// <summary>Reference country of ratings (parental control of titles outside the library); empty = that of Jellyfin's metadata.</summary>
     public string RatingCountry { get; set; } = string.Empty;
 
-    /// <summary>Pays des classifications effectif : le réglage, sinon le pays des métadonnées du serveur, sinon les États-Unis.</summary>
+    /// <summary>Effective country of ratings: the setting, otherwise the server's metadata country, otherwise the United States.</summary>
     public string ClassificationCountry() => (!string.IsNullOrWhiteSpace(RatingCountry) ? RatingCountry : I18n.Metadata().Country ?? "US").Trim().ToUpperInvariant();
 
     /// <summary>
-    /// Pays des comptes : vide = détecté pour chaque compte (<see cref="Regions"/>), sauf s'il a choisi le sien dans sa page
-    /// Reco+ ; « FR » ou « FR,BE,CH » = ces pays pour tous ; « * » = international (aucun pays favorisé, dates de sortie
-    /// mondiales).
+    /// Countries of the accounts: empty = detected for each account (<see cref="Regions"/>), unless it chose its own on its
+    /// Reco+ page; « FR » or « FR,BE,CH » = these countries for all; « * » = international (no country favored, worldwide
+    /// release dates).
     /// </summary>
     public string Region { get; set; } = string.Empty;
 
-    /// <summary>Pays d'un compte quand rien ne permet de le détecter ; vide = le pays des métadonnées de Jellyfin (sinon les États-Unis).</summary>
+    /// <summary>An account's country when nothing allows detecting it; empty = the country of Jellyfin's metadata (otherwise the United States).</summary>
     public string RegionFallback { get; set; } = string.Empty;
 
-    /// <summary>Détection du pays : poids du fuseau horaire du navigateur (0 = ignoré).</summary>
+    /// <summary>Country detection: weight of the browser's time zone (0 = ignored).</summary>
     public double RegionTimeZoneWeight { get; set; } = RegionWeights.Default.TimeZone;
 
-    /// <summary>Détection du pays : poids de la langue du navigateur (avec un pays ; sans : moitié).</summary>
+    /// <summary>Country detection: weight of the browser's language (with a country; without: half).</summary>
     public double RegionBrowserWeight { get; set; } = RegionWeights.Default.Browser;
 
-    /// <summary>Détection du pays : poids de la langue de l'interface Jellyfin du compte (avec un pays ; sans : moitié).</summary>
+    /// <summary>Country detection: weight of the language of the account's Jellyfin interface (with a country; without: half).</summary>
     public double RegionInterfaceWeight { get; set; } = RegionWeights.Default.Interface;
 
-    /// <summary>Détection du pays : poids de la langue des sous-titres préférée.</summary>
+    /// <summary>Country detection: weight of the preferred subtitle language.</summary>
     public double RegionSubtitlesWeight { get; set; } = RegionWeights.Default.Subtitles;
 
-    /// <summary>Détection du pays : poids de la langue audio préférée.</summary>
+    /// <summary>Country detection: weight of the preferred audio language.</summary>
     public double RegionAudioWeight { get; set; } = RegionWeights.Default.Audio;
 
-    /// <summary>Détection du pays : poids des réglages du serveur (pays, langue, fuseau).</summary>
+    /// <summary>Country detection: weight of the server's settings (country, language, time zone).</summary>
     public double RegionServerWeight { get; set; } = RegionWeights.Default.Server;
 
-    /// <summary>Détection du pays : plafond, par pays, des indices tirés d'une langue.</summary>
+    /// <summary>Country detection: cap, per country, of the clues drawn from a language.</summary>
     public double RegionLanguageCap { get; set; } = RegionWeights.Default.LanguageCap;
 
-    /// <summary>Poids de la détection du pays, bornés.</summary>
+    /// <summary>Weights of the country detection, bounded.</summary>
     public RegionWeights RegionWeightsOf() => new RegionWeights(RegionTimeZoneWeight, RegionBrowserWeight, RegionInterfaceWeight, RegionSubtitlesWeight,
         RegionAudioWeight, RegionServerWeight, RegionLanguageCap).Sanitized();
 
-    // ---- page de chaque utilisateur (Plugin Pages)
+    // ---- each user's page (Plugin Pages)
 
-    /// <summary>Page « Reco+ » dans le menu de chaque utilisateur (Plugin Pages installé) : ses propres réglages.</summary>
+    /// <summary>« Reco+ » page in each user's menu (Plugin Pages installed): their own settings.</summary>
     public bool UserPageEnabled { get; set; } = true;
 
-    /// <summary>Page de l'utilisateur : il peut choisir son pays.</summary>
+    /// <summary>Users page: the user can choose their country.</summary>
     public bool UserCanSetRegion { get; set; } = true;
 
-    /// <summary>Page de l'utilisateur : il peut couper les titres hors bibliothèque pour lui.</summary>
+    /// <summary>Users page: the user can turn off titles outside the library for themselves.</summary>
     public bool UserCanSetExtended { get; set; } = true;
 
-    // ---- mode étendu
+    // ---- extended mode
 
-    /// <summary>Mode étendu : recommande aussi des titres absents de la bibliothèque (catalogue Seerr).</summary>
+    /// <summary>Extended mode: also recommends titles missing from the library (Seerr catalogue).</summary>
     public bool ExtendedEnabled { get; set; }
 
-    /// <summary>Nombre de titres hors bibliothèque proposés.</summary>
+    /// <summary>Number of titles outside the library offered.</summary>
     public int ExtendedCount { get; set; } = 40;
 
     /// <summary>
-    /// Audace des découvertes (0 prudente, 50 équilibrée, 100 aventureuse) : position du curseur de la page, qui règle d'un
-    /// geste les votes et la note TMDb minimum de l'exploration, les genres explorés pour les pépites et le hasard du jour
-    /// (ces réglages restent seuls lus par le calcul ; 50 = leurs valeurs par défaut).
+    /// Boldness of discoveries (0 cautious, 50 balanced, 100 adventurous): position of the page's slider, which sets in one
+    /// move the exploration's minimum TMDb votes and rating, the genres explored for hidden gems and the chance of the day
+    /// (those settings stay the only ones the computation reads; 50 = their default values).
     /// </summary>
     public int ExtendedBoldness { get; set; } = 50;
 
-    /// <summary>Titres aimés utilisés comme points de départ dans le catalogue.</summary>
+    /// <summary>Liked titles used as starting points in the catalogue.</summary>
     public int ExtendedAnchors { get; set; } = 30;
 
-    /// <summary>Pages de recommandations et de titres similaires TMDb lues par titre aimé (20 titres environ par page).</summary>
+    /// <summary>Pages of TMDb recommendations and similar titles read per liked title (about 20 titles per page).</summary>
     public int ExtendedPages { get; set; } = 2;
 
-    /// <summary>Candidats détaillés par compte (appels Seerr, mis en cache).</summary>
+    /// <summary>Candidates detailed per account (Seerr calls, cached).</summary>
     public int ExtendedDetails { get; set; } = 200;
 
-    // exploration : d'autres sources de candidats que les recommandations des titres aimés
+    // exploration: sources of candidates other than the liked titles' recommendations
 
-    /// <summary>Source : les mieux notés de TMDb, tous genres (liste commune à tous les comptes).</summary>
+    /// <summary>Source: TMDb's best rated, all genres (a list common to every account).</summary>
     public bool ExtendedTopRated { get; set; } = true;
 
     /// <summary>« Les mieux notés » : nombre minimal de votes TMDb.</summary>
     public int ExtendedTopRatedMinVotes { get; set; } = 1000;
 
-    /// <summary>« Les mieux notés » : pages lues par sorte (films, séries), la première et les autres tirées au hasard du jour.</summary>
+    /// <summary>« Best rated »: pages read per kind (films, series), the first and the others drawn by the chance of the day.</summary>
     public int ExtendedTopRatedPages { get; set; } = 2;
 
-    /// <summary>Source : les mieux notés des genres préférés du compte.</summary>
+    /// <summary>Source: the best rated of the account's favorite genres.</summary>
     public bool ExtendedByGenre { get; set; } = true;
 
-    /// <summary>Genres préférés explorés.</summary>
+    /// <summary>Favorite genres explored.</summary>
     public int ExtendedGenres { get; set; } = 5;
 
-    /// <summary>Source : les mieux notés des thèmes (mots-clés TMDb) récurrents dans les titres aimés.</summary>
+    /// <summary>Source: the best rated of the themes (TMDb keywords) recurring in the liked titles.</summary>
     public bool ExtendedByKeyword { get; set; } = true;
 
-    /// <summary>Thèmes explorés (présents dans au moins 2 titres aimés).</summary>
+    /// <summary>Themes explored (present in at least 2 liked titles).</summary>
     public int ExtendedKeywords { get; set; } = 10;
 
-    /// <summary>Source : volets manquants des sagas dont un titre est aimé.</summary>
+    /// <summary>Source: missing parts of the sagas with a liked title.</summary>
     public bool ExtendedSagas { get; set; } = true;
 
-    /// <summary>Source : titres des réalisateurs, créateurs et scénaristes récurrents dans les titres aimés.</summary>
+    /// <summary>Source: titles of the directors, creators and writers recurring in the liked titles.</summary>
     public bool ExtendedByPeople { get; set; } = true;
 
-    /// <summary>Auteurs : présents dans au moins ce nombre de titres aimés.</summary>
+    /// <summary>Authors: present in at least this many liked titles.</summary>
     public int ExtendedPeopleMinTitles { get; set; } = 2;
 
-    /// <summary>Auteurs explorés.</summary>
+    /// <summary>Authors explored.</summary>
     public int ExtendedPeople { get; set; } = 10;
 
-    /// <summary>Source : les mieux notés des studios (films) et chaînes (séries) récurrents dans les titres aimés.</summary>
+    /// <summary>Source: the best rated of the studios (films) and networks (series) recurring in the liked titles.</summary>
     public bool ExtendedByStudio { get; set; } = true;
 
-    /// <summary>Studios : présents dans au moins ce nombre de titres aimés.</summary>
+    /// <summary>Studios: present in at least this many liked titles.</summary>
     public int ExtendedStudioMinTitles { get; set; } = 3;
 
-    /// <summary>Studios explorés.</summary>
+    /// <summary>Studios explored.</summary>
     public int ExtendedStudios { get; set; } = 5;
 
-    /// <summary>Source : les mieux notés dans les langues d'origine qui pèsent dans les titres aimés.</summary>
+    /// <summary>Source: the best rated in the original languages that weigh in the liked titles.</summary>
     public bool ExtendedByLanguage { get; set; } = true;
 
-    /// <summary>Langues : part minimale (en %) des titres aimés.</summary>
+    /// <summary>Languages: minimum share (in %) of the liked titles.</summary>
     public int ExtendedLanguageMinShare { get; set; } = 15;
 
-    /// <summary>Source : croisements des pistes les plus fortes (genre × thème, genre × langue d'origine).</summary>
+    /// <summary>Source: crossings of the strongest leads (genre × theme, genre × original language).</summary>
     public bool ExtendedCrossings { get; set; } = true;
 
-    /// <summary>Croisements explorés (par sorte : films, séries).</summary>
+    /// <summary>Crossings explored (per kind: films, series).</summary>
     public int ExtendedCrossingsMax { get; set; } = 6;
 
-    /// <summary>Source : pépites, titres très bien notés mais peu connus (peu de votes), dans les genres préférés.</summary>
+    /// <summary>Source: hidden gems, very well rated but little known titles (few votes), in the favorite genres.</summary>
     public bool ExtendedGems { get; set; } = true;
 
-    /// <summary>Pépites : note TMDb minimale (plus haute : peu de votes, note moins sûre).</summary>
+    /// <summary>Hidden gems: minimum TMDb rating (higher: few votes, a less sure rating).</summary>
     public double ExtendedGemMinRating { get; set; } = 7.8;
 
-    /// <summary>Titres hors bibliothèque, toutes sources : votes TMDb minimum (et titres pas encore sortis écartés).</summary>
+    /// <summary>Titles outside the library, every source: minimum TMDb votes (and titles not released yet set aside).</summary>
     public int ExtendedMinVotesAll { get; set; } = 50;
 
-    /// <summary>Titres hors bibliothèque : durée minimale d'un film en minutes (courts métrages écartés ; 0 = aucune).</summary>
+    /// <summary>Titles outside the library: minimum length of a film in minutes (short films set aside; 0 = none).</summary>
     public int ExtendedMinRuntime { get; set; } = 40;
 
-    /// <summary>Pépites : votes TMDb minimum (en dessous, la note ne veut rien dire).</summary>
+    /// <summary>Hidden gems: minimum TMDb votes (below, the rating means nothing).</summary>
     public int ExtendedGemMinVotes { get; set; } = 50;
 
-    /// <summary>Pépites : votes TMDb maximum (au-dessus, le titre est déjà connu).</summary>
+    /// <summary>Hidden gems: maximum TMDb votes (above, the title is already known).</summary>
     public int ExtendedGemMaxVotes { get; set; } = 500;
 
-    /// <summary>Pépites : genres préférés explorés (en plus d'une recherche tous genres).</summary>
+    /// <summary>Hidden gems: favorite genres explored (on top of a search across all genres).</summary>
     public int ExtendedGemGenres { get; set; } = 3;
 
-    /// <summary>Exploration : note TMDb minimale (genres, thèmes, studios, langues, mieux notés).</summary>
+    /// <summary>Exploration: minimum TMDb rating (genres, themes, studios, languages, best rated).</summary>
     public double ExtendedMinRating { get; set; } = 7.5;
 
-    /// <summary>Exploration : nombre minimal de votes TMDb (genres, thèmes, studios, langues).</summary>
+    /// <summary>Exploration: minimum number of TMDb votes (genres, themes, studios, languages).</summary>
     public int ExtendedMinVotes { get; set; } = 500;
 
-    /// <summary>Exploration : pages lues par recherche (la première, puis des pages tirées au hasard du jour).</summary>
+    /// <summary>Exploration: pages read per search (the first, then pages drawn by the chance of the day).</summary>
     public int ExtendedDiscoverPages { get; set; } = 2;
 
-    /// <summary>Exploration : profondeur du tirage (pages 2 à N), donc jusqu'où on va chercher sous le haut du classement.</summary>
+    /// <summary>Exploration: depth of the draw (pages 2 to N), hence how far below the top of the ranking it looks.</summary>
     public int ExtendedDiscoverDepth { get; set; } = 10;
 
     /// <summary>
-    /// Bruit du jour sur le classement des titres hors bibliothèque (0 = aucun, 1 = fort) : les titres de valeur proche
-    /// changent de place d'un jour à l'autre.
+    /// Noise of the day on the ranking of titles outside the library (0 = none, 1 = strong): titles of close value change
+    /// places from one day to the next.
     /// </summary>
     public double ExtendedNoise { get; set; } = 0.3;
 
     /// <summary>
-    /// Recalcul complet : l'exploration Seerr n'est refaite que pour les comptes actifs depuis ce nombre de jours (0 = tous) ;
-    /// les autres gardent leurs titres hors bibliothèque jusqu'à leur prochaine activité.
+    /// Full computation: Seerr exploration is redone only for the accounts active in the last this many days (0 = all);
+    /// the others keep their titles outside the library until their next activity.
     /// </summary>
     public int ExtendedActiveDays { get; set; } = 30;
 
     /// <summary>
-    /// Ancien interrupteur « Sur l'accueil » (avant 1.0.21), lu une fois pour la migration : coupé, toutes les rangées
-    /// passent en bibliothèque seule. Remplacé par le contenu de chaque rangée.
+    /// Old « On the home screen » switch (before 1.0.21), read once for the migration: off, every row goes to library only.
+    /// Replaced by each row's content.
     /// </summary>
     public bool? ExtendedHomeRow { get; set; }
 
-    /// <summary>N'écrit pas l'ancien interrupteur une fois migré.</summary>
+    /// <summary>Does not write the old switch once migrated.</summary>
     public bool ShouldSerializeExtendedHomeRow() => ExtendedHomeRow.HasValue;
 
     /// <summary>
-    /// Sans Home Screen Sections : une rangée à part de titres hors bibliothèque sur l'accueil de Jellyfin (titres trouvés
-    /// selon les goûts, taille de la section principale ; ni les autres sections ni leurs réglages). Coupée sur une
-    /// nouvelle installation (demande du mainteneur : HSS est la vraie forme de l'accueil, la page avertit sans lui) ; une
-    /// installation d'avant 1.7.0 la garde (null dans son XML : <see cref="MigrateStandaloneRow"/>).
+    /// Without Home Screen Sections: a separate row of titles outside the library on Jellyfin's home screen (titles found
+    /// from the tastes, the main section's size; neither the other sections nor their settings). Off on a new installation
+    /// (the maintainer's request: HSS is the real form of the home screen, the page warns without it); an installation from
+    /// before 1.7.0 keeps it (null in its XML: <see cref="MigrateStandaloneRow"/>).
     /// </summary>
     public bool? StandaloneRow { get; set; }
 
-    /// <summary>La rangée à part est allumée.</summary>
+    /// <summary>The separate row is on.</summary>
     public bool StandaloneRowOn => StandaloneRow == true;
 
     /// <summary>
-    /// Valeur de la rangée à part pour une configuration qui ne l'a pas encore (avant 1.7.0 ou nouvelle installation) :
-    /// allumée pour une mise à jour (l'accueil ne change pas), coupée pour une nouvelle installation.
+    /// Value of the separate row for a configuration that does not have it yet (before 1.7.0 or a new installation): on for
+    /// an update (the home screen does not change), off for a new installation.
     /// </summary>
-    /// <param name="fresh">Nouvelle installation (aucune configuration enregistrée).</param>
-    /// <returns>La configuration a changé.</returns>
+    /// <param name="fresh">New installation (no stored configuration).</param>
+    /// <returns>The configuration changed.</returns>
     public bool MigrateStandaloneRow(bool fresh)
     {
         if (StandaloneRow.HasValue)
@@ -786,20 +786,20 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
         return true;
     }
 
-    /// <summary>Titre de la rangée à part du mode étendu (sans Home Screen Sections).</summary>
+    /// <summary>Title of the extended mode's separate row (without Home Screen Sections).</summary>
     public string ExtendedTitle { get; set; } = string.Empty;
 
-    /// <summary>Bouton « Demander » (la demande est faite au nom de l'utilisateur, avec ses droits et quotas Seerr).</summary>
+    /// <summary>« Request » button (the request is made on behalf of the user, with their Seerr rights and quotas).</summary>
     public bool ExtendedRequestButton { get; set; } = true;
 
     /// <summary>
-    /// Fils d'exécution des calculs parallèles (comptes calculés en même temps, calibrage) ; 0 = automatique (la moitié
-    /// des cœurs), au plus le nombre de cœurs.
+    /// Threads of the parallel computations (accounts computed at the same time, calibration); 0 = automatic (half the
+    /// cores), at most the number of cores.
     /// </summary>
     public int Threads { get; set; }
 
     // ---- notifications
 
-    /// <summary>Type de webhook (URL et jeton sont des secrets, stockés à part : un sujet ntfy est un secret).</summary>
+    /// <summary>Webhook type (URL and token are secrets, stored apart: an ntfy topic is a secret).</summary>
     public WebhookKind Webhook { get; set; } = WebhookKind.None;
 }
