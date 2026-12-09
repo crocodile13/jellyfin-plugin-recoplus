@@ -7,35 +7,35 @@ using System.Text;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Sagas du moteur, reconstruites à partir de trois indices, parce que les collections de Jellyfin seules ne suffisent pas :
+/// The engine's sagas, rebuilt from three clues, because Jellyfin's collections alone are not enough:
 /// <list type="bullet">
-/// <item>la collection TMDb de chaque film (fiable, à jour même quand Jellyfin n'a pas rangé le nouveau volet) ;</item>
-/// <item>les collections de Jellyfin, sauf celles qui mélangent plusieurs collections TMDb (filmographie d'un réalisateur,
-/// « Marvel ») : celles-là restent des regroupements thématiques ;</item>
-/// <item>le nom : un titre dont le nom commence par celui d'un autre titre de même langue d'origine, plus récent, avec un
-/// studio ou un auteur en commun (« Overlord » → « Overlord : The Sacred Kingdom », la série puis le film).</item>
+/// <item>each film's TMDb collection (reliable, up to date even when Jellyfin has not filed the new part);</item>
+/// <item>Jellyfin's collections, except those mixing several TMDb collections (a director's filmography, « Marvel »):
+/// those stay thematic groupings;</item>
+/// <item>the name: a title whose name starts with that of another title of the same original language, more recent, with
+/// a studio or an author in common (« Overlord » → « Overlord: The Sacred Kingdom », the series then the film).</item>
 /// </list>
-/// Fonctions pures : le plugin les applique à la bibliothèque avant chaque calcul, le moteur ne voit que le résultat.
+/// Pure functions: the plugin applies them to the library before each computation, the engine only sees the result.
 /// </summary>
 public static class Sagas
 {
-    /// <summary>Longueur minimale (caractères, après normalisation) d'un nom de départ pour la règle du nom.</summary>
+    /// <summary>Minimum length (characters, after normalization) of a starting name for the name rule.</summary>
     public const int MinStemLength = 4;
 
-    /// <summary>Résultat : sagas (identifiant → titres dans l'ordre de sortie) et regroupements thématiques.</summary>
+    /// <summary>Result: sagas (identifier → titles in release order) and thematic groupings.</summary>
     public sealed record Result(Dictionary<string, List<string>> Collections, HashSet<string> Thematic);
 
     /// <summary>
-    /// Reconstruit les collections du moteur.
+    /// Rebuilds the engine's collections.
     /// </summary>
-    /// <param name="titles">Titres connus (bibliothèque et hors bibliothèque).</param>
-    /// <param name="boxsets">Collections d'origine : celles de Jellyfin, et « tmdbc:N » pour les titres hors bibliothèque.</param>
-    /// <param name="tmdbCollection">Collection TMDb de chaque titre qui en a une (titre → identifiant numérique).</param>
-    /// <param name="sagaMax">Au-delà, une collection d'origine est un regroupement thématique (EngineSettings.SagaMax).</param>
+    /// <param name="titles">Known titles (library and outside the library).</param>
+    /// <param name="boxsets">Original collections: Jellyfin's, and « tmdbc:N » for titles outside the library.</param>
+    /// <param name="tmdbCollection">TMDb collection of each title that has one (title → numeric identifier).</param>
+    /// <param name="sagaMax">Beyond it, an original collection is a thematic grouping (EngineSettings.SagaMax).</param>
     public static Result Refine(IReadOnlyDictionary<string, Title> titles, IReadOnlyDictionary<string, List<string>> boxsets,
         IReadOnlyDictionary<string, int> tmdbCollection, int sagaMax = 12)
     {
-        // collection TMDb de chaque titre : donnée directe, ou déduite d'un « tmdbc:N » d'origine
+        // each title's TMDb collection: direct data, or deduced from an original « tmdbc:N »
         var tc = new Dictionary<string, int>(tmdbCollection, StringComparer.Ordinal);
         foreach (var (cid, items) in boxsets)
         {
@@ -49,7 +49,7 @@ public static class Sagas
         }
 
         var uf = new UnionFind();
-        var label = new Dictionary<string, string>(StringComparer.Ordinal); // titre → identifiant proposé pour sa saga
+        var label = new Dictionary<string, string>(StringComparer.Ordinal); // title → identifier proposed for its saga
 
         void Label(string id, string cid)
         {
@@ -70,14 +70,14 @@ public static class Sagas
             }
         }
 
-        // 2) règle du nom (avant les collections de Jellyfin : elle sert à juger leur cohérence)
+        // 2) name rule (before Jellyfin's collections: it serves to judge their consistency)
         var stems = titles.Values.Select(t => (T: t, S: Normalize(t.Name))).Where(x => x.S.Length >= MinStemLength)
             .OrderBy(x => x.S, StringComparer.Ordinal).ThenBy(x => x.T.Id, StringComparer.Ordinal).ToList();
         var nameLinks = new List<(string Base, string Next)>();
         for (int i = 0; i < stems.Count; i++)
         {
             var (b, bs) = stems[i];
-            // les noms qui commencent par « bs » suivent immédiatement dans l'ordre alphabétique
+            // the names that start with « bs » follow right after in alphabetical order
             for (int j = i + 1; j < stems.Count && stems[j].S.StartsWith(bs, StringComparison.Ordinal); j++)
             {
                 var (c, cs) = stems[j];
@@ -103,10 +103,10 @@ public static class Sagas
             var ids = items.Where(titles.ContainsKey).Distinct(StringComparer.Ordinal).ToList();
             if (ids.Count < 2 || cid.StartsWith("tmdbc:", StringComparison.Ordinal))
             {
-                continue; // déjà pris en compte par la collection TMDb
+                continue; // already counted by the TMDb collection
             }
 
-            // trop grande ou mélangée : regroupement thématique, jamais fusionnée avec une saga
+            // too large or mixed: thematic grouping, never merged with a saga
             if (ids.Count <= sagaMax && Coherent(ids, tc))
             {
                 foreach (var id in ids)
@@ -122,7 +122,7 @@ public static class Sagas
             }
         }
 
-        // composantes : une saga par groupe d'au moins deux titres, dans l'ordre de sortie
+        // components: one saga per group of at least two titles, in release order
         var colls = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var g in label.Keys.GroupBy(uf.Find, StringComparer.Ordinal))
         {
@@ -149,17 +149,17 @@ public static class Sagas
     }
 
     /// <summary>
-    /// Suite dont le début n'est pas dans la bibliothèque : mot-clé TMDb « sequel » et aucune saga connue. À montrer après
-    /// le reste (le compte risque de ne pas connaître le début).
+    /// Sequel whose beginning is not in the library: TMDb keyword « sequel » and no known saga. To show after the rest (the
+    /// account may not know the beginning).
     /// </summary>
     public static bool IsOrphanSequel(Dataset ds, string id)
         => ds.Titles.TryGetValue(id, out var t) && t.Tags.Any(x => string.Equals(x, "sequel", StringComparison.OrdinalIgnoreCase))
            && !(Recommender.Franchise(ds, id) is { } f && !ds.Thematic.Contains(f.Id));
 
     /// <summary>
-    /// Volet suivant d'un titre dans sa saga (collections de <see cref="Refine"/>, dans l'ordre de sortie) : le premier
-    /// titre après lui qui convient (<paramref name="ok"/>), dans la plus petite saga qui le contient. Les regroupements
-    /// thématiques et les collections plus grandes que <paramref name="sagaMax"/> ne comptent pas. Null s'il n'y en a pas.
+    /// A title's next part in its saga (collections of <see cref="Refine"/>, in release order): the first title after it
+    /// that fits (<paramref name="ok"/>), in the smallest saga that contains it. Thematic groupings and collections larger
+    /// than <paramref name="sagaMax"/> do not count. Null if there is none.
     /// </summary>
     public static string? Next(IReadOnlyDictionary<string, List<string>> collections, IReadOnlySet<string> thematic, int sagaMax, string id, Func<string, bool> ok)
     {
@@ -177,11 +177,11 @@ public static class Sagas
     }
 
     /// <summary>
-    /// Volet proposable selon sa saga : hors saga (ou regroupement thématique), ou aucun volet sorti avant lui n'est encore
-    /// à voir. Vaut pour les titres hors bibliothèque : on ne propose pas « Harry Potter 5 » à qui en est au 2, même si
-    /// les volets 3 et 4 sont dans la bibliothèque (c'est eux qu'il faut voir d'abord).
+    /// A part that can be offered according to its saga: outside a saga (or a thematic grouping), or no part released
+    /// before it is still to watch. Holds for titles outside the library: « Harry Potter 5 » is not offered to someone at
+    /// part 2, even if parts 3 and 4 are in the library (those are the ones to watch first).
     /// </summary>
-    /// <param name="seen">Le compte a vu (ou aimé) ce titre.</param>
+    /// <param name="seen">The account watched (or liked) this title.</param>
     public static bool IsNextToWatch(Dataset ds, string id, Func<string, bool> seen, int sagaMax)
     {
         if (!ds.Titles.TryGetValue(id, out var t) || Recommender.Franchise(ds, id) is not { } f || !IsSaga(ds, f, sagaMax)
@@ -193,10 +193,10 @@ public static class Sagas
         return !parts.Any(p => p != id && ds.Titles.TryGetValue(p, out var pt) && Order(pt, t) < 0 && !seen(p));
     }
 
-    /// <summary>Saga (et non regroupement thématique) : taille au plus <paramref name="sagaMax"/>, collection non mélangée.</summary>
+    /// <summary>Saga (and not a thematic grouping): size at most <paramref name="sagaMax"/>, collection not mixed.</summary>
     public static bool IsSaga(Dataset ds, (int Size, string Id) f, int sagaMax) => f.Size <= sagaMax && !ds.Thematic.Contains(f.Id);
 
-    /// <summary>Ordre de sortie : date de sortie, sinon année, puis nom et identifiant (stable).</summary>
+    /// <summary>Release order: release date, otherwise year, then name and identifier (stable).</summary>
     public static int Order(Title a, Title b)
     {
         int c = Key(a).CompareTo(Key(b));
@@ -211,7 +211,7 @@ public static class Sagas
 
     private static double Key(Title t) => t.Released ?? (t.Year is int y ? new DateTimeOffset(y, 7, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() : double.MaxValue);
 
-    /// <summary>Minuscules sans accents, ponctuation remplacée par des espaces simples (« HAIKYÛ !! » → « haikyu »).</summary>
+    /// <summary>Lowercase without accents, punctuation replaced by single spaces (« HAIKYÛ !! » → « haikyu »).</summary>
     public static string Normalize(string s)
     {
         var sb = new StringBuilder(s.Length);
@@ -239,9 +239,9 @@ public static class Sagas
     }
 
     /// <summary>
-    /// « c » continue « b » : même langue d'origine, pas plus ancien, un studio ou un auteur en commun, et TMDb ne dit pas
-    /// le contraire (deux films dont l'un au moins a une collection TMDb ne sont reliés que s'ils ont la même : « Dune »
-    /// de 1984 ne précède pas « Dune : Deuxième partie »). Une série n'a pas de collection TMDb : série → film reste permis.
+    /// « c » continues « b »: same original language, not older, a studio or an author in common, and TMDb does not say
+    /// otherwise (two films of which at least one has a TMDb collection are linked only if they share it: « Dune » from
+    /// 1984 does not precede « Dune: Part Two »). A series has no TMDb collection: series → film stays allowed.
     /// </summary>
     internal static bool Continues(Title b, Title c, IReadOnlyDictionary<string, int> tc)
     {
@@ -271,13 +271,13 @@ public static class Sagas
         return c.Studios.Any(sb.Contains) || Authors(c).Any(ab.Contains);
     }
 
-    // une collection d'origine n'est écartée des sagas que sur preuve d'un mélange : ses titres appartiennent à plusieurs
-    // collections TMDb (« Marvel », filmographie d'un réalisateur). Sans cette preuve elle reste une saga : la prendre à
-    // tort pour une saga coûte peu (un seul de ses titres à la fois), l'inverse ramène les suites avant leur début.
+    // an original collection is set apart from sagas only on proof of a mix: its titles belong to several TMDb collections
+    // (« Marvel », a director's filmography). Without that proof it stays a saga: taking it wrongly for a saga costs
+    // little (only one of its titles at a time), the reverse brings sequels back before their beginning.
     private static bool Coherent(List<string> ids, Dictionary<string, int> tc)
         => ids.Where(tc.ContainsKey).Select(id => tc[id]).Distinct().Count() <= 1;
 
-    // identifiant de saga préféré : collection TMDb, puis collection Jellyfin, puis nom ; à égalité, l'ordre alphabétique
+    // preferred saga identifier: TMDb collection, then Jellyfin collection, then name; on a tie, alphabetical order
     private static bool Prefer(string a, string b)
     {
         static int Rank(string x) => x.StartsWith("tmdbc:", StringComparison.Ordinal) ? 0 : x.StartsWith("name:", StringComparison.Ordinal) ? 2 : 1;

@@ -5,52 +5,52 @@ using System.Linq;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Réglages de présentation des listes, appliqués APRÈS le classement : ils ne changent pas le moteur
-/// (ni son évaluation, ni le calibrage), seulement ce qui est montré.
+/// Presentation settings of the lists, applied AFTER ranking: they do not change the engine (neither its evaluation nor
+/// calibration), only what is shown.
 /// </summary>
 public sealed class ListOptions
 {
-    /// <summary>Haut de liste concerné par le hasard et les minimums ; 0 = automatique : la taille des rangées d'accueil.</summary>
+    /// <summary>Top of the list subject to chance and minimums; 0 = automatic: the size of the home rows.</summary>
     public int Window { get; set; }
 
-    /// <summary>Part du haut de liste tirée au hasard parmi tous les titres proposables (0-50 %).</summary>
+    /// <summary>Share of the top of the list drawn at random among every title that can be offered (0-50 %).</summary>
     public double RandomPercent { get; set; }
 
-    /// <summary>Minimum de films dans le haut de liste.</summary>
+    /// <summary>Minimum number of films in the top of the list.</summary>
     public int MinMovies { get; set; }
 
-    /// <summary>Minimum de séries dans le haut de liste.</summary>
+    /// <summary>Minimum number of series in the top of the list.</summary>
     public int MinSeries { get; set; }
 
-    /// <summary>Genres jamais proposés, nulle part (insensible à la casse et aux accents).</summary>
+    /// <summary>Genres never offered, anywhere (case and accent insensitive).</summary>
     public List<string> ExcludedGenres { get; set; } = new();
 
-    /// <summary>Étiquettes et mots-clés jamais proposés, nulle part (insensible à la casse et aux accents).</summary>
+    /// <summary>Tags and keywords never offered, anywhere (case and accent insensitive).</summary>
     public List<string> ExcludedTags { get; set; } = new();
 
-    /// <summary>Note minimale de la communauté (0-10) ; 0 = pas de filtre. Un titre sans note passe.</summary>
+    /// <summary>Minimum community rating (0-10); 0 = no filter. A title without a rating passes.</summary>
     public double MinCommunityRating { get; set; }
 
-    /// <summary>Année de sortie minimale ; 0 = pas de filtre. Un titre sans année passe.</summary>
+    /// <summary>Minimum release year; 0 = no filter. A title without a year passes.</summary>
     public int MinYear { get; set; }
 
-    // configuration du plugin : depuis 1.5.0, la composition du haut de liste est réglée dans chaque section du classement ;
-    // les valeurs d'avant sont lues une fois (migration), remises à zéro, puis plus écrites (XmlSerializer)
+    // plugin configuration: since 1.5.0, the composition of the top of the list is set in each ranking section; the
+    // earlier values are read once (migration), reset to zero, then no longer written (XmlSerializer)
 
-    /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
+    /// <summary>Written only if it was not migrated.</summary>
     public bool ShouldSerializeWindow() => Window != 0;
 
-    /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
+    /// <summary>Written only if it was not migrated.</summary>
     public bool ShouldSerializeRandomPercent() => Math.Abs(RandomPercent) > 0;
 
-    /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
+    /// <summary>Written only if it was not migrated.</summary>
     public bool ShouldSerializeMinMovies() => MinMovies != 0;
 
-    /// <summary>Écrit seulement s'il n'a pas été migré.</summary>
+    /// <summary>Written only if it was not migrated.</summary>
     public bool ShouldSerializeMinSeries() => MinSeries != 0;
 
-    /// <summary>Copie ramenée dans un domaine sûr.</summary>
-    /// <param name="rowSize">Taille des rangées d'accueil : haut de liste quand il est automatique (0).</param>
+    /// <summary>Copy brought within a safe range.</summary>
+    /// <param name="rowSize">Size of the home rows: top of the list when it is automatic (0).</param>
     public ListOptions Sanitized(int rowSize = 20)
     {
         var w = Math.Clamp(Window > 0 ? Window : rowSize, 5, 100);
@@ -58,7 +58,7 @@ public sealed class ListOptions
         var series = Math.Clamp(MinSeries, 0, w);
         if (movies + series > w)
         {
-            // ex. 15 + 15 sur 20 : partage au prorata, films d'abord pour l'arrondi
+            // e.g. 15 + 15 out of 20: shared pro rata, films first for the rounding
             movies = (int)Math.Round((double)w * movies / (movies + series), MidpointRounding.AwayFromZero);
             series = w - movies;
         }
@@ -101,10 +101,10 @@ public sealed class ListOptions
     }
 }
 
-/// <summary>Filtres et mise en forme des listes (hasard reproductible, minimums de films et de séries).</summary>
+/// <summary>Filters and shaping of the lists (reproducible chance, minimum films and series).</summary>
 public static class ListPolicy
 {
-    /// <summary>Le titre passe les filtres communs (genres et étiquettes exclus partout, note minimale, année minimale).</summary>
+    /// <summary>The title passes the common filters (genres and tags excluded everywhere, minimum rating, minimum year).</summary>
     public static bool Allows(Title t, ListOptions o)
     {
         if (o.ExcludedGenres.Count > 0 && t.Genres.Any(g => o.ExcludedGenres.Contains(ListOptions.Normalize(g))))
@@ -125,10 +125,10 @@ public static class ListPolicy
         return o.MinYear <= 0 || t.Year is not int y || y >= o.MinYear;
     }
 
-    /// <summary>Graine stable pour un compte et un jour : la liste ne change pas à chaque affichage, mais d'un jour à l'autre.</summary>
+    /// <summary>Stable seed for an account and a day: the list does not change at each display, but from one day to the next.</summary>
     public static ulong Seed(string user, DateTime utc)
     {
-        // FNV-1a 64 bits : string.GetHashCode change à chaque démarrage
+        // 64-bit FNV-1a: string.GetHashCode changes at each start
         ulong h = 14695981039346656037UL;
         foreach (var ch in user + "|" + utc.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
         {
@@ -140,10 +140,10 @@ public static class ListPolicy
     }
 
     /// <summary>
-    /// Met en forme une liste classée : <paramref name="ranked"/> garde sa longueur et son ordre au-delà du haut de liste.
-    /// 1) hasard : une part du haut de liste est remplacée par des titres tirés dans <paramref name="pool"/> (tout ce qui
-    ///    est proposable), à des places tirées elles aussi ; 2) minimums : s'il manque des films ou des séries dans le
-    ///    haut de liste, les mieux classés de la sorte manquante remontent à la place des moins bien classés de l'autre.
+    /// Shapes a ranked list: <paramref name="ranked"/> keeps its length and order beyond the top of the list.
+    /// 1) chance: a share of the top of the list is replaced by titles drawn from <paramref name="pool"/> (everything that
+    ///    can be offered), at places also drawn; 2) minimums: if films or series are missing from the top of the list, the
+    ///    best ranked of the missing kind move up in place of the worst ranked of the other.
     /// </summary>
     public static List<string> Shape(IReadOnlyList<string> ranked, IReadOnlyList<string> pool, Func<string, TitleKind?> kind, ListOptions o, ulong seed)
     {
@@ -166,7 +166,7 @@ public static class ListPolicy
             var picks = Sample(candidates, nRandom, rng);
             var slots = Sample(Enumerable.Range(0, w).ToList(), nRandom, rng).OrderBy(i => i).ToList();
 
-            // les titres déplacés glissent juste après le haut de liste, dans leur ordre
+            // the titles moved slide right after the top of the list, in their order
             var displaced = slots.Select(i => list[i]).ToList();
             for (int k = 0; k < slots.Count; k++)
             {
@@ -198,7 +198,7 @@ public static class ListPolicy
             .Distinct(StringComparer.Ordinal).Take(min - have).ToList();
         foreach (var d in donors)
         {
-            // remplace le dernier titre de l'autre sorte dans le haut de liste ; il glisse juste après
+            // replaces the last title of the other kind in the top of the list; it slides right after
             int victim = -1;
             for (int i = w - 1; i >= 0; i--)
             {
@@ -234,7 +234,7 @@ public static class ListPolicy
         return a.Take(n).ToList();
     }
 
-    /// <summary>Générateur reproductible (SplitMix64), indépendant de l'implémentation de System.Random.</summary>
+    /// <summary>Reproducible generator (SplitMix64), independent of System.Random's implementation.</summary>
     private sealed class SplitMix
     {
         private ulong _s;
