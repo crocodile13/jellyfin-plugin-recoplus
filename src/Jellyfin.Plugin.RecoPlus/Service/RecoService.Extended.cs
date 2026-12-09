@@ -10,6 +10,7 @@ using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.RecoPlus.Data;
 using Jellyfin.Plugin.RecoPlus.Integration;
 using Jellyfin.Plugin.RecoPlus.Seerr;
+using MediaBrowser.Model.Entities;
 using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Service;
@@ -44,7 +45,7 @@ public sealed partial class RecoService
     /// <summary>Work of a liked title for the exploration leads: its TMDb saga, otherwise the title itself.</summary>
     private static string WorkOf(SeerrDetails d, string id) => d.CollectionId is int c ? "c:" + c : "t:" + id;
 
-    private ExternalRec? ToExternalRec(string id, Dictionary<string, Title> titles, Dictionary<string, string> because, Dictionary<string, string> reasons)
+    private static ExternalRec? ToExternalRec(Func<string, int, SeerrDetails?> details, string id, Dictionary<string, Title> titles, Dictionary<string, string> because, Dictionary<string, string> reasons)
     {
         // id = "tmdb:movie:123"
         if (!Exploration.TryTmdbKey(id, out var kind, out var tmdb))
@@ -52,7 +53,7 @@ public sealed partial class RecoService
             return null;
         }
 
-        var d = _seerr.CachedDetails(kind, tmdb);
+        var d = details(kind, tmdb);
         var t = titles[id];
         return new ExternalRec
         {
@@ -128,7 +129,7 @@ public sealed partial class RecoService
     /// otherwise): rating of the chosen country only, an unrated title allowed unless the account blocks unrated titles of
     /// that kind, two ceilings if the account has a sub-level, blocked / allowed tags.
     /// </summary>
-    private bool ParentalAllowed(ParentalPolicy p, SeerrDetails d, string country)
+    private static bool ParentalAllowed(Func<string, string, ParentalRatingScore?> rating, ParentalPolicy p, SeerrDetails d, string country)
     {
         if (d.Adult)
         {
@@ -136,7 +137,7 @@ public sealed partial class RecoService
         }
 
         int? score = null, sub = null;
-        if (d.Certifications.TryGetValue(country, out var cert) && !string.IsNullOrWhiteSpace(cert) && _loc.GetRatingScore(cert, country) is { } rs)
+        if (d.Certifications.TryGetValue(country, out var cert) && !string.IsNullOrWhiteSpace(cert) && rating(cert, country) is { } rs)
         {
             (score, sub) = (rs.Score, rs.SubScore);
         }
@@ -146,7 +147,7 @@ public sealed partial class RecoService
     }
 
     /// <summary>An account's candidates outside the library: identifiers, TMDb agreement, liked title of origin and displayed reason.</summary>
-    private sealed record ExtCandidates(
+    internal sealed record ExtCandidates(
         List<string> Ids, Dictionary<string, double> Agree, Dictionary<string, string> Because, Dictionary<string, string> Reasons,
         Dictionary<string, string> SourceOf, Dictionary<string, int> Found, Dictionary<string, SeerrDetails> Details);
 
