@@ -34,17 +34,17 @@ public sealed partial class RecoService
         var (hist, rows) = Histories(only, users, lib, pr);
         progress?.Report(25);
 
-        // client seulement si Seerr répond : plus bas, « cl non nul » veut dire « Seerr disponible »
+        // client only if Seerr answers: further down, « cl not null » means « Seerr available »
         var cl = seerr.Ok ? _seerr.Client() : null;
         var (titles, colls, tmdbOf, reviews, hiddenTmdb) = await Assemble(lib, hist, users, seerr, cl, only is null, cfg, ct).ConfigureAwait(false);
 
-        // listes TMDb du moment (tendances, populaires, à venir) : rangées dédiées, et tendances dans la popularité
+        // TMDb lists of the moment (trending, popular, upcoming): dedicated rows, and trends in the popularity
         var (lists, trendScore) = cl is not null
             ? await TmdbListsAsync(cl, lib, titles, colls, cfg, LocalLanguages(users, cfg), ct).ConfigureAwait(false)
             : (new Dictionary<string, TmdbList>(StringComparer.Ordinal), new Dictionary<string, double>(StringComparer.Ordinal));
         if (cl is null)
         {
-            // Seerr coupé ou non configuré : « désactivé » ; configuré mais injoignable : « Seerr indisponible »
+            // Seerr off or not configured: « disabled »; configured but unreachable: « Seerr unavailable »
             Status.TmdbLists = _seerr.Configured ? "Seerr unavailable" : "disabled";
             Status.TmdbListCounts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         }
@@ -59,31 +59,31 @@ public sealed partial class RecoService
         var ctx = new Context(ds, now, hist, s);
         progress?.Report(40);
 
-        // mode étendu : candidats TMDb des titres aimés de chaque compte ciblé
+        // extended mode: TMDb candidates of the liked titles of each targeted account
         var targets = only is null ? users : users.Where(u => u.Id == only).ToList();
         var extCands = await ExploreAccounts(only, targets, cl, ctx, lib, tmdbOf, seerr, titles, colls, hist, now, cfg, progress, ct).ConfigureAwait(false);
 
-        // accord TMDb pour la bibliothèque : recommandations TMDb des titres aimés (cache partagé avec le mode étendu)
+        // TMDb agreement for the library: TMDb recommendations of liked titles (cache shared with the extended mode)
         var libAgree = await AgreementOf(targets, cl, ctx, lib, tmdbOf, seerr, s, cfg, ct).ConfigureAwait(false);
 
         Status.ExternalTitles = titles.Values.Count(t => t.External);
         ApplySagas(ds, lib, tmdbOf);
         SagaCollections = new Sagas.Result(new Dictionary<string, List<string>>(ds.Collections, StringComparer.Ordinal), new HashSet<string>(ds.Thematic, StringComparer.Ordinal));
         var vec = Core.BuildVectors(titles, s);
-        // produits scalaires gardés le temps du calcul (classement avec diversité : ~10× plus rapide, mêmes listes) ;
-        // budget mémoire borné, au-delà calcul direct
+        // dot products kept for the computation (ranking with diversity: ~10× faster, same lists); bounded memory budget,
+        // direct computation beyond
         var simIdx = new SimilarityIndex(vec, 8_000_000);
         progress?.Report(60);
 
         int done = 0;
-        // droits d'accès et rangées Home Screen Sections de chaque compte : lus d'abord, un compte à la fois (bibliothèque
-        // de Jellyfin, autre plugin) ; ensuite les comptes sont calculés en parallèle (réglage « Threads »)
-        // tout ce qui interroge Jellyfin ou HSS se fait ici, avant la boucle parallèle (pays : configuration du serveur, compte)
-        // sections de l'accueil (bornées), lues une fois pour tout le calcul
+        // access rights and Home Screen Sections rows of each account: read first, one account at a time (Jellyfin's library,
+        // another plugin); then the accounts are computed in parallel (setting « Threads »)
+        // everything that queries Jellyfin or HSS is done here, before the parallel loop (country: server configuration, account)
+        // home sections (bounded), read once for the whole computation
         var sections = cfg.Sections();
         var secs = sections.ToDictionary(x => x.Id, StringComparer.Ordinal);
-        // composition du haut de la liste présentée (« Pour toi » par défaut) ; une section du classement d'une autre
-        // composition a sa propre liste présentée
+        // composition of the top of the presented list (« For you » by default); a ranking section of another composition has
+        // its own presented list
         var mainTop = cfg.MainTop(sections);
         var prep = Jobs(targets, cfg, s);
         var po = new ParallelOptions { MaxDegreeOfParallelism = Cpu.Degree, CancellationToken = ct };
@@ -100,7 +100,7 @@ public sealed partial class RecoService
     /// <summary>The accounts to compute (excluded ones left out); excluded and deleted accounts are forgotten.</summary>
     private List<User> Accounts(Guid? only)
     {
-        // comptes exclus : ni recommandations, ni historique pris en compte pour le foyer
+        // excluded accounts: neither recommendations nor history counted for the household
         var all = _users.GetUsers().ToList();
         var users = all.Where(u => !Excluded(u.Id.ToString("N"))).ToList();
         foreach (var gone in _recs.Keys.Where(Excluded).ToList())
@@ -108,7 +108,7 @@ public sealed partial class RecoService
             _recs.TryRemove(gone, out _);
         }
 
-        // comptes supprimés de Jellyfin : leurs listes, propositions et affichages sont oubliés
+        // accounts deleted from Jellyfin: their lists, offers and showings are forgotten
         var existing = all.Select(u => u.Id.ToString("N")).ToHashSet(StringComparer.Ordinal);
         if (only is null && existing.Count > 0)
         {
@@ -117,7 +117,7 @@ public sealed partial class RecoService
                 _recs.TryRemove(gone, out _);
             }
 
-            // comptes supprimés : oubliés sur disque tout de suite, pas à la prochaine minuterie
+            // deleted accounts: forgotten on disk right away, not at the next timer
             if (_ledger.Retain(existing) > 0)
             {
                 _ledger.Flush();
@@ -142,8 +142,8 @@ public sealed partial class RecoService
     /// <summary>Seerr's snapshot for this computation (read again, reused, or disabled).</summary>
     private async Task<SeerrSnapshot> SeerrFor(Guid? only, CancellationToken ct)
     {
-        // Seerr : relu à chaque calcul complet ; pour un calcul d'un seul compte, réutilisé s'il a moins de 30 min (sinon
-        // les demandes faites depuis ne seraient vues qu'au prochain calcul complet, qui n'a plus lieu chaque nuit)
+        // Seerr: read again at each full computation; for one account's computation, reused if less than 30 min old (otherwise
+        // the requests made since would be seen only at the next full computation, which no longer happens every night)
         SeerrSnapshot seerr = _seerr.Last;
         if (_seerr.Configured && (only is null || !seerr.Ok || DateTime.UtcNow - seerr.At > TimeSpan.FromMinutes(30)))
         {
@@ -162,10 +162,10 @@ public sealed partial class RecoService
     private (Dictionary<string, Dictionary<string, Interaction>> Hist, Dictionary<Guid, Dictionary<Guid, UserDataRow>> Rows) Histories(
         Guid? only, List<User> users, LibrarySnapshot lib, PrDates? pr)
     {
-        // historiques (tous les comptes servent : popularité dans le foyer, « vus ensemble »)
+        // histories (every account serves: popularity in the household, « watched together »)
         var hist = new Dictionary<string, Dictionary<string, Interaction>>(StringComparer.Ordinal);
         bool needAll = only is null || users.Any(u => !_lastHist.ContainsKey(u.Id.ToString("N")));
-        var rows = _userData.ReadAll(needAll ? null : only);   // une seule requête légère pour tous les comptes
+        var rows = _userData.ReadAll(needAll ? null : only);   // a single light query for every account
         foreach (var u in users)
         {
             var key = u.Id.ToString("N");
@@ -177,7 +177,7 @@ public sealed partial class RecoService
             hist[key] = h.ToDictionary(kv => kv.Key, kv => kv.Value.Copy(), StringComparer.Ordinal);
         }
 
-        // copie de travail : les demandes Seerr ajoutées ci-dessous ne doivent pas polluer le cache
+        // working copy: the Seerr requests added below must not pollute the cache
         _lastHist = hist.ToDictionary(kv => kv.Key, kv => kv.Value.ToDictionary(e => e.Key, e => e.Value.Copy(), StringComparer.Ordinal), StringComparer.Ordinal);
         return (hist, rows);
     }
@@ -191,8 +191,8 @@ public sealed partial class RecoService
         var extCands = new Dictionary<string, ExtCandidates>(StringComparer.Ordinal);
         if (cfg.ExtendedEnabled && cl is not null)
         {
-            // au calcul complet, l'exploration Seerr (la partie longue) n'est refaite que pour les comptes actifs récemment ;
-            // les autres gardent leurs titres hors bibliothèque jusqu'à leur prochaine activité
+            // at the full computation, the Seerr exploration (the long part) is redone only for the recently active accounts; the
+            // others keep their titles outside the library until their next activity
             int activeDays = Math.Clamp(cfg.ExtendedActiveDays, 0, 3650);
             bool Active(Jellyfin.Database.Implementations.Entities.User u)
             {
@@ -217,9 +217,9 @@ public sealed partial class RecoService
             for (int i = 0; i < extTargets.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                // budget de temps d'un calcul complet : avec des réglages d'exploration poussés à leurs maximums, des dizaines
-                // de milliers d'appels à Seerr (33 min mesurées sur le banc) ; au-delà, les comptes restants gardent leurs
-                // titres hors bibliothèque précédents et restent dus : ils sont explorés au calcul suivant
+                // time budget of a full computation: with exploration settings pushed to their maximums, tens of thousands of Seerr
+                // calls (33 min measured on the bench); beyond, the remaining accounts keep their previous titles outside the library
+                // and stay due: they are explored at the next computation
                 if (only is null && DateTime.UtcNow - exploreStart > ExplorationBudget)
                 {
                     _log.LogWarning("Reco+: Seerr exploration stopped after {Min} min; {N} account(s) keep their previous titles outside the library until the next computation",
@@ -238,7 +238,7 @@ public sealed partial class RecoService
                 if (_seerr.Down)
                 {
                     _log.LogWarning("Reco+: Seerr went down during exploration; {N} account(s) keep their previous titles outside the library", extTargets.Count - i);
-                    break; // Seerr a lâché en route : ce compte et les suivants gardent leurs titres hors bibliothèque précédents
+                    break; // Seerr gave out along the way: this account and the next ones keep their previous titles outside the library
                 }
 
                 extCands[uk] = explored;
@@ -298,7 +298,7 @@ public sealed partial class RecoService
 
         Status.UsersWithRecs = _recs.Count;
         Status.Measure = Measurement.Compute(_ledger.Snapshot(), hist, titles, now);
-        // activité de l'accueil : oubliée au-delà de la durée gardée, puis résumée (lectures recoupées avec l'historique)
+        // home activity: forgotten beyond the age kept, then summed up (plays matched with the history)
         _activity.Expire(cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);
         var activity = _activity.Snapshot();
         Status.Activity = activity.Values.Any(l => l.Count > 0)
