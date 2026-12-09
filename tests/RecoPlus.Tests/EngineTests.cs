@@ -19,11 +19,11 @@ public class EngineTests
     [Fact]
     public void MovieAbandonHasMargin()
     {
-        // vu à moitié il y a 5 jours : on peut le finir en deux fois → neutre
+        // half watched 5 days ago: it can be finished in two sittings → neutral
         Assert.Equal(0, Core.Signal(Movie(0.5, 5), TitleKind.Movie, 0, Now, S));
-        // vu à moitié, jamais repris depuis 40 jours → abandon
+        // half watched, never resumed for 40 days → abandon
         Assert.Equal(-S.AbandonWeight, Core.Signal(Movie(0.5, 40), TitleKind.Movie, 0, Now, S));
-        // zapping (2 %) même ancien → neutre
+        // zapping (2 %) even old → neutral
         Assert.Equal(0, Core.Signal(Movie(0.02, 400), TitleKind.Movie, 0, Now, S));
         // 75 % = vu
         Assert.True(Core.Signal(Movie(0.75, 1), TitleKind.Movie, 0, Now, S) > 0.99);
@@ -36,7 +36,7 @@ public class EngineTests
     {
         var x = new Interaction { Title = "s", Episodes = 1, Completion = 1 / 24.0, Last = Now - (60 * Core.Day) };
         Assert.Equal(-S.AbandonWeight, Core.Signal(x, TitleKind.Series, 24, Now, S));
-        Assert.True(Core.Signal(x, TitleKind.Series, 4, Now, S) > 0);            // mini-série : pas un abandon
+        Assert.True(Core.Signal(x, TitleKind.Series, 4, Now, S) > 0);            // mini-series: not an abandon
         x.Last = Now - (3 * Core.Day);
         Assert.True(Core.Signal(x, TitleKind.Series, 24, Now, S) > 0);           // encore en cours
     }
@@ -52,10 +52,10 @@ public class EngineTests
         Assert.Equal(0, Core.Signal(x, TitleKind.Movie, 0, Now, S));                                     // trop vieille : ne compte plus
         var watched = Movie(1, 2, played: true);
         watched.Requested = Now - Core.Day;
-        Assert.True(Math.Abs(Core.Signal(watched, TitleKind.Movie, 0, Now, S) - Core.Signal(Movie(1, 2, played: true), TitleKind.Movie, 0, Now, S)) < 1e-12); // vu : la demande ne compte plus
+        Assert.True(Math.Abs(Core.Signal(watched, TitleKind.Movie, 0, Now, S) - Core.Signal(Movie(1, 2, played: true), TitleKind.Movie, 0, Now, S)) < 1e-12); // watched: the request no longer counts
         var abandoned = Movie(0.5, 40);
         abandoned.Requested = Now - (50 * Core.Day);
-        Assert.Equal(-S.AbandonWeight, Core.Signal(abandoned, TitleKind.Movie, 0, Now, S)); // demandé puis abandonné ≠ voulu
+        Assert.Equal(-S.AbandonWeight, Core.Signal(abandoned, TitleKind.Movie, 0, Now, S)); // requested then abandoned ≠ wanted
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class EngineTests
     [Fact]
     public void GateBlocksFreshTitleWithoutTaste()
     {
-        // 70 titres « Drame » proches des goûts, 1 titre « Ecchi » tout neuf sans aucun rapport
+        // 70 « Drama » titles close to the tastes, 1 brand new « Ecchi » title with no link at all
         var titles = new Dictionary<string, Title>(StringComparer.Ordinal);
         for (int i = 0; i < 70; i++)
         {
@@ -101,8 +101,8 @@ public class EngineTests
     [Fact]
     public void SharedSettingsCompareLibraryAndExternalTitlesFairly()
     {
-        // « lib » et « ext » ont le même contenu ; « lib » est en plus neuf, vu par d'autres et vu avec un titre aimé :
-        // des avantages qu'un titre hors bibliothèque ne peut pas avoir.
+        // « lib » and « ext » have the same content; « lib » is also newer, watched by others and watched with a liked title:
+        // advantages a title outside the library cannot have.
         var titles = new Dictionary<string, Title>(StringComparer.Ordinal);
         for (int i = 0; i < 30; i++)
         {
@@ -136,7 +136,7 @@ public class EngineTests
         Assert.Equal((0.0, 0.0, 0.0, 0.0, 0.0), (shared.WCollab, shared.WFresh, shared.WPopularity, shared.WHousehold, shared.WTmdbAgreement));
         Assert.Null(shared.Neural);
         Assert.Equal((s.WCentroid, s.WMaxSim, s.WQuality, s.WRelease, s.WImpression), (shared.WCentroid, shared.WMaxSim, shared.WQuality, shared.WRelease, shared.WImpression));
-        Assert.NotNull(s.Neural);                                               // l'original n'est pas touché
+        Assert.NotNull(s.Neural);                                               // the original is not touched
     }
 
     [Fact]

@@ -8,7 +8,7 @@ namespace RecoPlus.Tests;
 
 public class ListPolicyTests
 {
-    // m00..m59 : films, s00..s59 : séries
+    // m00..m59: films, s00..s59: series
     private static TitleKind? Kind(string id) => id[0] == 'm' ? TitleKind.Movie : id[0] == 's' ? TitleKind.Series : null;
 
     private static List<string> Ids(char k, int n, int from = 0) => Enumerable.Range(from, n).Select(i => $"{k}{i:00}").ToList();
@@ -40,11 +40,11 @@ public class ListPolicyTests
         Assert.False(a.SequenceEqual(d), "un autre compte, un autre tirage");
         Assert.Equal(5, a.Take(20).Count(id => !ranked.Take(20).Contains(id))); // 25 % de 20
         Assert.Equal(a.Count, a.Distinct().Count());
-        Assert.Equal(ranked.Count + a.Count(id => !ranked.Contains(id)), a.Count); // rien de retiré, seulement des ajouts
-        // les titres déplacés restent juste après le haut de liste, dans l'ordre du goût
+        Assert.Equal(ranked.Count + a.Count(id => !ranked.Contains(id)), a.Count); // nothing removed, only additions
+        // the titles moved stay right after the top of the list, in taste order
         var displaced = ranked.Take(20).Where(id => !a.Take(20).Contains(id)).ToList();
         Assert.Equal(displaced, a.Skip(20).Take(displaced.Count).ToList());
-        // le reste du classement n'est pas perdu
+        // the rest of the ranking is not lost
         Assert.True(ranked.All(a.Contains));
     }
 
@@ -69,7 +69,7 @@ public class ListPolicyTests
         Assert.Contains("s00", top);
         Assert.Contains("s01", top);
         Assert.Contains("s02", top);
-        // les films évincés sont les moins bien classés du haut de liste, et restent juste après
+        // the films pushed out are the worst ranked of the top of the list, and stay right after
         Assert.Equal(Ids('m', 17), top.Where(id => id[0] == 'm').ToList());
         Assert.Equal(new[] { "m17", "m18", "m19" }, r.Skip(20).Take(3).ToList());
         Assert.Equal(r.Count, r.Distinct().Count());
@@ -137,9 +137,9 @@ public class ListPolicyTests
     [Fact]
     public void AutomaticWindowFollowsTheRowSize()
     {
-        Assert.Equal(12, new ListOptions().Sanitized(12).Window);                 // 0 = la taille des rangées
+        Assert.Equal(12, new ListOptions().Sanitized(12).Window);                 // 0 = the size of the rows
         Assert.Equal(20, new ListOptions().Sanitized().Window);
-        Assert.Equal(30, new ListOptions { Window = 30 }.Sanitized(12).Window);   // réglé : gardé
+        Assert.Equal(30, new ListOptions { Window = 30 }.Sanitized(12).Window);   // set: kept
         Assert.Equal(5, new ListOptions().Sanitized(1).Window);                   // bornes
     }
 }
