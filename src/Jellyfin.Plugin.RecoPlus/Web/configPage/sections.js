@@ -1,8 +1,7 @@
-import { idOf, num, on, secsRead, sw, v } from './fields.js';
+import { idOf, num, secsRead, sw } from './fields.js';
 import { G } from './greying.js';
 import { t, tf } from './i18n.js';
 import { renderSections, usageOptions } from './section-cards.js';
-import { src } from './settings.js';
 import { refreshTokens } from './tokens.js';
 import { $, api, copy, el, page, storedIds } from './util.js';
 

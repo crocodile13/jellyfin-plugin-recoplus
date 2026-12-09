@@ -1,4 +1,4 @@
-import { applyTpl, control, idOf, on, secsTouch, sliderText, tagExp, tip, touch } from './fields.js';
+import { applyTpl, control, idOf, secsTouch, sliderText, tagExp, tip, touch } from './fields.js';
 import { G } from './greying.js';
 import { LANG, t, tf } from './i18n.js';
 import { levelHints } from './modes.js';
