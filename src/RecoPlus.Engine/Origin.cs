@@ -5,12 +5,12 @@ using System.Linq;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Origine d'un titre (langue originale, pays de production) et familiarité d'un compte avec elle : la part de ses titres
-/// aimés qui ont cette origine, plus une préférence de départ pour la langue de son pays (<see cref="Dataset.HomeOrigins"/>
-/// : <see cref="EngineSettings.OriginPrior"/> titres fictifs, aucun en mode international). Un titre prend la familiarité de
-/// son origine la plus familière ; l'ingrédient est cet écart à la moyenne des candidats : une comédie française remonte
-/// un peu pour un compte français, un drame d'un pays dont il ne regarde jamais rien descend un peu, et un compte qui
-/// regarde beaucoup de séries coréennes garde les séries coréennes. Même calcul dans le prototype (parité).
+/// A title's origin (original language, production country) and an account's familiarity with it: the share of its
+/// liked titles with that origin, plus a starting preference for its country's language (<see cref="Dataset.HomeOrigins"/>
+/// : <see cref="EngineSettings.OriginPrior"/> virtual titles, none in international mode). A title takes the familiarity
+/// of its most familiar origin; the ingredient is that gap to the candidates' mean: a French comedy rises a little for a
+/// French account, a drama from a country it never watches goes down a little, and an account that watches many Korean
+/// series keeps Korean series. Same computation in the prototype (parity).
 /// </summary>
 public static class Origin
 {
@@ -37,10 +37,10 @@ public static class Origin
     }
 
     /// <summary>
-    /// Écart de familiarité de chaque candidat à la moyenne des candidats d'origine connue (0 pour un candidat sans origine
-    /// connue, ou sans aucune familiarité possible).
+    /// Familiarity gap of each candidate to the mean of the candidates of known origin (0 for a candidate without a known
+    /// origin, or without any possible familiarity).
     /// </summary>
-    /// <param name="liked">Titres aimés du compte et leur poids (signal positif).</param>
+    /// <param name="liked">The account's liked titles and their weight (positive signal).</param>
     public static double[] Deviation(Dataset ds, string user, IEnumerable<KeyValuePair<string, double>> liked, IReadOnlyList<string> cands, double prior)
     {
         var h = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -75,8 +75,8 @@ public static class Origin
             return res;
         }
 
-        // chaque origine du pays (ses langues, son nom) reçoit la préférence entière : la France a aussi le breton ou
-        // l'occitan, la Suisse quatre langues ; partagée, la préférence du français s'y diluerait
+        // each origin of the country (its languages, its name) gets the whole preference: France also has Breton or Occitan,
+        // Switzerland four languages; shared, the preference for French would be diluted
         double Fam(string k) => (h.GetValueOrDefault(k) + (homes.Contains(k) ? p : 0.0)) / denom;
         var f = new double?[cands.Count];
         double sum = 0;

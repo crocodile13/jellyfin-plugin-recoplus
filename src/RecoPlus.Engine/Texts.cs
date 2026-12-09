@@ -105,7 +105,7 @@ public static class Texts
     public static string Translatable(string text) => Mark + JsonSerializer.Serialize(new[] { text }, Json);
 
     /// <summary>Packed message: English template and parameters, translated only when rendered.</summary>
-    /// <remarks>Un paramètre texte déjà emballé (ou <see cref="Translatable"/>) est imbriqué tel quel ; les autres sont figés (culture invariante).</remarks>
+    /// <remarks>A text parameter already packed (or <see cref="Translatable"/>) is nested as is; the others are frozen (invariant culture).</remarks>
     public static string Pack(string text, params object?[] args)
     {
         if (args.Length == 0)
@@ -122,7 +122,7 @@ public static class Texts
         return Mark + arr.ToJsonString(Json);
     }
 
-    /// <summary>Textes (emballés ou non) mis bout à bout avec un séparateur, chacun rendu dans la langue du lecteur.</summary>
+    /// <summary>Texts (packed or not) joined with a separator, each rendered in the reader's language.</summary>
     public static string Join(string separator, IReadOnlyList<string> parts)
     {
         var tpl = new System.Text.StringBuilder();
@@ -140,11 +140,11 @@ public static class Texts
         return parts.Count == 1 ? parts[0] : Pack(tpl.ToString(), args);
     }
 
-    /// <summary>Le texte est un message emballé.</summary>
+    /// <summary>The text is a packed message.</summary>
     public static bool IsPacked(string? s) => s is { Length: > 1 } && s[0] == Mark && s[1] == '[';
 
-    // message emballé lu comme tableau JSON ; une donnée qui en a seulement l'air (titre venu des métadonnées) : null,
-    // gardée comme texte
+    // packed message read as a JSON array; data that only looks like one (a title from the metadata): null, kept as
+    // text
     private static JsonNode? TryParsePacked(string s)
     {
         try
@@ -157,7 +157,7 @@ public static class Texts
         }
     }
 
-    /// <summary>Rendu d'un texte (emballé ou non) dans la langue voulue ; un texte simple est traduit s'il est connu.</summary>
+    /// <summary>A text (packed or not) rendered in the wanted language; a plain text is translated when known.</summary>
     public static string Render(string? packed, string lang)
     {
         if (string.IsNullOrEmpty(packed))
@@ -176,7 +176,7 @@ public static class Texts
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
-            // une donnée qui en a seulement l'air (titre venu des métadonnées : tableau JSON sans texte en tête…)
+            // data that only looks like one (a title from the metadata: a JSON array without a text first…)
             return packed[1..];
         }
     }
@@ -210,7 +210,7 @@ public static class Texts
 
     private static string Invariant(object? a) => Convert.ToString(a, CultureInfo.InvariantCulture) ?? string.Empty;
 
-    /// <summary>Remplit {0}, {1}… en une passe : un paramètre qui contient lui-même « {1} » n'est pas re-rempli.</summary>
+    /// <summary>Fills {0}, {1}… in one pass: a parameter that itself contains « {1} » is not filled again.</summary>
     private static string Fill(string s, string[] args)
     {
         if (args.Length == 0 || s.IndexOf('{', StringComparison.Ordinal) < 0)

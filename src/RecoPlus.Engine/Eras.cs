@@ -5,32 +5,32 @@ using System.Linq;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Correction de l'époque des votes TMDb : TMDb a surtout grandi après 2008, si bien qu'un classique de 1975 a beaucoup
-/// moins de votes qu'un film de 2015 d'une renommée comparable (relevé du 6 décembre 2026 : aucun film d'avant 1990 sauf
-/// Le Parrain parmi les 40 plus votés). Chaque titre est comparé aux titres de son époque : la référence d'une époque est
-/// la médiane des votes de ses titres les plus votés, lue sur TMDb, interpolée en continu d'une époque à l'autre selon
-/// l'année de sortie ; les votes d'un titre sont divisés par (référence de son année / plus haute référence) ^ force.
+/// Era correction of TMDb votes: TMDb mostly grew after 2008, so a 1975 classic has far fewer votes than a 2015 film of
+/// comparable fame (survey of 6 December 2026: no film before 1990 except The Godfather among the 40 most voted). Each
+/// title is compared with the titles of its era: an era's reference is the median of the votes of its most voted titles,
+/// read on TMDb, interpolated continuously from one era to the next by release year; a title's votes are divided by
+/// (reference of its year / highest reference) ^ strength.
 /// </summary>
 public static class Eras
 {
-    /// <summary>Tranches de dates de sortie lues pour les références (années incluses).</summary>
+    /// <summary>Release date ranges read for the references (years included).</summary>
     public static IReadOnlyList<(int From, int To)> Windows { get; } = new[]
     {
         (1900, 1959), (1960, 1979), (1980, 1989), (1990, 1999), (2000, 2009), (2010, 2019), (2020, 2100),
     };
 
-    /// <summary>Titres les plus votés d'une époque dont la médiane fait sa référence.</summary>
+    /// <summary>Most voted titles of an era whose median makes its reference.</summary>
     public const int ReferenceTop = 20;
 
-    /// <summary>Référence d'une époque : son année du milieu et la médiane des votes de ses titres les plus votés.</summary>
-    /// <param name="MidYear">Année du milieu de la tranche (jusqu'à l'année en cours pour la dernière).</param>
-    /// <param name="Votes">Médiane des votes de ses <see cref="ReferenceTop"/> titres les plus votés.</param>
+    /// <summary>An era's reference: its middle year and the median of the votes of its most voted titles.</summary>
+    /// <param name="MidYear">Middle year of the range (up to the current year for the last one).</param>
+    /// <param name="Votes">Median of the votes of its <see cref="ReferenceTop"/> most voted titles.</param>
     public sealed record Reference(double MidYear, double Votes);
 
-    /// <summary>Année du milieu d'une tranche, la dernière s'arrêtant à l'année en cours.</summary>
+    /// <summary>Middle year of a range, the last one stopping at the current year.</summary>
     public static double MidYear((int From, int To) w, int currentYear) => (w.From + Math.Min(w.To, Math.Max(w.From, currentYear))) / 2.0;
 
-    /// <summary>Médiane des votes des <see cref="ReferenceTop"/> titres les plus votés (0 sans titre).</summary>
+    /// <summary>Median of the votes of the <see cref="ReferenceTop"/> most voted titles (0 without a title).</summary>
     public static double ReferenceOf(IEnumerable<int> votes)
     {
         var top = votes.Where(v => v > 0).OrderByDescending(v => v).Take(ReferenceTop).ToList();
@@ -43,12 +43,12 @@ public static class Eras
     }
 
     /// <summary>
-    /// Facteur d'un titre sorti l'année <paramref name="year"/> : (référence de son année / plus haute référence) ^
-    /// <paramref name="strength"/>, entre 0 et 1 ; la référence d'une année entre deux milieux d'époque est interpolée
-    /// (en logarithme), avant le premier milieu celle de la première époque. Seules les époques antérieures à la plus votée
-    /// sont relevées : après elle, peu de votes veut dire « trop récent pour avoir fait ses preuves », pas « avant l'essor
-    /// de TMDb » (intégration du 7 décembre 2026 : des séries de 2026 entraient parmi les mieux notées de tous les temps).
-    /// 1 (aucune correction) sans année, sans référence, à force nulle, ou à partir de l'époque la plus votée.
+    /// Factor of a title released in <paramref name="year"/>: (reference of its year / highest reference) ^
+    /// <paramref name="strength"/>, between 0 and 1; the reference of a year between two era middles is interpolated
+    /// (in logarithm), before the first middle that of the first era. Only eras before the most voted one are raised: after
+    /// it, few votes means « too recent to have proven itself », not « before TMDb's rise » (integration of 7 December 2026:
+    /// series from 2026 were entering the best rated of all time).
+    /// 1 (no correction) without a year, without a reference, at zero strength, or from the most voted era on.
     /// </summary>
     public static double Factor(IReadOnlyList<Reference> refs, int? year, double strength)
     {
@@ -81,6 +81,6 @@ public static class Eras
         return Math.Exp(Math.Clamp(strength, 0, 1) * (logRef - Math.Log(max)));
     }
 
-    /// <summary>Votes corrigés de l'époque : les votes divisés par le facteur de l'année (arrondis).</summary>
+    /// <summary>Era-corrected votes: the votes divided by the year's factor (rounded).</summary>
     public static int Adjusted(int votes, double factor) => factor > 0 && factor < 1 ? (int)Math.Min(int.MaxValue, Math.Round(votes / factor)) : votes;
 }

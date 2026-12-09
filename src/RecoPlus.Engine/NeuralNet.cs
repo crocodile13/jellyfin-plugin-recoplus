@@ -6,27 +6,27 @@ using System.Threading;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Calibrage « réseau de neurones » (expérimental) : une correction non linéaire apprise, ajoutée au score du moteur.
-/// Petit réseau résiduel 10 → 8 → 1 (tanh) sur les 10 ingrédients du score (ceux du modèle de choix). Il part de zéro
-/// (score inchangé) et la régularisation L2 le ramène vers zéro : sans preuve, le moteur reste celui d'aujourd'hui.
-/// Entraînement : vraisemblance du titre réellement choisi parmi les candidats (softmax), Adam, déterministe ; force de
-/// régularisation choisie par validation croisée par comptes. 96 paramètres : il faut beaucoup d'historique.
+/// « Neural network » calibration (experimental): a learned non-linear correction, added to the engine's score.
+/// Small residual network 10 → 8 → 1 (tanh) on the score's 10 ingredients (those of the choice model). It starts at zero
+/// (score unchanged) and L2 regularization pulls it back to zero: without proof, the engine stays today's.
+/// Training: likelihood of the title actually chosen among the candidates (softmax), Adam, deterministic; regularization
+/// strength chosen by cross-validation over accounts. 96 parameters: it takes a lot of history.
 /// </summary>
 public static class NeuralNet
 {
     /// <summary>Neurones cachés.</summary>
     public const int Hidden = 8;
 
-    /// <summary>Nombre de paramètres : poids d'entrée (8 × 10), biais (8), poids de sortie (8).</summary>
+    /// <summary>Number of parameters: input weights (8 × 10), biases (8), output weights (8).</summary>
     public const int Size = (Hidden * ChoiceModel.K) + Hidden + Hidden;
 
-    /// <summary>Candidats gardés par cas pour l'entraînement (les mieux classés + le titre choisi) : le reste ne pèse rien dans la softmax.</summary>
+    /// <summary>Candidates kept per case for training (the best ranked + the chosen title): the rest weighs nothing in the softmax.</summary>
     public const int TopCandidates = 300;
 
-    /// <summary>Forces de régularisation essayées (× somme des poids des cas).</summary>
+    /// <summary>Regularization strengths tried (× sum of the cases' weights).</summary>
     public static IReadOnlyList<double> Kappas { get; } = new[] { 0.001, 0.01, 0.1, 1.0 };
 
-    /// <summary>Correction du score pour un vecteur d'ingrédients x (10 valeurs).</summary>
+    /// <summary>Score correction for an ingredient vector x (10 values).</summary>
     public static double Residual(double[] net, ReadOnlySpan<double> x)
     {
         const int K = ChoiceModel.K;
@@ -50,7 +50,7 @@ public static class NeuralNet
     {
         public required double[] X { get; init; }      // candidats retenus × K
 
-        public required double[] Lin { get; init; }    // score linéaire du moteur (sans correction)
+        public required double[] Lin { get; init; }    // the engine's linear score (without correction)
 
         public required int N { get; init; }
 
@@ -169,7 +169,7 @@ public static class NeuralNet
         return f;
     }
 
-    /// <summary>Entraîne la correction sur des cas (réglages du moteur fixés), à force de régularisation donnée.</summary>
+    /// <summary>Trains the correction on cases (engine settings fixed), at a given regularization strength.</summary>
     public static double[] Train(Dataset ds, SimilarityIndex sim, IReadOnlyList<Calibrator.Case> cases, EngineSettings s, double kappa,
         CancellationToken ct = default, int iterations = 300, ChoiceModel.FeatureCache? cache = null)
     {
@@ -182,7 +182,7 @@ public static class NeuralNet
             return th;
         }
 
-        // température : celle qui rend le moteur actuel le plus vraisemblable (le réseau corrige, il ne change pas d'échelle)
+        // temperature: the one that makes the current engine most likely (the network corrects, it does not change the scale)
         var w = ChoiceModel.Weights.Select(x => x.Get(s)).ToArray();
         w[5] = Math.Min(w[5], EngineSettings.FreshCeiling);
         double tau = Math.Exp(ChoiceModel.NewtonTau(raw, w, 0));
@@ -230,10 +230,10 @@ public static class NeuralNet
         return bestTh.Select(x => Math.Round(x, 6)).ToArray();
     }
 
-    /// <summary>Vrai si la correction est nulle (poids de sortie tous nuls) : le réseau n'a rien appris.</summary>
+    /// <summary>True if the correction is zero (all output weights zero): the network learned nothing.</summary>
     public static bool IsZero(double[]? net) => net is null || net.Length != Size || net.Skip((Hidden * ChoiceModel.K) + Hidden).All(v => Math.Abs(v) < 1e-4);
 
-    /// <summary>Réglages avec la correction apprise (aucune si elle est nulle).</summary>
+    /// <summary>Settings with the learned correction (none if it is zero).</summary>
     public static EngineSettings With(EngineSettings s, double[] net)
     {
         var r = s.Clone();
@@ -242,7 +242,7 @@ public static class NeuralNet
         return r.Sanitized();
     }
 
-    /// <summary>Force de régularisation par validation croisée par comptes, k groupes (à égalité, la plus forte).</summary>
+    /// <summary>Regularization strength by cross-validation over accounts, k groups (ties: the strongest).</summary>
     public static double SelectKappa(Dataset ds, SimilarityIndex sim, IReadOnlyList<Calibrator.Case> cases, EngineSettings s,
         Action? tick = null, CancellationToken ct = default, ChoiceModel.FeatureCache? cache = null, int folds = 0)
         => Calibrator.SelectByCv(cases, Kappas, (train, test, kappa) =>
