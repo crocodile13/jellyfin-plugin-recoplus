@@ -124,19 +124,9 @@ public sealed partial class RecoService
     /// <summary>The account's lists for each time slot: ranked, shaped, its home rows and the rows its uses read.</summary>
     private void Rank(Run run, Account a)
     {
-        var (cfg, s, lib, lo, _, _, _, titles, _, lists, now, _, _, _, libAgree, vec, simIdx, secs, mainTop) = run;
+        var s = run.Settings;
         var uc = a.Uc;
-        var key = a.Key;
-        var h = a.H;
-        var accessible = a.Accessible;
-        var r = a.R;
         var cands = a.Cands;
-        var pinned = a.Pinned;
-        var homePins = a.HomePins;
-        var rowOpts = a.RowOpts;
-        var region = a.Region;
-        var expo = a.Expo;
-        var views = a.Views;
         if (cands.Count > 0)
         {
             // heure de la journée : une liste par tranche horaire, servie selon l'heure de la demande
@@ -144,133 +134,180 @@ public sealed partial class RecoService
             foreach (var slot in slots)
             {
                 uc.Slot = slot;
-                var sc = Recommender.ScoreAll(uc, vec, key, cands, s, tmdbAgreement: libAgree.GetValueOrDefault(key), exposure: expo);
-                var ranked = Recommender.Rank(uc, vec, cands, sc, Math.Clamp(cfg.ListSize, 20, 1000), s, key, simIdx).Where(id => !pinned.Contains(id)).ToList();
-
-                // présentation : hasard du jour et minimums films/séries (le classement par goût reste intact pour les catégories)
-                var pool = cands.Where(id => !pinned.Contains(id)).ToList();
-                var topSeed = ListPolicy.Seed(key, DateTime.UtcNow);
-                List<string> Shaped(ListOptions top) => ListPolicy.Shape(ranked, pool, id => titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, topSeed);
-                var shaped = Shaped(mainTop);
-
-                // aucune section à épinglés (« Pour toi ») montrée ni calculée (coupée, masquée par HSS) : les épinglés
-                // (nouveaux épisodes, volet suivant, demande arrivée) passent en tête des autres, soumis à leurs filtres
-                bool pinsAhead = !rowOpts.Sections.Any(sp => sp.Pins && !sp.Anchored && sp.Source == SectionSource.Ranking && RowShown(rowOpts, sp.Id));
-
-                // ordre des titres de la bibliothèque : la liste présentée, puis le reste par score ; les usages ne
-                // dépendent pas de ce que HSS montre au compte (feed : leur classement, sans épinglés devant)
-                List<string> OrderOf(List<string> sh, bool feed)
-                {
-                    var shownSet = new HashSet<string>(sh, StringComparer.Ordinal);
-                    var o = sh.Concat(pool.Where(id => !shownSet.Contains(id)).OrderByDescending(id => sc[id]).ThenBy(id => id, StringComparer.Ordinal)).ToList();
-                    return !feed && pinsAhead ? homePins.Where(id => !shownSet.Contains(id)).Concat(o).ToList() : o;
-                }
-
-                var ordered = OrderOf(shaped, false);
-                var feedOrdered = OrderOf(shaped, true);
-
-                // sections du classement d'une autre composition du haut de liste : leur propre liste présentée (une par
-                // composition, partagée entre les sections qui ont la même)
-                var tops = new List<(ListOptions Top, List<string> Presented, List<string> Ordered, List<string> Feed)>();
-                (List<string> Presented, List<string> Ordered, List<string> Feed)? OwnTop(HomeSection hs)
-                {
-                    if (!hs.ComposesTop || HomeSection.SameTop(hs.Top(cfg.RowSize), mainTop))
-                    {
-                        return null;
-                    }
-
-                    var top = hs.Top(cfg.RowSize);
-                    foreach (var x in tops.Where(x => HomeSection.SameTop(x.Top, top)))
-                    {
-                        return (x.Presented, x.Ordered, x.Feed);
-                    }
-
-                    var sh = Shaped(top);
-                    tops.Add((top, homePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
-                    return (tops[^1].Presented, tops[^1].Ordered, tops[^1].Feed);
-                }
-
-                // sections de ce compte : titres de leur liste du moment dans son ordre (tendance et goût), filtres
-                var ro = rowOpts.Clone();
-                ro.Diversify = SectionDiversify(uc, vec, sc, s, key, simIdx);
-                var candSet = cands.ToHashSet(StringComparer.Ordinal);
-                // un titre vu il y a très longtemps peut revenir dans les listes (réglage, coupé par défaut) : regardé
-                // jusqu'au bout, jamais abandonné ni masqué, dernière lecture assez ancienne
-                double oldCut = now - (Math.Clamp(cfg.ListsLongAgoYears, 1, 50) * 365.25 * Core.Day);
-                bool LongAgo(string id) => cfg.ListsLongAgoWatched && h.TryGetValue(id, out var ox) && !ox.Hidden && ox.Played && ox.Last > 0 && ox.Last < oldCut
-                    && uc.Sig.GetValueOrDefault(key)?.GetValueOrDefault(id) >= 0 && accessible.Contains(id) && titles.TryGetValue(id, out var otl) && ListPolicy.Allows(otl, lo);
-                string daySeed = key + "|" + Exploration.Day(DateTime.UtcNow);
-                // même tirage du jour pour toutes les sections qui lisent une même liste (graine : la liste, pas la section)
-                IReadOnlyList<string> ListOrder(HomeSection hs, TmdbList tl) => Trending.Order(CapPerKind(hs, tl.Ids.Where(id => (candSet.Contains(id) || LongAgo(id)) && tl.NewIn(id, region, now, hs.ReleasedDays)), titles),
-                    tl.Score, sc, hs.TasteShare, hs.Rotation, daySeed + "|" + hs.List);
-                ro.Revivable = cfg.ListsLongAgoWatched ? lists.Values.SelectMany(tl => tl.Ids).Where(LongAgo).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
-                // une section de liste du moment n'existe que si sa liste a été lue (Seerr) ; ses filtres sur les titres de la
-                // bibliothèque (bibliothèques inconnues, lecture impossible : ce filtre-là est sans effet plutôt que de tout écarter) ;
-                // une section ajoutée pendant le calcul attend le suivant
-                List<SectionSpec> Complete(RowOptions o, bool feed) => o.Sections.Where(sp => secs.ContainsKey(sp.Id) && (sp.Source != SectionSource.List || lists.ContainsKey(sp.Id))).Select(sp =>
-                {
-                    var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
-                    Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
-                    var own = OwnTop(hs);
-                    return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed, own?.Presented, feed ? own?.Feed : own?.Ordered);
-                }).ToList();
-                ro.Sections = Complete(rowOpts, false);
-                var home = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, ro);
-                // usages (suggestions, recommandations de films) : les sections qu'ils lisent, calculées seules, comme si
-                // elles étaient les seules rangées (ni coupées par les autres, ni dépendantes de ce que HSS montre au compte) ;
-                // titres de la bibliothèque seulement. La liste présentée (« Pour toi ») : Ranked elle-même.
-                var feeds = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-                var anchoredCategories = new List<AnchorCategory>();
-                foreach (var fs in FeedSections(cfg))
-                {
-                    var fo = FeedOptions(cfg, fs);
-                    fo.Revivable = ro.Revivable;
-                    fo.Diversify = ro.Diversify;
-                    fo.Saga = ro.Saga;          // règle de saga du réglage, comme sur l'accueil
-                    fo.SagaMax = ro.SagaMax;
-                    fo.Sections = Complete(fo, true);
-                    var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), feedOrdered, sc, fo);
-                    var forms = FeedForms(cfg, fs).ToList();
-                    feeds[fs] = HomeRows.RoundRobin(forms.Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
-                    if (fs == Configuration.PluginConfiguration.AnchoredFeed)
-                    {
-                        // une catégorie par rangée ancrée : son titre aimé, ses films
-                        anchoredCategories = forms.Where(f => alone.AnchorIds.ContainsKey(f) && alone.Rows.GetValueOrDefault(f) is { Count: > 0 })
-                            .Select(f => new AnchorCategory
-                            {
-                                AnchorId = alone.AnchorIds[f], AnchorName = alone.Anchors[f],
-                                Items = alone.Rows[f].Where(id => titles.TryGetValue(id, out var mt) && mt.Kind == TitleKind.Movie).ToList(),
-                            })
-                            .Where(c => c.Items.Count > 0).ToList();
-                    }
-                }
-
-                var view = new SlotRecs
-                {
-                    Ranked = shaped,
-                    Taste = shaped.ToDictionary(id => id, id => Math.Round(sc[id], 5), StringComparer.Ordinal),
-                    Rows = home.Rows,
-                    RowAnchors = home.Anchors,
-                    RowAnchorIds = home.AnchorIds,
-                    Feeds = feeds,
-                };
-                views.Add(new HomeView(slot, view, shaped, ordered, sc) { Opts = ro });
-                if (slot is int sl)
-                {
-                    r.Slots[sl] = view;
-                }
-
-                if (slot is null || slot == uc.Ds.HourOf(now) / 6)
-                {
-                    // vue par défaut (et seule vue sans heure de la journée)
-                    (r.Ranked, r.Taste, r.Rows, r.RowAnchors, r.RowAnchorIds, r.Feeds) = (view.Ranked, view.Taste, view.Rows, view.RowAnchors, view.RowAnchorIds, view.Feeds);
-                    r.MovieCategories = Categories(uc, vec, key, ranked, titles);
-                    r.AnchoredCategories = anchoredCategories;
-                    views[^1].Default = true;
-                }
+                SlotView(run, a, slot);
             }
 
             uc.Slot = null;
+        }
+    }
+
+    /// <summary>The account's list for one time slot: scored, ranked, shaped; its home rows; the rows its uses read.</summary>
+    private void SlotView(Run run, Account a, int? slot)
+    {
+        var (cfg, s, lib, _, _, _, _, titles, _, lists, now, _, _, _, libAgree, vec, simIdx, secs, mainTop) = run;
+        var uc = a.Uc;
+        var key = a.Key;
+        var cands = a.Cands;
+        var pinned = a.Pinned;
+        var homePins = a.HomePins;
+        var rowOpts = a.RowOpts;
+        var region = a.Region;
+        var expo = a.Expo;
+        var sc = Recommender.ScoreAll(uc, vec, key, cands, s, tmdbAgreement: libAgree.GetValueOrDefault(key), exposure: expo);
+        var ranked = Recommender.Rank(uc, vec, cands, sc, Math.Clamp(cfg.ListSize, 20, 1000), s, key, simIdx).Where(id => !pinned.Contains(id)).ToList();
+
+        // présentation : hasard du jour et minimums films/séries (le classement par goût reste intact pour les catégories)
+        var pool = cands.Where(id => !pinned.Contains(id)).ToList();
+        var topSeed = ListPolicy.Seed(key, DateTime.UtcNow);
+        List<string> Shaped(ListOptions top) => ListPolicy.Shape(ranked, pool, id => titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, topSeed);
+        var shaped = Shaped(mainTop);
+
+        bool pinsAhead = PinsAhead(rowOpts);
+
+        // ordre des titres de la bibliothèque : la liste présentée, puis le reste par score ; les usages ne
+        // dépendent pas de ce que HSS montre au compte (feed : leur classement, sans épinglés devant)
+        List<string> OrderOf(List<string> sh, bool feed)
+        {
+            var shownSet = new HashSet<string>(sh, StringComparer.Ordinal);
+            var o = sh.Concat(pool.Where(id => !shownSet.Contains(id)).OrderByDescending(id => sc[id]).ThenBy(id => id, StringComparer.Ordinal)).ToList();
+            return !feed && pinsAhead ? homePins.Where(id => !shownSet.Contains(id)).Concat(o).ToList() : o;
+        }
+
+        var ordered = OrderOf(shaped, false);
+        var feedOrdered = OrderOf(shaped, true);
+
+        // sections du classement d'une autre composition du haut de liste : leur propre liste présentée (une par
+        // composition, partagée entre les sections qui ont la même)
+        var tops = new List<(ListOptions Top, List<string> Presented, List<string> Ordered, List<string> Feed)>();
+        (List<string> Presented, List<string> Ordered, List<string> Feed)? OwnTop(HomeSection hs)
+        {
+            if (!hs.ComposesTop || HomeSection.SameTop(hs.Top(cfg.RowSize), mainTop))
+            {
+                return null;
+            }
+
+            var top = hs.Top(cfg.RowSize);
+            foreach (var x in tops.Where(x => HomeSection.SameTop(x.Top, top)))
+            {
+                return (x.Presented, x.Ordered, x.Feed);
+            }
+
+            var sh = Shaped(top);
+            tops.Add((top, homePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
+            return (tops[^1].Presented, tops[^1].Ordered, tops[^1].Feed);
+        }
+
+        // sections de ce compte : titres de leur liste du moment dans son ordre (tendance et goût), filtres
+        var ro = rowOpts.Clone();
+        ro.Diversify = SectionDiversify(uc, vec, sc, s, key, simIdx);
+        var candSet = cands.ToHashSet(StringComparer.Ordinal);
+        var longAgo = LongAgoOf(run, a);
+        string daySeed = key + "|" + Exploration.Day(DateTime.UtcNow);
+        // même tirage du jour pour toutes les sections qui lisent une même liste (graine : la liste, pas la section)
+        IReadOnlyList<string> ListOrder(HomeSection hs, TmdbList tl) => Trending.Order(CapPerKind(hs, tl.Ids.Where(id => (candSet.Contains(id) || longAgo(id)) && tl.NewIn(id, region, now, hs.ReleasedDays)), titles),
+            tl.Score, sc, hs.TasteShare, hs.Rotation, daySeed + "|" + hs.List);
+        ro.Revivable = cfg.ListsLongAgoWatched ? lists.Values.SelectMany(tl => tl.Ids).Where(longAgo).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
+        // une section de liste du moment n'existe que si sa liste a été lue (Seerr) ; ses filtres sur les titres de la
+        // bibliothèque (bibliothèques inconnues, lecture impossible : ce filtre-là est sans effet plutôt que de tout écarter) ;
+        // une section ajoutée pendant le calcul attend le suivant
+        List<SectionSpec> Complete(RowOptions o, bool feed) => o.Sections.Where(sp => secs.ContainsKey(sp.Id) && (sp.Source != SectionSource.List || lists.ContainsKey(sp.Id))).Select(sp =>
+        {
+            var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
+            Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
+            var own = OwnTop(hs);
+            return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed, own?.Presented, feed ? own?.Feed : own?.Ordered);
+        }).ToList();
+        ro.Sections = Complete(rowOpts, false);
+        var home = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), ordered, sc, ro);
+        var (feeds, anchoredCategories) = Feeds(run, a, ro, shaped, feedOrdered, sc, Complete);
+        AddView(run, a, slot, ranked, shaped, ordered, sc, ro, home, feeds, anchoredCategories);
+    }
+
+    /// <summary>
+    /// Whether a title watched very long ago may come back in the account's lists (setting, off by default): watched to
+    /// the end, never abandoned nor hidden, last play old enough, still allowed.
+    /// </summary>
+    private static Func<string, bool> LongAgoOf(Run run, Account a)
+    {
+        var (cfg, lo, titles, now) = (run.Cfg, run.ListOptions, run.Titles, run.Now);
+        var (uc, key, h, accessible) = (a.Uc, a.Key, a.H, a.Accessible);
+        double oldCut = now - (Math.Clamp(cfg.ListsLongAgoYears, 1, 50) * 365.25 * Core.Day);
+        return id => cfg.ListsLongAgoWatched && h.TryGetValue(id, out var ox) && !ox.Hidden && ox.Played && ox.Last > 0 && ox.Last < oldCut
+            && uc.Sig.GetValueOrDefault(key)?.GetValueOrDefault(id) >= 0 && accessible.Contains(id) && titles.TryGetValue(id, out var otl) && ListPolicy.Allows(otl, lo);
+    }
+
+    /// <summary>The rows each use (suggestions, movies by liked title) reads, computed alone; the anchored categories.</summary>
+    private (Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored) Feeds(Run run, Account a, RowOptions ro,
+        List<string> shaped, List<string> feedOrdered, Dictionary<string, double> sc, Func<RowOptions, bool, List<SectionSpec>> complete)
+    {
+        var (cfg, _, _, _, _, _, _, titles, _, _, _, _, _, _, _, vec, _, _, _) = run;
+        var uc = a.Uc;
+        var key = a.Key;
+        var homePins = a.HomePins;
+        // usages (suggestions, recommandations de films) : les sections qu'ils lisent, calculées seules, comme si
+        // elles étaient les seules rangées (ni coupées par les autres, ni dépendantes de ce que HSS montre au compte) ;
+        // titres de la bibliothèque seulement. La liste présentée (« Pour toi ») : Ranked elle-même.
+        var feeds = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var anchoredCategories = new List<AnchorCategory>();
+        foreach (var fs in FeedSections(cfg))
+        {
+            var fo = FeedOptions(cfg, fs);
+            fo.Revivable = ro.Revivable;
+            fo.Diversify = ro.Diversify;
+            fo.Saga = ro.Saga;          // règle de saga du réglage, comme sur l'accueil
+            fo.SagaMax = ro.SagaMax;
+            fo.Sections = complete(fo, true);
+            var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(shaped).ToList(), feedOrdered, sc, fo);
+            var forms = FeedForms(cfg, fs).ToList();
+            feeds[fs] = HomeRows.RoundRobin(forms.Select(f => (IReadOnlyList<string>)(alone.Rows.GetValueOrDefault(f) ?? new List<string>())).ToList());
+            if (fs == Configuration.PluginConfiguration.AnchoredFeed)
+            {
+                // une catégorie par rangée ancrée : son titre aimé, ses films
+                anchoredCategories = forms.Where(f => alone.AnchorIds.ContainsKey(f) && alone.Rows.GetValueOrDefault(f) is { Count: > 0 })
+                    .Select(f => new AnchorCategory
+                    {
+                        AnchorId = alone.AnchorIds[f], AnchorName = alone.Anchors[f],
+                        Items = alone.Rows[f].Where(id => titles.TryGetValue(id, out var mt) && mt.Kind == TitleKind.Movie).ToList(),
+                    })
+                    .Where(c => c.Items.Count > 0).ToList();
+            }
+        }
+
+        return (feeds, anchoredCategories);
+    }
+
+    /// <summary>The view of one time slot kept for the account; the slot of the hour is also its default view.</summary>
+    private void AddView(Run run, Account a, int? slot, List<string> ranked, List<string> shaped, List<string> ordered,
+        Dictionary<string, double> sc, RowOptions ro, HomeRows.Result home, Dictionary<string, List<string>> feeds,
+        List<AnchorCategory> anchoredCategories)
+    {
+        var (_, _, _, _, _, _, _, titles, _, _, now, _, _, _, _, vec, _, _, _) = run;
+        var uc = a.Uc;
+        var key = a.Key;
+        var r = a.R;
+        var views = a.Views;
+        var view = new SlotRecs
+        {
+            Ranked = shaped,
+            Taste = shaped.ToDictionary(id => id, id => Math.Round(sc[id], 5), StringComparer.Ordinal),
+            Rows = home.Rows,
+            RowAnchors = home.Anchors,
+            RowAnchorIds = home.AnchorIds,
+            Feeds = feeds,
+        };
+        views.Add(new HomeView(slot, view, shaped, ordered, sc) { Opts = ro });
+        if (slot is int sl)
+        {
+            r.Slots[sl] = view;
+        }
+
+        if (slot is null || slot == uc.Ds.HourOf(now) / 6)
+        {
+            // vue par défaut (et seule vue sans heure de la journée)
+            (r.Ranked, r.Taste, r.Rows, r.RowAnchors, r.RowAnchorIds, r.Feeds) = (view.Ranked, view.Taste, view.Rows, view.RowAnchors, view.RowAnchorIds, view.Feeds);
+            r.MovieCategories = Categories(uc, vec, key, ranked, titles);
+            r.AnchoredCategories = anchoredCategories;
+            views[^1].Default = true;
         }
     }
 
@@ -315,6 +352,7 @@ public sealed partial class RecoService
         uc.Slot = null;
         return from;
     }
+
 
     /// <summary>Titles outside the library explored for the account: ranked, placed in the rows, sources counted.</summary>
     private void Explore(Run run, Account a)
