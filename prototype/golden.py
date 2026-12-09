@@ -5,7 +5,7 @@ import random
 import sys
 
 import engine as EN
-from data import Dataset, Interaction, Title
+from data import Dataset, Interaction, Title, mark_backfill
 
 DAY = 86400.0
 
@@ -82,7 +82,7 @@ def synth(seed=7):
         users["u0"][t] = Interaction(t, now - 300 * DAY + 20 * k, now - 300 * DAY + 20 * k, 1.0, True, plays=1)
     users["u1"][ids[-1] if titles[ids[-1]].kind == "Movie" else ids[-2]] = Interaction(ids[-1] if titles[ids[-1]].kind == "Movie" else ids[-2], 0, 0, 1.0, True, plays=1)
     for h in users.values():
-        EN.mark_backfill(h)
+        mark_backfill(h)
     reviews = {}
     for tid in rng.sample(ids, 25):
         reviews[tid] = {f"u{u}": rng.choice([1.0, 2.5, 3.0, 4.0, 5.0]) for u in rng.sample(range(7), rng.randint(1, 4))}

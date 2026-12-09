@@ -5,7 +5,7 @@ import math
 import random
 from collections import Counter, defaultdict
 
-from data import DAY, Dataset, Interaction, mark_backfill  # noqa: F401  (part of the engine API: golden.py)
+from data import DAY, Dataset, Interaction
 
 # ---------------------------------------------------------------- signaux
 DEFAULTS = dict(
