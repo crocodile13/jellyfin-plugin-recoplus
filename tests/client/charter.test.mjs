@@ -1,0 +1,55 @@
+// Interface charter rules checked on the pages themselves (docs/code-charter.md, « Interface »):
+// node tests/client/charter.test.mjs (jsdom required).
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { test, finish, repoText } from './harness.mjs';
+import { HTML, FR, DE, ES } from './configpage.harness.mjs';
+
+const PAGES = { settings: HTML, users: repoText('src/Jellyfin.Plugin.RecoPlus/Web/userPage.html') };
+const docOf = (html) => new JSDOM(html).window.document;
+// sentences of a text: a full stop, question or exclamation mark ending a word, followed by a space or the end
+// (abbreviations apart; « hover over ? » is not the end of a sentence)
+const sentences = (text) => (text.replace(/\b(?:e\.g|i\.e|etc|z\.B|p\.ej)\./gi, '').match(/(?<=[\p{L}\p{N})»“”"])[.!?…](?=\s|$)/gu) || []).length;
+
+await test('a box explains itself in two sentences at most, in every language (the paragraph under its title)', () => {
+    const d = docOf(HTML), long = [];
+    for (const box of d.querySelectorAll('.rp-box')) {
+        const first = box.querySelector(':scope > h3 + p');
+        const text = first ? first.textContent.trim().replace(/\s+/g, ' ') : '';
+        if (!text) { continue; }
+        for (const [lang, dict] of [['en', null], ['fr', FR], ['de', DE], ['es', ES]]) {
+            const shown = dict ? dict[text] || '' : text;
+            if (sentences(shown) > 2) { long.push(`${box.querySelector('h3')?.textContent.trim()} (${lang}): ${sentences(shown)}`); }
+        }
+    }
+    assert.deepEqual(long, []);
+});
+
+await test('the accent colour is kept for the main action: one accent button per box at most', () => {
+    for (const [name, html] of Object.entries(PAGES)) {
+        const d = docOf(html);
+        for (const box of d.querySelectorAll('.rp-box')) {
+            assert.ok(box.querySelectorAll('.button-submit').length <= 1, `${name}: ${box.querySelector('h3')?.textContent.trim()}`);
+        }
+    }
+});
+
+await test('our CSS takes its colours from the theme: a colour only as the fallback of a variable', () => {
+    const withoutVars = (css) => {
+        // drop every var(...) with its fallback (which may hold parentheses itself)
+        let out = '', depth = 0;
+        for (let i = 0; i < css.length; i++) {
+            if (depth === 0 && css.startsWith('var(', i)) { depth = 1; i += 3; continue; }
+            if (depth > 0) { if (css[i] === '(') { depth++; } else if (css[i] === ')') { depth--; } continue; }
+            out += css[i];
+        }
+        return out;
+    };
+    for (const [name, html] of Object.entries(PAGES)) {
+        const css = [...docOf(html).querySelectorAll('style')].map((s) => s.textContent).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+        const hard = withoutVars(css).match(/#[0-9a-f]{3,8}\b|\brgba?\([^)]*\)|\bhsla?\([^)]*\)/gi) || [];
+        assert.deepEqual(hard, [], name);
+    }
+});
+
+finish();
