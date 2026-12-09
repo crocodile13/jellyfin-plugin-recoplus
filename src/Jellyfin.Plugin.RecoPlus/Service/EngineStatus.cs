@@ -4,7 +4,7 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Service;
 
-/// <summary>État du moteur, pour la page de configuration (textes emballés : <see cref="Texts.Pack"/>).</summary>
+/// <summary>Engine status, for the configuration page (packed texts: <see cref="Texts.Pack"/>).</summary>
 public sealed class EngineStatus
 {
     public DateTime? LastFullRun { get; set; }
@@ -25,22 +25,22 @@ public sealed class EngineStatus
 
     public int ExternalTitles { get; set; }
 
-    /// <summary>Accord TMDb pour la bibliothèque : titres aimés explorés et liens vers la bibliothèque.</summary>
+    /// <summary>TMDb agreement for the library: liked titles explored and links to the library.</summary>
     public string TmdbLibrary { get; set; } = "disabled";
 
-    /// <summary>Listes TMDb (tendances, populaires, à venir) : titres lus et part présente dans la bibliothèque.</summary>
+    /// <summary>TMDb lists (trending, popular, upcoming): titles read and share present in the library.</summary>
     public string TmdbLists { get; set; } = "disabled";
 
     /// <summary>
-    /// Bilan de chaque liste TMDb (diagnostic : test d'intégration, état) : titres renvoyés par Seerr, gardés après les
-    /// minimums, dans la bibliothèque, hors bibliothèque avec leur fiche.
+    /// Summary of each TMDb list (diagnosis: integration test, status): titles returned by Seerr, kept after the minimums,
+    /// in the library, outside the library with their detail page.
     /// </summary>
     public Dictionary<string, int[]> TmdbListCounts { get; set; } = new(StringComparer.Ordinal);
 
-    /// <summary>Mesure de l'effet des propositions (null avant le premier calcul).</summary>
+    /// <summary>Measure of the offers' effect (null before the first computation).</summary>
     public Measurement.Report? Measure { get; set; }
 
-    /// <summary>Activité de l'accueil résumée (null sans données ; mesure coupée par défaut).</summary>
+    /// <summary>Home activity summed up (null without data; measure off by default).</summary>
     public HomeActivity.Summary? Activity { get; set; }
 
     public bool Running { get; set; }
