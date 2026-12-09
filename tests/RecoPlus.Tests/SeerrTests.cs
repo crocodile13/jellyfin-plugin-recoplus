@@ -17,7 +17,7 @@ public class SeerrTests
     [Fact]
     public void WishedTitlesAreRequestsAndWatchlistOfThatAccountOnly()
     {
-        // une liste de suivi compte même sans fiche en cache (Suzume reproposé hors bibliothèque, test d'intégration)
+        // a watchlist entry counts even without a cached detail page (Suzume offered again outside the library, integration test)
         var snap = new SeerrSnapshot
         {
             RequestsByUser = new Dictionary<string, List<SeerrRequest>>
@@ -27,7 +27,7 @@ public class SeerrTests
             },
             WatchlistByUser = new Dictionary<string, List<SeerrWatch>> { ["a"] = new() { new SeerrWatch("movie", 12, DateTime.UtcNow) } },
         };
-        Assert.Equal(new[] { "movie:10", "movie:12" }, snap.Wished("a").OrderBy(x => x).ToArray());   // demande refusée exclue
+        Assert.Equal(new[] { "movie:10", "movie:12" }, snap.Wished("a").OrderBy(x => x).ToArray());   // declined request excluded
         Assert.Equal(new[] { "movie:20" }, snap.Wished("b").ToArray());
         Assert.Empty(snap.Wished("inconnu"));
     }
@@ -65,11 +65,11 @@ public class SeerrTests
         var d = SeerrClient.ParseDetails("movie", 42, j);
         Assert.Equal("Le Film", d.Name);
         Assert.Equal(2021, d.Year);
-        Assert.Equal(new[] { "A", "B" }, d.Actors);                     // ordre du générique
+        Assert.Equal(new[] { "A", "B" }, d.Actors);                     // credits order
         Assert.Equal(new[] { "R" }, d.Directors);
         Assert.Equal(new[] { "S" }, d.Writers);
         Assert.Equal(99, d.CollectionId);
-        Assert.Equal("12", d.Certifications["FR"]);                      // première classification non vide
+        Assert.Equal("12", d.Certifications["FR"]);                      // first non-empty rating
         Assert.Equal("PG-13", d.Certifications["US"]);
         Assert.Equal(5, d.MediaStatus);
     }
@@ -100,10 +100,10 @@ public class SeerrTests
         """).RootElement;
         var d = SeerrClient.ParseDetails("movie", 1, j);
         Assert.Equal(SeerrDetails.CurrentFormat, d.Format);
-        Assert.Equal(new[] { new SeerrRef(16, "Animation") }, d.GenreRefs);                    // identifiant 0 écarté
+        Assert.Equal(new[] { new SeerrRef(16, "Animation") }, d.GenreRefs);                    // identifier 0 dropped
         Assert.Equal(new[] { new SeerrRef(210024, "anime") }, d.KeywordRefs);
         Assert.Equal(new[] { new SeerrRef(10342, "Studio Ghibli") }, d.StudioRefs);
-        Assert.Equal(new[] { new SeerrRef(608, "Hayao Miyazaki") }, d.PeopleRefs);             // auteur une fois, pas le monteur
+        Assert.Equal(new[] { new SeerrRef(608, "Hayao Miyazaki") }, d.PeopleRefs);             // author once, not the editor
         Assert.Equal("U", d.Certifications["FR"]);                                              // sortie en salle d'abord
 
         var tv = SeerrClient.ParseDetails("tv", 2, JsonDocument.Parse("""{"name":"S","createdBy":[{"id":5,"name":"C"}],"networks":[{"id":213,"name":"Netflix"}]}""").RootElement);
@@ -123,7 +123,7 @@ public class SeerrTests
         Assert.Equal(new[] { "movie:1", "tv:2", "movie:4" }, r.Select(x => x.MediaType + ":" + x.TmdbId));
         Assert.Equal("T", r[1].Name);
         Assert.Equal(900, r[0].VoteCount);
-        Assert.Equal(new[] { 16, 10751 }, r[0].Genres);                       // genres de l'œuvre
+        Assert.Equal(new[] { 16, 10751 }, r[0].Genres);                       // the work's genres
         Assert.Null(r[1].Genres);                                              // absents : inconnus, pas vides
     }
 
@@ -143,15 +143,15 @@ public class SeerrTests
         await cl.DiscoverAsync("tv", new Dictionary<string, string>(), 1, CancellationToken.None);
         Assert.Equal("/api/v1/discover/tv?page=1", path);
 
-        // listes du moment : populaires et nouvelles sorties passent par la découverte, où `language` filtre la langue
-        // originale ; jamais celle du serveur (un serveur français n'aurait que des séries françaises)
+        // lists of the moment: popular and new releases go through discovery, where `language` filters the original
+        // language; never the server's (a French server would only get French series)
         await cl.ListAsync("tv", string.Empty, "tv", "fr", 2, CancellationToken.None);
         Assert.Equal("/api/v1/discover/tv?page=2&language=all", path);
         await cl.ListAsync("movies", "sortBy=popularity.desc", "movie", "fr", 1, CancellationToken.None);
         Assert.Equal("/api/v1/discover/movies?page=1&language=all&sortBy=popularity.desc", path);
         await cl.ListAsync("trending", "mediaType=tv&timeWindow=week", "tv", "fr", 1, CancellationToken.None);
         Assert.Equal("/api/v1/discover/trending?page=1&language=fr&mediaType=tv&timeWindow=week", path);
-        // lecture en plus des nouvelles sorties : la langue originale demandée (celle du pays des comptes), seulement un code
+        // extra read of new releases: the original language asked (that of the accounts' country), only a code
         await cl.ListAsync("movies", "sortBy=popularity.desc", "movie", "en", 1, CancellationToken.None, original: "fr");
         Assert.Equal("/api/v1/discover/movies?page=1&language=fr&sortBy=popularity.desc", path);
         await cl.ListAsync("movies", "sortBy=popularity.desc", "movie", "en", 1, CancellationToken.None, original: "fr&x=1");
@@ -170,7 +170,7 @@ public class SeerrTests
         Assert.Equal("clé-secrète-1234", fake.Seen[0].Headers.GetValues("X-Api-Key").Single());
         var ex = await Assert.ThrowsAsync<SeerrException>(() => cl.RequestAsync(6, "tv", 10, CancellationToken.None));
         Assert.Contains("quota", ex.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("1234", ex.Message, StringComparison.Ordinal);    // jamais la clé dans un message
+        Assert.DoesNotContain("1234", ex.Message, StringComparison.Ordinal);    // never the key in a message
         Assert.Contains("\"seasons\":\"all\"", fake.Bodies[1], StringComparison.Ordinal);
     }
 
@@ -201,8 +201,8 @@ public class SeerrTests
         });
         var cl = new SeerrClient(new HttpClient(fake), "http://seerr:5055/", "k");
         var users = await cl.UsersAsync(CancellationToken.None);
-        Assert.Equal(2, users.Count);                                         // seuls les comptes liés à Jellyfin
-        Assert.Equal(u1.ToString("N"), users[0].JellyfinUserId);             // Guid normalisé
+        Assert.Equal(2, users.Count);                                         // only the accounts linked to Jellyfin
+        Assert.Equal(u1.ToString("N"), users[0].JellyfinUserId);             // normalized Guid
         var reqs = await cl.RequestsAsync(CancellationToken.None);
         Assert.Single(reqs);
         Assert.Equal(new DateTime(2026, 10, 1, 10, 0, 0, DateTimeKind.Utc), reqs[0].CreatedAt);
@@ -222,7 +222,7 @@ public class SeerrTests
                     results = new object[]
                     {
                         new { id = 1, mediaType = "movie", tmdbId = 603, createdAt = "2026-10-01T10:00:00.000Z" },
-                        new { id = 2, mediaType = "tv", tmdbId = 1399 },                       // liste Plex : pas de date
+                        new { id = 2, mediaType = "tv", tmdbId = 1399 },                       // Plex list: no date
                     },
                 })
                 : Json(HttpStatusCode.OK, new { page = 2, totalPages = 2, results = new object[] { new { mediaType = "tv", tmdbId = 1396, createdAt = "2026-09-01T00:00:00Z" } } });
