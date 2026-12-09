@@ -24,8 +24,6 @@ FILES = ("src/**/*.cs", "src/**/*.js", "src/**/*.html", "tests/**/*.cs", "tests/
          "tools/**/*.py", "prototype/**/*.py", ".github/workflows/*.yml", "build.sh")
 # parts still commented in French, switched one domain at a time; a path here is a prefix
 PENDING = (
-    # moved by an open pull request until now (#196, merged): switched next
-    "src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs",
     "tests/client/",
     "tests/integration/",
 )
