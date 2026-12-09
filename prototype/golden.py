@@ -197,5 +197,5 @@ if __name__ == "__main__":
         evs.append({"user": u, "target": target, "t0": t0, "hit10": 0 <= r < 10, "hit20": 0 <= r < 20})
     print("événements synthétiques :", len(evs), "hit10", sum(e["hit10"] for e in evs))
     with open(sys.argv[1], "w") as f:
-        json.dump({"dataset": dump_ds(ds), "cases": cases, "evaluation": evs}, f, ensure_ascii=False)
+        json.dump({"dataset": dump_ds(ds), "cases": cases, "evaluation": evs}, f, ensure_ascii=False, sort_keys=True)   # sorted keys: same text at each run
     print("cas :", [c["name"] for c in cases])
