@@ -6,11 +6,11 @@ using System.Linq;
 
 namespace RecoPlus.Engine;
 
-/// <summary>Indice du pays d'un compte : d'où il vient (pour l'expliquer), le pays qu'il désigne, son poids.</summary>
+/// <summary>A clue to an account's country: where it comes from (to explain it), the country it points to, its weight.</summary>
 public sealed record RegionClue(string Source, string Country, double Weight);
 
 /// <summary>
-/// Pays retenus pour un compte (un ou plusieurs ; aucun en mode international), avec les indices qui l'ont désigné.
+/// Countries kept for an account (one or more; none in international mode), with the clues that pointed to them.
 /// </summary>
 public sealed record RegionGuess(IReadOnlyList<string> Countries, bool International, bool Detected, IReadOnlyList<RegionClue> Clues)
 {
@@ -22,22 +22,22 @@ public sealed record RegionGuess(IReadOnlyList<string> Countries, bool Internati
 }
 
 /// <summary>
-/// Poids de chaque indice du pays d'un compte (réglables, niveau expert ; 0 = indice ignoré). Une langue sans pays
-/// (« fr » plutôt que « fr-FR ») compte moitié ; les langues suivantes du navigateur aussi.
+/// Weight of each clue to an account's country (adjustable, expert level; 0 = clue ignored). A language without a
+/// country (« fr » rather than « fr-FR ») counts half; the browser's next languages too.
 /// </summary>
-/// <param name="TimeZone">Fuseau horaire du navigateur : désigne un pays.</param>
-/// <param name="Browser">Langue du navigateur avec un pays.</param>
-/// <param name="Interface">Langue de l'interface Jellyfin du compte avec un pays.</param>
-/// <param name="Subtitles">Langue des sous-titres préférée.</param>
-/// <param name="Audio">Langue audio préférée (beaucoup regardent en VO).</param>
-/// <param name="Server">Pays, langue et fuseau du serveur (valent pour tous les comptes).</param>
-/// <param name="LanguageCap">Plafond, par pays, des indices tirés d'une langue.</param>
+/// <param name="TimeZone">The browser's time zone: points to a country.</param>
+/// <param name="Browser">The browser's language with a country.</param>
+/// <param name="Interface">The language of the account's Jellyfin interface with a country.</param>
+/// <param name="Subtitles">Preferred subtitle language.</param>
+/// <param name="Audio">Preferred audio language (many watch in the original version).</param>
+/// <param name="Server">The server's country, language and time zone (they hold for every account).</param>
+/// <param name="LanguageCap">Cap, per country, of the clues drawn from a language.</param>
 public sealed record RegionWeights(double TimeZone = 3, double Browser = 2, double Interface = 2, double Subtitles = 1, double Audio = 0.5, double Server = 0.5, double LanguageCap = 2.5)
 {
-    /// <summary>Poids par défaut.</summary>
+    /// <summary>Default weights.</summary>
     public static RegionWeights Default { get; } = new();
 
-    /// <summary>Chaque poids ramené entre 0 et 10 (valeur non finie : celle par défaut).</summary>
+    /// <summary>Each weight brought between 0 and 10 (a non-finite value: the default one).</summary>
     public RegionWeights Sanitized()
     {
         static double B(double v, double d) => double.IsFinite(v) ? Math.Clamp(v, 0, 10) : d;
@@ -47,20 +47,20 @@ public sealed record RegionWeights(double TimeZone = 3, double Browser = 2, doub
 }
 
 /// <summary>
-/// Pays d'un compte (« région ») : celui où il regarde, pour les dates de sortie (sorti en salle, en vidéo ou à la
-/// télévision dans ce pays). Jamais le pays de production d'un titre. Détection sans rien envoyer au dehors : fuseau
-/// horaire et langues du navigateur (signalés par le script de l'accueil), langues audio et sous-titres préférées du compte,
-/// réglages du serveur ; chaque indice vote pour un pays, le plus fort l'emporte. Pas d'adresse IP : la situer demande un
-/// service extérieur (l'adresse partirait chez lui) ou une base à tenir à jour, se trompe derrière un VPN ou un relais, et
-/// ne dit rien sur le réseau local ; le fuseau du navigateur donne la même information sans rien envoyer.
+/// An account's country (« region »): the one it watches from, for release dates (released in theatres, on video or on
+/// television in that country). Never a title's production country. Detection without sending anything outside: the
+/// browser's time zone and languages (reported by the home script), the account's preferred audio and subtitle languages,
+/// the server's settings; each clue votes for a country, the strongest wins. No IP address: locating it needs an outside
+/// service (the address would go to it) or a database to keep up to date, is wrong behind a VPN or a relay, and says
+/// nothing on the local network; the browser's time zone gives the same information without sending anything.
 /// </summary>
 public static class Regions
 {
-    // Poids par défaut (RegionWeights) : un fuseau horaire désigne un pays, une langue souvent plusieurs. Audio : moitié du
-    // poids d'une langue, beaucoup regardent en VO (audio japonais pour un fan d'anime, anglais en VOSTFR) ; la langue des
-    // sous-titres dit mieux la langue de tous les jours. Plafond des langues d'un pays (navigateur, interface, audio,
-    // sous-titres, langue du serveur) : elles disent souvent la même chose (« français ») et ne doivent pas l'emporter,
-    // additionnées, sur le fuseau horaire (un Belge au navigateur en fr-FR, audio et sous-titres français, reste en Belgique).
+    // Default weights (RegionWeights): a time zone points to one country, a language often to several. Audio: half the
+    // weight of a language, many watch in the original version (Japanese audio for an anime fan, English with subtitles);
+    // the subtitle language says the everyday language better. Cap on a country's languages (browser, interface, audio,
+    // subtitles, server language): they often say the same thing (« French ») and must not, added up, win over the time
+    // zone (a Belgian with a browser in fr-FR and French audio and subtitles stays in Belgium).
 
     private static readonly HashSet<string> LanguageSources = new(StringComparer.Ordinal) { "ui", "browser", "audio", "subtitles", "serverlang" };
 
@@ -68,12 +68,12 @@ public static class Regions
 
     private static readonly Lazy<string[]> AllCountries = new(() => Zones.Value.Values.Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal).ToArray());
 
-    /// <summary>Pays qu'un compte peut choisir (ISO 3166-1, ceux qui ont un fuseau horaire), dans l'ordre des codes.</summary>
+    /// <summary>Countries an account can choose (ISO 3166-1, those with a time zone), in code order.</summary>
     public static IReadOnlyList<string> Countries => AllCountries.Value;
 
     /// <summary>
-    /// Pays par défaut d'une langue (ISO 639-1) quand elle n'en dit pas plus (« fr » sans « -CA ») : le pays où elle est
-    /// le plus parlée comme langue d'usage, à défaut d'autre indice. L'anglais n'en a pas : trop de pays à la fois.
+    /// Default country of a language (ISO 639-1) when it says no more (« fr » without « -CA »): the country where it is
+    /// most spoken as an everyday language, lacking another clue. English has none: too many countries at once.
     /// </summary>
     private static readonly Dictionary<string, string> LanguageCountry = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -85,7 +85,7 @@ public static class Regions
         ["eu"] = "ES", ["gl"] = "ES",
     };
 
-    /// <summary>Codes ISO 639-2/B (ceux de Jellyfin, « fre », « ger ») qui diffèrent du code /T (« fra », « deu »).</summary>
+    /// <summary>ISO 639-2/B codes (Jellyfin's, « fre », « ger ») that differ from the /T code (« fra », « deu »).</summary>
     private static readonly Dictionary<string, string> Iso6392B = new(StringComparer.OrdinalIgnoreCase)
     {
         ["fre"] = "fr", ["ger"] = "de", ["dut"] = "nl", ["cze"] = "cs", ["slo"] = "sk", ["gre"] = "el", ["rum"] = "ro",
@@ -93,16 +93,16 @@ public static class Regions
         ["geo"] = "ka", ["mac"] = "mk", ["bur"] = "my", ["tib"] = "bo", ["wel"] = "cy",
     };
 
-    /// <summary>Notation du mode international (toutes les sorties, sans pays) dans les réglages.</summary>
+    /// <summary>Notation of the international mode (every release, no country) in the settings.</summary>
     public const string InternationalSpec = "*";
 
-    /// <summary>Pays au plus dans une liste personnalisée.</summary>
+    /// <summary>Most countries in a custom list.</summary>
     public const int MaxCountries = 12;
 
     /// <summary>
-    /// Lit une notation de pays : vide = automatique (null) ; « * » (ou « international ») = international ; « FR » ou
-    /// « FR, BE, CH » = une liste de pays connus (inconnus ignorés, doublons retirés, au plus <see cref="MaxCountries"/>).
-    /// Une notation dont aucun pays n'est connu vaut automatique.
+    /// Reads a country notation: empty = automatic (null); « * » (or « international ») = international; « FR » or
+    /// « FR, BE, CH » = a list of known countries (unknown ones ignored, duplicates removed, at most <see cref="MaxCountries"/>).
+    /// A notation with no known country counts as automatic.
     /// </summary>
     public static (bool International, IReadOnlyList<string> Countries)? ParseSpec(string? spec)
     {
@@ -138,7 +138,7 @@ public static class Regions
             }
             catch (ArgumentException)
             {
-                // culture sans région reconnue
+                // culture without a recognized region
             }
         }
 
@@ -146,15 +146,15 @@ public static class Regions
     });
 
     /// <summary>
-    /// Langues parlées dans les pays d'un compte (deux lettres, cultures de .NET : France → fr ; Belgique → fr, nl ; Suisse
-    /// → de, fr, it, rm) ; aucune en mode international. Préférence de départ de l'origine des titres (<see cref="Origin"/>).
+    /// Languages spoken in an account's countries (two letters, .NET cultures: France → fr; Belgium → fr, nl; Switzerland
+    /// → de, fr, it, rm); none in international mode. Starting preference for the titles' origin (<see cref="Origin"/>).
     /// </summary>
     public static IReadOnlyList<string> LanguagesOf(RegionGuess region)
         => region.International ? Array.Empty<string>()
             : region.Countries.SelectMany(c => CountryLanguages.Value.GetValueOrDefault(c) ?? Array.Empty<string>()).Distinct(StringComparer.Ordinal).ToList();
 
     /// <summary>
-    /// Noms de pays tels que TMDb et Jellyfin les écrivent (pays de production) quand ils diffèrent du nom anglais de .NET.
+    /// Country names as TMDb and Jellyfin write them (production countries) when they differ from .NET's English name.
     /// </summary>
     private static readonly Dictionary<string, string[]> TmdbNames = new(StringComparer.Ordinal)
     {
@@ -168,8 +168,8 @@ public static class Regions
     };
 
     /// <summary>
-    /// Origines du pays d'un compte au format de <see cref="Origin.Keys"/> : ses langues (« l:fr ») et ses noms (« c:france »,
-    /// avec ceux de TMDb) ; aucune en mode international. La préférence de départ de l'origine des titres.
+    /// Origins of an account's country in the format of <see cref="Origin.Keys"/>: its languages (« l:fr ») and its names
+    /// (« c:france », with TMDb's); none in international mode. The starting preference for the titles' origin.
     /// </summary>
     public static IReadOnlyList<string> HomeOrigins(RegionGuess region)
     {
@@ -188,7 +188,7 @@ public static class Regions
             }
             catch (ArgumentException)
             {
-                // pays inconnu de .NET : seulement les noms de TMDb
+                // country unknown to .NET: only TMDb's names
             }
 
             foreach (var n in names)
@@ -204,14 +204,14 @@ public static class Regions
         return res;
     }
 
-    /// <summary>Notation propre d'une liste lue par <see cref="ParseSpec"/> ; null pour automatique.</summary>
+    /// <summary>Clean notation of a list read by <see cref="ParseSpec"/>; null for automatic.</summary>
     public static string? NormalizeSpec(string? spec) => ParseSpec(spec) is { } p ? (p.International ? InternationalSpec : string.Join(",", p.Countries)) : null;
 
     private static readonly Lazy<HashSet<string>> Known = new(() => new HashSet<string>(Zones.Value.Values, StringComparer.Ordinal));
 
     /// <summary>
-    /// Code pays ISO 3166-1 alpha-2 propre (« fr » → « FR ») ; null s'il n'en a pas la forme ou n'est pas un pays connu
-    /// (« UK » n'existe pas : c'est « GB » ; un code inconnu ne correspondrait à aucune date de sortie).
+    /// Clean ISO 3166-1 alpha-2 country code (« fr » → « FR »); null if it does not have that form or is not a known country
+    /// (« UK » does not exist: it is « GB »; an unknown code would match no release date).
     /// </summary>
     public static string? Clean(string? country)
     {
@@ -233,13 +233,13 @@ public static class Regions
         return res;
     });
 
-    /// <summary>Pays d'un fuseau horaire IANA (« Europe/Paris » → « FR ») ; null pour un fuseau sans pays (« UTC »).</summary>
+    /// <summary>Country of an IANA time zone (« Europe/Paris » → « FR »); null for a zone without a country (« UTC »).</summary>
     public static string? OfTimeZone(string? zone)
         => zone is { Length: > 0 and <= 64 } && Zones.Value.TryGetValue(zone.Trim(), out var c) ? c : null;
 
     /// <summary>
-    /// Pays d'une langue : sa région si elle en a une (« fr-CA » → « CA », « pt_BR » → « BR »), sinon le pays par défaut
-    /// de la langue (ISO 639-1 ou 639-2, « fre » → « FR ») ; null pour l'anglais seul ou une langue inconnue.
+    /// Country of a language: its region if it has one (« fr-CA » → « CA », « pt_BR » → « BR »), otherwise the language's
+    /// default country (ISO 639-1 or 639-2, « fre » → « FR »); null for English alone or an unknown language.
     /// </summary>
     public static (string? Country, bool FromRegion) OfLanguage(string? tag)
     {
@@ -250,7 +250,7 @@ public static class Regions
         }
 
         var parts = t.Split('-');
-        // région : deux lettres après la langue (« zh-Hant-TW » : la région est après l'écriture)
+        // region: two letters after the language (« zh-Hant-TW »: the region comes after the script)
         foreach (var p in parts.Skip(1))
         {
             if (Clean(p) is { } r)
@@ -269,8 +269,8 @@ public static class Regions
     }
 
     /// <summary>
-    /// Pays d'un compte : celui choisi (par le compte ou l'administrateur) s'il y en a un, sinon le plus désigné par les
-    /// indices (à égalité, l'ordre des indices), sinon <paramref name="fallback"/>.
+    /// An account's country: the one chosen (by the account or the administrator) if there is one, otherwise the one most
+    /// pointed to by the clues (on a tie, the clues' order), otherwise <paramref name="fallback"/>.
     /// </summary>
     public static RegionGuess Detect(string? chosen, IEnumerable<RegionClue> clues, string fallback, RegionWeights? weights = null)
     {
@@ -289,11 +289,11 @@ public static class Regions
     }
 
     /// <summary>
-    /// Indices d'un compte : fuseau horaire et langues du navigateur (la première compte plus), langues audio et
-    /// sous-titres préférées, puis ceux du serveur (pays et langue des métadonnées, fuseau de la machine), plus faibles :
-    /// ils valent pour tous les comptes et gardent souvent leurs valeurs par défaut.
+    /// An account's clues: the browser's time zone and languages (the first counts more), preferred audio and subtitle
+    /// languages, then the server's (country and language of the metadata, the machine's time zone), weaker: they hold for
+    /// every account and often keep their default values.
     /// </summary>
-    /// <param name="uiLanguage">Langue de l'interface Jellyfin du compte (choisie dans Jellyfin, parfois avec région : « pt-BR »).</param>
+    /// <param name="uiLanguage">Language of the account's Jellyfin interface (chosen in Jellyfin, sometimes with a region: « pt-BR »).</param>
     public static List<RegionClue> Clues(string? browserZone, IEnumerable<string>? browserLanguages, string? audioLanguage, string? subtitleLanguage,
         string? serverCountry, string? serverLanguage, string? serverZone, string? uiLanguage = null, RegionWeights? weights = null)
     {
@@ -315,7 +315,7 @@ public static class Regions
             var (c, region) = OfLanguage(l);
             if (c is not null)
             {
-                // la première langue du navigateur est celle de l'interface ; les suivantes comptent moitié moins
+                // the browser's first language is the interface's; the next ones count half as much
                 res.Add(new RegionClue("browser", c, (region ? w.Browser : w.Browser / 2) / (i == 0 ? 1 : 2)));
             }
 
