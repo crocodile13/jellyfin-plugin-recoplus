@@ -13,6 +13,9 @@ class Measure(unittest.TestCase):
     def test_braces_in_texts_and_comments_are_not_blocks(self):
         cs = 'class A\n{\n    public int F()\n    {\n        var s = "}}}";   // }\n        return 1;\n    }\n\n    public int G() => 2;\n}\n'
         self.assertEqual([("F", 5)], health.functions_cs(cs), "expression-bodied G has no block")
+        # a class with a primary constructor is a type, not a function; its methods are measured
+        typed = 'class A\n{\n    private sealed class B(int x)\n    {\n        public int M()\n        {\n            return x;\n        }\n    }\n}\n'
+        self.assertEqual([("M", 4)], health.functions_cs(typed))
         js = "function a() {\n  var r = /[}]/g; // }\n  return '}';\n}\nfunction b() { return `${1}`; }\n"
         self.assertEqual([("a", 4), ("b", 1)], health.functions_js(js))
 
