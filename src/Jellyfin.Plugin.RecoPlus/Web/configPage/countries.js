@@ -1,4 +1,4 @@
-import { STATUS_SIG, idOf, touch, v, val } from './fields.js';
+import { STATUS_SIG, idOf, touch, val } from './fields.js';
 import { LANG, tf } from './i18n.js';
 import { F, fid } from './settings.js';
 import { COUNTRIES } from './status.js';

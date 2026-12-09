@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
-import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, list, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken } from './configpage.harness.mjs';
+import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken } from './configpage.harness.mjs';
 
 await test('bulle d\'aide : au survol ou au clavier seulement, jamais retenue par le focus d\'un clic de souris', async () => {
     assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);

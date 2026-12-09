@@ -1,7 +1,6 @@
 import { checkCountries, fillCountrySelects } from './countries.js';
 import { statusTouch } from './fields.js';
 import { comma, dec, fixed, percent, t, tf } from './i18n.js';
-import { ready } from './main.js';
 import { sectionsWhen } from './section-cards.js';
 import { SECS, secTitle } from './sections.js';
 import { refreshTokens } from './tokens.js';

@@ -1,5 +1,5 @@
 import { checkCountries } from './countries.js';
-import { build, fill, lastCfg, read, setLastCfg, tagExp, v } from './fields.js';
+import { build, fill, lastCfg, read, setLastCfg, tagExp } from './fields.js';
 import { fieldChanged } from './greying.js';
 import { loadLanguage, t, tf, translateDom } from './i18n.js';
 import { logPoll, logRefilter, logs } from './log.js';

@@ -1,4 +1,4 @@
-import { fOf, num, sliderText, touch, v } from './fields.js';
+import { fOf, num, sliderText, touch } from './fields.js';
 import { t } from './i18n.js';
 import { fid } from './settings.js';
 import { $ } from './util.js';
