@@ -4,42 +4,42 @@ using System.Linq;
 
 namespace RecoPlus.Engine;
 
-/// <summary>Réglages des titres placés en tête de liste.</summary>
-/// <param name="Max">Nombre maximal de titres placés en tête (0 = aucun).</param>
-/// <param name="MaxDays">Fenêtre (jours) : arrivés dans la bibliothèque depuis, et pour un titre aimé sans être vu ici, sortis depuis.</param>
-/// <param name="SagaMax">Au-delà de ce nombre de titres, une collection n'est pas une saga mais un regroupement.</param>
-/// <param name="Filters">Filtres des listes (genres exclus, note et année minimales) : un titre filtré n'est jamais placé en tête.</param>
-/// <param name="ArrivedDays">Titre demandé par le compte (Seerr), arrivé dans la bibliothèque : en tête pendant ce nombre de jours
-/// après son arrivée, devant les autres nouveautés (0 = jamais).</param>
+/// <summary>Settings of the titles placed at the front of the list.</summary>
+/// <param name="Max">Most titles placed in front (0 = none).</param>
+/// <param name="MaxDays">Window (days): arrived in the library since, and for a title liked without being watched here, released since.</param>
+/// <param name="SagaMax">Beyond this number of titles, a collection is not a saga but a grouping.</param>
+/// <param name="Filters">List filters (excluded genres, minimum rating and year): a filtered title is never placed in front.</param>
+/// <param name="ArrivedDays">Title requested by the account (Seerr) that arrived in the library: in front for this many days
+/// after its arrival, ahead of the other new titles (0 = never).</param>
 public sealed record PinOptions(int Max, double MaxDays, int SagaMax, ListOptions? Filters = null, double ArrivedDays = 0);
 
 /// <summary>
-/// Titres placés en tête : les nouveautés de ce que le compte suit déjà, seulement. Une nouveauté qu'il ne connaît pas
-/// encore mais qui prolonge ce qu'il a regardé ou aimé : nouveaux épisodes ou nouvelle saison d'une série, volet suivant
-/// d'une saga ; et, quelques jours, un titre qu'il a demandé et qui vient d'arriver (la nouvelle qu'il attendait). Jamais
-/// un titre seulement mis de côté, ni un titre demandé qui n'est pas encore arrivé.
+/// Titles placed in front: only what is new in what the account already follows. Something new it does not know yet but
+/// that continues what it watched or liked: new episodes or a new season of a series, the next part of a saga; and, for
+/// a few days, a title it requested that just arrived (the news it was waiting for). Never a title only put aside, nor a
+/// requested title that has not arrived yet.
 /// <list type="bullet">
-/// <item>Titre vu sur ce serveur (même sans l'avoir aimé, pourvu que son poids soit positif : ni abandon ni masqué) :
-/// la nouveauté est arrivée après sa dernière lecture ; pour une série, le compte avait vu presque tout ce qui existait
-/// alors (une série laissée en plan n'est pas « suivie »).</item>
-/// <item>Titre aimé sans être vu ici (vu ailleurs) : on ignore jusqu'où il l'a vu, donc la nouveauté doit être sortie
-/// récemment (diffusion de l'épisode, sortie du film), pas seulement ajoutée.</item>
+/// <item>Title watched on this server (even without liking it, as long as its weight is positive: neither abandoned nor
+/// hidden): the new item arrived after its last play; for a series, the account had watched almost everything that
+/// existed then (a series left halfway is not « followed »).</item>
+/// <item>Title liked without being watched here (watched elsewhere): how far it was watched is unknown, so the new item
+/// must have been released recently (episode air date, film release), not only added.</item>
 /// </list>
-/// Les plus récemment arrivées d'abord.
+/// Most recently arrived first.
 /// </summary>
 public static class Pins
 {
-    /// <summary>Écart toléré entre la dernière lecture et l'ajout d'un épisode (même import, horloges).</summary>
+    /// <summary>Gap tolerated between the last play and an episode's addition (same import, clocks).</summary>
     private const double Slack = 3600;
 
-    /// <summary>Titres placés en tête.</summary>
-    /// <param name="ds">Jeu de données (titres, collections).</param>
-    /// <param name="h">Historique du compte.</param>
-    /// <param name="sig">Signaux du compte.</param>
-    /// <param name="allowed">Le compte a le droit de voir ce titre (bibliothèques, contrôle parental).</param>
-    /// <param name="episodes">Série → ses épisodes (date d'ajout, date de diffusion ou 0), ou null.</param>
-    /// <param name="now">Instant du calcul.</param>
-    /// <param name="o">Réglages.</param>
+    /// <summary>Titles placed in front.</summary>
+    /// <param name="ds">Dataset (titles, collections).</param>
+    /// <param name="h">The account's history.</param>
+    /// <param name="sig">The account's signals.</param>
+    /// <param name="allowed">The account may see this title (libraries, parental control).</param>
+    /// <param name="episodes">Series → its episodes (date added, air date or 0), or null.</param>
+    /// <param name="now">Time of the computation.</param>
+    /// <param name="o">Settings.</param>
     public static List<string> Select(Dataset ds, IReadOnlyDictionary<string, Interaction> h, IReadOnlyDictionary<string, double> sig,
         Func<string, bool> allowed, Func<string, IReadOnlyList<(double Added, double Aired)>?> episodes, double now, PinOptions o)
     {
@@ -49,12 +49,12 @@ public static class Pins
         }
 
         double cut = now - (Math.Max(1.0, o.MaxDays) * Core.Day);
-        var found = new Dictionary<string, double>(StringComparer.Ordinal);   // titre → date d'arrivée de la nouveauté
+        var found = new Dictionary<string, double>(StringComparer.Ordinal);   // title → arrival date of the new item
 
         static bool SeenHere(Interaction x) => x.Played || x.Episodes > 0 || x.Completion > 0;
         bool Shown(Title t) => o.Filters is null || ListPolicy.Allows(t, o.Filters);
 
-        // demandes arrivées : devant tout le reste, les plus récentes d'abord
+        // arrived requests: ahead of everything else, most recent first
         var arrived = new List<(string Id, double At)>();
         if (o.ArrivedDays > 0)
         {
@@ -82,11 +82,11 @@ public static class Pins
             {
                 if (x.Last <= 0)
                 {
-                    continue; // date inconnue : impossible de savoir ce qui est nouveau pour lui
+                    continue; // unknown date: no way to know what is new for it
                 }
 
                 int before = eps.Count(e => e.Added <= x.Last + Slack);
-                // presque à jour à sa dernière lecture (tolérance d'environ 10 %, au moins un épisode)
+                // almost up to date at its last play (tolerance of about 10 %, at least one episode)
                 if (before == 0 || x.Episodes < before - Math.Max(1, (int)Math.Round(0.1 * before)))
                 {
                     continue;
@@ -117,8 +117,8 @@ public static class Pins
 
             double Order(Title t) => t.Released ?? (t.Year is int y ? new DateTimeOffset(y, 7, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() : double.MaxValue);
             var others = parts.Where(p => p != m.Id && ds.Titles.TryGetValue(p, out var pt) && !pt.External).Select(p => ds.Titles[p]).ToList();
-            // le volet suivant seulement : chaque volet sorti avant lui a été vu ici ou aimé (vu ailleurs)
-            // (films comme séries : un film qui prolonge une série suppose la série vue)
+            // the next part only: each part released before it was watched here or liked (watched elsewhere)
+            // (films as series: a film that continues a series assumes the series watched)
             if (others.Any(p => Order(p) < Order(m)
                 && !(h.TryGetValue(p.Id, out var px) && !px.Hidden && (SeenHere(px) || sig.GetValueOrDefault(p.Id) > 0))))
             {
@@ -138,6 +138,6 @@ public static class Pins
                 .Take(o.Max).Select(kv => kv.Key)).ToList();
     }
 
-    /// <summary>Titre demandé arrivé dans la bibliothèque après la demande (à l'écart d'horloge près).</summary>
+    /// <summary>Requested title that arrived in the library after the request (within the clock gap).</summary>
     public static bool Arrived(Interaction x, Title t) => x.Requested > 0 && !t.External && t.Added is double added && added + Slack >= x.Requested;
 }

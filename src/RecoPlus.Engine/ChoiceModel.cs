@@ -6,41 +6,41 @@ using System.Threading.Tasks;
 
 namespace RecoPlus.Engine;
 
-/// <summary>Méthode de réglage automatique.</summary>
+/// <summary>Automatic tuning method.</summary>
 public enum CalibrationMethod
 {
-    /// <summary>Essaie toutes les méthodes et garde celle qui se généralise le mieux (validation croisée par comptes).</summary>
+    /// <summary>Tries every method and keeps the one that generalizes best (cross-validation over accounts).</summary>
     Auto,
 
-    /// <summary>Recherche par curseurs : chaque réglage tour à tour (grille puis section dorée). Tout est réglable, mais il faut beaucoup d'historique.</summary>
+    /// <summary>Search by sliders: each setting in turn (grid then golden section). Everything can be tuned, but it takes a lot of history.</summary>
     Coordinate,
 
     /// <summary>
-    /// Modèle de choix appris : les poids du score sont appris d'un coup (logit conditionnel, régularisé vers les
-    /// réglages actuels), comme on apprend « quel titre a été choisi parmi tous ceux proposables ». Peu de paramètres,
-    /// donc utilisable avec moins d'historique.
+    /// Learned choice model: the score's weights are learned at once (conditional logit, regularized toward the current
+    /// settings), the way one learns « which title was chosen among all those that could be offered ». Few parameters,
+    /// so usable with less history.
     /// </summary>
     ChoiceModel,
 
     /// <summary>
-    /// Réseau de neurones (expérimental) : une petite correction non linéaire (10 → 8 → 1) apprise sur les ingrédients
-    /// du score et ajoutée au moteur, ramenée vers zéro sans preuve. 96 paramètres : il faut beaucoup d'historique.
+    /// Neural network (experimental): a small non-linear correction (10 → 8 → 1) learned on the score's ingredients and
+    /// added to the engine, pulled back to zero without proof. 96 parameters: it takes a lot of history.
     /// </summary>
     Neural
 }
 
 /// <summary>
-/// Modèle de choix (logit conditionnel / softmax sur les candidats) : à chaque cas, le compte a choisi un titre parmi
-/// tous ceux proposables ; on cherche les poids du score qui rendent ce choix le plus probable. Régularisation L2 vers
-/// les poids actuels (un a priori : sans preuve, on ne bouge pas), force choisie par validation croisée par comptes.
-/// Le garde-fou des bonus dépend du classement par goût : il est figé à chaque itération externe, puis recalculé.
+/// Choice model (conditional logit / softmax over the candidates): in each case, the account chose one title among all
+/// those that could be offered; we look for the score weights that make this choice most likely. L2 regularization toward
+/// the current weights (a prior: without proof, nothing moves), strength chosen by cross-validation over accounts.
+/// The bonus safeguard depends on the taste ranking: it is frozen at each outer iteration, then computed again.
 /// </summary>
 public static class ChoiceModel
 {
     /// <summary>Un poids appris : nom affiché, lecture, écriture, borne haute.</summary>
     public sealed record Weight(string Name, Func<EngineSettings, double> Get, Action<EngineSettings, double> Set, double Hi);
 
-    /// <summary>Poids appris (5 de goût, puis 5 bonus réservés).</summary>
+    /// <summary>Learned weights (5 of taste, then 5 reserved bonuses).</summary>
     public static IReadOnlyList<Weight> Weights { get; } = new List<Weight>
     {
         new("Overall tastes", s => s.WCentroid, (s, v) => s.WCentroid = v, 10),
@@ -55,7 +55,7 @@ public static class ChoiceModel
         new("Household reviews", s => s.WHousehold, (s, v) => s.WHousehold = v, 10),
     };
 
-    /// <summary>Forces de régularisation essayées (× somme des poids des cas).</summary>
+    /// <summary>Regularization strengths tried (× sum of the cases' weights).</summary>
     public static IReadOnlyList<double> Kappas { get; } = new[] { 0.003, 0.01, 0.03, 0.1, 0.3 };
 
     internal const int K = 10;
@@ -72,8 +72,8 @@ public static class ChoiceModel
     }
 
     /// <summary>
-    /// Caractéristiques déjà calculées pour UN réglage (celui de départ d'un calibrage), par cas : le choix de la
-    /// régularisation et la validation croisée réapprennent sur des sous-ensembles de cas, toujours depuis ce réglage.
+    /// Features already computed for ONE setting (the starting one of a calibration), per case: choosing the regularization
+    /// and cross-validation learn again on subsets of cases, always from that setting.
     /// </summary>
     public sealed class FeatureCache
     {
@@ -83,8 +83,8 @@ public static class ChoiceModel
         public FeatureCache(EngineSettings s) => Key = System.Text.Json.JsonSerializer.Serialize(s.Sanitized());
 
         /// <summary>
-        /// Valeurs gardées au plus (8 octets chacune : 256 Mo) ; au-delà, les caractéristiques d'un cas sont recalculées
-        /// à chaque apprentissage au lieu d'être gardées (plus lent, mêmes résultats).
+        /// Values kept at most (8 bytes each: 256 MB); beyond, a case's features are computed again at each learning instead of
+        /// being kept (slower, same results).
         /// </summary>
         public long Budget { get; init; } = 32_000_000;
 
@@ -113,7 +113,7 @@ public static class ChoiceModel
         }
     }
 
-    /// <summary>Caractéristiques de chaque candidat de chaque cas, garde-fou figé selon les réglages <paramref name="s"/>.</summary>
+    /// <summary>Features of each candidate of each case, safeguard frozen according to the settings <paramref name="s"/>.</summary>
     internal static List<CaseData> Build(Dataset ds, SimilarityIndex sim, IReadOnlyList<Calibrator.Case> cases, EngineSettings s, CancellationToken ct,
         FeatureCache? cache = null)
     {
@@ -172,8 +172,8 @@ public static class ChoiceModel
     }
 
     /// <summary>
-    /// Ajuste W (≥ 0, bornés) et la température τ : min Σ wᵢ (logΣ e^{τ s} − τ s_cible) + λ Σ ((W − d)/échelle)².
-    /// Alternance : Newton projeté sur W à τ fixé (problème convexe, K petit : hessienne exacte), puis Newton sur log τ.
+    /// Fits W (≥ 0, bounded) and the temperature τ: min Σ wᵢ (logΣ e^{τ s} − τ s_target) + λ Σ ((W − d)/scale)².
+    /// Alternating: projected Newton on W at fixed τ (convex problem, small K: exact Hessian), then Newton on log τ.
     /// </summary>
     private static double[] Fit(List<CaseData> data, double[] d, double kappa, CancellationToken ct)
     {
@@ -198,7 +198,7 @@ public static class ChoiceModel
         return w;
     }
 
-    /// <summary>Objectif, et au besoin gradient et hessienne en W, à τ fixé.</summary>
+    /// <summary>Objective, and if needed gradient and Hessian in W, at fixed τ.</summary>
     private static double Eval(List<CaseData> data, double[] w, double tau, double[] d, double[] scale, double lambda, double[]? g, double[,]? h)
     {
         double f = 0;
@@ -310,7 +310,7 @@ public static class ChoiceModel
         double f = Eval(data, w, tau, d, scale, lambda, g, h);
         for (int it = 0; it < 30; it++)
         {
-            // variables libres : pas collées à une borne vers laquelle le gradient pousse
+            // free variables: not stuck at a bound the gradient pushes toward
             var free = Enumerable.Range(0, K).Where(k => !((w[k] <= 0 && g[k] > 0) || (w[k] >= hi[k] && g[k] < 0))).ToArray();
             if (free.Length == 0)
             {
@@ -432,7 +432,7 @@ public static class ChoiceModel
         return u;
     }
 
-    /// <summary>Système linéaire symétrique (petit) : élimination de Gauss avec pivot partiel.</summary>
+    /// <summary>Symmetric linear system (small): Gaussian elimination with partial pivoting.</summary>
     private static double[] Solve(double[][] m, double[] b)
     {
         int n = b.Length;
@@ -486,7 +486,7 @@ public static class ChoiceModel
         var r = s.Clone();
         for (int k = 0; k < K; k++)
         {
-            // un écart minime (moins de 0,02 ou de 3 %) n'est que du bruit : la valeur de départ est gardée
+            // a tiny gap (less than 0.02 or 3 %) is only noise: the starting value is kept
             double cur = Weights[k].Get(s);
             Weights[k].Set(r, Math.Abs(w[k] - cur) < Math.Max(0.02, 0.03 * cur) ? cur : Math.Round(w[k], 3));
         }
@@ -494,7 +494,7 @@ public static class ChoiceModel
         return r.Sanitized();
     }
 
-    /// <summary>Apprend les poids du score sur des cas, à force de régularisation donnée (itérations externes : garde-fou recalculé).</summary>
+    /// <summary>Learns the score weights on cases, at a given regularization strength (outer iterations: safeguard computed again).</summary>
     public static EngineSettings Learn(Dataset ds, SimilarityIndex sim, IReadOnlyList<Calibrator.Case> cases, EngineSettings start, double kappa,
         CancellationToken ct = default, int outer = 3, FeatureCache? cache = null)
     {
@@ -522,9 +522,9 @@ public static class ChoiceModel
     }
 
     /// <summary>
-    /// Force de régularisation par validation croisée sur les comptes des cas donnés (k groupes de comptes, voir
-    /// <see cref="Calibrator.FoldCount(int)"/>) : celle dont les poids appris sans un groupe classent le mieux ce groupe (mesure
-    /// du calibrage : gain de rang). À égalité, la plus forte.
+    /// Regularization strength by cross-validation over the accounts of the given cases (k groups of accounts, see
+    /// <see cref="Calibrator.FoldCount(int)"/>): the one whose weights learned without a group rank that group best (the
+    /// calibration's measure: rank gain). Ties: the strongest.
     /// </summary>
     public static double SelectKappa(Dataset ds, SimilarityIndex sim, IReadOnlyList<Calibrator.Case> cases, EngineSettings start,
         Action? tick = null, CancellationToken ct = default, FeatureCache? cache = null, int folds = 0)
@@ -535,7 +535,7 @@ public static class ChoiceModel
             return Calibrator.EvaluateRanks(ds, sim, test, learned, ct).Gain;
         }, folds);
 
-    /// <summary>Réglages entre <paramref name="from"/> et <paramref name="to"/> : chaque poids appris pris à <paramref name="alpha"/> du chemin.</summary>
+    /// <summary>Settings between <paramref name="from"/> and <paramref name="to"/>: each learned weight taken <paramref name="alpha"/> of the way.</summary>
     public static EngineSettings Toward(EngineSettings from, EngineSettings to, double alpha)
     {
         var r = from.Clone();
