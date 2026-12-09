@@ -18,12 +18,12 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Service;
 
 /// <summary>
-/// Calcule les recommandations (en arrière-plan, un seul calcul à la fois) et les sert depuis un cache mémoire + disque :
-/// aucune page n'attend un calcul. Un compte sans résultat prêt reçoit la réponse normale de Jellyfin.
+/// Computes the recommendations (in the background, one computation at a time) and serves them from a memory and disk
+/// cache: no page waits for a computation. An account without a ready result gets Jellyfin's normal answer.
 /// </summary>
 public sealed partial class RecoService : IDisposable
 {
-    private static (string Id, TimeZoneInfo Zone)? _zone;   // fuseau configuré, résolu une fois
+    private static (string Id, TimeZoneInfo Zone)? _zone;   // configured time zone, resolved once
 
     private readonly LibraryIndex _index;
 
@@ -64,14 +64,14 @@ public sealed partial class RecoService : IDisposable
     private PrDates? _prCache;
 
     /// <summary>
-    /// Exploration Seerr récente de chaque compte : un recalcul d'un seul compte (après une lecture) la reprend au lieu
-    /// de tout relire (la partie longue du calcul) ; le calcul complet la refait.
+    /// Recent Seerr exploration of each account: a recomputation of a single account (after a play) reuses it instead of
+    /// reading everything again (the long part of the computation); the full computation redoes it.
     /// </summary>
     private readonly ConcurrentDictionary<string, (DateTime At, ExtCandidates C)> _extMemo = new(StringComparer.Ordinal);
 
     private static readonly TimeSpan ExtMemoTtl = TimeSpan.FromHours(6);
 
-    // titres hors bibliothèque d'un compte inactif : réexplorés au plus tard après ce délai
+    // titles outside the library of an inactive account: explored again after this delay at the latest
     private static readonly TimeSpan ExtendedRefresh = TimeSpan.FromDays(7);
 
     private DateTime _prAt;
@@ -109,19 +109,19 @@ public sealed partial class RecoService : IDisposable
         _users = users;
         _loc = loc;
         _log = log;
-        // listes recalculées compte par compte : écrites sur disque au plus toutes les 5 minutes (et à l'arrêt)
+        // lists recomputed account by account: written to disk at most every 5 minutes (and at shutdown)
         _flush = new Timer(_ => Flush(), null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
     }
 
     /// <summary>État courant.</summary>
     public EngineStatus Status { get; } = new();
 
-    /// <summary>Les listes reprises du disque ont été écrites par une autre version du plugin (mise à jour).</summary>
+    /// <summary>The lists read back from disk were written by another version of the plugin (update).</summary>
     public bool CachedFromOlderVersion { get; private set; }
 
     /// <summary>
-    /// Vecteurs de contenu (pour « Plus comme ceci ») : ceux du dernier calcul, sinon construits à la demande depuis la
-    /// bibliothèque (après un redémarrage, sans attendre un calcul). Null seulement si la bibliothèque est illisible.
+    /// Content vectors (for « More like this »): those of the last computation, otherwise built on demand from the library
+    /// (after a restart, without waiting for a computation). Null only if the library cannot be read.
     /// </summary>
     public IReadOnlyDictionary<string, SparseVector>? Vectors
     {
@@ -153,12 +153,12 @@ public sealed partial class RecoService : IDisposable
     }
 
     /// <summary>
-    /// Sagas du dernier calcul (<see cref="Sagas.Refine"/> : collections TMDb, collections de Jellyfin cohérentes, règle du
-    /// nom) et regroupements thématiques, pour « Plus comme ceci » ; null avant le premier calcul.
+    /// Sagas of the last computation (<see cref="Sagas.Refine"/>: TMDb collections, consistent Jellyfin collections, name
+    /// rule) and thematic groupings, for « More like this »; null before the first computation.
     /// </summary>
     public Sagas.Result? SagaCollections { get; private set; }
 
-    /// <summary>Instantané de la bibliothèque des vecteurs ci-dessus.</summary>
+    /// <summary>Library snapshot of the vectors above.</summary>
     public LibrarySnapshot? Library
     {
         get
@@ -172,14 +172,14 @@ public sealed partial class RecoService : IDisposable
 
     private static EngineSettings Settings => (Plugin.Instance?.Configuration.Engine ?? new EngineSettings()).Sanitized();
 
-    /// <summary>Résultat prêt pour un compte (null sinon).</summary>
+    /// <summary>Ready result for an account (null otherwise).</summary>
     public UserRecs? For(Guid user)
     {
         EnsureLoaded();
         var key = user.ToString("N");
         if (Excluded(key))
         {
-            return null; // compte exclu : Jellyfin répond normalement, effet immédiat
+            return null; // excluded account: Jellyfin answers normally, immediate effect
         }
 
         if (!_recs.TryGetValue(key, out var r))
@@ -187,7 +187,7 @@ public sealed partial class RecoService : IDisposable
             return null;
         }
 
-        // heure de la journée : la liste de la tranche horaire de la demande
+        // time of day: the list of the request's time slot
         if (r.Slots.Count == 4 && Plugin.Instance is { } pl)
         {
             int slot = LocalHourFunc(pl.Configuration)(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0) / 6;
@@ -200,14 +200,14 @@ public sealed partial class RecoService : IDisposable
         return r;
     }
 
-    /// <summary>Comptes suivis par Reco+ (non ignorés), et ceux qui n'ont pas encore de liste (ni calculée, ni reprise du cache disque).</summary>
+    /// <summary>Accounts followed by Reco+ (not ignored), and those that have no list yet (neither computed nor read back from the disk cache).</summary>
     public (int Tracked, List<Guid> Missing) UsersWithoutRecs()
     {
         var tracked = _users.GetUsers().Where(u => !Excluded(u.Id.ToString("N"))).ToList();
         return (tracked.Count, tracked.Where(u => For(u.Id) is null).Select(u => u.Id).ToList());
     }
 
-    /// <summary>Compte ignoré par Reco+ (réglage « Comptes ignorés ») : Jellyfin lui répond normalement partout.</summary>
+    /// <summary>Account ignored by Reco+ (« Ignored accounts » setting): Jellyfin answers it normally everywhere.</summary>
     public static bool IsExcluded(Guid user) => Excluded(user.ToString("N"));
 
     private static bool Excluded(string userKey)
@@ -232,8 +232,8 @@ public sealed partial class RecoService : IDisposable
                 var f = JsonFile.Read<RecsFile>(CachePath, 1024L * 1024 * 1024);
                 if (f?.Format == 1)
                 {
-                    // listes écrites par une autre version : servies en attendant, mais tout est recalculé au démarrage
-                    // (nouvelle rangée, nouveaux filtres, réglages des comptes : sinon seulement à leur prochaine activité)
+                    // lists written by another version: served meanwhile, but everything is recomputed at startup
+                    // (new row, new filters, accounts' settings: otherwise only at their next activity)
                     CachedFromOlderVersion = f.PluginVersion != (typeof(RecoService).Assembly.GetName().Version?.ToString() ?? string.Empty);
                     foreach (var (u, r) in f.Users)
                     {
@@ -253,7 +253,7 @@ public sealed partial class RecoService : IDisposable
         }
     }
 
-    /// <summary>Écrit les listes sur disque si elles ont changé depuis la dernière écriture.</summary>
+    /// <summary>Writes the lists to disk if they changed since the last write.</summary>
     public void Flush()
     {
         if (Interlocked.Exchange(ref _dirty, 0) == 1)
@@ -271,7 +271,7 @@ public sealed partial class RecoService : IDisposable
 
     private void Persist()
     {
-        // une écriture à la fois (minuterie, calcul complet, oubli du cache, arrêt) : même fichier temporaire pour toutes
+        // one write at a time (timer, full computation, cache forgotten, shutdown): the same temporary file for all
         lock (_persistLock)
         {
             PersistLocked();
@@ -294,14 +294,14 @@ public sealed partial class RecoService : IDisposable
         {
             Interlocked.Exchange(ref _dirty, 1);
             _log.LogWarning(ex, "Reco+: could not write the cache");
-            // prévenir : le même problème (disque plein, droits du dossier) touche sans doute les autres fichiers du plugin
-            // (préférences des comptes, secrets), et les listes seraient perdues au prochain redémarrage
+            // warn: the same problem (full disk, folder rights) probably affects the plugin's other files
+            // (accounts' preferences, secrets), and the lists would be lost at the next restart
             _notifier.Raise(CacheAlert, Texts.Pack("cannot write to the Reco+ data folder"),
                 Texts.Pack("{0} The lists are still served while Jellyfin runs. Check the disk space and the permissions of the folder {1}.", ex.GetType().Name + ": " + ex.Message, Path.GetDirectoryName(CachePath) ?? string.Empty));
         }
     }
 
-    /// <summary>Oublie le cache (après un changement de réglage, le prochain calcul repart de zéro).</summary>
+    /// <summary>Forgets the cache (after a setting change, the next computation starts from scratch).</summary>
     public void Invalidate()
     {
         _recs.Clear();
@@ -310,8 +310,8 @@ public sealed partial class RecoService : IDisposable
     }
 
     /// <summary>
-    /// Recalcule. `only` = un compte (après une lecture) ; null = tous (nuit, changement de bibliothèque).
-    /// Un seul calcul à la fois, sur un seul cœur (le calcul est séquentiel).
+    /// Recomputes. `only` = one account (after a play); null = all (night, library change).
+    /// One computation at a time, on a single core (the computation is sequential).
     /// </summary>
     public async Task ComputeAsync(Guid? only, CancellationToken ct, IProgress<double>? progress = null)
     {
@@ -345,8 +345,8 @@ public sealed partial class RecoService : IDisposable
         {
             Status.LastError = $"{DateTime.UtcNow:u} {ex.GetType().Name}: {ex.Message}";
             _log.LogError(ex, "Reco+: computation failed (previous lists are still served)");
-            // prévenir (bannière, journal d'activité, webhook) : un calcul qui échoue à chaque fois, par exemple après un
-            // changement de la base de Jellyfin, laisserait sinon des listes figées sans que personne le sache
+            // warn (banner, activity log, webhook): a computation failing every time, for example after a change of
+            // Jellyfin's database, would otherwise leave frozen lists without anyone knowing
             _notifier.Raise(ComputeAlert, Texts.Pack("recommendation computation failed"),
                 Texts.Pack("{0} The previous lists are still served. If the error comes back at every computation, the Jellyfin version probably no longer matches the plugin.", ex.GetType().Name + ": " + ex.Message));
         }
@@ -357,35 +357,35 @@ public sealed partial class RecoService : IDisposable
         }
     }
 
-    /// <summary>Clé de l'alerte « échec du calcul ».</summary>
+    /// <summary>Key of the « computation failed » alert.</summary>
     private const string ComputeAlert = "compute";
 
     private const string CacheAlert = "cache";
 
-    /// <summary>Durée maximale de l'exploration Seerr d'un calcul complet (les comptes non explorés le sont au suivant).</summary>
+    /// <summary>Longest Seerr exploration of a full computation (the accounts not explored are explored in the next one).</summary>
     private static readonly TimeSpan ExplorationBudget = TimeSpan.FromMinutes(8);
 
     private readonly object _persistLock = new();
 
     /// <summary>
-    /// Déjà vu ou écarté : regardé (même un peu), masqué ou mal noté. Un titre seulement voulu (liste de suivi, demande
-    /// ancienne, favori sans visionnage) reste proposable — c'est même le meilleur candidat.
+    /// Already watched or dismissed: watched (even a little), hidden or rated low. A title only wanted (watchlist, old
+    /// request, favourite without viewing) stays offerable — it is even the best candidate.
     /// </summary>
     internal static bool Seen(IReadOnlyDictionary<string, Interaction> h, string id)
         => h.TryGetValue(id, out var x) && (x.Hidden || x.Last != 0 || x.Played || x.Episodes > 0 || x.Completion > 0 || x.Rating is < 0);
 
     /// <summary>
-    /// Déjà connu du compte, donc pas à recommander : vu ou écarté (<see cref="Seen"/>), et — sauf si la configuration
-    /// le demande — ce qu'il a déjà marqué : noté (un avis ou un pouce, c'est un titre vu), en favori (titre, saison ou
-    /// épisode), et hors bibliothèque, en liste de suivi ou demandé. Ces marques restent des signaux de goût pour tout le
-    /// reste.
+    /// Already known to the account, hence not to recommend: watched or dismissed (<see cref="Seen"/>), and — unless the
+    /// configuration asks for it — what it already marked: rated (a review or a thumb means a watched title), favourite
+    /// (title, season or episode), and outside the library, on the watchlist or requested. These marks stay taste signals
+    /// for everything else.
     /// </summary>
-    /// <param name="h">Historique du compte.</param>
-    /// <param name="id">Titre.</param>
-    /// <param name="proposeMarked">Proposer aussi les titres marqués.</param>
+    /// <param name="h">History of the account.</param>
+    /// <param name="id">Title.</param>
+    /// <param name="proposeMarked">Offer the marked titles too.</param>
     /// <param name="intentAllowed">
-    /// Un titre demandé ou mis de côté reste candidat (titres de la bibliothèque) : classé sans ses propres signaux et
-    /// d'abord écarté, il revient peu à peu s'il n'est toujours pas vu (<see cref="Recommender.ScoreAll"/>).
+    /// A requested or set-aside title stays a candidate (library titles): ranked without its own signals and dismissed at
+    /// first, it comes back little by little if it is still not watched (<see cref="Recommender.ScoreAll"/>).
     /// </param>
     internal static bool Known(IReadOnlyDictionary<string, Interaction> h, string id, bool proposeMarked, bool intentAllowed = false)
         => Seen(h, id) || (!proposeMarked && h.TryGetValue(id, out var x)
