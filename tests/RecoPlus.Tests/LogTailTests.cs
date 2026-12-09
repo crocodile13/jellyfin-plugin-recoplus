@@ -58,12 +58,12 @@ public class LogTailTests
 
             File.AppendAllText(f, "[18:06:00] [INF] [3] Jellyfin.Plugin.RecoPlus.Service.RecoService: Reco+ : calcul complet terminé\n[18:06:01] [INF] [3] Jellyfin.Plugin.RecoPlus.Service.RecoService: ligne incompl");
             var b = LogTail.Read(dir, a.Cursor, all: false);
-            Assert.Single(b.Entries);                                                           // ligne incomplète gardée pour plus tard
+            Assert.Single(b.Entries);                                                           // incomplete line kept for later
             File.AppendAllText(f, "ète\n");
             var c = LogTail.Read(dir, b.Cursor, all: false);
             Assert.Equal("ligne incomplète", c.Entries.Single().Message);
 
-            // nouveau fichier (jour suivant) : lu depuis son début ; un curseur farfelu ne sert jamais de chemin
+            // new file (next day): read from its start; an odd cursor is never used as a path
             var g = Path.Join(dir, "log_20261021.log");
             File.WriteAllText(g, "[00:00:01] [INF] [3] Jellyfin.Plugin.RecoPlus.Service.RecoWorker: nouveau jour\n");
             File.SetLastWriteTimeUtc(g, DateTime.UtcNow.AddMinutes(1));

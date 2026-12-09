@@ -9,14 +9,14 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Export du jeu de calibrage : relu à l'identique par le banc d'essai, comptes pseudonymisés.</summary>
+/// <summary>Export of the calibration dataset: read back identically by the test bench, accounts pseudonymized.</summary>
 public class CalibrationExportTests
 {
     [Fact]
     public void ExportRoundTripsAndHidesAccounts()
     {
         var ds = ParityTests.LoadDataset(JsonDocument.Parse(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "golden.json"))).RootElement.GetProperty("dataset"));
-        // comptes aux identifiants « réels », un titre hors bibliothèque demandé, un avis du foyer
+        // accounts with « real » identifiers, a requested title outside the library, a household review
         var real = ds.Users.Keys.OrderBy(k => k, StringComparer.Ordinal).Select((k, i) => (k, Guid.Parse($"0000000{i}-1111-2222-3333-444444444444").ToString("N"))).ToList();
         var users = real.ToDictionary(x => x.Item2, x => ds.Users[x.k], StringComparer.Ordinal);
         var titles = ds.Titles.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
@@ -45,7 +45,7 @@ public class CalibrationExportTests
         Assert.Equal(src.Users[u0]["tmdb:movie:42"].Requested, back.Users["u01"]["tmdb:movie:42"].Requested);
         Assert.Equal(src.HourOf(ds.Now), back.HourOf(ds.Now));
 
-        // même évaluation avant et après
+        // same evaluation before and after
         var s = new EngineSettings();
         var a = Calibrator.EvaluateRanks(src, new SimilarityIndex(Core.BuildVectors(src.Titles, s)), Calibrator.Cases(src), s);
         var b = Calibrator.EvaluateRanks(back, new SimilarityIndex(Core.BuildVectors(back.Titles, s)), Calibrator.Cases(back), s);

@@ -7,8 +7,8 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Diversité dans chaque section : appliquée après les filtres de la section, sur ses seuls titres libres, à sa force ;
-/// coupée (réglage commun), la section garde l'ordre de la liste du compte, comme avant.
+/// Diversity in each section: applied after the section's filters, on its free titles only, at its strength; off
+/// (common setting), the section keeps the order of the account's list, as before.
 /// </summary>
 public class SectionDiversityTests
 {
@@ -37,7 +37,7 @@ public class SectionDiversityTests
         {
             Size = 6,
             Sections = { new SectionSpec { Id = HomeRows.PourToi, Pins = true, Size = 6 }, Animation(ctx, diversity: 0.5) },
-            // classement de test : l'ordre inverse, pour voir qu'il est suivi
+            // test ranking: the reverse order, to see that it is followed
             Diversify = (ids, f, n) => { calls.Add((ids.ToList(), f, n)); return ids.Reverse().Take(n).ToList(); },
         };
         var (r, _, _) = Run(o);

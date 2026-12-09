@@ -9,9 +9,9 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Entrées hostiles sur les lecteurs de texte du moteur et du plugin : chaînes aléatoires (graine fixe, donc
-/// reproductibles), caractères de contrôle, faux messages emballés, très longues chaînes. Aucun ne lève d'exception, chacun
-/// garde ses invariants (bornes, ordre réparé complet, rien d'interprété).
+/// Hostile inputs on the text readers of the engine and the plugin: random strings (fixed seed, hence reproducible),
+/// control characters, fake packed messages, very long strings. None throws, each keeps its invariants (bounds, full
+/// repaired order, nothing interpreted).
 /// </summary>
 public class FuzzTests
 {
@@ -151,7 +151,7 @@ public class FuzzTests
             foreach (var e in LogTail.Parse(lines, all: r.Next(2) == 0))
             {
                 Assert.True(e.Message.Length <= 8000 + 8000, e.Message.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                // après « token= », soit le masque, soit un séparateur (rien à masquer)
+                // after « token= », either the mask or a separator (nothing to mask)
                 Assert.DoesNotMatch("token=[^*\\s\"'&,;}]", e.Message);
             }
         }
