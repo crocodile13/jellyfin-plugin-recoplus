@@ -7,7 +7,7 @@
 
 A new minor version comes in, the oldest goes out: the oldest version is the one the plugin is compiled against
 (JellyfinVersion, targetAbi). Before « set »: read Jellyfin's release notes (plugin API, database), then CI and the
-integration test green on the new version (see CLAUDE.md, « Versions de Jellyfin »).
+integration test green on the new version (see CLAUDE.md, « Jellyfin versions »).
 """
 from __future__ import annotations
 
@@ -40,8 +40,8 @@ RULES = [
      "alt=\"Jellyfin {f} à {t}\" src=\"https://img.shields.io/badge/Jellyfin-{f}%E2%80%93{t}-00a4dc\""),
     ("README.fr.md", r"\*\*Jellyfin " + V + " à " + V + r"\*\*", "**Jellyfin {f} à {t}**"),
     ("README.fr.md", r"Construit et testé pour Jellyfin " + V + " à " + V + " uniquement", "Construit et testé pour Jellyfin {f} à {t} uniquement"),
-    ("CLAUDE.md", r"Plugin Jellyfin " + V + " à " + V + r" \(\.NET 10 ; compilé contre " + V,
-     "Plugin Jellyfin {f} à {t} (.NET 10 ; compilé contre {f}"),
+    ("CLAUDE.md", r"Jellyfin plugin " + V + " to " + V + r" \(\.NET 10; built against " + V,
+     "Jellyfin plugin {f} to {t} (.NET 10; built against {f}"),
     ("docs/notes-dev.md", r"real Jellyfin \(Docker, " + V + " and " + V, "real Jellyfin (Docker, {f} and {t}"),
 ]
 

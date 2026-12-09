@@ -106,7 +106,7 @@ jobs:
           dotnet build src/Jellyfin.Plugin.RecoPlus -c Release -nologo -p:JellyfinVersion=$V -o "$RUNNER_TEMP/latest"
 
       # repeated code (C#, JavaScript, CSS, Python, YAML, HTML page): one idea written twice fails;
-      # settings and justified exceptions in .jscpd.json, the way to go in CLAUDE.md ("Factoriser")
+      # settings and justified exceptions in .jscpd.json, the way to go in CLAUDE.md ("Factor")
       - name: Duplicated code (jscpd)
         run: npx --yes jscpd@4.0.5 --config .jscpd.json
 
