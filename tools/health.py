@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import i18n_scan
+import web
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / ".github" / "health.json"
@@ -162,7 +163,9 @@ def scripts(src: str) -> list[tuple[int, int]]:
 def current(root: Path = ROOT) -> dict:
     """Offenders now: {"files": {path: lines}, "functions": {"path::name": lines}} (a name met twice: its largest)."""
     files, funcs = {}, {}
-    for p in sorted({p for pat in FILES for p in root.glob(pat) if not any(s in "/" + str(p.relative_to(root)) + "/" for s in SKIP)}):
+    # a generated page is not measured: its sources are (tools/web.py)
+    for p in sorted({p for pat in FILES for p in root.glob(pat) if not any(s in "/" + str(p.relative_to(root)) + "/" for s in SKIP)
+                     and str(p.relative_to(root)) not in web.GENERATED}):
         rel = str(p.relative_to(root))
         n, fs = measure(p)
         if n > FILE_MAX:
