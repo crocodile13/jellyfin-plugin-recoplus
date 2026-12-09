@@ -6,7 +6,7 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Signaux explicites et implicites ajoutés en 1.0.4 : favoris partiels, revisionnage, notes, masqués, liste de suivi.</summary>
+/// <summary>Explicit and implicit signals added in 1.0.4: partial favorites, rewatching, ratings, hidden, watchlist.</summary>
 public class SignalTests
 {
     private const double Now = 1_790_000_000;
@@ -57,7 +57,7 @@ public class SignalTests
         var twice = once.Copy(); twice.Rewatch = 1.0; twice.Plays = 2;
         Assert.Equal(Core.Signal(once, TitleKind.Movie, 0, Now, on) + (on.RewatchBoost * Math.Max(on.RecencyFloor, Math.Pow(0.5, 1 / on.HalfLifeDays))),
             Core.Signal(twice, TitleKind.Movie, 0, Now, on), 9);
-        Assert.Equal(Sig(once, TitleKind.Movie), Sig(twice, TitleKind.Movie)); // coupé par défaut
+        Assert.Equal(Sig(once, TitleKind.Movie), Sig(twice, TitleKind.Movie)); // off by default
 
         var abandoned = new Interaction { Title = "m", Completion = 0.4, Last = Now - (60 * Core.Day), Start = Now - (61 * Core.Day), Rewatch = 1 };
         Assert.Equal(-on.AbandonWeight, Core.Signal(abandoned, TitleKind.Movie, 0, Now, on));
@@ -141,10 +141,10 @@ public class SignalTests
         double one = Recommender.Household(ds, "a", "me", 2), five = Recommender.Household(ds, "b", "me", 2);
         Assert.Equal(((5 + 6) / 3.0 - 3) / 2, one, 12);
         Assert.True(one > 0 && one < five && five < 1, "un avis pèse peu, cinq concordants beaucoup");
-        Assert.Equal(0.0, Recommender.Household(ds, "c", "me", 2));                               // son propre avis ne compte pas ici
+        Assert.Equal(0.0, Recommender.Household(ds, "c", "me", 2));                               // its own review does not count here
         Assert.True(Recommender.Household(ds, "d", "me", 2) < 0);
         Assert.Equal(0.0, Recommender.Household(ds, "zzz", "me", 2));
-        Assert.Equal(1.0, Recommender.Household(ds, "a", "me", 0));                               // sans a priori : moyenne brute
+        Assert.Equal(1.0, Recommender.Household(ds, "a", "me", 0));                               // without a prior: raw mean
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class SignalTests
         var big = new EngineSettings { SeriesMaxWeight = 2 };
         Assert.True(Core.Signal(anime, TitleKind.Series, 200, Now, big) < Core.Signal(drama, TitleKind.Series, 200, Now, big), "150 × 15 min < 150 × 45 min");
         Assert.True(Sig(short3) < Sig(Series(10)), "10 épisodes de 15 min < 10 de 45 min (durée inconnue = 45 min)");
-        Assert.Equal(Sig(anime), Sig(drama));                                            // plafonnées à 1 par défaut
+        Assert.Equal(Sig(anime), Sig(drama));                                            // capped at 1 by default
         var byEp = new EngineSettings { SeriesByTime = false };
         Assert.Equal(Core.Signal(anime, TitleKind.Series, 200, Now, byEp), Core.Signal(drama, TitleKind.Series, 200, Now, byEp));
     }
@@ -191,9 +191,9 @@ public class SignalTests
         Assert.True(h.Single(x => x.Title == "nodate").Backfill);
         Assert.All(h.Where(x => x.Title.StartsWith("bulk", StringComparison.Ordinal)), x => Assert.True(x.Backfill));
         Assert.False(h.Single(x => x.Title == "real").Backfill);
-        Assert.False(h.Single(x => x.Title == "three").Backfill);                       // 2 titres rapprochés : pas un marquage en masse
+        Assert.False(h.Single(x => x.Title == "three").Backfill);                       // 2 titles close together: not a bulk marking
         var nd = h.Single(x => x.Title == "nodate");
-        Assert.Equal(S.RecencyFloor, Sig(nd, TitleKind.Movie), 12);                       // goût ancien, pas tout frais
+        Assert.Equal(S.RecencyFloor, Sig(nd, TitleKind.Movie), 12);                       // old taste, not brand new
     }
 
     [Fact]
@@ -220,13 +220,13 @@ public class SignalTests
     {
         static Interaction X(bool played = false, double comp = 0, int eps = 0, double? rating = 1.0, double wl = 1)
             => new() { Title = "t", Played = played, Completion = comp, Episodes = eps, Rating = rating, Watchlisted = wl };
-        Assert.True(Core.LikeIsWatchlistIntent(X(), TitleKind.Movie));                       // pas vu : envie de voir
-        Assert.True(Core.LikeIsWatchlistIntent(X(comp: 0.3), TitleKind.Movie));              // entamé seulement
-        Assert.False(Core.LikeIsWatchlistIntent(X(played: true, comp: 1), TitleKind.Movie)); // vu, J'aime gardé : avis
+        Assert.True(Core.LikeIsWatchlistIntent(X(), TitleKind.Movie));                       // not watched: a wish to watch
+        Assert.True(Core.LikeIsWatchlistIntent(X(comp: 0.3), TitleKind.Movie));              // only begun
+        Assert.False(Core.LikeIsWatchlistIntent(X(played: true, comp: 1), TitleKind.Movie)); // watched, Like kept: an opinion
         Assert.False(Core.LikeIsWatchlistIntent(X(comp: 0.6), TitleKind.Movie));
-        Assert.True(Core.LikeIsWatchlistIntent(X(played: true, comp: 0.1, eps: 2), TitleKind.Series)); // 2 épisodes
+        Assert.True(Core.LikeIsWatchlistIntent(X(played: true, comp: 0.1, eps: 2), TitleKind.Series)); // 2 episodes
         Assert.False(Core.LikeIsWatchlistIntent(X(played: true, comp: 0.5, eps: 10), TitleKind.Series));
-        Assert.False(Core.LikeIsWatchlistIntent(X(wl: 0), TitleKind.Movie));                 // pas dans la liste
-        Assert.False(Core.LikeIsWatchlistIntent(X(rating: 0.8), TitleKind.Movie));           // avis noté : reste un avis
+        Assert.False(Core.LikeIsWatchlistIntent(X(wl: 0), TitleKind.Movie));                 // not in the list
+        Assert.False(Core.LikeIsWatchlistIntent(X(rating: 0.8), TitleKind.Movie));           // rated review: stays an opinion
     }
 }
