@@ -9,7 +9,7 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
-/// <summary>Historique d'un compte traduit pour le moteur (épisodes agrégés par série), comme le prototype (data.py).</summary>
+/// <summary>An account's history translated for the engine (episodes aggregated by series), like the prototype (data.py).</summary>
 public sealed class UserHistory
 {
     private readonly ILibraryManager _lib;
@@ -25,12 +25,12 @@ public sealed class UserHistory
         ? new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc)).ToUnixTimeMilliseconds() / 1000.0
         : 0;
 
-    /// <summary>Interactions du compte avec les titres de l'instantané, à partir de ses lignes de données utilisateur.</summary>
-    /// <param name="rows">Lignes de ce compte (UserDataReader).</param>
-    /// <param name="prFirst">Premiers lancements issus de Playback Reporting (facultatif).</param>
+    /// <summary>The account's interactions with the snapshot's titles, from its user data rows.</summary>
+    /// <param name="rows">Rows of this account (UserDataReader).</param>
+    /// <param name="prFirst">First starts from Playback Reporting (optional).</param>
     /// <param name="prLast">
-    /// Dernières lectures réelles issues de Playback Reporting (facultatif) : elles priment sur la date de dernière
-    /// lecture de Jellyfin, que « marquer comme vu » réécrit sans visionnage.
+    /// Real last plays from Playback Reporting (optional): they come before Jellyfin's last play date, which « mark as
+    /// watched » rewrites without viewing.
     /// </param>
     public Dictionary<string, Interaction> Build(Guid userId, IReadOnlyDictionary<Guid, UserDataRow>? rows, LibrarySnapshot lib,
         IReadOnlyDictionary<(Guid User, Guid Item), double>? prFirst, IReadOnlyDictionary<(Guid User, Guid Item), double>? prLast = null)
@@ -54,7 +54,7 @@ public sealed class UserHistory
         var favSeasons = new Dictionary<Guid, int>();
         foreach (var d in rows.Values)
         {
-            // saison en favori : un goût pour la série, moindre que la série entière
+            // season as favorite: a taste for the series, less than the whole series
             if (lib.SeasonSeries.TryGetValue(d.ItemId, out var ssid))
             {
                 if (d.Favorite)
@@ -79,7 +79,7 @@ public sealed class UserHistory
             var id = d.ItemId.ToString("N");
             if (!lib.Titles.TryGetValue(id, out var t))
             {
-                continue; // saisons, musique, éléments supprimés…
+                continue; // seasons, music, deleted items…
             }
 
             double last = PrLast(d.ItemId) is > 0 and var real ? real : Unix(d.LastPlayed);
@@ -119,7 +119,7 @@ public sealed class UserHistory
             {
                 if (favEps > 0)
                 {
-                    // épisodes aimés sans visionnage enregistré (lecture ailleurs, base importée…)
+                    // episodes liked without a recorded viewing (played elsewhere, imported database…)
                     var only = inter.TryGetValue(id, out var p0) ? p0 : inter[id] = new Interaction { Title = id };
                     only.FavEpisodes = favEps;
                 }
@@ -140,7 +140,7 @@ public sealed class UserHistory
             }
 
             inter.TryGetValue(id, out var prev);
-            // dernière lecture réelle (Playback Reporting) si connue, sinon la date de Jellyfin ; 0 : marqués vus sans date
+            // real last play (Playback Reporting) if known, otherwise Jellyfin's date; 0: marked watched without a date
             double realLast = Math.Max(PrLast(sid), eps.Select(e => PrLast(e.ItemId)).DefaultIfEmpty(0).Max());
             double seriesLast = realLast > 0 ? realLast : (lasts.Count > 0 ? lasts.Max() : 0);
             inter[id] = new Interaction
@@ -172,8 +172,8 @@ public sealed class UserHistory
             }
         }
 
-        // comme data.py : on garde ce qui a une activité, un visionnage (même sans date), un favori (série, saison,
-        // épisode) ou une note ; puis les dates inconnues (vu sans date, marquage en masse) sont repérées
+        // like data.py: what has activity, a viewing (even without a date), a favorite (series, season, episode) or a rating
+        // is kept; then unknown dates (watched without a date, bulk marking) are found
         var kept = inter.Where(kv => kv.Value.Last != 0 || kv.Value.Played || kv.Value.Episodes > 0 || kv.Value.Favorite || kv.Value.FavSeasons > 0
                                      || kv.Value.FavEpisodes > 0 || kv.Value.Rating is not null)
             .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
@@ -181,7 +181,7 @@ public sealed class UserHistory
         return kept;
     }
 
-    /// <summary>Titres que le compte a le droit de voir (bibliothèques autorisées, contrôle parental), appliqué par Jellyfin.</summary>
+    /// <summary>Titles the account may see (allowed libraries, parental control), applied by Jellyfin.</summary>
     public HashSet<string> Accessible(User user)
         => _lib.GetItemIds(new InternalItemsQuery(user)                      // identifiants seulement : pas d'objets complets
             {
