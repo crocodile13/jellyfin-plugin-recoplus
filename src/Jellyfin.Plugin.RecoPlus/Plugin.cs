@@ -10,19 +10,19 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus;
 
-/// <summary>Reco+ : recommandations personnelles qui remplacent celles de Jellyfin.</summary>
+/// <summary>Reco+: personal recommendations that replace Jellyfin's.</summary>
 public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
-    /// <summary>Identifiant fixe du plugin.</summary>
+    /// <summary>Fixed identifier of the plugin.</summary>
     public static readonly Guid PluginGuid = Guid.Parse("6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8");
 
     /// <summary>
-    /// Versions de Jellyfin (majeure.mineure) pour lesquelles ce plugin est construit et testé : compilé contre la plus
-    /// ancienne (<c>targetAbi</c>), et en CI contre les paquets Jellyfin 12 les plus récents.
+    /// Jellyfin versions (major.minor) this plugin is built and tested for: compiled against the oldest (<c>targetAbi</c>),
+    /// and in CI against the most recent Jellyfin 12 packages.
     /// </summary>
     public static readonly Version TestedFrom = new(12, 2), TestedTo = new(12, 4);
 
-    /// <summary>La version de Jellyfin est dans l'intervalle testé.</summary>
+    /// <summary>The Jellyfin version is within the tested range.</summary>
     public static bool IsTested(Version v) => new Version(v.Major, v.Minor) >= TestedFrom && new Version(v.Major, v.Minor) <= TestedTo;
 
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
@@ -32,7 +32,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         Migrate();
     }
 
-    /// <summary>Instance courante (null avant le chargement).</summary>
+    /// <summary>Current instance (null before loading).</summary>
     public static Plugin? Instance { get; private set; }
 
     /// <inheritdoc />
@@ -45,13 +45,13 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override string Description => Texts.T("Personal recommendations (full history, abandons, sagas, Seerr requests, extended mode) instead of Jellyfin's.", I18n.Lang());
 
     /// <summary>
-    /// Anciens réglages : « Sur l'accueil » coupé (avant 1.0.21) = aucune rangée avec des titres hors bibliothèque ;
-    /// titres de rangées restés aux valeurs françaises par défaut (avant 1.0.25) = titres par défaut, qui suivent la langue ;
-    /// rangées d'avant 1.5.0 = sections (<see cref="Configuration.PluginConfiguration.MigrateSections"/>).
+    /// Old settings: « On the home screen » off (before 1.0.21) = no row with titles outside the library; row titles left
+    /// at the French default values (before 1.0.25) = default titles, which follow the language; rows from before 1.5.0 =
+    /// sections (<see cref="Configuration.PluginConfiguration.MigrateSections"/>).
     /// </summary>
     private void Migrate()
     {
-        // avant de lire la configuration : Jellyfin en crée et enregistre une par défaut quand il n'y en a pas
+        // before reading the configuration: Jellyfin creates and saves a default one when there is none
         bool fresh = !File.Exists(ConfigurationFilePath);
         var c = this.Configuration;
         bool changed = false;
@@ -66,11 +66,11 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             changed = true;
         }
 
-        // 1.4.0 : les anciens interrupteurs « Suggestions » et « Recommandations de films » deviennent le choix d'une section
+        // 1.4.0: the old « Suggestions » and « Movie recommendations » switches become the choice of a section
         changed |= c.MigrateFeeds();
 
-        // seuils des listes du moment restés aux anciennes valeurs par défaut (avant 1.2.1, bien trop indulgentes : 20 votes
-        // ne disent presque rien) : les nouvelles, tirées du relevé TMDb ; une valeur réglée à la main reste
+        // thresholds of the lists of the moment left at the old default values (before 1.2.1, far too lenient: 20 votes say
+        // almost nothing): the new ones, drawn from the TMDb survey; a value set by hand stays
         if (c.ListThresholdsVersion < 1)
         {
             if (c.TrendingMinVotes == 50)
@@ -97,20 +97,20 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             changed = true;
         }
 
-        // 1.5.0 : les rangées d'accueil deviennent des sections (une fois, après les migrations des anciens réglages
-        // qu'elles reprennent) ; identifiants valides et uniques, numéro suivant jamais réutilisé
+        // 1.5.0: home rows become sections (once, after the migrations of the old settings they take over); valid and unique
+        // identifiers, next number never reused
         changed |= c.RepairSections();
 
-        // 1.5.1 : seuils de Tendances et d'À venir restés aux anciennes valeurs par défaut : les nouvelles
+        // 1.5.1: Trending and Upcoming thresholds left at the old default values: the new ones
         changed |= c.MigrateListThresholds();
 
-        // 1.7.0 : nouvelles sections par défaut (actives sur une nouvelle installation, coupées sinon)
+        // 1.7.0: new default sections (on for a new installation, off otherwise)
         changed |= c.AddNewPresets(fresh);
 
-        // 1.7.0 : rangée à part sans Home Screen Sections, coupée sur une nouvelle installation, gardée sinon
+        // 1.7.0: separate row without Home Screen Sections, off on a new installation, kept otherwise
         changed |= c.MigrateStandaloneRow(fresh);
 
-        // haut de liste resté égal à la taille des rangées (avant 1.0.40) : automatique, il la suit désormais
+        // top of the list left equal to the row size (before 1.0.40): automatic, it now follows it
         if (c.Lists is { } lists && lists.Window == c.RowSize)
         {
             lists.Window = 0;
@@ -134,7 +134,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         }
         catch (Exception)
         {
-            // gardé en mémoire ; réécrit au prochain enregistrement de la page de configuration
+            // kept in memory; written again at the next save of the configuration page
         }
     }
 
@@ -142,8 +142,8 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public IEnumerable<PluginPageInfo> GetPages()
     {
         var ns = GetType().Namespace;
-        // entrée « Reco+ » dans la section Extensions du menu du tableau de bord ; icône Material « style » (affiches
-        // empilées), remplacée par le logo par le script de l'interface web (client.js)
+        // « Reco+ » entry in the Extensions section of the dashboard menu; Material icon « style » (stacked posters), replaced
+        // by the logo by the web interface script (client.js)
         yield return new PluginPageInfo
         {
             Name = "RecoPlus",
