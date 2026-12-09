@@ -10,43 +10,43 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 public sealed partial class RecoService
 {
     /// <summary>
-    /// Page de l'utilisateur ouverte : activée par l'administrateur et Plugin Pages installé. Sans elle, les choix enregistrés
-    /// par les comptes ne s'appliquent pas (aucune page pour les voir ni les annuler) : le serveur décide.
+    /// Users page open: turned on by the administrator and Plugin Pages installed. Without it, the choices saved by the
+    /// accounts do not apply (no page to see or undo them): the server decides.
     /// </summary>
     public static bool UserPageAvailable(Configuration.PluginConfiguration cfg) => cfg.UserPageEnabled && PluginPagesIntegration.Available;
 
     /// <summary>
-    /// Réglages que la page de l'utilisateur propose vraiment : le pays sert aux nouvelles sorties (Seerr) et à l'origine des
-    /// titres (facteur du moteur, sans Seerr aussi), les titres hors bibliothèque au mode étendu (Seerr), le refus d'être
-    /// mesuré à la mesure de l'activité de l'accueil ; rien sans page.
+    /// Settings the users page really offers: the country serves new releases (Seerr) and the titles' origin (engine factor,
+    /// without Seerr too), titles outside the library the extended mode (Seerr), the refusal to be measured the measure of
+    /// home activity; nothing without a page.
     /// </summary>
     public static (bool Region, bool Extended, bool Activity) UserPageOffers(Configuration.PluginConfiguration cfg)
         => UserPageAvailable(cfg)
             ? (cfg.UserCanSetRegion && CountryMatters(cfg), cfg.UserCanSetExtended && cfg.ExtendedEnabled && cfg.SeerrEnabled, cfg.UserCanSetActivity && cfg.TrackActivity)
             : (false, false, false);
 
-    /// <summary>La page de l'utilisateur a au moins un réglage à proposer (plugin actif, page disponible).</summary>
+    /// <summary>The users page has at least one setting to offer (plugin on, page available).</summary>
     public static bool UserPageOpen(Configuration.PluginConfiguration cfg)
         => cfg.Enabled && UserPageOffers(cfg) is var o && (o.Region || o.Extended || o.Activity);
 
-    /// <summary>Le pays d'un compte sert à quelque chose : nouvelles sorties (Seerr) ou origine des titres (facteur actif).</summary>
+    /// <summary>An account's country serves something: new releases (Seerr) or the titles' origin (factor on).</summary>
     public static bool CountryMatters(Configuration.PluginConfiguration cfg)
         => cfg.SeerrEnabled || (cfg.Engine.WOrigin > 0 && cfg.Engine.OriginPrior > 0);
 
     /// <summary>
-    /// Pays d'un compte (dates des nouvelles sorties) : le sien s'il l'a choisi dans sa page (si elle le lui permet), sinon
-    /// celui fixé par l'administrateur, sinon détecté (<see cref="Regions"/>), sinon le pays de repli.
+    /// An account's country (dates of new releases): its own if it chose it on its page (if the page allows it), otherwise
+    /// the one set by the administrator, otherwise detected (<see cref="Regions"/>), otherwise the fallback country.
     /// </summary>
-    /// <param name="u">Compte.</param>
+    /// <param name="u">Account.</param>
     /// <param name="cfg">Configuration.</param>
-    /// <param name="withChoice">Faux : sans le choix du compte (ce que donnerait « automatique »).</param>
+    /// <param name="withChoice">False: without the account's choice (what « automatic » would give).</param>
     public RegionGuess RegionOf(Jellyfin.Database.Implementations.Entities.User u, Configuration.PluginConfiguration cfg, bool withChoice = true)
     {
         var p = _prefs.For(u.Id.ToString("N"));
         var (lang, country) = I18n.Metadata();
-        // repli : le réglage, sinon le pays des métadonnées du serveur (même laissé aux États-Unis par défaut), sinon les États-Unis
+        // fallback: the setting, otherwise the country of the server's metadata (even left to the United States by default), otherwise the United States
         var fallback = Regions.Clean(cfg.RegionFallback) ?? Regions.Clean(country) ?? "US";
-        // pays et langue des métadonnées laissés aux valeurs par défaut de Jellyfin (États-Unis, anglais) : ils ne disent rien
+        // country and language of the metadata left to Jellyfin's defaults (United States, English): they say nothing
         if (string.Equals(country, "US", StringComparison.OrdinalIgnoreCase) && (lang is null || lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)))
         {
             (lang, country) = (null, null);
@@ -58,18 +58,18 @@ public sealed partial class RecoService
         return Regions.Detect(chosen, clues, fallback, weights);
     }
 
-    /// <summary>Origines du pays de chaque compte (origine des titres : préférence de départ ; aucune en mode international).</summary>
+    /// <summary>Origins of each account's country (the titles' origin: starting preference; none in international mode).</summary>
     private Dictionary<string, IReadOnlyList<string>> HomeOriginsOf(IEnumerable<Jellyfin.Database.Implementations.Entities.User> users, Configuration.PluginConfiguration cfg)
         => users.ToDictionary(u => u.Id.ToString("N"), u => Regions.HomeOrigins(RegionOf(u, cfg)), StringComparer.Ordinal);
 
-    /// <summary>Fuseau horaire IANA de la machine (converti depuis Windows au besoin) ; null s'il est illisible.</summary>
+    /// <summary>The machine's IANA time zone (converted from Windows if needed); null if it is unreadable.</summary>
     private static string? ServerZone()
     {
         var id = TimeZoneInfo.Local.Id;
         return TimeZoneInfo.TryConvertWindowsIdToIanaId(id, out var iana) ? iana : id;
     }
 
-    /// <summary>Fuseau des heures de visionnage : celui de la configuration (identifiant IANA), sinon celui du serveur.</summary>
+    /// <summary>Time zone of the viewing hours: the configuration's (IANA identifier), otherwise the server's.</summary>
     internal static TimeZoneInfo Zone(Configuration.PluginConfiguration cfg)
     {
         var id = cfg.TimeZone?.Trim() ?? string.Empty;
@@ -94,14 +94,14 @@ public sealed partial class RecoService
             }
             catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
             {
-                // fuseau inconnu : celui du serveur
+                // unknown time zone: the server's
             }
         }
 
         return TimeZoneInfo.Local;
     }
 
-    /// <summary>Heure locale d'un instant (secondes Unix), selon le fuseau configuré.</summary>
+    /// <summary>Local hour of an instant (Unix seconds), by the configured time zone.</summary>
     internal static Func<double, int> LocalHourFunc(Configuration.PluginConfiguration cfg)
     {
         var tz = Zone(cfg);
@@ -109,9 +109,9 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Langues des pays des comptes (ISO 639-1, les trois plus partagées) : lues en plus pour les nouvelles sorties, dont la
-    /// liste générale (triée par popularité mondiale) rate le cinéma de chaque pays (relevé du 6 décembre 2026 : aucun des
-    /// films français du box-office de la semaine). Aucune en mode international.
+    /// Languages of the accounts' countries (ISO 639-1, the three most shared): read on top for new releases, whose general
+    /// list (sorted by worldwide popularity) misses each country's cinema (survey of 6 December 2026: none of the French
+    /// films of the week's box office). None in international mode.
     /// </summary>
     private List<string> LocalLanguages(IEnumerable<Jellyfin.Database.Implementations.Entities.User> users, Configuration.PluginConfiguration cfg)
         => HomeOriginsOf(users, cfg).Values.SelectMany(o => o.Where(x => x.StartsWith("l:", StringComparison.Ordinal)).Select(x => x[2..]).Distinct(StringComparer.Ordinal))

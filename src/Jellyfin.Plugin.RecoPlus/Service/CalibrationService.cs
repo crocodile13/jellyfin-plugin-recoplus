@@ -10,8 +10,8 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Service;
 
 /// <summary>
-/// Calibrage manuel. Il s'exécute comme tâche planifiée (« Reco+ : calibrage sur l'historique », visible avec sa
-/// progression dans Tableau de bord → Tâches planifiées) ; rien n'est appliqué sans clic.
+/// Manual calibration. It runs as a scheduled task (« Reco+: calibration on the history », visible with its progress in
+/// Dashboard → Scheduled tasks); nothing is applied without a click.
 /// </summary>
 public sealed class CalibrationService
 {
@@ -28,7 +28,7 @@ public sealed class CalibrationService
 
     private IScheduledTaskWorker? Worker => _tasks.ScheduledTasks.FirstOrDefault(t => t.ScheduledTask is CalibrationTask);
 
-    /// <summary>En cours (d'après le gestionnaire de tâches).</summary>
+    /// <summary>Running (according to the task manager).</summary>
     public bool Running => Worker?.State is TaskState.Running or TaskState.Cancelling;
 
     /// <summary>Avancement 0-100.</summary>
@@ -37,13 +37,13 @@ public sealed class CalibrationService
     /// <summary>Dernier rapport.</summary>
     public CalibrationReport? Report { get; private set; }
 
-    /// <summary>Date du dernier rapport.</summary>
+    /// <summary>Date of the last report.</summary>
     public DateTime? ReportAt { get; private set; }
 
-    /// <summary>Erreur éventuelle.</summary>
+    /// <summary>Error, if any.</summary>
     public string? Error { get; private set; }
 
-    /// <summary>Met la tâche en file (sans effet si déjà en cours).</summary>
+    /// <summary>Queues the task (no effect if already running).</summary>
     public void Start() => _tasks.QueueIfNotRunning<CalibrationTask>();
 
     /// <summary>Interrompt.</summary>
@@ -51,15 +51,15 @@ public sealed class CalibrationService
 
     private sealed record CaseCount(int N, DateTime At);
 
-    private CaseCount _cases = new(-1, DateTime.MinValue);   // remplacé d'un bloc : jamais lu à moitié
+    private CaseCount _cases = new(-1, DateTime.MinValue);   // replaced at once: never read half-done
 
-    /// <summary>Nombre de cas d'évaluation disponibles (relu au plus toutes les 10 minutes, hors du fil de la requête).</summary>
+    /// <summary>Number of evaluation cases available (read again at most every 10 minutes, off the request's thread).</summary>
     public async Task<int> CaseCountAsync(CancellationToken ct = default)
     {
         var c = _cases;
         if (c.N < 0 || DateTime.UtcNow - c.At > TimeSpan.FromMinutes(10))
         {
-            // aucun appel réseau (Seerr : cache seul), mais lecture de tout l'historique : sur un fil de travail
+            // no network call (Seerr: cache only), but reads the whole history: on a worker thread
             var ds = await Task.Run(() => _reco.BuildCalibrationDatasetAsync(ct), ct).ConfigureAwait(false);
             _cases = c = new CaseCount(Calibrator.Cases(ds).Count, DateTime.UtcNow);
         }
@@ -67,7 +67,7 @@ public sealed class CalibrationService
         return c.N;
     }
 
-    /// <summary>Corps de la tâche.</summary>
+    /// <summary>Body of the task.</summary>
     public async Task RunAsync(IProgress<double> progress, CancellationToken ct)
     {
         Error = null;
