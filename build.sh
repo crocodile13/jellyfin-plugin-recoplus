@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compile, teste et empaquette Reco+. Utilisable tel quel dans l'image mcr.microsoft.com/dotnet/sdk:10.0
+# Builds, tests and packages Reco+. Usable as is in the mcr.microsoft.com/dotnet/sdk:10.0 image
 # or on a machine with the .NET 10 SDK (that is what GitHub CI does).
 set -euo pipefail
 cd "$(dirname "$0")"
