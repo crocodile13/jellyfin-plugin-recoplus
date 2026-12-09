@@ -10,18 +10,18 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Date du premier lancement de chaque titre par chaque compte (film, ou série pour un épisode), relevée par le plugin
-/// à chaque début de lecture. Jellyfin ne garde que la dernière date de lecture ; cette date-ci sert au calibrage.
+/// Date of the first start of each title by each account (film, or series for an episode), recorded by the plugin at
+/// each playback start. Jellyfin keeps only the last play date; this one serves calibration.
 /// </summary>
 public sealed class HistoryStore : IDisposable
 {
-    /// <summary>Entrées gardées au plus (mémoire bornée) : au-delà, les plus anciens premiers lancements sont oubliés.</summary>
+    /// <summary>Most entries kept (bounded memory): beyond, the oldest first starts are forgotten.</summary>
     public const int MaxEntries = 200_000;
 
     private readonly ILogger<HistoryStore> _log;
     private readonly ConcurrentDictionary<string, double> _first = new(StringComparer.Ordinal);
 
-    // une écriture à la fois (minuterie, arrêt, appel direct) : même fichier temporaire pour toutes
+    // one write at a time (timer, shutdown, direct call): the same temporary file for all
     private readonly object _writeLock = new();
     private readonly Timer _flush;
     private int _dirty;
@@ -37,7 +37,7 @@ public sealed class HistoryStore : IDisposable
 
     private static string Key(Guid user, Guid title) => user.ToString("N") + "|" + title.ToString("N");
 
-    /// <summary>Enregistre un lancement (garde la date la plus ancienne).</summary>
+    /// <summary>Records a start (keeps the oldest date).</summary>
     public void Record(Guid user, Guid title, DateTime whenUtc)
     {
         EnsureLoaded();
@@ -46,14 +46,14 @@ public sealed class HistoryStore : IDisposable
         Interlocked.Exchange(ref _dirty, 1);
     }
 
-    /// <summary>Premier lancement connu (secondes Unix), ou 0.</summary>
+    /// <summary>First known start (Unix seconds), or 0.</summary>
     public double First(Guid user, Guid title)
     {
         EnsureLoaded();
         return _first.TryGetValue(Key(user, title), out var v) ? v : 0;
     }
 
-    /// <summary>Écrit sur disque si nécessaire (atomique).</summary>
+    /// <summary>Writes to disk if needed (atomic).</summary>
     public void Flush()
     {
         lock (_writeLock)
@@ -81,7 +81,7 @@ public sealed class HistoryStore : IDisposable
         }
     }
 
-    /// <summary>Ramène le registre à <paramref name="max"/> entrées en oubliant les plus anciennes. Renvoie le nombre retiré.</summary>
+    /// <summary>Brings the ledger down to <paramref name="max"/> entries, forgetting the oldest. Returns the number removed.</summary>
     public static int Prune(ConcurrentDictionary<string, double> first, int max)
     {
         int extra = first.Count - Math.Max(0, max);
