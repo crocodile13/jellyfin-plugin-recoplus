@@ -37,7 +37,7 @@ public enum CalibrationMethod
 /// </summary>
 public static class ChoiceModel
 {
-    /// <summary>Un poids appris : nom affiché, lecture, écriture, borne haute.</summary>
+    /// <summary>A learned weight: name shown, read, write, upper bound.</summary>
     public sealed record Weight(string Name, Func<EngineSettings, double> Get, Action<EngineSettings, double> Set, double Hi);
 
     /// <summary>Learned weights (5 of taste, then 5 reserved bonuses).</summary>
@@ -62,7 +62,7 @@ public static class ChoiceModel
 
     internal sealed class CaseData
     {
-        public required double[] X { get; init; }   // candidats × K, à plat
+        public required double[] X { get; init; }   // candidates × K, flat
 
         public required int N { get; init; }
 
@@ -90,7 +90,7 @@ public static class ChoiceModel
 
         internal string Key { get; }
 
-        /// <summary>Valeurs actuellement gardées (tests).</summary>
+        /// <summary>Values currently kept (tests).</summary>
         public long Values => Interlocked.Read(ref _values);
 
         internal bool For(EngineSettings s) => System.Text.Json.JsonSerializer.Serialize(s) == Key;
@@ -358,7 +358,7 @@ public static class ChoiceModel
 
     internal static double NewtonTau(List<CaseData> data, double[] w, double u)
     {
-        // a = X·W (sans τ) ; f(u) = Σ wᵢ (LSE(e^u a) − e^u a_cible)
+        // a = X·W (without τ); f(u) = Σ wᵢ (LSE(e^u a) − e^u a_target)
         var a = data.Select(c =>
         {
             var r = new double[c.N];

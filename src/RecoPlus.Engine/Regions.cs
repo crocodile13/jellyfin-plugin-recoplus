@@ -14,7 +14,7 @@ public sealed record RegionClue(string Source, string Country, double Weight);
 /// </summary>
 public sealed record RegionGuess(IReadOnlyList<string> Countries, bool International, bool Detected, IReadOnlyList<RegionClue> Clues)
 {
-    /// <summary>Notation courte : « * » (international), « FR » ou « FR,BE,CH ».</summary>
+    /// <summary>Short notation: « * » (international), « FR » or « FR,BE,CH ».</summary>
     public string Spec => International ? Regions.InternationalSpec : string.Join(",", Countries);
 
     /// <summary>Premier pays (affichage) ; « US » en mode international.</summary>

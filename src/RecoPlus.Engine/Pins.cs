@@ -68,7 +68,7 @@ public static class Pins
             }
         }
 
-        // nouveaux épisodes, nouvelle saison
+        // new episodes, new season
         foreach (var (id, x) in h)
         {
             if (x.Hidden || sig.GetValueOrDefault(id) <= 0 || !ds.Titles.TryGetValue(id, out var t) || t.External || t.Kind != TitleKind.Series || !allowed(id) || !Shown(t)
@@ -105,7 +105,7 @@ public static class Pins
             }
         }
 
-        // volet suivant d'une saga
+        // next part of a saga
         foreach (var m in ds.Titles.Values)
         {
             if (m.External || m.Kind != TitleKind.Movie || (m.Added ?? 0) < cut || !allowed(m.Id) || !Shown(m)

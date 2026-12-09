@@ -16,7 +16,7 @@ public static class Releases
     /// <summary>TMDb release types kept: limited, theatrical, digital, TV.</summary>
     public static readonly int[] Types = { 2, 3, 4, 6 };
 
-    /// <summary>Date « aaaa-mm-jj » (ou plus longue, ISO) en secondes Unix UTC ; null si illisible.</summary>
+    /// <summary>Date « yyyy-mm-dd » (or longer, ISO) in UTC Unix seconds; null if unreadable.</summary>
     public static double? Parse(string? date)
         => date is { Length: >= 10 } && DateTime.TryParseExact(date[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture,
             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var d)

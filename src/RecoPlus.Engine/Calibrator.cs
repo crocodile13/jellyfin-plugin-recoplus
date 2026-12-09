@@ -5,7 +5,7 @@ using System.Threading;
 
 namespace RecoPlus.Engine;
 
-/// <summary>Un cas d'évaluation : un compte a adopté un nouveau titre à l'instant T0.</summary>
+/// <summary>An evaluation case: an account adopted a new title at the instant T0.</summary>
 public readonly record struct EvalEvent(string User, string Target, double T0);
 
 /// <summary>Result of an evaluation.</summary>
@@ -14,7 +14,7 @@ public sealed class EvalResult
     /// <summary>Nombre de cas.</summary>
     public int Events { get; init; }
 
-    /// <summary>Comptes concernés.</summary>
+    /// <summary>Accounts involved.</summary>
     public int Accounts { get; init; }
 
     /// <summary>Share of the cases where the adopted title was among the first 10.</summary>
@@ -116,7 +116,7 @@ public sealed class CalibrationReport
     /// <summary>Groups of accounts for cross-validation (effective).</summary>
     public int Folds { get; init; }
 
-    /// <summary>Gain minimal pour recommander (part).</summary>
+    /// <summary>Minimum gain to recommend (share).</summary>
     public double MinGain { get; init; } = Calibrator.MinPracticalGain;
 
     /// <summary>Score of the current setting.</summary>
@@ -125,19 +125,19 @@ public sealed class CalibrationReport
     /// <summary>Score of the proposed setting.</summary>
     public required EvalResult Proposed { get; init; }
 
-    /// <summary>Réglage proposé.</summary>
+    /// <summary>Proposed setting.</summary>
     public required EngineSettings ProposedSettings { get; init; }
 
     /// <summary>95 % confidence interval of the top-10 gap (proposed − current), bootstrap by account.</summary>
     public (double Low, double High) DeltaCi { get; init; }
 
-    /// <summary>Étapes essayées.</summary>
+    /// <summary>Steps tried.</summary>
     public required List<CalibrationStep> Steps { get; init; }
 
     /// <summary>True if the gain is sure enough to be recommended.</summary>
     public bool Recommended { get; init; }
 
-    /// <summary>Explication, emballée (<see cref="Texts.Pack"/>) : voir <see cref="VerdictIn"/>.</summary>
+    /// <summary>Explanation, packed (<see cref="Texts.Pack"/>): see <see cref="VerdictIn"/>.</summary>
     public required string Verdict { get; init; }
 
     /// <summary>Verdict rendered in a language (« fr », « en »).</summary>
@@ -146,7 +146,7 @@ public sealed class CalibrationReport
     /// <summary>Quality gap in cross-validation over accounts (proposed learned without the account − current).</summary>
     public double CvDelta { get; init; }
 
-    /// <summary>Méthode retenue.</summary>
+    /// <summary>Method kept.</summary>
     public CalibrationMethod Method { get; init; }
 
     /// <summary>Result of each method tried.</summary>
@@ -156,10 +156,10 @@ public sealed class CalibrationReport
 /// <summary>Result of a calibration method.</summary>
 public sealed class MethodResult
 {
-    /// <summary>Méthode.</summary>
+    /// <summary>Method.</summary>
     public CalibrationMethod Method { get; init; }
 
-    /// <summary>Nom affiché.</summary>
+    /// <summary>Name shown.</summary>
     public string Name { get; init; } = string.Empty;
 
     /// <summary>Proposed setting (learned on the whole history).</summary>
@@ -168,7 +168,7 @@ public sealed class MethodResult
     /// <summary>Score of the proposed setting on the whole history.</summary>
     public required EvalResult Result { get; init; }
 
-    /// <summary>Changements proposés.</summary>
+    /// <summary>Changes proposed.</summary>
     public List<CalibrationStep> Steps { get; init; } = new();
 
     /// <summary>Gap in cross-validation over accounts.</summary>
@@ -195,7 +195,7 @@ public sealed class MethodResult
     /// <summary>Gain of each case, out of sample, at each step of the path (0 = current): serves the honest choice.</summary>
     internal double[][] Oof { get; init; } = Array.Empty<double[]>();
 
-    /// <summary>Étape retenue (règle 1-SE ; 0 = garder l'actuel).</summary>
+    /// <summary>Step kept (1-SE rule; 0 = keep the current one).</summary>
     public int Picked { get; init; }
 }
 
@@ -297,7 +297,7 @@ public static class Calibrator
         return res;
     }
 
-    /// <summary>Évalue un réglage.</summary>
+    /// <summary>Evaluates a setting.</summary>
     public static EvalResult Evaluate(Dataset ds, IReadOnlyDictionary<string, SparseVector> vec, IReadOnlyList<EvalEvent> ev,
         EngineSettings s, CancellationToken ct = default)
     {
@@ -449,7 +449,7 @@ public static class Calibrator
         /// <summary>Most entries kept (about 50 bytes each: a few hundred MB).</summary>
         public long Budget { get; init; } = 6_000_000;
 
-        /// <summary>Entrées actuellement gardées (tests).</summary>
+        /// <summary>Entries currently kept (tests).</summary>
         public long Cost => Interlocked.Read(ref _cost);
 
         /// <summary>Entries a context would keep (signals, « watched together », candidates).</summary>
@@ -645,7 +645,7 @@ public static class Calibrator
     public sealed record Knob(string Name, Func<EngineSettings, double> Get, Action<EngineSettings, double> Set, double Lo, double Hi, bool Log, bool Integer, bool TryZero,
         Func<EngineSettings, bool>? When = null);
 
-    /// <summary>Un choix discret exploré.</summary>
+    /// <summary>A discrete choice explored.</summary>
     public sealed record Choice(string Name, object[] Values, Func<EngineSettings, object> Get, Action<EngineSettings, object> Set);
 
     /// <summary>Continuous parameters explored (bounded; the safeguard cannot be tuned, novelty is capped).</summary>
@@ -687,7 +687,7 @@ public static class Calibrator
         new("Production countries", s => s.FeatCountry, (s, v) => s.FeatCountry = v, 0.05, 1, true, false, true),
     };
 
-    /// <summary>Choix discrets explorés.</summary>
+    /// <summary>Discrete choices explored.</summary>
     public static IReadOnlyList<Choice> Choices { get; } = new List<Choice>
     {
         new("Decay", new object[] { DecayKind.Exponential, DecayKind.Power }, s => s.Decay, (s, v) => s.Decay = (DecayKind)v),

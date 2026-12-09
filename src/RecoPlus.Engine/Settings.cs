@@ -6,10 +6,10 @@ namespace RecoPlus.Engine;
 /// <summary>How a title's weight decays with the age of the last activity.</summary>
 public enum DecayKind
 {
-    /// <summary>0,5^(âge / demi-vie).</summary>
+    /// <summary>0.5^(age / half-life).</summary>
     Exponential,
 
-    /// <summary>(1 + âge / demi-vie)^-1 (Larrain, Parra et al., RecSys 2015).</summary>
+    /// <summary>(1 + age / half-life)^-1 (Larrain, Parra et al., RecSys 2015).</summary>
     Power
 }
 
@@ -61,15 +61,15 @@ public enum DiversityMode
 /// <summary>Every engine setting. Default values = the tuning kept on 19/10/2026.</summary>
 public sealed class EngineSettings
 {
-    // ---- signaux (interaction → poids signé)
+    // ---- signals (interaction → signed weight)
 
     /// <summary>Demi-vie de l'historique, en jours.</summary>
     public double HalfLifeDays { get; set; } = 90;
 
-    /// <summary>Poids minimal d'un titre ancien (fraction).</summary>
+    /// <summary>Minimum weight of an old title (fraction).</summary>
     public double RecencyFloor { get; set; } = 0.25;
 
-    /// <summary>Bonus d'un favori.</summary>
+    /// <summary>Bonus of a favorite.</summary>
     public double FavoriteBoost { get; set; } = 1.0;
 
     /// <summary>A film is « watched » beyond this share (0..1).</summary>
@@ -81,7 +81,7 @@ public sealed class EngineSettings
     /// <summary>Days without resuming before a started title counts as abandoned (the margin).</summary>
     public double AbandonDays { get; set; } = 30;
 
-    /// <summary>Poids négatif d'un abandon (valeur positive, appliquée en négatif).</summary>
+    /// <summary>Negative weight of an abandon (positive value, applied as negative).</summary>
     public double AbandonWeight { get; set; } = 0.5;
 
     /// <summary>Episodes watched for a series to count « fully » (when counting in episodes).</summary>
@@ -139,21 +139,21 @@ public sealed class EngineSettings
     /// </summary>
     public double LikedUnseen { get; set; } = 0.5;
 
-    /// <summary>Poids négatif d'un titre masqué (« pas intéressé »).</summary>
+    /// <summary>Negative weight of a hidden title (« not interested »).</summary>
     public double HiddenWeight { get; set; } = 1.0;
 
     // ---- contenu
 
-    /// <summary>Poids des genres.</summary>
+    /// <summary>Weight of genres.</summary>
     public double FeatGenre { get; set; } = 1.0;
 
     /// <summary>Weight of keywords.</summary>
     public double FeatTag { get; set; } = 0.5;
 
-    /// <summary>Poids des studios.</summary>
+    /// <summary>Weight of studios.</summary>
     public double FeatStudio { get; set; } = 0.35;
 
-    /// <summary>Poids des acteurs.</summary>
+    /// <summary>Weight of actors.</summary>
     public double FeatActor { get; set; } = 0.7;
 
     /// <summary>Weight of directors.</summary>
@@ -220,7 +220,7 @@ public sealed class EngineSettings
     /// <summary>Community rating (reserved bonus).</summary>
     public double WQuality { get; set; } = 0.1;
 
-    /// <summary>Nouveauté (bonus réservé).</summary>
+    /// <summary>Novelty (reserved bonus).</summary>
     public double WFresh { get; set; } = 2.0;
 
     /// <summary>Cap on novelty, which calibration cannot exceed.</summary>
@@ -344,7 +344,7 @@ public sealed class EngineSettings
         return c;
     }
 
-    /// <summary>Copie indépendante.</summary>
+    /// <summary>Independent copy.</summary>
     public EngineSettings Clone() => (EngineSettings)MemberwiseClone();
 
     /// <summary>Brings each value within a safe range (guards against a corrupted configuration or calibration).</summary>

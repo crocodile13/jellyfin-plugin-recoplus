@@ -61,7 +61,7 @@ public sealed class Context
     /// <summary>Reference time.</summary>
     public double Now { get; }
 
-    /// <summary>Réglages.</summary>
+    /// <summary>Settings.</summary>
     public EngineSettings P { get; }
 
     /// <summary>Historique connu.</summary>
@@ -73,20 +73,20 @@ public sealed class Context
     /// <summary>Liked titles per user.</summary>
     public Dictionary<string, IReadOnlyCollection<string>> Pos { get; }
 
-    /// <summary>Similarité « vus ensemble ».</summary>
+    /// <summary>« Watched together » similarity.</summary>
     public Dictionary<string, Dictionary<string, double>> Cooc { get; }
 
     /// <summary>Time slot imposed (0-3) for the « time of day » term; null = that of Now.</summary>
     public int? Slot { get; set; }
 
-    /// <summary>Tranche horaire du calcul.</summary>
+    /// <summary>Time slot of the computation.</summary>
     public int CurrentSlot => Slot ?? Recommender.Slot(Ds.HourOf(Now));
 }
 
 /// <summary>Detail of a score (for the preview and diagnosis).</summary>
 public readonly record struct ScoreParts(double Taste, double Fresh, double Popularity, double Quality, double Tmdb, double Release = 0);
 
-/// <summary>Score et liste finale.</summary>
+/// <summary>Score and final list.</summary>
 public static class Recommender
 {
     /// <summary>
@@ -181,7 +181,7 @@ public static class Recommender
         /// <summary>Closeness to the current taste.</summary>
         public double[] St { get; }
 
-        /// <summary>Nouveauté (0..1).</summary>
+        /// <summary>Novelty (0..1).</summary>
         public double[] Fr { get; }
 
         /// <summary>Popularity in the household (0..1).</summary>
@@ -193,10 +193,10 @@ public static class Recommender
         /// <summary>Accord TMDb (0..1).</summary>
         public double[] Tm { get; }
 
-        /// <summary>Sortie récente (0..1).</summary>
+        /// <summary>Recent release (0..1).</summary>
         public double[] Re { get; }
 
-        /// <summary>Avis du foyer (-1..1).</summary>
+        /// <summary>Household reviews (-1..1).</summary>
         public double[] Hh { get; }
     }
 
@@ -460,7 +460,7 @@ public static class Recommender
         => (w.WCentroid * c.Cen[i]) + (w.WMaxSim * c.Ms[i]) + (w.WCollab * c.Col[i]) - (w.WNegative * c.Neg[i]) + (w.WShortTerm * c.St[i]) + (w.WTimeOfDay * c.Tod[i])
            + (w.WOrigin * c.Or[i]);
 
-    /// <summary>Tranche horaire : 0 nuit (0-6 h), 1 matin (6-12 h), 2 après-midi (12-18 h), 3 soirée (18-24 h).</summary>
+    /// <summary>Time slot: 0 night (0-6 h), 1 morning (6-12 h), 2 afternoon (12-18 h), 3 evening (18-24 h).</summary>
     public static int Slot(int hour) => Math.Clamp(hour, 0, 23) / 6;
 
     /// <summary>Rank of each candidate by taste (stable: candidates' order on a tie) and safeguard factor.</summary>

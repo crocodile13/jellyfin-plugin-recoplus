@@ -30,10 +30,10 @@ public static partial class HomeActivity
         /// <summary>Moment (secondes Unix).</summary>
         public double T { get; set; }
 
-        /// <summary><see cref="Shown"/>, <see cref="Open"/> ou <see cref="Request"/>.</summary>
+        /// <summary><see cref="Shown"/>, <see cref="Open"/> or <see cref="Request"/>.</summary>
         public string Kind { get; set; } = string.Empty;
 
-        /// <summary>Titre (identifiant Jellyfin ou « tmdb:movie:123 ») ; vide en mode « totaux seulement ».</summary>
+        /// <summary>Title (Jellyfin identifier or « tmdb:movie:123 »); empty in « totals only » mode.</summary>
         public string Item { get; set; } = string.Empty;
 
         /// <summary>Reco+ row (« PourToi », « Perso3Films », « Extended » for the separate row).</summary>
@@ -42,14 +42,14 @@ public static partial class HomeActivity
         /// <summary>Place in the row (1 = first).</summary>
         public int Pos { get; set; }
 
-        /// <summary>Titre hors bibliothèque.</summary>
+        /// <summary>Title outside the library.</summary>
         public bool Ext { get; set; }
 
         /// <summary>Fingerprint of the section's settings at that time.</summary>
         public string Fp { get; set; } = string.Empty;
     }
 
-    /// <summary>Compteurs d'un groupe.</summary>
+    /// <summary>Counters of a group.</summary>
     public sealed class Counts
     {
         /// <summary>Cartes vues.</summary>
@@ -74,10 +74,10 @@ public static partial class HomeActivity
         public double? StartRate => Opened > 0 ? Math.Round((double)Started / Opened, 4) : null;
     }
 
-    /// <summary>Résumé.</summary>
+    /// <summary>Summary.</summary>
     public sealed class Summary
     {
-        /// <summary>Par section.</summary>
+        /// <summary>By section.</summary>
         public SortedDictionary<string, Counts> BySection { get; } = new(StringComparer.Ordinal);
 
         /// <summary>By range of places (<see cref="Measurement.Bucket"/>).</summary>
@@ -99,7 +99,7 @@ public static partial class HomeActivity
     [GeneratedRegex("^[A-Za-z0-9]{1,48}$", RegexOptions.CultureInvariant)]
     private static partial Regex RowPattern();
 
-    /// <summary>Événement acceptable (sorte connue, rangée bien formée, place bornée, moment fini).</summary>
+    /// <summary>Acceptable event (known kind, well-formed row, bounded place, finite time).</summary>
     public static bool Valid(Event e)
         => e.Kind is Shown or Open or Request && RowPattern().IsMatch(e.Row) && e.Pos is >= 1 and <= 500 && double.IsFinite(e.T) && e.T > 0
            && e.Item.Length <= 40 && e.Fp.Length <= 16;

@@ -9,7 +9,7 @@ public enum TitleKind
     /// <summary>Film.</summary>
     Movie,
 
-    /// <summary>Série.</summary>
+    /// <summary>Series.</summary>
     Series
 }
 
@@ -22,7 +22,7 @@ public sealed class Title
     /// <summary>Film or series.</summary>
     public required TitleKind Kind { get; init; }
 
-    /// <summary>Nom affiché.</summary>
+    /// <summary>Name shown.</summary>
     public string Name { get; init; } = string.Empty;
 
     /// <summary>Release year.</summary>
@@ -31,7 +31,7 @@ public sealed class Title
     /// <summary>Genres.</summary>
     public IReadOnlyList<string> Genres { get; init; } = Array.Empty<string>();
 
-    /// <summary>Mots-clés (tags Jellyfin = mots-clés TMDb).</summary>
+    /// <summary>Keywords (Jellyfin tags = TMDb keywords).</summary>
     public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
 
     /// <summary>Studios (or networks for a series).</summary>
@@ -43,13 +43,13 @@ public sealed class Title
     /// <summary>Community rating (0-10).</summary>
     public double? Community { get; init; }
 
-    /// <summary>Date d'ajout effective (secondes Unix), ou null.</summary>
+    /// <summary>Effective date added (Unix seconds), or null.</summary>
     public double? Added { get; set; }
 
-    /// <summary>Nombre d'épisodes (séries).</summary>
+    /// <summary>Number of episodes (series).</summary>
     public int EpisodeCount { get; init; }
 
-    /// <summary>Collections qui contiennent ce titre.</summary>
+    /// <summary>Collections that contain this title.</summary>
     public List<string> Collections { get; } = new();
 
     /// <summary>True if the title is not in the library (Jellyseerr catalogue).</summary>
@@ -93,16 +93,16 @@ public sealed class Title
     };
 }
 
-/// <summary>Ce qu'un utilisateur a fait d'un titre.</summary>
+/// <summary>What a user did with a title.</summary>
 public sealed class Interaction
 {
-    /// <summary>Titre concerné.</summary>
+    /// <summary>Title concerned.</summary>
     public required string Title { get; init; }
 
     /// <summary>Premier contact (secondes Unix, 0 si inconnu).</summary>
     public double Start { get; set; }
 
-    /// <summary>Dernière activité (secondes Unix, 0 si inconnue).</summary>
+    /// <summary>Last activity (Unix seconds, 0 if unknown).</summary>
     public double Last { get; set; }
 
     /// <summary>Progress 0..1 (film: watched = 1 or position; series: share of the episodes watched).</summary>
@@ -111,7 +111,7 @@ public sealed class Interaction
     /// <summary>Film watched, or at least one episode watched.</summary>
     public bool Played { get; set; }
 
-    /// <summary>Épisodes vus (séries).</summary>
+    /// <summary>Episodes watched (series).</summary>
     public int Episodes { get; set; }
 
     /// <summary>Nombre de lectures.</summary>
@@ -156,7 +156,7 @@ public sealed class Interaction
     /// </summary>
     public bool Backfill { get; set; }
 
-    /// <summary>Copie indépendante.</summary>
+    /// <summary>Independent copy.</summary>
     public Interaction Copy() => (Interaction)MemberwiseClone();
 }
 
@@ -166,7 +166,7 @@ public sealed class Interaction
 /// </summary>
 public readonly record struct Exposure(int Days, double Last);
 
-/// <summary>Bibliothèque + historiques, figés à un instant.</summary>
+/// <summary>Library + histories, frozen at an instant.</summary>
 public sealed class Dataset
 {
     /// <summary>Titles by identifier (insertion order kept).</summary>
@@ -202,10 +202,10 @@ public sealed class Dataset
     /// <summary>The household's rated reviews (Jellyfin Enhanced): title → account → stars (1 to 5).</summary>
     public Dictionary<string, Dictionary<string, double>> Reviews { get; init; } = new(StringComparer.Ordinal);
 
-    /// <summary>Heure locale (0-23) d'un instant en secondes Unix ; null = heure UTC.</summary>
+    /// <summary>Local hour (0-23) of an instant in Unix seconds; null = UTC hour.</summary>
     public Func<double, int>? LocalHour { get; set; }
 
-    /// <summary>Heure locale d'un instant.</summary>
+    /// <summary>Local hour of an instant.</summary>
     public int HourOf(double t) => LocalHour?.Invoke(t) ?? (int)(((t % 86400) + 86400) % 86400 / 3600);
 
     /// <summary>Fills Title.Collections from Collections (to call once after construction).</summary>

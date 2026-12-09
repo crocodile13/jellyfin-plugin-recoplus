@@ -60,7 +60,7 @@ public enum RowSource
     /// <summary>Library titles only.</summary>
     Local,
 
-    /// <summary>Titres hors bibliothèque (Seerr) seulement.</summary>
+    /// <summary>Titles outside the library (Seerr) only.</summary>
     Seerr,
 
     /// <summary>Both, mixed.</summary>

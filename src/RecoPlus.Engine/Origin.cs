@@ -14,7 +14,7 @@ namespace RecoPlus.Engine;
 /// </summary>
 public static class Origin
 {
-    /// <summary>Origines d'un titre : « l:fr » (langue originale, deux lettres) et « c:france » (pays de production).</summary>
+    /// <summary>A title's origins: « l:fr » (original language, two letters) and « c:france » (production country).</summary>
     public static List<string> Keys(Title t)
     {
         var res = new List<string>();
