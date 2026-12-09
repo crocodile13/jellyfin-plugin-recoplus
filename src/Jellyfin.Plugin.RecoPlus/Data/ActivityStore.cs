@@ -10,44 +10,44 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Activité de l'accueil de chaque compte (<see cref="HomeActivity"/>), seulement quand l'administrateur l'a activée :
-/// événements bornés en nombre et en durée, écrits en différé (atomique). Les réglages de chaque section sont gardés une
-/// fois par empreinte (clé <see cref="SettingsKey"/>), pour savoir avec quels réglages chaque événement a eu lieu.
+/// Home activity of each account (<see cref="HomeActivity"/>), only when the administrator turned it on: events bounded
+/// in number and age, written later (atomic). Each section's settings are kept once per fingerprint (key
+/// <see cref="SettingsKey"/>), to know with which settings each event happened.
 /// </summary>
 public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
 {
-    /// <summary>Clé réservée aux réglages des sections (jamais une clé de compte : celles-ci sont en « N »).</summary>
+    /// <summary>Key reserved for the sections' settings (never an account key: those are in « N » format).</summary>
     public const string SettingsKey = "~settings";
 
-    /// <summary>Jeux de réglages gardés au plus.</summary>
+    /// <summary>Most sets of settings kept.</summary>
     public const int MaxSettings = 500;
 
-    /// <summary>Événements acceptés par appel.</summary>
+    /// <summary>Events accepted per call.</summary>
     public const int MaxPerCall = 300;
 
-    /// <summary>Activité de l'accueil, lue au premier usage.</summary>
-    /// <param name="path">Chemin du fichier (null tant que le plugin n'est pas prêt).</param>
+    /// <summary>Home activity, read on first use.</summary>
+    /// <param name="path">Path of the file (null while the plugin is not ready).</param>
     public ActivityStore(Func<string?> path, ILogger<ActivityStore> log)
-        : base(path, log, "home activity", TimeSpan.FromMinutes(2))   // journal du serveur, en anglais : i18n:skip
+        : base(path, log, "home activity", TimeSpan.FromMinutes(2))   // server log, in English: i18n:skip
     {
     }
 
-    /// <summary>Empreinte des réglages d'une section (8 caractères) : la même pour les mêmes réglages, titre compris.</summary>
+    /// <summary>Fingerprint of a section's settings (8 characters): the same for the same settings, title included.</summary>
     public static string Fingerprint(HomeSection s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(SettingsJson(s))))[..8].ToLowerInvariant();
 
     private static string SettingsJson(HomeSection s)
     {
         var c = s.Copy();
-        c.Id = string.Empty;   // une section dupliquée avec les mêmes réglages a la même empreinte
+        c.Id = string.Empty;   // a section duplicated with the same settings has the same fingerprint
         return JsonSerializer.Serialize(c);
     }
 
     /// <summary>
-    /// Note les événements d'un compte (ou de <see cref="HomeActivity.Anonymous"/> en mode « totaux seulement », sans titre).
-    /// Les événements invalides sont ignorés ; au-delà de <paramref name="maxPerUser"/> ou de <paramref name="days"/>
-    /// jours, les plus anciens sont oubliés.
+    /// Records an account's events (or <see cref="HomeActivity.Anonymous"/>'s in « totals only » mode, without a title).
+    /// Invalid events are ignored; beyond <paramref name="maxPerUser"/> or <paramref name="days"/> days, the oldest are
+    /// forgotten.
     /// </summary>
-    /// <returns>Nombre d'événements pris en compte.</returns>
+    /// <returns>Number of events taken into account.</returns>
     public int Record(string userKey, IEnumerable<HomeActivity.Event> events, Func<string, HomeSection?> sectionOf, bool keepItem, double days, int maxPerUser, double now)
     {
         EnsureLoaded();
@@ -61,7 +61,7 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
 
             foreach (var raw in events.Take(MaxPerCall))
             {
-                raw.T = now;   // daté par le serveur : l'horloge du navigateur ne compte pas
+                raw.T = now;   // dated by the server: the browser's clock does not count
                 var section = HomeActivity.Valid(raw) ? sectionOf(raw.Row) : null;
                 var item = ImpressionStore.Normalize(raw.Item);
                 if (section is null || item is null)
@@ -83,7 +83,7 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
         return n;
     }
 
-    /// <summary>Oublie ce qui dépasse la durée ou le nombre gardés, pour tous les comptes (à chaque calcul complet).</summary>
+    /// <summary>Forgets what exceeds the age or number kept, for every account (at each full computation).</summary>
     public void Expire(double days, int maxPerUser, double now)
     {
         EnsureLoaded();
@@ -99,7 +99,7 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
         }
     }
 
-    /// <summary>Événements de chaque compte (copie, hors réglages).</summary>
+    /// <summary>Events of each account (copy, without the settings).</summary>
     public Dictionary<string, List<HomeActivity.Event>> Snapshot()
     {
         EnsureLoaded();
@@ -109,7 +109,7 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
         }
     }
 
-    /// <summary>Réglages gardés : empreinte → (section, réglages en JSON, première fois vue).</summary>
+    /// <summary>Settings kept: fingerprint → (section, settings as JSON, first time seen).</summary>
     public Dictionary<string, (string Section, string Json, double First)> Settings()
     {
         EnsureLoaded();
@@ -126,7 +126,7 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
     protected override bool Keep(string key, HomeActivity.Event entry)
         => entry.Kind == "settings" ? entry.Item.Length is > 0 and <= 16384 && entry.Row.Length <= 48 : HomeActivity.Valid(entry);
 
-    // sous le verrou : les réglages d'une empreinte, une fois (l'élément garde le JSON, la rangée garde la section)
+    // under the lock: the settings of a fingerprint, once (the item keeps the JSON, the row keeps the section)
     private void RememberSettings(HomeSection section, string fp, double now)
     {
         if (!ByUser.TryGetValue(SettingsKey, out var all))

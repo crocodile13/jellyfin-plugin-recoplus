@@ -8,18 +8,18 @@ using System.Text.RegularExpressions;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Une ligne de Playback Reporting : premier lancement d'un élément par un compte (<paramref name="At"/>) et dernier
-/// (<paramref name="Last"/>, 0 si inconnu), avec son type et son nom.
+/// A Playback Reporting row: first start of an item by an account (<paramref name="At"/>) and last
+/// (<paramref name="Last"/>, 0 if unknown), with its type and name.
 /// </summary>
 public readonly record struct PlaybackStart(Guid User, Guid Item, string Type, string Name, double At, double Last = 0);
 
-/// <summary>Conversions de l'historique Jellyfin en signaux (sans dépendance à Jellyfin : testables seules).</summary>
+/// <summary>Conversions of Jellyfin's history into signals (no dependency on Jellyfin: testable alone).</summary>
 public static partial class HistoryMath
 {
     [GeneratedRegex(@"^(?<series>.+?) - s\d+e\d+(?: - .*)?$", RegexOptions.CultureInvariant)]
     private static partial Regex EpisodeName();
 
-    /// <summary>Nom comparable : minuscules, sans accents ni espaces superflus.</summary>
+    /// <summary>Comparable name: lowercase, without accents or extra spaces.</summary>
     public static string NormalizeName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -41,20 +41,20 @@ public static partial class HistoryMath
     }
 
     /// <summary>
-    /// Premiers lancements, y compris ceux d'éléments qui ne sont plus dans la bibliothèque (fichier remplacé par
-    /// Radarr/Sonarr : nouvel identifiant Jellyfin) : rattachés au titre actuel par leur nom (film : son nom ;
-    /// épisode « Série - s01e02 - … » : la série), seulement si un seul titre porte ce nom. Clé : (compte, élément ou titre).
+    /// First starts, including those of items no longer in the library (file replaced by Radarr/Sonarr: new Jellyfin
+    /// identifier): attached to the current title by their name (film: its name; episode « Series - s01e02 - … »: the
+    /// series), only if a single title has that name. Key: (account, item or title).
     /// </summary>
-    /// <param name="known">L'élément existe encore (film, série ou épisode de la bibliothèque).</param>
-    /// <param name="moviesByName">Nom normalisé → film (null si plusieurs films portent ce nom).</param>
-    /// <param name="seriesByName">Nom normalisé → série (null si ambigu).</param>
+    /// <param name="known">The item still exists (film, series or episode of the library).</param>
+    /// <param name="moviesByName">Normalized name → film (null if several films have that name).</param>
+    /// <param name="seriesByName">Normalized name → series (null if ambiguous).</param>
     public static Dictionary<(Guid User, Guid Item), double> MapPlaybackStarts(IEnumerable<PlaybackStart> rows, Func<Guid, bool> known,
         IReadOnlyDictionary<string, Guid?> moviesByName, IReadOnlyDictionary<string, Guid?> seriesByName, out int remapped)
         => Map(rows, known, moviesByName, seriesByName, r => r.At, first: true, out remapped);
 
     /// <summary>
-    /// Dernières lectures réelles (même rattachement que <see cref="MapPlaybackStarts"/>) : la date d'un visionnage,
-    /// que « marquer comme vu » ne réécrit pas (contrairement à la date de dernière lecture de Jellyfin).
+    /// Real last plays (same attachment as <see cref="MapPlaybackStarts"/>): the date of a viewing, which « mark as
+    /// watched » does not rewrite (unlike Jellyfin's last play date).
     /// </summary>
     public static Dictionary<(Guid User, Guid Item), double> MapPlaybackLasts(IEnumerable<PlaybackStart> rows, Func<Guid, bool> known,
         IReadOnlyDictionary<string, Guid?> moviesByName, IReadOnlyDictionary<string, Guid?> seriesByName)
@@ -106,7 +106,7 @@ public static partial class HistoryMath
         return res;
     }
 
-    /// <summary>Index nom normalisé → identifiant ; un nom porté par plusieurs titres est ambigu (null).</summary>
+    /// <summary>Index normalized name → identifier; a name carried by several titles is ambiguous (null).</summary>
     public static Dictionary<string, Guid?> NameIndex(IEnumerable<(Guid Id, string Name)> titles)
     {
         var idx = new Dictionary<string, Guid?>(StringComparer.Ordinal);
@@ -124,7 +124,7 @@ public static partial class HistoryMath
         return idx;
     }
 
-    /// <summary>Heures regardées d'une série : durée de chaque épisode vu, sinon la durée moyenne connue de la série, sinon 45 min.</summary>
+    /// <summary>Hours watched of a series: length of each episode watched, otherwise the series' known mean length, otherwise 45 min.</summary>
     public static double WatchedHours(IEnumerable<long?> playedRuntimeTicks, double? seriesMeanHours)
     {
         double h = 0;
@@ -136,19 +136,19 @@ public static partial class HistoryMath
         return h;
     }
 
-    /// <summary>Film revu : 2 lectures = 0,5 ; 3 et plus = 1.</summary>
+    /// <summary>Film watched again: 2 plays = 0.5; 3 and more = 1.</summary>
     public static double MovieRewatch(int plays) => plays >= 2 ? Math.Min(1.0, (plays - 1) / 2.0) : 0.0;
 
-    /// <summary>Note explicite Jellyfin ramenée à -1..+1 : note 0-10 (5 = neutre), sinon pouce. Null si rien.</summary>
+    /// <summary>Jellyfin explicit rating brought to -1..+1: rating 0-10 (5 = neutral), otherwise thumb. Null if none.</summary>
     public static double? ExplicitRating(double? rating, bool? likes)
         => rating is double r && r > 0 ? Math.Clamp((r - 5.0) / 5.0, -1.0, 1.0) : likes is bool l ? (l ? 1.0 : -1.0) : null;
 
-    /// <summary>Avis Jellyfin Enhanced (1 à 5 étoiles, 3 = neutre) ramené à -1..+1.</summary>
+    /// <summary>Jellyfin Enhanced review (1 to 5 stars, 3 = neutral) brought to -1..+1.</summary>
     public static double ReviewRating(double stars) => Math.Clamp((stars - 3.0) / 2.0, -1.0, 1.0);
 
     /// <summary>
-    /// Épisodes arrivés après le dernier visionnage, si la série était rattrapée à ce moment-là (au plus un épisode
-    /// d'écart) ; sinon 0. <paramref name="added"/> : dates d'ajout triées.
+    /// Episodes arrived after the last viewing, if the series was caught up at that time (at most one episode behind);
+    /// otherwise 0. <paramref name="added"/>: sorted dates added.
     /// </summary>
     public static int NewSinceCaughtUp(double[]? added, double last, int played)
     {

@@ -8,22 +8,22 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
-/// <summary>Ce que le compte a dit explicitement dans Jellyfin Enhanced.</summary>
+/// <summary>What the account said explicitly in Jellyfin Enhanced.</summary>
 public sealed class ExplicitFeedback
 {
-    /// <summary>Titres de la bibliothèque masqués partout (« pas intéressé »), identifiants Jellyfin en « N ».</summary>
+    /// <summary>Library titles hidden everywhere (« not interested »), Jellyfin identifiers in « N » format.</summary>
     public HashSet<string> HiddenItems { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Titres masqués repérés par TMDb (« movie:123 », « tv:456 ») : bibliothèque ou catalogue Seerr.</summary>
+    /// <summary>Hidden titles found by TMDb (« movie:123 », « tv:456 »): library or Seerr catalogue.</summary>
     public HashSet<string> HiddenTmdb { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Notes d'avis (1 à 5) par TMDb (« movie:123 », « tv:456 »).</summary>
+    /// <summary>Review ratings (1 to 5) by TMDb (« movie:123 », « tv:456 »).</summary>
     public Dictionary<string, double> Ratings { get; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>
-/// Lit, en lecture seule, les masquages et les avis notés de Jellyfin Enhanced (fichiers JSON de sa configuration).
-/// Format absent ou inattendu : rien n'est lu, l'état le dit, le reste du plugin n'en dépend pas.
+/// Reads, read-only, Jellyfin Enhanced's hidden items and rated reviews (JSON files of its configuration).
+/// Format missing or unexpected: nothing is read, the status says so, the rest of the plugin does not depend on it.
 /// </summary>
 public sealed class JellyfinEnhancedReader
 {
@@ -33,18 +33,18 @@ public sealed class JellyfinEnhancedReader
     private readonly string _base;
     private readonly ILogger<JellyfinEnhancedReader> _log;
 
-    /// <summary>Lecteur des fichiers de Jellyfin Enhanced (masquages et avis), sans rien y écrire.</summary>
-    /// <param name="basePath">Dossier de configuration de Jellyfin Enhanced (plugins/configurations/Jellyfin.Plugin.JellyfinEnhanced).</param>
+    /// <summary>Reader of Jellyfin Enhanced's files (hidden items and reviews), writing nothing there.</summary>
+    /// <param name="basePath">Jellyfin Enhanced's configuration folder (plugins/configurations/Jellyfin.Plugin.JellyfinEnhanced).</param>
     public JellyfinEnhancedReader(string basePath, ILogger<JellyfinEnhancedReader> log)
     {
         _base = basePath;
         _log = log;
     }
 
-    /// <summary>État lisible (page de configuration ; emballé : <see cref="Texts.Pack"/>).</summary>
+    /// <summary>Readable status (configuration page; packed: <see cref="Texts.Pack"/>).</summary>
     public string State { get; private set; } = "not read";
 
-    /// <summary>Retours explicites de chaque compte (clé : identifiant en « N »).</summary>
+    /// <summary>Each account's explicit feedback (key: identifier in « N » format).</summary>
     public Dictionary<string, ExplicitFeedback> ReadAll(IEnumerable<Guid> users)
     {
         var res = new Dictionary<string, ExplicitFeedback>(StringComparer.Ordinal);
@@ -67,7 +67,7 @@ public sealed class JellyfinEnhancedReader
                 {
                     foreach (var it in hf.Items.Values)
                     {
-                        // seul « masqué partout » dit « pas intéressé » ; les autres portées ne retirent qu'une rangée d'accueil
+                        // only « hidden everywhere » says « not interested »; the other scopes only remove a home row
                         if (it is null || !string.Equals(it.HideScope ?? "global", "global", StringComparison.OrdinalIgnoreCase))
                         {
                             continue;
@@ -76,7 +76,7 @@ public sealed class JellyfinEnhancedReader
                         var type = (it.Type ?? string.Empty).ToLowerInvariant();
                         if (type is not ("movie" or "series" or "tv"))
                         {
-                            continue; // un épisode ou une saison masqué n'est pas un rejet de la série
+                            continue; // an episode or a season hidden is not a rejection of the series
                         }
 
                         if (Guid.TryParse(it.ItemId, out var g))
@@ -130,7 +130,7 @@ public sealed class JellyfinEnhancedReader
         return res;
     }
 
-    /// <summary>Identifiant TMDb écrit en texte ou en nombre selon les versions.</summary>
+    /// <summary>TMDb identifier written as text or as a number depending on the versions.</summary>
     private static int? TmdbOf(JsonElement e) => e.ValueKind switch
     {
         JsonValueKind.Number when e.TryGetInt32(out var n) && n > 0 => n,
@@ -149,7 +149,7 @@ public sealed class JellyfinEnhancedReader
 
         if (fi.Length > MaxBytes)
         {
-            throw new InvalidDataException("file too large");   // i18n:skip (interne, jamais affiché)
+            throw new InvalidDataException("file too large");   // i18n:skip (internal, never shown)
         }
 
         using var s = fi.OpenRead();

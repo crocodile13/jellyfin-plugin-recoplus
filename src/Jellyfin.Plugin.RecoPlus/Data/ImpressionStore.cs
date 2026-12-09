@@ -8,36 +8,36 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Ce que chaque compte a vu à l'écran sans l'ouvrir. Alimenté uniquement par le script de l'interface web, quand une
-/// rangée Reco+ est réellement affichée au compte connecté (carte visible au moins une seconde, onglet au premier plan) :
-/// un calcul, une page jamais ouverte ou un autre compte ne comptent jamais. Un jour d'affichage au plus par titre et
-/// par jour ; ouvrir le titre remet son compteur à zéro. Écrit sur disque en différé (atomique).
+/// What each account saw on screen without opening it. Fed only by the web interface script, when a Reco+ row is
+/// really shown to the signed-in account (card visible at least one second, tab in the foreground): a computation, a
+/// page never opened or another account never count. One day of showing at most per title and per day; opening the
+/// title resets its counter. Written to disk later (atomic).
 /// </summary>
 public sealed partial class ImpressionStore : PerUserFile<ImpressionStore.Entry>
 {
-    /// <summary>Titres retenus par compte (les plus anciens affichages sont oubliés au-delà).</summary>
+    /// <summary>Titles kept per account (the oldest showings are forgotten beyond).</summary>
     public const int MaxPerUser = 3000;
 
-    /// <summary>Titres acceptés par appel.</summary>
+    /// <summary>Titles accepted per call.</summary>
     public const int MaxPerCall = 100;
 
-    /// <summary>Un affichage plus ancien est oublié (jours).</summary>
+    /// <summary>An older showing is forgotten (days).</summary>
     public const double ForgetDays = 365;
 
-    /// <summary>Magasin des titres montrés, lu au premier usage.</summary>
-    /// <param name="path">Chemin du fichier (null tant que le plugin n'est pas prêt).</param>
+    /// <summary>Store of the titles shown, read on first use.</summary>
+    /// <param name="path">Path of the file (null while the plugin is not ready).</param>
     public ImpressionStore(Func<string?> path, ILogger<ImpressionStore> log)
         : base(path, log, "impressions", TimeSpan.FromMinutes(2))
     {
     }
 
-    /// <summary>Un titre affiché à un compte.</summary>
+    /// <summary>A title shown to an account.</summary>
     public sealed class Entry
     {
         /// <summary>Jours distincts d'affichage.</summary>
         public int Days { get; set; }
 
-        /// <summary>Jour (UTC, jours depuis 1970) du dernier affichage compté.</summary>
+        /// <summary>Day (UTC, days since 1970) of the last showing counted.</summary>
         public long LastDay { get; set; }
 
         /// <summary>Dernier affichage (secondes Unix).</summary>
@@ -47,7 +47,7 @@ public sealed partial class ImpressionStore : PerUserFile<ImpressionStore.Entry>
     [GeneratedRegex("^(?:[0-9a-f]{32}|tmdb:(?:movie|tv):[0-9]{1,9})$", RegexOptions.CultureInvariant)]
     private static partial Regex IdPattern();
 
-    /// <summary>Identifiant de titre acceptable (Jellyfin en « N », ou « tmdb:movie:123 » / « tmdb:tv:123 »).</summary>
+    /// <summary>Acceptable title identifier (Jellyfin in « N » format, or « tmdb:movie:123 » / « tmdb:tv:123 »).</summary>
     public static string? Normalize(string? id)
     {
         if (string.IsNullOrWhiteSpace(id) || id.Length > 40)
@@ -64,7 +64,7 @@ public sealed partial class ImpressionStore : PerUserFile<ImpressionStore.Entry>
         return IdPattern().IsMatch(s) ? s : null;
     }
 
-    /// <summary>Enregistre des titres vus à l'écran et des titres ouverts (remis à zéro). Renvoie le nombre de titres pris en compte.</summary>
+    /// <summary>Records titles seen on screen and titles opened (reset). Returns the number of titles taken into account.</summary>
     public int Record(string userKey, IEnumerable<string?>? shown, IEnumerable<string?>? opened, double now)
     {
         EnsureLoaded();
@@ -87,7 +87,7 @@ public sealed partial class ImpressionStore : PerUserFile<ImpressionStore.Entry>
             {
                 if (openedSet.Contains(id))
                 {
-                    continue; // ouvert dans le même envoi : pas un « non »
+                    continue; // opened in the same batch: not a « no »
                 }
 
                 if (!m.TryGetValue(id, out var e))
@@ -119,7 +119,7 @@ public sealed partial class ImpressionStore : PerUserFile<ImpressionStore.Entry>
         return n;
     }
 
-    /// <summary>Affichages d'un compte, pour le moteur (oubliés au-delà d'un an).</summary>
+    /// <summary>An account's showings, for the engine (forgotten after a year).</summary>
     public Dictionary<string, Exposure> For(string userKey, double now)
     {
         EnsureLoaded();
