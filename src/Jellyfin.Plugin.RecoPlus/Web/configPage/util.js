@@ -1,4 +1,3 @@
-import { on, v } from './fields.js';
 import { LANG, LOCALE, fixed, percent, t, tf } from './i18n.js';
 
 var page = document.querySelector('#RecoPlusConfigPage');

@@ -1,4 +1,3 @@
-import { on, v } from './fields.js';
 import { t, tf } from './i18n.js';
 import { renderSections, secBody, secChanged } from './section-cards.js';
 import { SECS, SF, secTitle, sfShows } from './sections.js';
