@@ -120,13 +120,13 @@ public sealed partial class RecoService
         return o;
     }
 
-    /// <summary>Section affichée au compte (l'une de ses moitiés si elle est séparée).</summary>
     /// <summary>
     /// No section with pinned titles (« For you ») shown or computed (off, hidden by Home Screen Sections): the pinned
     /// titles (new episodes, next part, arrived request) go ahead of the others, subject to their filters.
     /// </summary>
     internal static bool PinsAhead(RowOptions o) => !o.Sections.Any(sp => sp.Pins && !sp.Anchored && sp.Source == SectionSource.Ranking && RowShown(o, sp.Id));
 
+    /// <summary>Section shown to the account (one of its halves if it is split).</summary>
     internal static bool RowShown(RowOptions o, string baseRow)
         => o.Shown is null || o.Shown.Contains(baseRow) || HomeRows.Expand(baseRow, o.KindSetting(baseRow)).Any(o.Shown.Contains);
 

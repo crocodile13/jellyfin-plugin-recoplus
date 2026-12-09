@@ -68,13 +68,13 @@ public sealed class LegacyRowOptions
     /// </summary>
     public List<string>? Order { get; set; }
 
-    /// <summary>Custom sections (set by Kinds like the others for their kinds).</summary>
     /// <summary>
     /// Titles watched very long ago that may come back in the lists of the moment (setting « watched long ago »): accepted
     /// in the list rows and the sections that read a list, although they are no longer candidates.
     /// </summary>
     public HashSet<string> Revivable { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>Custom sections (set by Kinds like the others for their kinds).</summary>
     public List<SectionSpec> Custom { get; set; } = new();
 
     /// <summary>Kinds setting of a base row (« ParceQue2 » → that of « ParceQue »).</summary>
