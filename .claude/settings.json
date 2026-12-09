@@ -18,7 +18,7 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/hooks.py\" pre",
-            "timeout": 90,
+            "timeout": 180,
             "statusMessage": "Règles du projet"
           }
         ]
