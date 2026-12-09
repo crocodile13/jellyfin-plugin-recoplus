@@ -7,6 +7,7 @@ using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.RecoPlus.Data;
 using Jellyfin.Plugin.RecoPlus.Integration;
 using Jellyfin.Plugin.RecoPlus.Seerr;
+using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
 using RecoPlus.Engine;
 using HomeSection = RecoPlus.Engine.HomeSection;
@@ -75,7 +76,6 @@ public sealed partial class RecoService
         var simIdx = new SimilarityIndex(vec, 8_000_000);
         progress?.Report(60);
 
-        int done = 0;
         // access rights and Home Screen Sections rows of each account: read first, one account at a time (Jellyfin's library,
         // another plugin); then the accounts are computed in parallel (setting « Threads »)
         // everything that queries Jellyfin or HSS is done here, before the parallel loop (country: server configuration, account)
@@ -86,15 +86,27 @@ public sealed partial class RecoService
         // its own presented list
         var mainTop = cfg.MainTop(sections);
         var prep = Jobs(targets, cfg, s, now);
+        var run = new Run
+        {
+            Cfg = cfg, Settings = s, Library = lib, ListOptions = lo, Seerr = seerr, Histories = hist, UserData = rows, Titles = titles,
+            HiddenTmdb = hiddenTmdb, Lists = lists, Now = now, Dataset = ds, Context = ctx, ExtendedCandidates = extCands,
+            LibraryAgreement = libAgree, Vectors = vec, Similarities = simIdx, Sections = secs, MainTop = mainTop,
+            Details = _seerr.CachedDetails, Rating = _loc.GetRatingScore,
+        };
+        ComputeAccounts(run, prep, progress, ct);
+        Finish(only, cfg, lib, vec, hist, titles, now);
+    }
+
+    /// <summary>Every account computed in parallel (setting « Threads »), the snapshot read only; progress from 60 to 100.</summary>
+    private void ComputeAccounts(Run run, List<Job> jobs, IProgress<double>? progress, CancellationToken ct)
+    {
+        int done = 0;
         var po = new ParallelOptions { MaxDegreeOfParallelism = Cpu.Degree, CancellationToken = ct };
-        var run = new Run(cfg, s, lib, lo, seerr, hist, rows, titles, hiddenTmdb, lists, now, ds, ctx, extCands, libAgree, vec, simIdx, secs, mainTop);
-        Parallel.ForEach(prep, po, job =>
+        Parallel.ForEach(jobs, po, job =>
         {
             ComputeAccount(run, job);
-            progress?.Report(60 + (40.0 * Interlocked.Increment(ref done) / Math.Max(1, targets.Count)));
+            progress?.Report(60 + (40.0 * Interlocked.Increment(ref done) / Math.Max(1, jobs.Count)));
         });
-
-        Finish(only, cfg, lib, vec, hist, titles, now);
     }
 
     /// <summary>The accounts to compute (excluded ones left out); excluded and deleted accounts are forgotten.</summary>
@@ -325,13 +337,71 @@ public sealed partial class RecoService
     /// What one computation shares, read-only, with every account it computes (the steps of
     /// <see cref="ComputeAccount"/> read it; nothing in it is written during the parallel loop).
     /// </summary>
-    private sealed record Run(
-        Configuration.PluginConfiguration Cfg, EngineSettings Settings, LibrarySnapshot Library, ListOptions ListOptions, SeerrSnapshot Seerr,
-        Dictionary<string, Dictionary<string, Interaction>> Histories, Dictionary<Guid, Dictionary<Guid, UserDataRow>> UserData,
-        Dictionary<string, Title> Titles, Dictionary<string, HashSet<string>> HiddenTmdb, Dictionary<string, TmdbList> Lists,
-        double Now, Dataset Dataset, Context Context, Dictionary<string, ExtCandidates> ExtendedCandidates,
-        Dictionary<string, Dictionary<string, double>> LibraryAgreement, Dictionary<string, SparseVector> Vectors,
-        SimilarityIndex Similarities, Dictionary<string, HomeSection> Sections, ListOptions MainTop);
+    internal sealed class Run
+    {
+        /// <summary>The configuration of this computation.</summary>
+        public required Configuration.PluginConfiguration Cfg { get; init; }
+
+        /// <summary>Engine settings.</summary>
+        public required EngineSettings Settings { get; init; }
+
+        /// <summary>Library snapshot.</summary>
+        public required LibrarySnapshot Library { get; init; }
+
+        /// <summary>Common filters of the lists.</summary>
+        public required ListOptions ListOptions { get; init; }
+
+        /// <summary>Requests and watchlists read from Seerr.</summary>
+        public required SeerrSnapshot Seerr { get; init; }
+
+        /// <summary>Every account's history.</summary>
+        public required Dictionary<string, Dictionary<string, Interaction>> Histories { get; init; }
+
+        /// <summary>Every account's user data rows.</summary>
+        public required Dictionary<Guid, Dictionary<Guid, UserDataRow>> UserData { get; init; }
+
+        /// <summary>Titles of the library and outside it.</summary>
+        public required Dictionary<string, Title> Titles { get; init; }
+
+        /// <summary>Titles each account hid (Jellyfin Enhanced).</summary>
+        public required Dictionary<string, HashSet<string>> HiddenTmdb { get; init; }
+
+        /// <summary>TMDb lists read for the sections.</summary>
+        public required Dictionary<string, TmdbList> Lists { get; init; }
+
+        /// <summary>Time of the computation (Unix seconds).</summary>
+        public required double Now { get; init; }
+
+        /// <summary>The engine's dataset.</summary>
+        public required Dataset Dataset { get; init; }
+
+        /// <summary>The engine's shared context (each account forks it).</summary>
+        public required Context Context { get; init; }
+
+        /// <summary>Candidates outside the library explored per account.</summary>
+        public required Dictionary<string, ExtCandidates> ExtendedCandidates { get; init; }
+
+        /// <summary>TMDb agreement of the library titles per account.</summary>
+        public required Dictionary<string, Dictionary<string, double>> LibraryAgreement { get; init; }
+
+        /// <summary>Content vectors.</summary>
+        public required Dictionary<string, SparseVector> Vectors { get; init; }
+
+        /// <summary>Likeness index.</summary>
+        public required SimilarityIndex Similarities { get; init; }
+
+        /// <summary>Active sections by identifier.</summary>
+        public required Dictionary<string, HomeSection> Sections { get; init; }
+
+        /// <summary>Composition of the top of the list of the main ranking section.</summary>
+        public required ListOptions MainTop { get; init; }
+
+        /// <summary>Cached Seerr details of a title (kind, TMDb id), read only.</summary>
+        public required Func<string, int, SeerrDetails?> Details { get; init; }
+
+        /// <summary>Score of an age rating in a country (Jellyfin's localisation).</summary>
+        public required Func<string, string, ParentalRatingScore?> Rating { get; init; }
+    }
 
     /// <summary>
     /// What an account's computation reads from Jellyfin, other plugins and the service before the parallel loop: access
@@ -339,6 +409,6 @@ public sealed partial class RecoService
     /// releases row), extended mode for the account, the titles it was shown without opening them (null when not
     /// measured), its previous lists.
     /// </summary>
-    private sealed record Job(User User, HashSet<string> Accessible, RowOptions Rows, RegionGuess Region, bool Extended,
+    internal sealed record Job(User User, HashSet<string> Accessible, RowOptions Rows, RegionGuess Region, bool Extended,
         Dictionary<string, Exposure>? Exposure, UserRecs? Previous);
 }
