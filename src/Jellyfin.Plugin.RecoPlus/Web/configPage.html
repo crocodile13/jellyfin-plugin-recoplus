@@ -1502,6 +1502,7 @@
         ["DiversityPercent", "Diversity strength", "pct", "Pushes back a title too close to those already placed above in this section, as a share of the common strength: 100 % = the same, 0 = pure taste order, 300 % at most.", 10, 0, 300, "order", "2", "100 %"],
         ["Anchored", "Anchored on a title the account liked", "bool", "The section is built around a title the account liked (“Because you liked …”): the titles of its source that most resemble it. Anchored sections take the liked titles in card order (the first the most significant, the next the following one), never the same one nor two from the same saga.", 0, 0, 0, "order", "2", "off"],
         ["SimilarityShare", "Share of similarity", "share", "Anchored section: similarity to the liked title versus the account's taste. 1 = similarity alone.", 0.05, 0, 1, "order", "2", "70%"],
+        ["AnchorRows", "Number of rows", "int", "Rows this anchored section gives on the home screen, each around the next liked title, in place of duplicating the section. Default 1, at most 5. Without effect for a section that is not anchored.", 1, 1, 5, "order", "1", "1"],
         ["Genres", "Include (at least one)", "tokens", "Only titles that have at least one of them. Empty: all. The library's genres are suggested as you type.", 0, 0, 0, "filter", "2", "all", "", "Genres"],
         ["ExcludeGenres", "Exclude", "tokens", "No title that has one of them. Empty: none. An unknown value is kept as typed.", 0, 0, 0, "filter", "2", "none", "", "Genres"],
         ["Tags", "Include (at least one)", "tokens", "Only titles that have at least one of them. Empty: all. Tags (Jellyfin) or keywords (TMDb), independent of genres.", 0, 0, 0, "filter", "2", "all", "", "Tags and keywords"],
@@ -1538,6 +1539,7 @@
         TopWindow: "top",
         Anchored: "anchor",
         SimilarityShare: "anchor",
+        AnchorRows: "anchor",
         YearMin: "years",
         YearMax: "years",
         MinRating: "years",
@@ -1594,6 +1596,9 @@
         })[0];
         return o ? t(o[1]) : String(v2);
       }
+      function anchorRows(c) {
+        return Math.min(5, Math.max(1, Math.round(+c.AnchorRows || 1)));
+      }
       function secChips(c) {
         var src2 = c.Source === "List" ? tf("list: {0}", t(LIST_NAMES[c.List] || "Trending")) : c.Source === "New" ? t("new arrivals") : t("ranking");
         if (c.Pins && c.Source === "Ranking" && !c.Anchored) {
@@ -1601,10 +1606,13 @@
         }
         var out = [src2, sfOption("Kind", c.Kind), sfOption("Content", c.Content)];
         if (c.Anchored) {
-          var rank = SECS.filter(function(x) {
+          var before = SECS.filter(function(x) {
             return x.Anchored && x.Enabled !== false;
-          }).indexOf(c) + 1;
-          out.push(rank > 0 ? tf("anchored: liked title #{0}", rank) : t("anchored"));
+          }), at = before.indexOf(c), rows = anchorRows(c);
+          var first = before.slice(0, at).reduce(function(n, x) {
+            return n + anchorRows(x);
+          }, 1);
+          out.push(at < 0 ? t("anchored") : rows > 1 ? tf("anchored: liked titles #{0} to #{1}", first, first + rows - 1) : tf("anchored: liked title #{0}", first));
         }
         return out;
       }
@@ -1694,6 +1702,7 @@
           case "TopWindow":
             return c.Anchored ? t("anchored section: similarity and taste make the order") : c.OrderBy !== "Taste" ? t("another order chosen") : kindOff(c, k);
           case "SimilarityShare":
+          case "AnchorRows":
             return c.Anchored ? "" : t("section not anchored");
           case "DiversityPercent":
             return !sw("SectionDiversity") ? t("diversity applied to the account's list (common settings)") : !sw("Mmr") ? t("diversity off (common settings)") : c.Anchored ? t("anchored section: similarity and taste make the order") : list ? t("current list: trend and taste order") : c.Pins ? t("section with pinned titles: the account's list as is") : c.OrderBy !== "Taste" ? t("another order chosen") : "";
@@ -2292,7 +2301,7 @@
         sectionsWhen(c);
       }
       function refreshHeads(only) {
-        page.querySelectorAll(only ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : "#rpSections .rp-section").forEach(function(card) {
+        page.querySelectorAll(only && !only.Anchored ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : "#rpSections .rp-section").forEach(function(card) {
           var c = SECS.filter(function(x) {
             return x.Id === card.getAttribute("data-id");
           })[0];
