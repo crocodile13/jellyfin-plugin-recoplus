@@ -431,7 +431,7 @@ public sealed partial class RecoService
         {
             var (k, source) = merged[i];
             var d = details[i];
-            if (d is null || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ParentalAllowed(policy, d, country)
+            if (d is null || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ParentalAllowed(_loc.GetRatingScore, policy, d, country)
                 || (d.VoteCount ?? 0) < minVotesAll
                 || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime)   // short film (unknown duration: kept)
                 || Exploration.IsReEdit(d.KeywordRefs.Select(x => x.Name))     // remontage de films existants

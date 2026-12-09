@@ -59,28 +59,36 @@ public sealed partial class RecoService
         public List<string> ExtIds { get; set; } = new();
     }
 
-    /// <summary>One account of a computation: its lists, rows and titles outside the library, stored in the cache.</summary>
+    /// <summary>One account of a computation: its lists, stored in the cache, and what was offered to it, measured.</summary>
     private void ComputeAccount(Run run, Job job)
+    {
+        var r = AccountRecs(run, job);
+        var key = job.User.Id.ToString("N");
+        _recs[key] = r;
+        // measure: what was offered to this account (library titles), for the engine status summary
+        _ledger.Record(key, r.Rows, id => run.Titles.TryGetValue(id, out var lt) && !lt.External, run.Now);
+    }
+
+    /// <summary>
+    /// An account's lists, rows and titles outside the library: a function of the computation's snapshot and of what was
+    /// read for the account before the loop, nothing else (testable without Jellyfin).
+    /// </summary>
+    internal static UserRecs AccountRecs(Run run, Job job)
     {
         var a = StartAccount(run, job);
         Rank(run, a);
         Explore(run, a);
         KeepPrevious(run, a);
         PlaceListsOnly(run, a);
-        var (titles, now, vec, secs) = (run.Titles, run.Now, run.Vectors, run.Sections);
-        var uc = a.Uc;
-        var key = a.Key;
+        var (vec, secs) = (run.Vectors, run.Sections);
         var r = a.R;
-        var pinned = a.Pinned;
         // why each title is there (the title's page, when reached from a Reco+ row)
-        r.Reasons = Reasons.For(uc, vec, key, r.Rows, r.RowAnchorIds, pinned, row => secs.TryGetValue(HomeRows.SectionOf(row), out var rs) && RowReason(rs) is { } why ? Texts.Pack(why) : null);
-        _recs[key] = r;
-        // measure: what was offered to this account (library titles), for the engine status summary
-        _ledger.Record(key, r.Rows, id => titles.TryGetValue(id, out var lt) && !lt.External, now);
+        r.Reasons = Reasons.For(a.Uc, vec, a.Key, r.Rows, r.RowAnchorIds, a.Pinned, row => secs.TryGetValue(HomeRows.SectionOf(row), out var rs) && RowReason(rs) is { } why ? Texts.Pack(why) : null);
+        return r;
     }
 
     /// <summary>An account's candidates, pinned titles, rows and country: what every next step reads.</summary>
-    private Account StartAccount(Run run, Job job)
+    private static Account StartAccount(Run run, Job job)
     {
         var (cfg, s, lib, lo, seerr) = (run.Cfg, run.Settings, run.Library, run.ListOptions, run.Seerr);
         var (hist, rows, titles, now, ds) = (run.Histories, run.UserData, run.Titles, run.Now, run.Dataset);
@@ -120,7 +128,7 @@ public sealed partial class RecoService
     }
 
     /// <summary>The account's lists for each time slot: ranked, shaped, its home rows and the rows its uses read.</summary>
-    private void Rank(Run run, Account a)
+    private static void Rank(Run run, Account a)
     {
         var s = run.Settings;
         var uc = a.Uc;
@@ -223,7 +231,7 @@ public sealed partial class RecoService
     private sealed record SlotRows(RowOptions Opts, HomeRows.Result Home, Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored);
 
     /// <summary>The account's list for one time slot: scored, ranked, shaped; its home rows; the rows its uses read.</summary>
-    private void SlotView(Run run, Account a, int? slot)
+    private static void SlotView(Run run, Account a, int? slot)
     {
         var (cfg, s, lib, titles, lists, now) = (run.Cfg, run.Settings, run.Library, run.Titles, run.Lists, run.Now);
         var (vec, simIdx, secs) = (run.Vectors, run.Similarities, run.Sections);
@@ -271,7 +279,7 @@ public sealed partial class RecoService
     }
 
     /// <summary>The rows each use (suggestions, movies by liked title) reads, computed alone; the anchored categories.</summary>
-    private (Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored) Feeds(Run run, Account a, RowOptions ro, SlotRanking rk,
+    private static (Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored) Feeds(Run run, Account a, RowOptions ro, SlotRanking rk,
         Func<RowOptions, bool, List<SectionSpec>> complete)
     {
         var (cfg, titles, vec) = (run.Cfg, run.Titles, run.Vectors);
@@ -311,7 +319,7 @@ public sealed partial class RecoService
     }
 
     /// <summary>The view of one time slot kept for the account; the slot of the hour is also its default view.</summary>
-    private void AddView(Run run, Account a, int? slot, SlotRanking rk, SlotRows rows)
+    private static void AddView(Run run, Account a, int? slot, SlotRanking rk, SlotRows rows)
     {
         var (titles, now, vec) = (run.Titles, run.Now, run.Vectors);
         var uc = a.Uc;
@@ -345,7 +353,7 @@ public sealed partial class RecoService
 
     // home: titles outside the library in the rows that receive them, for each view (time slot);
     // returns the source of each title placed in the default view (preview summary)
-    private List<string>? PlaceAll(Run run, Account a, List<(string Id, ExternalRec Rec)> general, Dictionary<string, ListPool> pools, double noise, string noiseSeed)
+    private static List<string>? PlaceAll(Run run, Account a, List<(string Id, ExternalRec Rec)> general, Dictionary<string, ListPool> pools, double noise, string noiseSeed)
     {
         var (cfg, s, titles, now, vec) = (run.Cfg, run.Settings, run.Titles, run.Now, run.Vectors);
         var secs = run.Sections;
@@ -388,7 +396,7 @@ public sealed partial class RecoService
 
 
     /// <summary>Titles outside the library explored for the account: ranked, placed in the rows, sources counted.</summary>
-    private void Explore(Run run, Account a)
+    private static void Explore(Run run, Account a)
     {
         var (cfg, s, lib, lo, seerr) = (run.Cfg, run.Settings, run.Library, run.ListOptions, run.Seerr);
         var (titles, hiddenTmdb, lists, ds) = (run.Titles, run.HiddenTmdb, run.Lists, run.Dataset);
@@ -417,7 +425,7 @@ public sealed partial class RecoService
             string noiseSeed = key + "|" + Exploration.Day(DateTime.UtcNow);
             var sc = Exploration.Noisy(Recommender.Score(uc, vec, key, extIds, s, ex.Agree, exposure: expo), noise, noiseSeed);
             var extRanked = Recommender.Rank(uc, vec, extIds, sc, Math.Clamp(cfg.ExtendedCount, 1, 100), s, key, simIdx);
-            var recs = extRanked.Select(id => (Id: id, Rec: ToExternalRec(id, titles, ex.Because, ex.Reasons))).Where(p => p.Rec is not null).ToList();
+            var recs = extRanked.Select(id => (Id: id, Rec: ToExternalRec(run.Details, id, titles, ex.Because, ex.Reasons))).Where(p => p.Rec is not null).ToList();
             foreach (var p in recs)
             {
                 p.Rec!.Source = ex.SourceOf.GetValueOrDefault(p.Id, string.Empty);
@@ -443,7 +451,7 @@ public sealed partial class RecoService
     }
 
     /// <summary>No exploration for the account this time: its previous titles outside the library stay, minus what changed.</summary>
-    private void KeepPrevious(Run run, Account a)
+    private static void KeepPrevious(Run run, Account a)
     {
         var (cfg, lib, seerr, extCands) = (run.Cfg, run.Library, run.Seerr, run.ExtendedCandidates);
         var u = a.U;
@@ -461,9 +469,9 @@ public sealed partial class RecoService
             r.Extended = prevRecs.Extended.Where(e =>
             {
                 var k = e.MediaType + ":" + e.TmdbId;
-                var d = _seerr.CachedDetails(e.MediaType, e.TmdbId);
+                var d = run.Details(e.MediaType, e.TmdbId);
                 return !HistoryRules.Known(h, "tmdb:" + k, cfg.ProposeMarked) && !lib.ByTmdb.ContainsKey(k) && !seerr.Requested.Contains(k) && !wished.Contains(k) && hid?.Contains(k) != true
-                       && (d is null || (d.MediaStatus is not (2 or 3 or 4 or 5 or 6) && ParentalAllowed(policy, d, country)));
+                       && (d is null || (d.MediaStatus is not (2 or 3 or 4 or 5 or 6) && ParentalAllowed(run.Rating, policy, d, country)));
             }).Select(e => e.Copy()).ToList();   // copies: the previous list is still served during the computation
             r.Sources = prevRecs.Sources;
             r.ExtendedAt = prevRecs.ExtendedAt;
@@ -474,7 +482,7 @@ public sealed partial class RecoService
     }
 
     /// <summary>No exploration: the lists of the moment still get their titles outside the library, kept ones placed again.</summary>
-    private void PlaceListsOnly(Run run, Account a)
+    private static void PlaceListsOnly(Run run, Account a)
     {
         var (cfg, lib, lo, seerr, titles) = (run.Cfg, run.Library, run.ListOptions, run.Seerr, run.Titles);
         var (lists, secs) = (run.Lists, run.Sections);

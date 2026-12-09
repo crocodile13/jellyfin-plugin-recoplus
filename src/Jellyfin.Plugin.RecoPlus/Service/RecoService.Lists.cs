@@ -24,7 +24,7 @@ public sealed partial class RecoService
     /// arrived meanwhile, allowed by its parental control and the lists' filters. Extended mode only (cards and Request
     /// button).
     /// </summary>
-    private Dictionary<string, ListPool> ListPools(Run run, Account a, Func<string, bool> nextPart)
+    private static Dictionary<string, ListPool> ListPools(Run run, Account a, Func<string, bool> nextPart)
     {
         var (u, region, h, hidden, rowOpts) = (a.U, a.Region, a.H, a.Hid, a.RowOpts);
         var (lists, secs, titles, lib, seerr) = (run.Lists, run.Sections, run.Titles, run.Library, run.Seerr);
@@ -55,15 +55,15 @@ public sealed partial class RecoService
             foreach (var x in CapPerKind(hs, tl.External.Where(e => tl.NewIn(e, region, now, hs.ReleasedDays)), titles))
             {
                 var k = x[5..];
-                var d = Exploration.TryTmdbKey(k, out var type, out var tid) ? _seerr.CachedDetails(type, tid) : null;
+                var d = Exploration.TryTmdbKey(k, out var type, out var tid) ? run.Details(type, tid) : null;
                 if (d is null || !titles.TryGetValue(x, out var t) || HistoryRules.Known(h, x, cfg.ProposeMarked) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
-                    || hidden?.Contains(k) == true || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ListPolicy.Allows(t, lo) || !ParentalAllowed(policy, d, country)
+                    || hidden?.Contains(k) == true || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ListPolicy.Allows(t, lo) || !ParentalAllowed(run.Rating, policy, d, country)
                     || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime) || Exploration.IsReEdit(d.KeywordRefs.Select(kw => kw.Name)) || !nextPart(x))
                 {
                     continue;
                 }
 
-                if (ToExternalRec(x, titles, noBecause, new Dictionary<string, string> { [x] = reason }) is { } rec)
+                if (ToExternalRec(run.Details, x, titles, noBecause, new Dictionary<string, string> { [x] = reason }) is { } rec)
                 {
                     rec.Source = ExternalRec.ListSource;
                     items.Add((x, rec));
@@ -90,7 +90,7 @@ public sealed partial class RecoService
     /// 0..1 (<see cref="Trending.Scores"/>) and those missing from the library, details loaded, from the strongest to the
     /// weakest.
     /// </summary>
-    private sealed record TmdbList(List<string> Ids, Dictionary<string, double> Score, List<string> External)
+    internal sealed record TmdbList(List<string> Ids, Dictionary<string, double> Score, List<string> External)
     {
         /// <summary>
         /// New releases: release dates of each title (per country for movies, main date otherwise); null for the other lists,
