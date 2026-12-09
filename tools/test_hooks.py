@@ -3,6 +3,7 @@ session et par domaine, la lecture des messages de commit. Sans réseau : la fus
 remplacée par une réponse donnée."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 from unittest import TestCase, main, mock
@@ -219,11 +220,14 @@ class Reminders(TestCase):
         self.assertTrue(hooks.bash_problems('git push origin "main"'), "a quoted argument is still read")
 
     def test_over_budget_reminder_once_per_file(self):
+        # a listed function of the real list (whatever the code of the day): its file gets the reminder, naming it
+        base = json.loads((hooks.ROOT / ".github" / "health.json").read_text(encoding="utf-8"))
+        path, func = next(iter(base["functions"])).split("::", 1)
         state = {"given": []}
-        first = hooks.over_budget("src/Jellyfin.Plugin.RecoPlus/Service/RecoService.cs", state)
+        first = hooks.over_budget(path, state)
         self.assertIn("Split before adding", first)
-        self.assertIn("ComputeCore", first)
-        self.assertEqual("", hooks.over_budget("src/Jellyfin.Plugin.RecoPlus/Service/RecoService.cs", state), "once")
+        self.assertIn(func, first)
+        self.assertEqual("", hooks.over_budget(path, state), "once")
         self.assertEqual("", hooks.over_budget("tools/labels.py", {"given": []}), "within budget: nothing")
 
     def test_new_session_forgets(self):
