@@ -6,33 +6,9 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Service;
 
-// Country and time zone of each account, and what the users page offers.
+// Country and time zone of each account.
 public sealed partial class RecoService
 {
-    /// <summary>
-    /// Users page open: turned on by the administrator and Plugin Pages installed. Without it, the choices saved by the
-    /// accounts do not apply (no page to see or undo them): the server decides.
-    /// </summary>
-    public static bool UserPageAvailable(Configuration.PluginConfiguration cfg) => cfg.UserPageEnabled && PluginPagesIntegration.Available;
-
-    /// <summary>
-    /// Settings the users page really offers: the country serves new releases (Seerr) and the titles' origin (engine factor,
-    /// without Seerr too), titles outside the library the extended mode (Seerr), the refusal to be measured the measure of
-    /// home activity; nothing without a page.
-    /// </summary>
-    public static (bool Region, bool Extended, bool Activity) UserPageOffers(Configuration.PluginConfiguration cfg)
-        => UserPageAvailable(cfg)
-            ? (cfg.UserCanSetRegion && CountryMatters(cfg), cfg.UserCanSetExtended && cfg.ExtendedEnabled && cfg.SeerrEnabled, cfg.UserCanSetActivity && cfg.TrackActivity)
-            : (false, false, false);
-
-    /// <summary>The users page has at least one setting to offer (plugin on, page available).</summary>
-    public static bool UserPageOpen(Configuration.PluginConfiguration cfg)
-        => cfg.Enabled && UserPageOffers(cfg) is var o && (o.Region || o.Extended || o.Activity);
-
-    /// <summary>An account's country serves something: new releases (Seerr) or the titles' origin (factor on).</summary>
-    public static bool CountryMatters(Configuration.PluginConfiguration cfg)
-        => cfg.SeerrEnabled || (cfg.Engine.WOrigin > 0 && cfg.Engine.OriginPrior > 0);
-
     /// <summary>
     /// An account's country (dates of new releases): its own if it chose it on its page (if the page allows it), otherwise
     /// the one set by the administrator, otherwise detected (<see cref="Regions"/>), otherwise the fallback country.
@@ -54,7 +30,7 @@ public sealed partial class RecoService
 
         var weights = cfg.RegionWeightsOf();
         var clues = Regions.Clues(p.BrowserZone, p.BrowserLanguages, u.AudioLanguagePreference, u.SubtitleLanguagePreference, country, lang, ServerZone(), p.UiLanguage, weights);
-        var chosen = withChoice && UserPageAvailable(cfg) && cfg.UserCanSetRegion && p.Region is not null ? p.Region : cfg.Region;
+        var chosen = withChoice && UserPagePolicy.Available(cfg) && cfg.UserCanSetRegion && p.Region is not null ? p.Region : cfg.Region;
         return Regions.Detect(chosen, clues, fallback, weights);
     }
 

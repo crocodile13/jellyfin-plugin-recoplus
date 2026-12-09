@@ -88,10 +88,10 @@ public sealed partial class RecoService
         var accessible = job.Accessible;
         // a requested or set-aside title is offered nowhere while it is « held » (less than a half-life since the
         // request or the arrival): the account already knows it wants it
-        var cands = accessible.Where(id => titles.TryGetValue(id, out var ct0) && !Known(h, id, cfg.ProposeMarked, intentAllowed: true) && ListPolicy.Allows(ct0, lo)
+        var cands = accessible.Where(id => titles.TryGetValue(id, out var ct0) && !HistoryRules.Known(h, id, cfg.ProposeMarked, intentAllowed: true) && ListPolicy.Allows(ct0, lo)
                 && !Recommender.HeldBack(h.GetValueOrDefault(id), ct0, now, s)
                 // title duplicated in the library: a single copy offered, none if one of them is already watched
-                && !(lib.Copies.TryGetValue(id, out var cp) && (cp.TakeWhile(o => o != id).Any(accessible.Contains) || cp.Any(o => o != id && Known(h, o, cfg.ProposeMarked)))))
+                && !(lib.Copies.TryGetValue(id, out var cp) && (cp.TakeWhile(o => o != id).Any(accessible.Contains) || cp.Any(o => o != id && HistoryRules.Known(h, o, cfg.ProposeMarked)))))
             .OrderBy(id => id, StringComparer.Ordinal).ToList();
         var r = new UserRecs { ComputedAt = DateTime.UtcNow, SeerrUserId = seerr.UserMap.GetValueOrDefault(key) };
         // on top: the account's requests that just arrived, then what is new in what it follows (new episodes,
@@ -427,7 +427,7 @@ public sealed partial class RecoService
             {
                 var k = e.MediaType + ":" + e.TmdbId;
                 var d = _seerr.CachedDetails(e.MediaType, e.TmdbId);
-                return !Known(h, "tmdb:" + k, cfg.ProposeMarked) && !lib.ByTmdb.ContainsKey(k) && !seerr.Requested.Contains(k) && !wished.Contains(k) && hid?.Contains(k) != true
+                return !HistoryRules.Known(h, "tmdb:" + k, cfg.ProposeMarked) && !lib.ByTmdb.ContainsKey(k) && !seerr.Requested.Contains(k) && !wished.Contains(k) && hid?.Contains(k) != true
                        && (d is null || (d.MediaStatus is not (2 or 3 or 4 or 5 or 6) && ParentalAllowed(policy, d, country)));
             }).Select(e => e.Copy()).ToList();   // copies: the previous list is still served during the computation
             r.Sources = prevRecs.Sources;

@@ -53,7 +53,7 @@ public sealed partial class RecoService
 
             public bool Skip(SeerrResult r, string k)
                 => r.Adult || r.MediaStatus is 2 or 3 or 4 or 5 or 6 || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
-                   || Known(seen, "tmdb:" + k, proposeMarked)
+                   || HistoryRules.Known(seen, "tmdb:" + k, proposeMarked)
                    || (r.VoteCount > 0 && r.VoteCount < minVotesAll);   // few votes known from the list already: no need to ask for its details
 
             public void Add(string source, SeerrResult r, double score, string reason)
