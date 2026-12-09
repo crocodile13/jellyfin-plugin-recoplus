@@ -1,4 +1,3 @@
-import { on, v } from './fields.js';
 import { t, tf } from './i18n.js';
 import { $, el, page, store, stored } from './util.js';
 

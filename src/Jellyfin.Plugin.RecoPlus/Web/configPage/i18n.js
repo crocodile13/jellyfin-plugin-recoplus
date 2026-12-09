@@ -1,4 +1,3 @@
-import { v } from './fields.js';
 import { $, api, page } from './util.js';
 
 // ---- language: the English text is the key; the server gives the chosen language (plugin setting, otherwise the

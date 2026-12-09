@@ -1,5 +1,4 @@
 import { t } from './i18n.js';
-import { src } from './settings.js';
 import { $, el } from './util.js';
 
 // Visual preview: a row = a heading and a strip of posters; text inserted as textContent, TMDb poster
