@@ -85,7 +85,7 @@ public sealed partial class RecoService
         // composition of the top of the presented list (« For you » by default); a ranking section of another composition has
         // its own presented list
         var mainTop = cfg.MainTop(sections);
-        var prep = Jobs(targets, cfg, s);
+        var prep = Jobs(targets, cfg, s, now);
         var po = new ParallelOptions { MaxDegreeOfParallelism = Cpu.Degree, CancellationToken = ct };
         var run = new Run(cfg, s, lib, lo, seerr, hist, rows, titles, hiddenTmdb, lists, now, ds, ctx, extCands, libAgree, vec, simIdx, secs, mainTop);
         Parallel.ForEach(prep, po, job =>
@@ -274,11 +274,17 @@ public sealed partial class RecoService
     /// Each account's access rights, Home Screen Sections rows and country: read one account at a time (Jellyfin's library,
     /// another plugin), before the parallel loop.
     /// </summary>
-    private List<Job> Jobs(List<User> targets,
-        Configuration.PluginConfiguration cfg, EngineSettings s)
+    private List<Job> Jobs(List<User> targets, Configuration.PluginConfiguration cfg, EngineSettings s, double now)
     {
-        var prep = targets.Select(u => new Job(u, _history.Accessible(u), RowOptionsOf(cfg, HomeScreenSectionsIntegration.EnabledFor(_services, u.Id)),
-            RegionOf(u, cfg))).ToList();
+        bool measured = cfg.TrackImpressions && s.WImpression > 0;   // shown without being opened (what the account really saw)
+        Job JobOf(User u)
+        {
+            var key = u.Id.ToString("N");
+            return new Job(u, _history.Accessible(u), RowOptionsOf(cfg, HomeScreenSectionsIntegration.EnabledFor(_services, u.Id)), RegionOf(u, cfg),
+                ExtendedFor(key, cfg), measured ? _impressions.For(key, now) : null, _recs.GetValueOrDefault(key));
+        }
+
+        var prep = targets.Select(JobOf).ToList();
         foreach (var p in prep)
         {
             (p.Rows.Saga, p.Rows.SagaMax) = (s.Saga, s.SagaMax);
@@ -327,6 +333,12 @@ public sealed partial class RecoService
         Dictionary<string, Dictionary<string, double>> LibraryAgreement, Dictionary<string, SparseVector> Vectors,
         SimilarityIndex Similarities, Dictionary<string, HomeSection> Sections, ListOptions MainTop);
 
-    /// <summary>What an account's computation needs that is read from Jellyfin and other plugins before the parallel loop.</summary>
-    private sealed record Job(User User, HashSet<string> Accessible, RowOptions Rows, RegionGuess Region);
+    /// <summary>
+    /// What an account's computation reads from Jellyfin, other plugins and the service before the parallel loop: access
+    /// rights, the rows Home Screen Sections shows it (the others reserve no title), its country (release dates of the new
+    /// releases row), extended mode for the account, the titles it was shown without opening them (null when not
+    /// measured), its previous lists.
+    /// </summary>
+    private sealed record Job(User User, HashSet<string> Accessible, RowOptions Rows, RegionGuess Region, bool Extended,
+        Dictionary<string, Exposure>? Exposure, UserRecs? Previous);
 }
