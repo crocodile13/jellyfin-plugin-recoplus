@@ -97,6 +97,9 @@
                 #RecoPlusConfigPage .rp-bulk { border-color: var(--rp-accent); }
                 #RecoPlusConfigPage .rp-bulkpick { display: flex; flex-wrap: wrap; gap: .3em .8em; align-items: center; }
                 #RecoPlusConfigPage .rp-levelhint { margin: .2em 0 .4em; font-size: .85em; color: var(--rp-mute); }
+                /* jellyfin-web colours a focused .raised button, a mouse click included, until something else takes the focus; its
+                   own dashboard (MUI buttons) marks the focus from the keyboard only: same here */
+                #RecoPlusConfigPage .raised:not(.button-submit):focus:not(:focus-visible):not(:hover) { background: var(--jf-palette-Button-inheritContainedBg, #424242); }
                 #RecoPlusConfigPage .rp-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--rp-accent); text-decoration: underline; cursor: pointer; }
                 #RecoPlusConfigPage .rp-src-adv { margin: .5em 0 .8em 2.2em; padding-left: .8em; border-left: 2px solid var(--rp-line); }
                 /* exception to the charter: Jellyfin gives the label of a checkbox a fixed height (emby-checkbox.scss, height: 2.35em),

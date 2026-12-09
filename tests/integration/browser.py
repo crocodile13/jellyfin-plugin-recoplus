@@ -313,3 +313,50 @@ def home(url: str, server_id: str, user_id: str, token: str, name: str, password
             res["parcours"] = walked(page)
         b.close()
     return res
+
+
+def _background(page, sel: str) -> str:
+    return page.eval_on_selector(sel, "e => getComputedStyle(e).backgroundColor")
+
+
+def sticky_focus(page, clicked: str, other: str) -> str | None:
+    """A button clicked with the mouse looks like its neighbour again once the pointer leaves it (as in Jellyfin's own
+    dashboard); reached with the keyboard, it keeps the theme's focus colour. `other`: a raised button of the same tab,
+    placed just before `clicked`. Returns the problem, or None."""
+    page.click(clicked)
+    page.mouse.move(0, 0)
+    time.sleep(0.5)
+    if _background(page, clicked) != _background(page, other):
+        return f"button {clicked} stays coloured after a mouse click ({_background(page, clicked)}, not {_background(page, other)})"
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")
+    time.sleep(0.5)
+    if _background(page, clicked) == _background(page, other):
+        return f"button {clicked}: no focus colour when reached with the keyboard"
+    return None
+
+
+AXE_JS = """async () => (await axe.run('#RecoPlusConfigPage', {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}}))
+    .violations.map(x => ({id: x.id, impact: x.impact, n: x.nodes.length,
+        exemples: x.nodes.slice(0, 4).map(n => [String(n.target), ((n.any || [])[0] || {}).data || null])}))"""
+
+
+def axe_tabs(page, tabs: list) -> dict:
+    """Accessibility (axe-core) of the Reco+ settings page alone, tab by tab: WCAG A and AA rules. Each violation: the
+    number of nodes per tab and a few examples; "axe" when the library could not be loaded."""
+    a11y: dict = {}
+    try:
+        page.add_script_tag(url="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js")
+    except Exception as e:
+        a11y["axe"] = f"non chargé : {e}"
+    for tab in tabs:
+        page.click(f'.rp-tab[data-tab="{tab}"]')
+        time.sleep(1)
+        if "axe" in a11y:
+            continue
+        for x in page.evaluate(AXE_JS):
+            k = f"{x['id']} ({x['impact']})"
+            a11y.setdefault(k, {})[tab] = x["n"]
+            a11y[k].setdefault("exemples", []).extend(x.get("exemples") or [])
+            a11y[k]["exemples"] = a11y[k]["exemples"][:8]
+    return a11y
