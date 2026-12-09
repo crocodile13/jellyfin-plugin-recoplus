@@ -141,7 +141,7 @@ removed in the same commit as the change.
   - `Web/ui.js` (served by `RecoPlus/ui.js`, without authentication like `client.js`: code without data): what the
     configuration page and the users page share — the `--rp-*` palette and the token field with its style sheet; each
     page loads it before building itself (the jsdom tests evaluate it first).
-  - `Web/configPage.html` (configuration page) and `Web/client.js` (home script: titles of the « Because … » rows, titles
+  - `Web/configPage/` (configuration page, generated into `Web/configPage.html`) and `Web/client.js` (home script: titles of the « Because … » rows, titles
     shown, titles outside the library; on the page of a title opened from a Reco+ row, the reason for the offer,
     `Reasons.For` on the engine side). The maintainer's choice: the reason is discreet, on the title's page only, never
     on the home cards; no reason rather than a vague or wrong one.
@@ -437,7 +437,7 @@ Checked by `configpage.test.mjs` (type of each setting from its bounds, labels, 
 - **Experimental** (the maintainer's request): a setting whose gain is not proven by a measure (engine rule: without a
   proven gain, off or neutral) carries an « experimental » badge next to its label (`.rp-exp`, the theme's warning
   colour, no hard-coded colour) and its reason at the end of the help bubble (« Experimental: … »); a single list,
-  `EXPERIMENTAL` (key → reason) in `configPage.html`, read by `control()` and the factors. An experimental option of a
+  `EXPERIMENTAL` (key → reason) in `configPage/fields.js`, read by `control()` and the factors. An experimental option of a
   drop-down list says so in its label (« (experimental) »). A setting measured with a gain leaves the list; without a
   gain, it stays marked or goes. Not to be confused with the display level (expert = fine setting, not necessarily
   experimental). Hidden by default (the maintainer's request, 2026-12-08): visible only with « Experimental mode »,
