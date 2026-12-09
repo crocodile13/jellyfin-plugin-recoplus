@@ -188,9 +188,12 @@ public class CustomSectionConfigTests
         var c = Cfg();
         Assert.Equal(new[] { "Perso1Films", "Perso1Series" }, Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.Sections(c, "fr").Select(x => x.Row).Where(x => x.StartsWith("Perso", StringComparison.Ordinal)));
         Assert.Equal("Anime : films", Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.DisplayTitle(c, "Perso1Films", null, "fr"));
-        var bare = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration { SectionsVersion = 1, HomeSections = { new HomeSection { Id = "Perso4" }, new HomeSection { Id = "Perso5", Source = SectionSource.List, List = HomeRows.Sorties } } };
+        var bare = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration { SectionsVersion = 1, HomeSections = { new HomeSection { Id = "Perso4" }, new HomeSection { Id = "Perso5", Source = SectionSource.List, List = HomeRows.Sorties }, new HomeSection { Id = "Perso6", Source = SectionSource.New } } };
         Assert.Equal("My selection", Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.DisplayTitle(bare, "Perso4", null, "en"));
         Assert.Equal("New releases", Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.DisplayTitle(bare, "Perso5", null, "en"));
+        // titles arrived in the library lately: « Recently added for you » since 1.8.0 (« New for you » read like new releases)
+        Assert.Equal("Recently added for you", Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.DisplayTitle(bare, "Perso6", null, "en"));
+        Assert.Equal("Récemment ajoutés pour toi", Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.DisplayTitle(bare, "Perso6", null, "fr"));
         Assert.True(c.RowOn("Perso1Series"));
         Assert.False(c.RowOn("Perso2"));
         Assert.Equal(12, c.RowSizeOf("Perso1Films"));

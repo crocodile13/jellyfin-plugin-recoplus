@@ -1495,7 +1495,7 @@
         ["TitleMovies", "Title of the movies row", "text", "Empty = the section title followed by “: movies”.", 0, 0, 0, "kind", "1", "", "Split"],
         ["TitleSeries", "Title of the series row", "text", "Empty = the section title followed by “: series”.", 0, 0, 0, "kind", "1", "", "Split"],
         ["Title", "Title", "text", "Title on the home screen. Empty = the default title, in each person's language. Anchored section: {title} (or {titre}) is replaced by the liked title in the web interface; other clients show the title without it.", 0, 0, 0, "show", "1", ""],
-        ["Size", "Row size (titles)", "int", "Number of titles in the row. 0 = the shared size (shared settings).", 1, 0, 60, "show", "2", "0"],
+        ["Size", "Row size (titles)", "int", "Number of titles in the row. 0 = the shared size (shared settings).", 1, 0, 60, "show", "1", "0"],
         ["RepeatPercent", "Repeats titles already shown: among its best", "pct", "A title already shown higher up comes back in this section if it is within this percentage of its best titles, according to what it looks for; never in the row right above, nor beyond the “rows per title at most” (shared settings). 0 = never.", 5, 0, 100, "show", "2", "0"],
         ["MinTitles", "Minimum titles to show the row", "int", "Below this, the row stays empty, so hidden, without taking anything from the next ones; anchored section: it moves on to the next liked title. 0 = no minimum.", 1, 0, 60, "show", "3", "0 (New arrivals: 4; anchored: 6)"],
         ["OrderBy", "Order", "enum:Taste=by source and taste,Added=recently added,Released=recently released,Rating=best rated,Random=daily shuffle", "By source and taste: the account's taste (current list: the list's order mixed with taste, by the share of taste). Recently added or released; best rated (audience rating); daily random (the same all day, specific to each account).", 0, 0, 0, "order", "2", "by source and taste"],
@@ -1580,7 +1580,7 @@
         if (c.Source === "List") {
           return t(LIST_NAMES[c.List] || "Trending");
         }
-        return c.Source === "New" ? t("New for you") : t("My selection");
+        return c.Source === "New" ? t("Recently added for you") : t("My selection");
       }
       function secTitle(c) {
         return String((c.Title || "").trim() || secDefaultTitle(c)).replace(/\s*\{(titre|title)\}/i, "…");
