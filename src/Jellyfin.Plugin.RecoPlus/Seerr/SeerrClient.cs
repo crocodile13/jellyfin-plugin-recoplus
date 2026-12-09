@@ -12,12 +12,12 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Seerr;
 
-/// <summary>Erreur Seerr avec un message lisible (jamais la clé).</summary>
+/// <summary>Seerr error with a readable message (never the key).</summary>
 public sealed class SeerrException : Exception
 {
-    /// <summary>Erreur d'un appel à Seerr, avec son message à traduire.</summary>
-    /// <param name="packed">Message emballé (<see cref="Texts.Pack"/>) ; <see cref="Exception.Message"/> en est le rendu anglais (journal).</param>
-    /// <param name="status">Code HTTP éventuel.</param>
+    /// <summary>Error of a call to Seerr, with its message to translate.</summary>
+    /// <param name="packed">Packed message (<see cref="Texts.Pack"/>); <see cref="Exception.Message"/> is its English rendering (log).</param>
+    /// <param name="status">HTTP code, if any.</param>
     public SeerrException(string packed, HttpStatusCode? status = null)
         : base(Texts.Render(packed, "en"))
     {
@@ -25,45 +25,45 @@ public sealed class SeerrException : Exception
         Status = status;
     }
 
-    /// <summary>Message emballé, à rendre dans la langue de celui qui le lit.</summary>
+    /// <summary>Packed message, to render in the reader's language.</summary>
     public string Packed { get; }
 
-    /// <summary>Message d'une erreur à montrer : emballé pour une erreur Seerr, tel quel sinon.</summary>
+    /// <summary>Message of an error to show: packed for a Seerr error, as is otherwise.</summary>
     public static string TextOf(Exception ex) => ex is SeerrException s ? s.Packed : ex.Message;
 
-    /// <summary>Code HTTP éventuel.</summary>
+    /// <summary>HTTP code, if any.</summary>
     public HttpStatusCode? Status { get; }
 }
 
-/// <summary>Compte Seerr lié à un compte Jellyfin.</summary>
+/// <summary>Seerr account linked to a Jellyfin account.</summary>
 public sealed record SeerrUser(int Id, string JellyfinUserId, string Name);
 
 /// <summary>Demande Seerr.</summary>
 public sealed record SeerrRequest(int RequestedBy, string MediaType, int TmdbId, int RequestStatus, int MediaStatus, DateTime CreatedAt);
 
-/// <summary>Titre de la liste de suivi Seerr d'un compte.</summary>
+/// <summary>Title of an account's Seerr watchlist.</summary>
 public sealed record SeerrWatch(string MediaType, int TmdbId, DateTime CreatedAt);
 
-/// <summary>Résultat d'une liste TMDb (recommandations, similaires, découverte, saga, filmographie).</summary>
-/// <remarks><c>Genres</c> : identifiants de genre TMDb de la sorte du titre ; null quand la liste ne les donne pas (ou cache d'avant 1.0.48).</remarks>
+/// <summary>Result of a TMDb list (recommendations, similar, discovery, saga, filmography).</summary>
+/// <remarks><c>Genres</c>: TMDb genre identifiers of the title's kind; null when the list does not give them (or cache from before 1.0.48).</remarks>
 public sealed record SeerrResult(string MediaType, int TmdbId, string Name, bool Adult, int MediaStatus, double Vote, string? PosterPath, string? Date, int VoteCount = 0, double Popularity = 0, IReadOnlyList<int>? Genres = null);
 
-/// <summary>Élément TMDb nommé (genre, mot-clé, personne, studio, chaîne).</summary>
+/// <summary>Named TMDb element (genre, keyword, person, studio, network).</summary>
 public sealed record SeerrRef(int Id, string Name);
 
-/// <summary>Fiche détaillée d'un titre TMDb (ce qu'il faut au moteur et au contrôle parental).</summary>
+/// <summary>Detail page of a TMDb title (what the engine and parental control need).</summary>
 public sealed class SeerrDetails
 {
-    /// <summary>Version du format de fiche : une fiche d'un format plus ancien est relue.</summary>
+    /// <summary>Version of the detail page format: a page of an older format is read again.</summary>
     public const int CurrentFormat = 4;
 
     /// <summary>
-    /// Format minimal accepté en cache : 3 pour un film (durée, 1.0.29 : courts métrages écartés), 4 pour une série
-    /// (1.7.0 : début de la saison en cours, pour les listes du moment).
+    /// Minimum format accepted in cache: 3 for a film (length, 1.0.29: short films set aside), 4 for a series (1.7.0:
+    /// start of the current season, for the lists of the moment).
     /// </summary>
     public static int MinFormat(string mediaType) => mediaType == "movie" ? 3 : 4;
 
-    /// <summary>Format de cette fiche (0 : écrite par une version antérieure à 1.0.15).</summary>
+    /// <summary>Format of this page (0: written by a version before 1.0.15).</summary>
     public int Format { get; init; }
 
     public required string MediaType { get; init; }
@@ -103,41 +103,41 @@ public sealed class SeerrDetails
 
     public int? CollectionId { get; init; }
 
-    /// <summary>Genres avec leur identifiant TMDb (exploration par genre).</summary>
+    /// <summary>Genres with their TMDb identifier (exploration by genre).</summary>
     public List<SeerrRef> GenreRefs { get; init; } = new();
 
-    /// <summary>Mots-clés avec leur identifiant TMDb (exploration par thème).</summary>
+    /// <summary>Keywords with their TMDb identifier (exploration by theme).</summary>
     public List<SeerrRef> KeywordRefs { get; init; } = new();
 
-    /// <summary>Réalisateurs, créateurs et scénaristes avec leur identifiant TMDb (exploration par auteur).</summary>
+    /// <summary>Directors, creators and writers with their TMDb identifier (exploration by author).</summary>
     public List<SeerrRef> PeopleRefs { get; init; } = new();
 
-    /// <summary>Studios (films) ou chaînes (séries) avec leur identifiant TMDb (exploration par studio).</summary>
+    /// <summary>Studios (films) or networks (series) with their TMDb identifier (exploration by studio).</summary>
     public List<SeerrRef> StudioRefs { get; init; } = new();
 
-    /// <summary>Nombre de votes TMDb (null : fiche lue par une ancienne version, à relire).</summary>
+    /// <summary>Number of TMDb votes (null: page read by an old version, to read again).</summary>
     public int? VoteCount { get; init; }
 
-    /// <summary>Durée d'un film en minutes (null : inconnue, ou fiche lue par une version antérieure).</summary>
+    /// <summary>A film's length in minutes (null: unknown, or page read by an earlier version).</summary>
     public int? Runtime { get; init; }
 
-    /// <summary>Date de sortie ou de première diffusion (aaaa-mm-jj).</summary>
+    /// <summary>Release or first air date (yyyy-mm-dd).</summary>
     public string? ReleaseDate { get; init; }
-    /// <summary>Série : début de la saison en cours, la plus récente déjà commencée (aaaa-mm-jj ; hors épisodes spéciaux), sinon null.</summary>
+    /// <summary>Series: start of the current season, the most recent already started (yyyy-mm-dd; specials excluded), otherwise null.</summary>
     public string? SeasonStart { get; init; }
 
     /// <summary>Langue originale (ISO 639-1).</summary>
     public string? OriginalLanguage { get; init; }
 
-    /// <summary>Pays de production (noms, comme Jellyfin).</summary>
+    /// <summary>Production countries (names, like Jellyfin).</summary>
     public List<string> Countries { get; init; } = new();
 
-    /// <summary>Classification par pays (ISO 3166-1) : « FR » → « 12 ».</summary>
+    /// <summary>Rating per country (ISO 3166-1): « FR » → « 12 ».</summary>
     public Dictionary<string, string> Certifications { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Films : première sortie par pays (ISO 3166-1 → aaaa-mm-jj ; salles, numérique, télévision, voir
-    /// <see cref="Releases"/>) ; null : série, ou fiche lue par une version antérieure.
+    /// Films: first release per country (ISO 3166-1 → yyyy-mm-dd; theatrical, digital, TV, see <see cref="Releases"/>);
+    /// null: series, or page read by an earlier version.
     /// </summary>
     public Dictionary<string, string>? LocalReleases { get; init; }
 
@@ -145,15 +145,15 @@ public sealed class SeerrDetails
 }
 
 /// <summary>
-/// Client Seerr (API v1, clé d'API ; X-Api-User pour agir au nom d'un compte avec SES droits et quotas).
-/// Ne dépend pas de Jellyfin : testable seul.
+/// Seerr client (API v1, API key; X-Api-User to act on behalf of an account with ITS rights and quotas).
+/// Does not depend on Jellyfin: testable alone.
 /// </summary>
 public sealed class SeerrClient
 {
-    /// <summary>Client HTTP nommé de Seerr (sans redirection suivie, voir l'enregistrement des services).</summary>
+    /// <summary>Named HTTP client of Seerr (no redirect followed, see the service registration).</summary>
     public const string HttpName = "RecoPlusSeerr";
 
-    /// <summary>Taille maximale d'une réponse de Seerr (une fiche ou une page de liste pèse quelques centaines de Ko).</summary>
+    /// <summary>Largest size of a Seerr answer (a detail page or a list page weighs a few hundred KB).</summary>
     public const long MaxResponseBytes = 16 * 1024 * 1024;
 
     private readonly HttpClient _http;
@@ -178,8 +178,8 @@ public sealed class SeerrClient
     }
 
     /// <summary>
-    /// Redirection (non suivie : la clé d'API partirait avec) : erreur claire, avec l'adresse à enregistrer à la place
-    /// (sans sa requête, qui pourrait porter autre chose).
+    /// Redirect (not followed: the API key would go with it): a clear error, with the address to store instead (without
+    /// its query, which could carry something else).
     /// </summary>
     private static void Redirected(HttpResponseMessage res)
     {
@@ -220,7 +220,7 @@ public sealed class SeerrClient
 
     private static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
 
-    // date aaaa-mm-jj en tête d'une valeur, sinon null
+    // date yyyy-mm-dd at the start of a value, otherwise null
     private static string? Day(string s) => s.Length >= 10 && DateTime.TryParseExact(s[..10], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
         System.Globalization.DateTimeStyles.None, out _) ? s[..10] : null;
 
@@ -236,7 +236,7 @@ public sealed class SeerrClient
     private static int MediaStatusOf(JsonElement e)
         => e.TryGetProperty("mediaInfo", out var m) && m.ValueKind == JsonValueKind.Object ? Int(m, "status") : 0;
 
-    /// <summary>Version de Seerr (et vérification de la clé : /status est public, /auth/me non).</summary>
+    /// <summary>Seerr's version (and key check: /status is public, /auth/me is not).</summary>
     public async Task<string> CheckAsync(CancellationToken ct)
     {
         var st = await Get("api/v1/status", ct).ConfigureAwait(false);
@@ -249,7 +249,7 @@ public sealed class SeerrClient
         return Str(st, "version");
     }
 
-    /// <summary>Tous les comptes Seerr liés à un compte Jellyfin.</summary>
+    /// <summary>Every Seerr account linked to a Jellyfin account.</summary>
     public async Task<List<SeerrUser>> UsersAsync(CancellationToken ct)
     {
         var res = new List<SeerrUser>();
@@ -275,7 +275,7 @@ public sealed class SeerrClient
         return res;
     }
 
-    /// <summary>Toutes les demandes (tous statuts).</summary>
+    /// <summary>Every request (every status).</summary>
     public async Task<List<SeerrRequest>> RequestsAsync(CancellationToken ct)
     {
         var res = new List<SeerrRequest>();
@@ -309,8 +309,8 @@ public sealed class SeerrClient
     }
 
     /// <summary>
-    /// Liste de suivi d'un compte Seerr (20 par page, au plus 25 pages). Les entrées sans date (liste Plex) sont
-    /// ignorées : une intention sans date ne peut pas vieillir.
+    /// Watchlist of a Seerr account (20 per page, 25 pages at most). Entries without a date (Plex list) are ignored: an
+    /// intention without a date cannot age.
     /// </summary>
     public async Task<List<SeerrWatch>> WatchlistAsync(int seerrUserId, CancellationToken ct)
     {
@@ -338,14 +338,14 @@ public sealed class SeerrClient
         return res;
     }
 
-    /// <summary>Recommandations ou titres similaires TMDb (une page de résultats, 20 titres environ).</summary>
+    /// <summary>TMDb recommendations or similar titles (one page of results, about 20 titles).</summary>
     public async Task<List<SeerrResult>> RelatedAsync(string mediaType, int tmdbId, string relation, string language, int page, CancellationToken ct)
     {
         var j = await Get($"api/v1/{mediaType}/{tmdbId}/{relation}?page={Math.Clamp(page, 1, 10)}&language={Uri.EscapeDataString(language)}", ct).ConfigureAwait(false);
         return MapResults(Arr(j, "results"), mediaType);
     }
 
-    /// <summary>Titres d'une liste TMDb (publique pour les tests) ; la sorte de chaque titre vient du titre, sinon de la liste.</summary>
+    /// <summary>Titles of a TMDb list (public for the tests); each title's kind comes from the title, otherwise from the list.</summary>
     public static List<SeerrResult> MapResults(IEnumerable<JsonElement> items, string defaultType)
         => items.Select(r =>
             {
@@ -361,8 +361,8 @@ public sealed class SeerrClient
             .ToList();
 
     /// <summary>
-    /// Découverte TMDb (films ou séries) : <paramref name="query"/> = paramètres Seerr (genre, keywords, studio, network,
-    /// sortBy, voteAverageGte, voteCountGte, language = langue ORIGINALE ou « all »…). Une page.
+    /// TMDb discovery (films or series): <paramref name="query"/> = Seerr parameters (genre, keywords, studio, network,
+    /// sortBy, voteAverageGte, voteCountGte, language = ORIGINAL language or « all »…). One page.
     /// </summary>
     public async Task<List<SeerrResult>> DiscoverAsync(string mediaType, IReadOnlyDictionary<string, string> query, int page, CancellationToken ct)
     {
@@ -373,47 +373,47 @@ public sealed class SeerrClient
     }
 
     /// <summary>
-    /// Une page d'une liste TMDb de Seerr : « trending » (tendances, <paramref name="query"/> = mediaType et timeWindow),
-    /// « movies » / « tv » (populaires : découverte triée par popularité), « movies/upcoming » / « tv/upcoming » (à venir).
+    /// A page of a Seerr TMDb list: « trending » (<paramref name="query"/> = mediaType and timeWindow), « movies » / « tv »
+    /// (popular: discovery sorted by popularity), « movies/upcoming » / « tv/upcoming » (upcoming).
     /// </summary>
-    /// <param name="original">Découverte seulement : langue originale demandée (ISO 639-1), au lieu de toutes.</param>
+    /// <param name="original">Discovery only: original language asked (ISO 639-1), instead of all.</param>
     public async Task<List<SeerrResult>> ListAsync(string list, string query, string defaultType, string language, int page, CancellationToken ct, string? original = null)
     {
-        // découverte (« movies », « tv ») : Seerr lit `language` comme la langue ORIGINALE des titres (la langue d'affichage
-        // est celle de son compte) ; « all » lève aussi son réglage « langue de découverte ». Avec la langue du serveur, les
-        // populaires d'un serveur français n'étaient que des séries françaises (Oggy, Miraculous…). Seerr v3.5.2,
-        // server/routes/discover.ts : `originalLanguage: query.language`.
+        // discovery (« movies », « tv »): Seerr reads `language` as the titles' ORIGINAL language (the display language is its
+        // account's); « all » also lifts its « discovery language » setting. With the server's language, the popular titles of
+        // a French server were only French series (Oggy, Miraculous…). Seerr v3.5.2, server/routes/discover.ts:
+        // `originalLanguage: query.language`.
         var lang = list is "movies" or "tv" ? (original is { Length: 2 } o && o.All(char.IsAsciiLetterLower) ? o : "all") : language;
         var j = await Get($"api/v1/discover/{list}?page={Math.Clamp(page, 1, 20)}&language={Uri.EscapeDataString(lang)}" + (query.Length > 0 ? "&" + query : string.Empty), ct).ConfigureAwait(false);
         return MapResults(Arr(j, "results"), defaultType);
     }
 
-    /// <summary>Films d'une saga TMDb, par date de sortie.</summary>
+    /// <summary>Films of a TMDb saga, by release date.</summary>
     public async Task<List<SeerrResult>> CollectionAsync(int collectionId, CancellationToken ct)
     {
         var j = await Get($"api/v1/collection/{collectionId}", ct).ConfigureAwait(false);
         return MapResults(Arr(j, "parts"), "movie");
     }
 
-    /// <summary>Titres qu'une personne a réalisés, créés ou écrits (filmographie TMDb, sans ses rôles d'acteur).</summary>
+    /// <summary>Titles a person directed, created or wrote (TMDb filmography, without their acting roles).</summary>
     public async Task<List<SeerrResult>> PersonWorksAsync(int personId, CancellationToken ct)
     {
         var j = await Get($"api/v1/person/{personId}/combined_credits", ct).ConfigureAwait(false);
         return MapResults(Arr(j, "crew").Where(IsAuthorCredit), "movie").DistinctBy(r => r.MediaType + ":" + r.TmdbId).ToList();
     }
 
-    /// <summary>Crédit d'auteur : réalisation, création, scénario (pas le reste de l'équipe technique).</summary>
+    /// <summary>Author credit: direction, creation, writing (not the rest of the crew).</summary>
     public static bool IsAuthorCredit(JsonElement c)
         => Str(c, "job") is "Director" or "Creator" or "Screenplay" or "Writer" or "Story" or "Novel" or "Original Story" or "Series Composition";   // i18n:skip (valeurs TMDb)
 
-    /// <summary>Fiche détaillée.</summary>
+    /// <summary>Detail page.</summary>
     public async Task<SeerrDetails> DetailsAsync(string mediaType, int tmdbId, string language, CancellationToken ct)
     {
         var d = await Get($"api/v1/{mediaType}/{tmdbId}?language={Uri.EscapeDataString(language)}", ct).ConfigureAwait(false);
         return ParseDetails(mediaType, tmdbId, d);
     }
 
-    /// <summary>Analyse une fiche (publique pour les tests).</summary>
+    /// <summary>Parses a detail page (public for the tests).</summary>
     public static SeerrDetails ParseDetails(string mediaType, int tmdbId, JsonElement d)
     {
         bool movie = mediaType == "movie";
@@ -428,7 +428,7 @@ public sealed class SeerrClient
         {
             foreach (var c in Arr(rel, "results"))
             {
-                // première sortie retenue dans ce pays (dates ISO : l'ordre du texte est celui des dates)
+                // first release kept in this country (ISO dates: the text order is the dates' order)
                 var first = Arr(c, "release_dates").Where(r => Array.IndexOf(Releases.Types, Int(r, "type")) >= 0)
                     .Select(r => Str(r, "release_date")).Where(x => Releases.Parse(x) is not null).Select(x => x[..10])
                     .OrderBy(x => x, StringComparer.Ordinal).FirstOrDefault();
@@ -437,7 +437,7 @@ public sealed class SeerrClient
                     local![where] = first;
                 }
 
-                // comme Jellyfin Enhanced : la sortie en salle (type 3) d'abord, sinon la première classification
+                // like Jellyfin Enhanced: the theatrical release (type 3) first, otherwise the first rating
                 var dates = Arr(c, "release_dates").ToList();
                 var cert = dates.Where(r => Int(r, "type") == 3).Select(r => Str(r, "certification")).FirstOrDefault(x => x.Length > 0)
                            ?? dates.Select(r => Str(r, "certification")).FirstOrDefault(x => x.Length > 0);
@@ -501,7 +501,7 @@ public sealed class SeerrClient
         };
     }
 
-    /// <summary>Crée une demande au nom du compte Seerr `asUser` (ses droits, ses quotas, son approbation automatique).</summary>
+    /// <summary>Creates a request on behalf of the Seerr account `asUser` (its rights, its quotas, its automatic approval).</summary>
     public async Task<int> RequestAsync(int asUser, string mediaType, int tmdbId, CancellationToken ct)
     {
         var body = mediaType == "tv"
@@ -525,7 +525,7 @@ public sealed class SeerrClient
             }
             catch (JsonException)
             {
-                return 0; // demande créée, réponse illisible : la demande existe quand même
+                return 0; // request created, unreadable answer: the request exists anyway
             }
         }
 
@@ -537,7 +537,7 @@ public sealed class SeerrClient
         }
         catch (JsonException)
         {
-            // réponse d'erreur qui n'est pas du JSON (page HTML d'un proxy…) : message vide, le code HTTP suffit
+            // an error answer that is not JSON (a proxy's HTML page…): empty message, the HTTP code is enough
         }
 
         throw (int)res.StatusCode switch
@@ -549,6 +549,6 @@ public sealed class SeerrClient
         };
     }
 
-    /// <summary>Guid Jellyfin normalisé en « N » minuscule, ou null.</summary>
+    /// <summary>Jellyfin Guid normalized in lowercase « N » format, or null.</summary>
     public static string? NormalizeGuid(string? s) => Guid.TryParse(s, out var g) ? g.ToString("N") : null;
 }
