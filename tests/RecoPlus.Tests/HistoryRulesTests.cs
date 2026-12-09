@@ -16,6 +16,7 @@ public class HistoryRulesTests
         Assert.True(HistoryRules.Seen(H(new Interaction { Title = "a", Completion = 0.1 }), "a"));
         Assert.True(HistoryRules.Seen(H(new Interaction { Title = "a", Hidden = true }), "a"));
         Assert.True(HistoryRules.Seen(H(new Interaction { Title = "a", Rating = -1 }), "a"));
+        Assert.True(HistoryRules.Seen(H(new Interaction { Title = "a", Last = 1_700_000_000 }), "a"), "a play date alone");
         Assert.False(HistoryRules.Seen(H(new Interaction { Title = "a", Watchlisted = 1, Favorite = true }), "a"), "only wanted: still offerable");
         Assert.False(HistoryRules.Seen(H(new Interaction { Title = "a", Played = true }), "b"), "another title");
     }

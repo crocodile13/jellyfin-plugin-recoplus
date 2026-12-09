@@ -10,7 +10,16 @@ public static class HistoryRules
     /// request, favourite without viewing) stays offerable — it is even the best candidate.
     /// </summary>
     public static bool Seen(IReadOnlyDictionary<string, Interaction> h, string id)
-        => h.TryGetValue(id, out var x) && (x.Hidden || x.Last != 0 || x.Played || x.Episodes > 0 || x.Completion > 0 || x.Rating is < 0);
+    {
+        if (!h.TryGetValue(id, out var x))
+        {
+            return false;
+        }
+
+        bool watched = x.Played || x.Last > 0 || x.Episodes > 0 || x.Completion > 0;   // a play date, 0 = none
+        bool dismissed = x.Hidden || x.Rating is < 0;
+        return watched || dismissed;
+    }
 
     /// <summary>
     /// Already known to the account, hence not to recommend: watched or dismissed (<see cref="Seen"/>), and — unless the
@@ -26,6 +35,19 @@ public static class HistoryRules
     /// first, it comes back little by little if it is still not watched (<see cref="Recommender.ScoreAll"/>).
     /// </param>
     public static bool Known(IReadOnlyDictionary<string, Interaction> h, string id, bool proposeMarked, bool intentAllowed = false)
-        => Seen(h, id) || (!proposeMarked && h.TryGetValue(id, out var x)
-            && (x.Rating is not null || x.Favorite || x.FavSeasons > 0 || x.FavEpisodes > 0 || (!intentAllowed && (x.Watchlisted > 0 || x.Requested > 0))));
+    {
+        if (Seen(h, id))
+        {
+            return true;
+        }
+
+        if (proposeMarked || !h.TryGetValue(id, out var x))
+        {
+            return false;
+        }
+
+        bool marked = x.Rating is not null || x.Favorite || x.FavSeasons > 0 || x.FavEpisodes > 0;
+        bool wanted = x.Watchlisted > 0 || x.Requested > 0;
+        return marked || (!intentAllowed && wanted);
+    }
 }
