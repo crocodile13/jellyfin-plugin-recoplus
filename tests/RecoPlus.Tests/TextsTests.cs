@@ -8,7 +8,7 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Textes français / anglais : messages emballés, rendu, et couverture du dictionnaire.</summary>
+/// <summary>French / English texts: packed messages, rendering, and dictionary coverage.</summary>
 public class TextsTests
 {
     [Fact]
@@ -21,7 +21,7 @@ public class TextsTests
         Assert.Equal("de", Texts.Normalize("de-AT"));
         Assert.Equal("es", Texts.Normalize("es_419"));
         Assert.Equal("en", Texts.Normalize("pt-BR"));
-        Assert.Equal("en", Texts.Normalize("desu"));                     // pas un code « de »
+        Assert.Equal("en", Texts.Normalize("desu"));                     // not a « de » code
         Assert.Equal("en", Texts.Normalize(null));
     }
 
@@ -92,11 +92,11 @@ public class TextsTests
         Assert.True(Texts.IsPacked(m));
         Assert.Equal("lue (12 entrées)", Texts.Render(m, "fr"));
         Assert.Equal("read (12 entries)", Texts.Render(m, "en"));
-        // un texte simple connu est traduit, un texte inconnu reste tel quel, rien ne casse sur null
+        // a known plain text is translated, an unknown text stays as is, nothing breaks on null
         Assert.Equal("disabled", Texts.Render("désactivé", "en"));
         Assert.Equal("Mon titre", Texts.Render("Mon titre", "en"));
         Assert.Equal(string.Empty, Texts.Render(null, "en"));
-        // sans paramètre : le texte lui-même (repérable par le test de couverture)
+        // without a parameter: the text itself (found by the coverage test)
         Assert.Equal("actif", Texts.Pack("actif"));
     }
 
@@ -109,7 +109,7 @@ public class TextsTests
         Assert.Equal("unavailable: Seerr answered 503 on /api/v1/status", Texts.Render(outer, "en"));
         var lang = Texts.Pack("Bien noté en {0} (version originale)", Texts.Translatable("japonais"));
         Assert.Equal("Highly rated in Japanese (original language)", Texts.Render(lang, "en"));
-        // une donnée (titre, genre) n'est jamais traduite, même si elle ressemble à une clé
+        // data (title, genre) is never translated, even if it looks like a key
         Assert.Equal("Highly rated in série", Texts.Render(Texts.Pack("Bien noté en {0}", "série"), "en"));
         var joined = Texts.Join(" ; ", new[] { Texts.Pack("{0} absente", "GetSuggestions"), "conforme" });
         Assert.Equal("GetSuggestions missing ; compliant", Texts.Render(joined, "en"));
@@ -118,11 +118,11 @@ public class TextsTests
     [Fact]
     public void ParametersAreFilledOnceAndAreNeverReinterpreted()
     {
-        // un paramètre qui contient lui-même « {1} » ou le séparateur ne doit rien casser
+        // a parameter that itself contains « {1} » or the separator must break nothing
         var m = Texts.Pack("{0} — {1} entrées", "a{1}b\u001f\u0001[", 3);
         Assert.Equal("a{1}b\u001f\u0001[ — 3 entries", Texts.Render(m, "en"));
         Assert.Equal("x {9} y", Texts.T("x {9} y", "en", 1));
-        // nombres en culture invariante, quel que soit le serveur
+        // numbers in invariant culture, whatever the server
         Assert.Equal("1.5", Texts.Render(Texts.Pack("{0}", 1.5), "fr"));
     }
 
@@ -162,8 +162,8 @@ public class TextsTests
     private static readonly Regex Call = new(@"(?:Texts\.(?:Pack|T|Translatable)|\bL|\bMsg)\(\s*(?:[^""()]*\?\s*)?""((?:[^""\\\n]|\\.)*)""(?:\s*:\s*""((?:[^""\\\n]|\\.)*)"")?", RegexOptions.Compiled);
 
     /// <summary>
-    /// Textes français des sources C# : tout littéral qui ressemble à du français (hors journal, commentaires et lignes
-    /// marquées <c>i18n:skip</c>) et tout texte passé à Texts.Pack / T / Translatable, L ou Msg.
+    /// French texts of the C# sources: any literal that looks like French (outside the log, comments and lines marked
+    /// <c>i18n:skip</c>) and any text passed to Texts.Pack / T / Translatable, L or Msg.
     /// </summary>
     private static Dictionary<string, string> SourceTexts()
     {
@@ -209,7 +209,7 @@ public class TextsTests
     {
         var texts = SourceTexts();
         Assert.True(texts.Count > 150, "textes trouvés : " + texts.Count);
-        // libellés construits à l'exécution
+        // labels built at run time
         foreach (var name in Calibrator.Knobs.Select(k => k.Name).Concat(Calibrator.Choices.Select(c => c.Name)).Concat(ChoiceModel.Weights.Select(w => w.Name))
                      .Concat(Exploration.LanguageNames.Values).Concat(new[] { "insufficient", "borderline", "sufficient" }))
         {

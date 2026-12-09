@@ -8,8 +8,8 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Sans Home Screen Sections (ou sans ce dont il dépend) : avertissements en tête de la page, rangée à part coupée sur une
-/// nouvelle installation et gardée par une mise à jour, et son contenu (titres des goûts, taille de la section principale).
+/// Without Home Screen Sections (or without what it depends on): warnings at the top of the page, separate row off on a
+/// new installation and kept by an update, and its content (titles from the tastes, the main section's size).
 /// </summary>
 public class WithoutHssTests
 {
@@ -20,16 +20,16 @@ public class WithoutHssTests
     {
         var c = new PluginConfiguration { Enabled = true, UserPageEnabled = true };
         Assert.Empty(Keys(c, true, true, true));
-        Assert.Equal(new[] { "hss", "pages" }, Keys(c, false, false, false));          // File Transformation : seulement pour qui en a besoin
+        Assert.Equal(new[] { "hss", "pages" }, Keys(c, false, false, false));          // File Transformation: only for whoever needs it
         Assert.Equal(new[] { "ft" }, Keys(c, true, false, true));
-        Assert.Equal(new[] { "ft" }, Keys(c, false, false, true).Skip(1));              // Plugin Pages présent en a besoin aussi
+        Assert.Equal(new[] { "ft" }, Keys(c, false, false, true).Skip(1));              // Plugin Pages present needs it too
         Assert.Equal(new[] { "pages" }, Keys(c, true, true, false));
-        c.UserPageEnabled = false;                                                      // page coupée : Plugin Pages ne manque à rien
+        c.UserPageEnabled = false;                                                      // page off: Plugin Pages is missed by nothing
         Assert.Empty(Keys(c, true, true, false));
         Assert.Equal(new[] { "hss" }, Keys(c, false, false, true));
-        c.Enabled = false;                                                              // Reco+ coupé : rien à dire
+        c.Enabled = false;                                                              // Reco+ off: nothing to say
         Assert.Empty(Keys(c, false, false, false));
-        // chaque avertissement nomme le dépôt où trouver le plugin ; celui de HSS dit que la rangée à part existe
+        // each warning names the repository where to find the plugin; HSS's says the separate row exists
         c.Enabled = true;
         c.UserPageEnabled = true;
         var all = Dependencies.For(c, false, false, false).Concat(Dependencies.For(c, true, false, true)).ToList();
@@ -45,10 +45,10 @@ public class WithoutHssTests
         Assert.True(fresh.MigrateStandaloneRow(fresh: true));
         Assert.False(fresh.StandaloneRowOn);
         var upgraded = ConfigXml.Read(ConfigXml.Write(new PluginConfiguration()));
-        Assert.Null(upgraded.StandaloneRow);                                           // XML d'avant 1.7.0 : pas de valeur
+        Assert.Null(upgraded.StandaloneRow);                                           // XML from before 1.7.0: no value
         Assert.True(upgraded.MigrateStandaloneRow(fresh: false));
-        Assert.True(upgraded.StandaloneRowOn);                                          // l'accueil ne change pas
-        // une fois réglée, la migration n'y touche plus, et la valeur est écrite et relue
+        Assert.True(upgraded.StandaloneRowOn);                                          // the home screen does not change
+        // once set, the migration no longer touches it, and the value is written and read back
         upgraded.StandaloneRow = false;
         Assert.False(upgraded.MigrateStandaloneRow(fresh: false));
         Assert.False(ConfigXml.Read(ConfigXml.Write(upgraded)).StandaloneRowOn);

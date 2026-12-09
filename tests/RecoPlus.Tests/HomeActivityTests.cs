@@ -11,8 +11,8 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Mesure de l'activité de l'accueil (coupée par défaut) : événements validés, bornés, résumés avec les lectures qui
-/// suivent, réglages gardés par empreinte, comptes mesurés ou non, effacement d'un compte ou de tous.
+/// Measure of home activity (off by default): events validated, bounded, summed up with the plays that follow, settings
+/// kept by fingerprint, accounts measured or not, erasure of one account or all.
 /// </summary>
 public class HomeActivityTests
 {
@@ -53,8 +53,8 @@ public class HomeActivityTests
     [Fact]
     public void ListsWithMissingOrMalformedEntriesNeverThrow()
     {
-        // la configuration peut arriver en JSON par l'API : une liste ou une entrée nulle, ou un identifiant mal formé,
-        // ne compte pas et ne casse rien (avant : une exception à chaque appel de l'accueil)
+        // the configuration may arrive as JSON through the API: a null list or entry, or a malformed identifier, does not count
+        // and breaks nothing (before: an exception at each home call)
         var c = new PluginConfiguration { TrackActivity = true, ExcludedUsers = new List<string> { null!, "pas-un-compte" } };
         c.ActivityAccounts = new List<string> { null!, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "" };
         Assert.True(c.ActivityFor(Bob, refused: false));
@@ -89,7 +89,7 @@ public class HomeActivityTests
         var s = HomeActivity.Summarize(events, history, new Dictionary<string, Title>(), Now, 7, 30);
         Assert.Equal((2, 3, 1, 1), (s.All.Shown, s.All.Opened, s.All.Started, s.All.Finished));
         Assert.Equal(1, s.BySection["PourToi"].Started);
-        Assert.Equal(0, s.BySection["Tendances"].Started);   // lu avant l'ouverture : ne doit rien à l'accueil
+        Assert.Equal(0, s.BySection["Tendances"].Started);   // played before the opening: owes nothing to the home screen
         Assert.Equal(2, s.ByPosition["1-5"].Opened);
         Assert.Equal(1, s.ByPosition["11-20"].Opened);
         Assert.Equal(1, s.Accounts);
@@ -109,7 +109,7 @@ public class HomeActivityTests
                 var n = st.Record(Alice, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances"), Ev(HomeActivity.Open, Film, 1, "Inconnue"), Ev(HomeActivity.Shown, "pas un titre", 1, "Tendances") },
                     sectionOf, keepItem: true, days: 90, maxPerUser: 1000, Now);
                 Assert.Equal(1, n);
-                // daté par le serveur, borné en nombre puis en durée
+                // dated by the server, bounded in number then in age
                 st.Record(Bob, new[] { Ev(HomeActivity.Open, Serie, 200, "Tendances"), Ev(HomeActivity.Shown, Serie, 1, "Tendances") }, sectionOf, true, 90, 1000, Now);
                 Assert.All(st.Snapshot()[Bob], e => Assert.Equal(Now, e.T));
                 st.Expire(90, 1, Now);
@@ -117,26 +117,26 @@ public class HomeActivityTests
                 // totaux seulement : ni compte ni titre
                 st.Record(HomeActivity.Anonymous, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances") }, sectionOf, keepItem: false, 90, 1000, Now);
                 Assert.Equal(string.Empty, st.Snapshot()[HomeActivity.Anonymous].Single().Item);
-                // réglages de la section gardés une fois, sous l'empreinte des événements
+                // the section's settings kept once, under the events' fingerprint
                 var fp = st.Snapshot()[Alice].Single().Fp;
                 Assert.Equal(ActivityStore.Fingerprint(sec), fp);
                 Assert.Equal("Tendances", st.Settings()[fp].Section);
-                // un compte supprimé est oublié ; les réglages et les totaux restent
+                // a deleted account is forgotten; settings and totals stay
                 st.Retain(new HashSet<string> { Alice });
                 Assert.False(st.Snapshot().ContainsKey(Bob));
                 Assert.True(st.Snapshot().ContainsKey(HomeActivity.Anonymous));
                 Assert.Single(st.Settings());
-                // au-delà de la durée gardée : oublié
+                // beyond the age kept: forgotten
                 st.Expire(90, 1000, Now + (91 * Core.Day));
                 Assert.Empty(st.Snapshot()[Alice]);
-                // effacement demandé : un compte, écrit tout de suite
+                // erasure asked: one account, written right away
                 Assert.Equal(1, st.ForgetUsers(new[] { Alice }));
             }
 
             using (var again = new ActivityStore(() => file, NullLogger<ActivityStore>.Instance))
             {
                 Assert.False(again.Snapshot().ContainsKey(Alice));
-                Assert.Equal(2, again.ForgetAll());   // totaux et réglages
+                Assert.Equal(2, again.ForgetAll());   // totals and settings
                 Assert.Empty(again.Snapshot());
                 Assert.Empty(again.Settings());
             }
