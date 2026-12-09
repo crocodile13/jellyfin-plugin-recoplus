@@ -14,7 +14,7 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 // The library assembled for a computation (titles, collections, reviews), Playback Reporting dates, sagas.
 public sealed partial class RecoService
 {
-    /// <summary>Dates de Playback Reporting : premier et dernier lancement réels de chaque élément par compte.</summary>
+    /// <summary>Playback Reporting dates: real first and last start of each item per account.</summary>
     private sealed record PrDates(IReadOnlyDictionary<(Guid, Guid), double> First, IReadOnlyDictionary<(Guid, Guid), double> Last);
 
     private PrDates? PlaybackReporting(bool force)
@@ -31,7 +31,7 @@ public sealed partial class RecoService
         }
         catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or TypeLoadException or DllNotFoundException or TypeInitializationException)
         {
-            // pilote SQLite absent de cet environnement : on s'en passe
+            // SQLite driver missing from this environment: do without it
             Status.PlaybackReporting = Texts.Pack("unavailable ({0})", ex.GetType().Name);
             _prCache = null;
         }
@@ -40,7 +40,7 @@ public sealed partial class RecoService
         return _prCache;
     }
 
-    // anciens lancements rattachés au titre actuel (fichiers remplacés par Radarr/Sonarr) : il faut la bibliothèque
+    // old starts attached to the current title (files replaced by Radarr/Sonarr): the library is needed
     private PrDates ReadPr(out string status)
     {
         var rows = _pr.FirstStarts(out status);
@@ -58,16 +58,16 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Données d'un calcul à partir des historiques : titres (copies, date d'ajout effective), sagas, votes TMDb (fiches
-    /// Seerr en cache, complétées au calcul complet), demandes et listes de suivi Seerr, masquages et avis de Jellyfin
-    /// Enhanced. Sans client Seerr (calibrage), rien n'est demandé à Seerr : seul le cache sert. Modifie les historiques.
+    /// A computation's data from the histories: titles (copies, effective date added), sagas, TMDb votes (Seerr detail pages
+    /// in cache, completed at the full computation), Seerr requests and watchlists, Jellyfin Enhanced hidden items and
+    /// reviews. Without a Seerr client (calibration), nothing is asked of Seerr: only the cache serves. Modifies the histories.
     /// </summary>
     private async Task<(Dictionary<string, Title> Titles, Dictionary<string, List<string>> Colls, Dictionary<string, string> TmdbOf,
         Dictionary<string, Dictionary<string, double>> Reviews, Dictionary<string, HashSet<string>> HiddenTmdb)> Assemble(LibrarySnapshot lib,
         Dictionary<string, Dictionary<string, Interaction>> hist, IReadOnlyList<User> users, SeerrSnapshot seerr, SeerrClient? cl, bool full,
         Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
-        // titres : copies de la bibliothèque (date d'ajout effective = min(ajout, premier contact connu))
+        // titles: copies of the library (effective date added = min(addition, first known contact))
         var titles = lib.Titles.ToDictionary(kv => kv.Key, kv => kv.Value.Copy(), StringComparer.Ordinal);
         foreach (var h in hist.Values)
         {
@@ -83,8 +83,8 @@ public sealed partial class RecoService
         var colls = lib.Collections.ToDictionary(kv => kv.Key, kv => kv.Value.ToList(), StringComparer.Ordinal);
         var tmdbOf = lib.ByTmdb.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal);
 
-        // confiance dans les notes : nombre de votes TMDb, lu dans les fiches Seerr en cache ; au calcul complet, on
-        // complète au plus 150 fiches manquantes (le cache se remplit en quelques nuits, sans charger Seerr)
+        // trust in the ratings: number of TMDb votes, read in the cached Seerr detail pages; at the full computation, at most
+        // 150 missing pages are completed (the cache fills in a few nights, without loading Seerr)
         if (cfg.UseSeerrVotes)
         {
             var keys = new List<(Title T, string Type, int Tmdb)>();
@@ -96,7 +96,7 @@ public sealed partial class RecoService
                 }
             }
 
-            // au plus 150 fiches manquantes par calcul complet, demandées en parallèle
+            // at most 150 missing detail pages per full computation, asked in parallel
             if (full && seerr.Ok && cl is not null)
             {
                 await Task.WhenAll(keys.Where(k => _seerr.CachedDetails(k.Type, k.Tmdb)?.VoteCount is null).Take(150)
@@ -113,11 +113,11 @@ public sealed partial class RecoService
             }
         }
 
-        // demandes Seerr → signal (titre voulu) ; titres demandés absents → titres externes (profil seulement)
+        // Seerr requests → signal (title wanted); requested titles missing → external titles (profile only)
         if (seerr.Ok)
         {
-            // fiches des titres demandés hors bibliothèque : chargées en parallèle d'abord (ensuite lues dans le cache) ;
-            // sans client (calibrage) : le cache seul
+            // detail pages of the requested titles outside the library: loaded in parallel first (then read from the cache);
+            // without a client (calibration): the cache only
             await Task.WhenAll(cl is null ? Array.Empty<Task>() : seerr.RequestsByUser.Where(kv => hist.ContainsKey(kv.Key)).SelectMany(kv => kv.Value)
                 .Where(r => r.RequestStatus != 3 && !lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
                 .DistinctBy(r => r.MediaType + ":" + r.TmdbId)
@@ -130,7 +130,7 @@ public sealed partial class RecoService
                     continue;
                 }
 
-                foreach (var r in reqs.Where(r => r.RequestStatus != 3)) // refusées ignorées
+                foreach (var r in reqs.Where(r => r.RequestStatus != 3)) // declined ones ignored
                 {
                     var key = r.MediaType + ":" + r.TmdbId;
                     string? id = lib.ByTmdb.TryGetValue(key, out var lid) ? lid : null;
@@ -158,8 +158,8 @@ public sealed partial class RecoService
                 }
             }
 
-            // liste de suivi Seerr : intention plus faible qu'une demande, même traitement (titres de la bibliothèque,
-            // ou titres externes déjà connus — on n'interroge pas Seerr pour chaque titre suivi)
+            // Seerr watchlist: an intention weaker than a request, same treatment (library titles, or external titles already
+            // known — Seerr is not queried for each followed title)
             if (cfg.UseSeerrWatchlist)
             {
                 foreach (var (jf, list) in seerr.WatchlistByUser)
@@ -197,9 +197,9 @@ public sealed partial class RecoService
             }
         }
 
-        // un « J'aime » de Jellyfin sur un titre de la liste de suivi pas encore vu n'est pas un avis : c'est la liste de
-        // suivi elle-même (que Seerr ou Jellyfin Enhanced reportent dans Jellyfin) ; l'intention compte déjà comme telle.
-        // Vu et toujours aimé : un avis. Un avis noté (ci-dessous) reste un avis.
+        // a Jellyfin « Like » on a watchlist title not watched yet is not an opinion: it is the watchlist itself (which Seerr or
+        // Jellyfin Enhanced copy into Jellyfin); the intention already counts as such.
+        // Watched and still liked: an opinion. A rated review (below) stays an opinion.
         foreach (var h in hist.Values)
         {
             foreach (var x in h.Values)
@@ -211,7 +211,7 @@ public sealed partial class RecoService
             }
         }
 
-        // Jellyfin Enhanced : « pas intéressé » (masqué partout) et avis notés — ce que le compte a dit explicitement
+        // Jellyfin Enhanced: « not interested » (hidden everywhere) and rated reviews — what the account said explicitly
         var hiddenTmdb = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var reviews = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
         if (cfg.UseJellyfinEnhanced)
@@ -238,13 +238,13 @@ public sealed partial class RecoService
                     var id = lib.ByTmdb.TryGetValue(k, out var lid) ? lid : titles.ContainsKey("tmdb:" + k) ? "tmdb:" + k : null;
                     if (id is not null)
                     {
-                        Get(id).Rating = HistoryMath.ReviewRating(stars); // un avis prime sur la note ou le pouce Jellyfin
+                        Get(id).Rating = HistoryMath.ReviewRating(stars); // a review comes before the Jellyfin rating or thumb
                         if (!reviews.TryGetValue(id, out var by))
                         {
                             reviews[id] = by = new Dictionary<string, double>(StringComparer.Ordinal);
                         }
 
-                        by[jf] = stars;                                    // avis du foyer, pour les autres comptes
+                        by[jf] = stars;                                    // household reviews, for the other accounts
                     }
                 }
             }
@@ -258,9 +258,9 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Jeu de données pour le calibrage : les mêmes données que le calcul (comptes ignorés exclus, historiques complets,
-    /// demandes et listes de suivi Seerr, votes TMDb, masquages et avis de Jellyfin Enhanced), sans aucun appel à Seerr :
-    /// ce qui vient de Seerr est lu dans le dernier relevé et dans le cache des fiches.
+    /// Dataset for calibration: the same data as the computation (ignored accounts excluded, full histories, Seerr requests
+    /// and watchlists, TMDb votes, Jellyfin Enhanced hidden items and reviews), without any call to Seerr: what comes from
+    /// Seerr is read from the last read and from the detail pages cache.
     /// </summary>
     public async Task<Dataset> BuildCalibrationDatasetAsync(CancellationToken ct = default)
     {
@@ -292,9 +292,9 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Accord TMDb des titres de la bibliothèque pour chaque compte (<see cref="TmdbSignal"/>) : recommandations et
-    /// similaires TMDb de ses titres les plus aimés, lus via Seerr (cache de 3 jours partagé avec le mode étendu, au
-    /// rythme borné de Seerr), ramenés aux titres de la bibliothèque. Seerr injoignable : listes vides, rien ne change.
+    /// TMDb agreement of the library titles for each account (<see cref="TmdbSignal"/>): TMDb recommendations and similar
+    /// titles of its most liked titles, read through Seerr (3-day cache shared with the extended mode, at Seerr's bounded
+    /// pace), brought back to the library titles. Seerr unreachable: empty lists, nothing changes.
     /// </summary>
     private async Task<Dictionary<string, Dictionary<string, double>>> LibraryAgreement(IReadOnlyList<User> targets, Context ctx,
         LibrarySnapshot lib, Dictionary<string, string> tmdbOf, SeerrClient cl, Configuration.PluginConfiguration cfg, CancellationToken ct)
@@ -323,7 +323,7 @@ public sealed partial class RecoService
         })).ConfigureAwait(false);
         _seerr.SaveCache();
 
-        // listes ramenées aux titres de la bibliothèque, dans l'ordre TMDb (recommandations puis similaires), sans doublon
+        // lists brought back to the library titles, in TMDb order (recommendations then similar), without duplicates
         var lists = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         for (int i = 0; i < keys.Count; i++)
         {
@@ -344,8 +344,8 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Sagas du calcul (<see cref="Sagas.Refine"/>) : collections TMDb (métadonnées de Jellyfin, sinon fiches Seerr en
-    /// cache), collections de Jellyfin cohérentes, suites par le nom ; les collections mélangées deviennent thématiques.
+    /// Sagas of the computation (<see cref="Sagas.Refine"/>): TMDb collections (Jellyfin metadata, otherwise cached Seerr
+    /// detail pages), consistent Jellyfin collections, sequels by name; mixed collections become thematic.
     /// </summary>
     private void ApplySagas(Dataset ds, LibrarySnapshot lib, Dictionary<string, string> tmdbOf)
     {
