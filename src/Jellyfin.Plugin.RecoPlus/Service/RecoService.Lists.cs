@@ -121,13 +121,6 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Listes TMDb via Seerr (cache 6 h, partagé), une par section de liste du moment active ou lue par un usage, avec ses
-    /// réglages (période, titres lus, seuils) ; films et séries lus séparément, chacun dans l'ordre de TMDb. Deux sections
-    /// aux mêmes réglages de lecture partagent la même lecture. Les fiches des titres hors bibliothèque ne sont chargées que
-    /// si la section en reçoit (mode étendu). Renvoie aussi les tendances qui entrent dans la popularité
-    /// (<c>Dataset.Trending</c>) : celles de la première section de tendances, sinon celles de la semaine aux réglages par défaut.
-    /// </summary>
-    /// <summary>
     /// Références des époques d'une sorte (correction de l'époque des listes « de tous les temps ») : pour chaque tranche de
     /// dates de sortie, la médiane des votes de ses titres les plus votés (une page de la découverte, en cache 6 heures).
     /// </summary>
@@ -154,6 +147,13 @@ public sealed partial class RecoService
     private static int? YearOf(string? date)
         => date is { Length: >= 4 } && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var y) && y > 1800 ? y : null;
 
+    /// <summary>
+    /// Listes TMDb via Seerr (cache 6 h, partagé), une par section de liste du moment active ou lue par un usage, avec ses
+    /// réglages (période, titres lus, seuils) ; films et séries lus séparément, chacun dans l'ordre de TMDb. Deux sections
+    /// aux mêmes réglages de lecture partagent la même lecture. Les fiches des titres hors bibliothèque ne sont chargées que
+    /// si la section en reçoit (mode étendu). Renvoie aussi les tendances qui entrent dans la popularité
+    /// (<c>Dataset.Trending</c>) : celles de la première section de tendances, sinon celles de la semaine aux réglages par défaut.
+    /// </summary>
     private async Task<(Dictionary<string, TmdbList> Lists, Dictionary<string, double> Trend)> TmdbListsAsync(SeerrClient cl, LibrarySnapshot lib, Dictionary<string, Title> titles,
         Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, IReadOnlyList<string> localLanguages, CancellationToken ct)
     {
