@@ -4,9 +4,9 @@ using System.Collections.Generic;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Produits scalaires « titre du profil · titre candidat », calculés une fois par ligne puis réutilisés : le calibrage
-/// évalue des centaines de réglages sur les mêmes vecteurs, et le score se ramène alors à des lectures de tableau.
-/// Les lignes ne sont calculées qu'à la demande (titres effectivement présents dans un historique).
+/// Dot products « profile title · candidate title », computed once per row then reused: calibration evaluates hundreds
+/// of settings on the same vectors, and the score then comes down to array reads.
+/// Rows are computed only on demand (titles actually present in a history).
 /// </summary>
 public sealed class SimilarityIndex
 {
@@ -16,8 +16,8 @@ public sealed class SimilarityIndex
     private readonly Dictionary<string, double[]> _rows = new(StringComparer.Ordinal);
     private readonly long _maxCells;
 
-    /// <summary>Index sur tous les titres vectorisés.</summary>
-    /// <param name="maxCells">Budget mémoire, en nombre de produits gardés (8 octets chacun) ; au-delà, Row renvoie null.</param>
+    /// <summary>Index over every vectorized title.</summary>
+    /// <param name="maxCells">Memory budget, as a number of kept products (8 bytes each); beyond it, Row returns null.</param>
     public SimilarityIndex(IReadOnlyDictionary<string, SparseVector> vec, long maxCells = 16_000_000)
     {
         _vec = vec;
@@ -35,10 +35,10 @@ public sealed class SimilarityIndex
     /// <summary>Vecteurs indexés.</summary>
     public IReadOnlyDictionary<string, SparseVector> Vectors => _vec;
 
-    /// <summary>Colonne d'un titre (-1 s'il n'est pas vectorisé).</summary>
+    /// <summary>A title's column (-1 if it is not vectorized).</summary>
     public int Column(string id) => _col.TryGetValue(id, out var c) ? c : -1;
 
-    /// <summary>Ligne « ce titre · chaque titre » (null si le titre n'est pas vectorisé).</summary>
+    /// <summary>Row « this title · each title » (null if the title is not vectorized).</summary>
     public double[]? Row(string id)
     {
         lock (_rows)
@@ -59,7 +59,7 @@ public sealed class SimilarityIndex
             return null;
         }
 
-        // calculée hors du verrou : les autres fils lisent les lignes déjà prêtes pendant ce temps
+        // computed outside the lock: other threads read the rows already done meanwhile
         var r = new double[_cols.Length];
         for (int j = 0; j < _cols.Length; j++)
         {
@@ -70,7 +70,7 @@ public sealed class SimilarityIndex
         {
             if (_rows.TryGetValue(id, out var other))
             {
-                return other; // calculée en même temps par un autre fil : mêmes valeurs
+                return other; // computed at the same time by another thread: same values
             }
 
             if ((long)(_rows.Count + 1) * _cols.Length > _maxCells)

@@ -5,24 +5,24 @@ using System.Linq;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Rang de liste (<see cref="ListRanking.Blend"/>) : chaque titre d'une liste du moment est classé par rapport aux autres
-/// titres lus de la même liste, pas contre un seuil fixe : rang de son public (popularité TMDb) et rang de sa qualité (note
-/// fiable, ramenée vers la moyenne quand elle repose sur peu de votes), mêlés selon la part de la note ; la meilleure part
-/// est gardée. S'adapte seul à l'époque, au pays et à la taille de la liste (relevé TMDb de décembre 2026, tendances de la
-/// semaine : 10 titres du box-office sur 11 gardés à 70 %, contre 9 avec les seuils fixes ; à confirmer sur un second relevé).
+/// List rank (<see cref="ListRanking.Blend"/>): each title of a list of the moment is ranked against the other titles
+/// read from the same list, not against a fixed threshold: rank of its audience (TMDb popularity) and rank of its quality
+/// (reliable rating, pulled toward the mean when it rests on few votes), blended by the rating share; the best share is
+/// kept. Adapts by itself to the era, the country and the list size (TMDb survey of December 2026, trending of the week:
+/// 10 box-office titles out of 11 kept at 70 %, against 9 with fixed thresholds; to confirm on a second survey).
 /// </summary>
 public static class ListRank
 {
-    /// <summary>Un titre lu : popularité TMDb, note TMDb (moyenne des votes) et nombre de votes.</summary>
+    /// <summary>A title read: TMDb popularity, TMDb rating (mean of the votes) and number of votes.</summary>
     public readonly record struct Item(double Popularity, double Rating, int Votes);
 
     /// <summary>
-    /// Indices des titres gardés, du mieux au moins bien classé (égalité : l'ordre de lecture).
+    /// Indices of the kept titles, from best to least ranked (ties: reading order).
     /// </summary>
-    /// <param name="items">Titres dans l'ordre de lecture.</param>
-    /// <param name="qualityShare">Part de la note face au public (0 = public seul, 1 = note seule).</param>
-    /// <param name="keepShare">Part gardée (au moins un titre).</param>
-    /// <param name="confident">Note fiable d'une note et de son nombre de votes.</param>
+    /// <param name="items">Titles in reading order.</param>
+    /// <param name="qualityShare">Share of the rating against the audience (0 = audience only, 1 = rating only).</param>
+    /// <param name="keepShare">Share kept (at least one title).</param>
+    /// <param name="confident">Reliable rating from a rating and its number of votes.</param>
     public static List<int> Order(IReadOnlyList<Item> items, double qualityShare, double keepShare, Func<double, int, double> confident)
     {
         int n = items.Count;
@@ -39,7 +39,7 @@ public static class ListRank
         return Enumerable.Range(0, n).OrderByDescending(i => score[i]).ThenBy(i => i).Take(kept).ToList();
     }
 
-    /// <summary>Rang centile de chaque valeur dans la liste : part des valeurs inférieures ou égales (égalités au même rang).</summary>
+    /// <summary>Percentile rank of each value in the list: share of the values lower or equal (ties at the same rank).</summary>
     public static List<double> Percentiles(IReadOnlyList<double> values)
     {
         var sorted = values.Select(v => double.IsFinite(v) ? v : 0).OrderBy(v => v).ToList();
@@ -51,7 +51,7 @@ public static class ListRank
         }).ToList();
     }
 
-    // nombre de valeurs triées inférieures ou égales à x
+    // number of sorted values lower than or equal to x
     private static int UpperBound(List<double> sorted, double x)
     {
         int lo = 0, hi = sorted.Count;

@@ -5,19 +5,19 @@ using System.Linq;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Accord TMDb pour les titres de la bibliothèque : les « recommandations » (et « similaires ») que TMDb publie pour
-/// chaque titre, tirées de l'activité de tous ses utilisateurs, servent de « vus ensemble » venu de l'extérieur — ce
-/// que les quelques comptes d'un serveur ne peuvent pas apprendre seuls, et qui existe dès l'arrivée d'un titre.
+/// TMDb agreement for library titles: the « recommendations » (and « similar ») TMDb publishes for each title, drawn
+/// from the activity of all its users, serve as « watched together » from outside — what the few accounts of a server
+/// cannot learn alone, and which exists as soon as a title arrives.
 /// <para>
-/// Pour un compte, un candidat B reçoit, de chaque titre aimé A dont la liste TMDb contient B, le poids du goût pour A
-/// multiplié par une décroissance selon la place de B dans la liste (1/√(1 + place)) ; la somme est rapportée à la somme
-/// des poids (0..1). Un titre recommandé partout (succès planétaire) est atténué comme un mot trop fréquent (IDF) :
-/// log(1 + N / df) / log(1 + N), N = listes connues, df = listes qui le contiennent.
+/// For an account, a candidate B receives, from each liked title A whose TMDb list contains B, the taste weight of A
+/// multiplied by a decay with B's place in the list (1/√(1 + place)); the sum is divided by the sum of the weights
+/// (0..1). A title recommended everywhere (a worldwide hit) is damped like a too frequent word (IDF):
+/// log(1 + N / df) / log(1 + N), N = known lists, df = lists that contain it.
 /// </para>
 /// </summary>
 public static class TmdbSignal
 {
-    /// <summary>Atténuation de chaque titre selon le nombre de listes qui le citent (1 = jamais cité ailleurs).</summary>
+    /// <summary>Damping of each title by the number of lists that cite it (1 = never cited elsewhere).</summary>
     public static Dictionary<string, double> Damping(IEnumerable<IReadOnlyList<string>> lists)
     {
         var df = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -36,10 +36,10 @@ public static class TmdbSignal
     }
 
     /// <summary>
-    /// Accord de chaque titre cité : somme pondérée par le goût et la place, rapportée à la somme des poids, atténuée.
+    /// Agreement of each cited title: sum weighted by taste and place, divided by the sum of the weights, damped.
     /// </summary>
-    /// <param name="anchors">Titres aimés du compte : poids (signal positif) et liste TMDb ordonnée (titres de la bibliothèque).</param>
-    /// <param name="damping">Atténuation par titre (<see cref="Damping"/>) ; absente = 1.</param>
+    /// <param name="anchors">The account's liked titles: weight (positive signal) and ordered TMDb list (library titles).</param>
+    /// <param name="damping">Damping per title (<see cref="Damping"/>); missing = 1.</param>
     public static Dictionary<string, double> Agreement(IReadOnlyList<(double Weight, IReadOnlyList<string> Related)> anchors,
         IReadOnlyDictionary<string, double>? damping = null)
     {
