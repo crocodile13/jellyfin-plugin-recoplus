@@ -1265,6 +1265,7 @@ def config_page_check(users):
     """
     try:
         from playwright.sync_api import sync_playwright
+        import browser
         import shots
     except ImportError:
         return {"absent": "Playwright non installé"}
@@ -1312,29 +1313,14 @@ def config_page_check(users):
             page.select_option("#rpLevel", "3")
             page.dispatch_event("#rpLevel", "change")
             tabs = page.evaluate("() => [...document.querySelectorAll('#RecoPlusConfigPage .rp-tab')].filter(b => b.offsetParent && !b.classList.contains('rp-dev')).map(b => b.dataset.tab)")
-            # accessibilité (axe-core) de la page Reco+ seule, onglet par onglet : règles WCAG A et AA
-            a11y: dict = {}
-            try:
-                page.add_script_tag(url="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js")
-            except Exception as e:
-                a11y["axe"] = f"non chargé : {e}"
-            for tab in tabs:
-                page.click(f'.rp-tab[data-tab="{tab}"]')
-                time.sleep(1)
-                if "axe" not in a11y:
-                    v = page.evaluate("""async () => (await axe.run('#RecoPlusConfigPage', {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}}))
-                        .violations.map(x => ({id: x.id, impact: x.impact, n: x.nodes.length,
-                            exemples: x.nodes.slice(0, 4).map(n => [String(n.target), ((n.any || [])[0] || {}).data || null])}))""")
-                    for x in v:
-                        k = f"{x['id']} ({x['impact']})"
-                        a11y.setdefault(k, {})[tab] = x["n"]
-                        a11y[k].setdefault("exemples", []).extend(x.get("exemples") or [])
-                        a11y[k]["exemples"] = a11y[k]["exemples"][:8]
+            a11y = browser.axe_tabs(page, tabs)
             out["onglets"] = tabs
             out["accessibilité"] = a11y or "aucune violation WCAG A / AA"
             grave = {k: {t: n for t, n in v.items() if t != "exemples"} for k, v in a11y.items() if "(serious)" in k or "(critical)" in k}
             if grave:
                 problems.append(f"page de configuration : accessibilité, violations WCAG A / AA sérieuses ou critiques {grave} (exemples dans le rapport)")
+            page.click('.rp-tab[data-tab="etat"]')
+            problems.extend(x for x in [browser.sticky_focus(page, "#rpRecheck", "#rpRecompute")] if x)
             # aperçu d'un compte (titres de la bibliothèque, hostiles compris) : affiché comme du texte, aucun script exécuté
             page.click('.rp-tab[data-tab="apercu"]')
             try:

@@ -12,7 +12,7 @@
   "src/RecoPlus.Engine/Sections.cs": 721,
   "tests/client/client.test.mjs": 603,
   "tests/client/configpage.test.mjs": 1773,
-  "tests/integration/sim.py": 3177
+  "tests/integration/sim.py": 3163
  },
  "functions": {
   "prototype/data.py::load": 103,
@@ -50,7 +50,7 @@
   "tests/RecoPlus.Tests/ParityTests.cs::LoadDataset": 104,
   "tests/integration/shots.py::take": 227,
   "tests/integration/sim.py::browser_check": 132,
-  "tests/integration/sim.py::config_page_check": 198,
+  "tests/integration/sim.py::config_page_check": 184,
   "tests/integration/sim.py::custom_section_check": 190,
   "tests/integration/sim.py::report": 122,
   "tests/integration/sim.py::run": 178,
