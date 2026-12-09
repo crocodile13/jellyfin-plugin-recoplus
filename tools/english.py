@@ -23,7 +23,6 @@ FILES = ("src/**/*.cs", "src/**/*.js", "src/**/*.html", "tests/**/*.cs", "tests/
          "tools/**/*.py", "prototype/**/*.py", ".github/workflows/*.yml", "build.sh")
 # parts still commented in French, switched one domain at a time; a path here is a prefix
 PENDING = (
-    "src/RecoPlus.Engine/",
     "src/Jellyfin.Plugin.RecoPlus/Api/",
     "src/Jellyfin.Plugin.RecoPlus/Configuration/",
     "src/Jellyfin.Plugin.RecoPlus/Data/",
@@ -42,16 +41,21 @@ PENDING = (
 # words of French that English does not use (« on », « plus », « a » are left out: English has them too)
 FRENCH_WORDS = frozenset("le la les des une est sont pour dans qui que sans avec sur pas aux au du de cette chaque puis où "
                          "être ne ni très aussi déjà selon lorsque quand comme mais donc par sa son ses leur ou il elle "
-                         "nous vous ces cet".split())
+                         "nous vous ces cet et".split())
+# English function words: a comment with none of them and an accented word reads as French (« Série. », « Nom affiché. »)
+ENGLISH_WORDS = frozenset("the a an of to and or is are in on at for with from by as it its this that be not no".split())
 QUOTED = re.compile(r"«[^»]*»|“[^”]*”|\"[^\"\n]*\"|`[^`\n]*`")
 ACCENT = re.compile(r"[àâçéèêëîïôûùüÿœÀÂÇÉÈÊËÎÏÔÛÙÜŸŒ]")
 
 
 def french(text: str) -> bool:
-    """A comment reads as French: two French function words, or one with an accented letter (quoted text left out)."""
-    t = QUOTED.sub(" ", text)
-    words = {w for w in re.findall(r"[a-zàâçéèêëîïôûùüÿœ]+", t.lower()) if w in FRENCH_WORDS}
-    return len(words) >= 2 or (len(words) >= 1 and bool(ACCENT.search(t)))
+    """A comment reads as French (quoted text left out): two French function words, one with an accented letter, or an
+    accented word without any English function word (a short comment: « Série. »)."""
+    t = re.sub(r"\bet al\b", " ", QUOTED.sub(" ", text))
+    tokens = re.findall(r"[a-zàâçéèêëîïôûùüÿœ]+", t.lower())
+    words = {w for w in tokens if w in FRENCH_WORDS}
+    accented = bool(ACCENT.search(t))
+    return len(words) >= 2 or (len(words) >= 1 and accented) or (accented and not any(w in ENGLISH_WORDS for w in tokens))
 
 
 def hash_comments(src: str, python: bool) -> list[tuple[int, str]]:
