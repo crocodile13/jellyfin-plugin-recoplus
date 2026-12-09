@@ -8,26 +8,26 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Secrets (clé API Jellyseerr, URL et jeton du webhook) dans un fichier à part, droits 600, jamais renvoyés par l'API
-/// (seul l'état « défini / non défini » et les 4 derniers caractères sont exposés). La clé de Seerr et le jeton du webhook
-/// sont liés à l'adresse pour laquelle ils ont été saisis (<see cref="GetFor"/>) : une adresse changée ensuite ne les
-/// reçoit jamais tant qu'ils ne sont pas saisis à nouveau. Un secret enregistré avant ce lien (avant 1.4.0) se lie à la
-/// première adresse avec laquelle il sert, celle qui était déjà enregistrée.
+/// Secrets (Jellyseerr API key, webhook URL and token) in a separate file, mode 600, never sent back by the API (only
+/// the « set / not set » state and the last 4 characters are exposed). The Seerr key and the webhook token are bound to
+/// the address they were typed for (<see cref="GetFor"/>): an address changed afterwards never gets them until they are
+/// typed again. A secret stored before this binding (before 1.4.0) binds to the first address it serves, the one that was
+/// already stored.
 /// </summary>
 public sealed class SecretStore
 {
-    /// <summary>Clé API Jellyseerr.</summary>
+    /// <summary>Jellyseerr API key.</summary>
     public const string SeerrApiKey = "SeerrApiKey";
 
-    /// <summary>URL du webhook.</summary>
+    /// <summary>Webhook URL.</summary>
     public const string WebhookUrl = "WebhookUrl";
 
-    /// <summary>Jeton du webhook (Gotify).</summary>
+    /// <summary>Webhook token (Gotify).</summary>
     public const string WebhookToken = "WebhookToken";
 
     private static readonly string[] Known = { SeerrApiKey, WebhookUrl, WebhookToken };
 
-    /// <summary>Suffixe de l'entrée qui retient l'adresse à laquelle un secret est lié.</summary>
+    /// <summary>Suffix of the entry that remembers the address a secret is bound to.</summary>
     private const string BoundSuffix = "@url";
     private readonly ILogger<SecretStore> _log;
     private readonly object _lock = new();
@@ -37,7 +37,7 @@ public sealed class SecretStore
 
     private static string PathOnDisk => Path.Join(Plugin.Instance!.DataFolderPath, "secrets.json");
 
-    /// <summary>Lit un secret (null si absent).</summary>
+    /// <summary>Reads a secret (null if missing).</summary>
     public string? Get(string name)
     {
         lock (_lock)
@@ -48,9 +48,9 @@ public sealed class SecretStore
     }
 
     /// <summary>
-    /// Secret à envoyer à <paramref name="url"/> : null s'il est absent ou lié à une autre adresse. Pas encore lié (secret
-    /// d'avant 1.4.0, ou saisi sans adresse) : il se lie à l'adresse ENREGISTRÉE (URL de Seerr de la configuration, URL du
-    /// webhook), et seulement si c'est celle demandée — jamais à une adresse saisie dans un formulaire ou un test.
+    /// Secret to send to <paramref name="url"/>: null if it is missing or bound to another address. Not bound yet (secret
+    /// from before 1.4.0, or typed without an address): it binds to the STORED address (Seerr URL of the configuration,
+    /// webhook URL), and only if it is the one asked — never to an address typed in a form or a test.
     /// </summary>
     public string? GetFor(string name, string? url)
     {
@@ -79,7 +79,7 @@ public sealed class SecretStore
         }
     }
 
-    // sous le verrou : adresse enregistrée à laquelle un secret se rapporte
+    // under the lock: stored address a secret relates to
     private string? SavedUrlOf(string name) => name switch
     {
         SeerrApiKey => Plugin.Instance?.Configuration.SeerrUrl is { Length: > 0 } u ? u : null,
@@ -87,7 +87,7 @@ public sealed class SecretStore
         _ => null,
     };
 
-    /// <summary>Le secret existe mais est lié à une autre adresse que <paramref name="url"/> (à saisir à nouveau).</summary>
+    /// <summary>The secret exists but is bound to another address than <paramref name="url"/> (to type again).</summary>
     public bool BoundElsewhere(string name, string? url)
     {
         lock (_lock)
@@ -97,7 +97,7 @@ public sealed class SecretStore
         }
     }
 
-    /// <summary>Même adresse (casse de l'hôte, barre finale et espaces ignorés ; requête et fragment ignorés).</summary>
+    /// <summary>Same address (host case, trailing slash and spaces ignored; query and fragment ignored).</summary>
     public static bool SameUrl(string? a, string? b)
     {
         static string? Norm(string? u)
@@ -106,8 +106,8 @@ public sealed class SecretStore
     }
 
     /// <summary>
-    /// Écrit un secret (valeur vide = suppression), lié à <paramref name="boundTo"/> s'il est donné (sinon sans lien : il
-    /// se liera à sa première adresse d'envoi). Écriture atomique, droits 600.
+    /// Writes a secret (empty value = removal), bound to <paramref name="boundTo"/> if given (otherwise unbound: it will
+    /// bind to its first sending address). Atomic write, mode 600.
     /// </summary>
     public void Set(string name, string? value, string? boundTo = null)
     {
@@ -137,12 +137,12 @@ public sealed class SecretStore
         }
     }
 
-    // sous le verrou
+    // under the lock
     private void Write()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(PathOnDisk)!);
         var tmp = PathOnDisk + ".tmp";
-        // créé directement en 600 (jamais lisible par d'autres, même un instant), puis remis en 600 s'il existait déjà
+        // created directly in 600 (never readable by others, even for an instant), then set to 600 again if it already existed
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.None };
         if (!OperatingSystem.IsWindows())
         {
@@ -162,7 +162,7 @@ public sealed class SecretStore
         File.Move(tmp, PathOnDisk, true);
     }
 
-    /// <summary>État affichable (emballé) : « non défini » ou « défini (…1234) ».</summary>
+    /// <summary>Displayable state (packed): « not set » or « set (…1234) ».</summary>
     public string Describe(string name)
     {
         var v = Get(name);

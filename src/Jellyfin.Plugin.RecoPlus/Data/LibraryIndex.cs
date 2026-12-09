@@ -12,56 +12,56 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
-/// <summary>Bibliothèque (films + séries) traduite pour le moteur. Reconstruite quand la bibliothèque change.</summary>
+/// <summary>Library (films + series) translated for the engine. Rebuilt when the library changes.</summary>
 public sealed class LibrarySnapshot
 {
-    /// <summary>Titres de la bibliothèque.</summary>
+    /// <summary>Library titles.</summary>
     public required Dictionary<string, Title> Titles { get; init; }
 
     /// <summary>Collections (BoxSet) → titres.</summary>
     public required Dictionary<string, List<string>> Collections { get; init; }
 
-    /// <summary>Collection TMDb de chaque film qui en a une (métadonnées de Jellyfin) : titre → identifiant.</summary>
+    /// <summary>TMDb collection of each film that has one (Jellyfin metadata): title → identifier.</summary>
     public Dictionary<string, int> TmdbCollection { get; init; } = new(System.StringComparer.Ordinal);
 
     /// <summary>Identifiant TMDb → titre (« movie:123 » / « tv:456 »).</summary>
     public required Dictionary<string, string> ByTmdb { get; init; }
 
     /// <summary>
-    /// Titres en double (même identifiant TMDb, par exemple la même série dans deux bibliothèques) : titre → tous les
-    /// exemplaires, le premier étant celui de <see cref="ByTmdb"/>. Seuls les titres qui ont un double y figurent.
+    /// Duplicate titles (same TMDb identifier, for example the same series in two libraries): title → every copy, the first
+    /// being that of <see cref="ByTmdb"/>. Only titles with a duplicate are there.
     /// </summary>
     public Dictionary<string, string[]> Copies { get; init; } = new(StringComparer.Ordinal);
 
-    /// <summary>Épisode → série, pour agréger l'historique.</summary>
+    /// <summary>Episode → series, to aggregate the history.</summary>
     public required Dictionary<Guid, Guid> EpisodeSeries { get; init; }
 
-    /// <summary>Durée des films et des épisodes (ticks) : avancement d'un film commencé, temps regardé d'une série.</summary>
+    /// <summary>Length of films and episodes (ticks): progress of a started film, time watched of a series.</summary>
     public Dictionary<Guid, long> Runtime { get; init; } = new();
 
-    /// <summary>Série → durée moyenne connue d'un épisode (heures), pour les épisodes de durée inconnue.</summary>
+    /// <summary>Series → known mean length of an episode (hours), for episodes of unknown length.</summary>
     public Dictionary<Guid, double> SeriesMeanHours { get; init; } = new();
 
-    /// <summary>Saison → série (favoris de saison).</summary>
+    /// <summary>Season → series (season favorites).</summary>
     public Dictionary<Guid, Guid> SeasonSeries { get; init; } = new();
 
-    /// <summary>Série → dates d'ajout de ses épisodes (secondes Unix, triées) : nouveaux épisodes depuis le dernier visionnage.</summary>
+    /// <summary>Series → dates added of its episodes (Unix seconds, sorted): new episodes since the last viewing.</summary>
     public Dictionary<Guid, double[]> EpisodeAdded { get; init; } = new();
 
-    /// <summary>Série → ses épisodes : identifiant, date d'ajout et date de première diffusion (0 si inconnue), triés par ajout.</summary>
+    /// <summary>Series → its episodes: identifier, date added and first air date (0 if unknown), sorted by addition.</summary>
     public Dictionary<Guid, (Guid Id, double Added, double Aired)[]> EpisodeDates { get; init; } = new();
 
-    /// <summary>Titre → bibliothèques Jellyfin qui le contiennent (identifiants « N ») : filtre des sections personnalisées.</summary>
+    /// <summary>Title → Jellyfin libraries that contain it (« N » identifiers): filter of the custom sections.</summary>
     public Dictionary<string, string[]> Libraries { get; init; } = new(StringComparer.Ordinal);
 
-    /// <summary>Bibliothèques Jellyfin de films ou de séries : identifiant « N » → nom (page de configuration).</summary>
+    /// <summary>Jellyfin film or series libraries: « N » identifier → name (configuration page).</summary>
     public Dictionary<string, string> LibraryNames { get; init; } = new(StringComparer.Ordinal);
 
     /// <summary>Date de construction (UTC).</summary>
     public DateTime BuiltAt { get; init; }
 }
 
-/// <summary>Construit l'instantané de la bibliothèque à partir de Jellyfin.</summary>
+/// <summary>Builds the library snapshot from Jellyfin.</summary>
 public sealed class LibraryIndex
 {
     private readonly ILibraryManager _lib;
@@ -79,15 +79,15 @@ public sealed class LibraryIndex
         _lib.ItemUpdated += OnUpdated;
     }
 
-    /// <summary>Vrai si la bibliothèque a changé depuis le dernier instantané.</summary>
+    /// <summary>True if the library changed since the last snapshot.</summary>
     public bool Dirty => _dirty;
 
-    /// <summary>Dernier instantané (null avant le premier calcul).</summary>
+    /// <summary>Last snapshot (null before the first computation).</summary>
     public LibrarySnapshot? Current => _current;
 
     private volatile bool _softDirty;
 
-    // Une mise à jour de métadonnées est fréquente : on ne reconstruit pour elle qu'au plus toutes les 6 h.
+    // A metadata update is frequent: for it, the snapshot is rebuilt at most every 6 h.
     private void OnUpdated(object? sender, ItemChangeEventArgs e)
     {
         if (e.Item is Movie or Series or BoxSet)
@@ -104,14 +104,14 @@ public sealed class LibraryIndex
         }
         else if (e.Item is Episode)
         {
-            _softDirty = true;                                  // nombre d'épisodes : pas urgent
+            _softDirty = true;                                  // number of episodes: not urgent
         }
     }
 
-    /// <summary>Instantané à jour (reconstruit si la bibliothèque a changé).</summary>
+    /// <summary>Up-to-date snapshot (rebuilt if the library changed).</summary>
     /// <param name="metadata">
-    /// Prendre aussi en compte les métadonnées modifiées depuis le dernier instantané (calcul complet), au lieu
-    /// d'attendre jusqu'à 6 h : après un nettoyage de métadonnées, le prochain calcul complet les voit.
+    /// Also take into account the metadata changed since the last snapshot (full computation), instead of waiting up to
+    /// 6 h: after a metadata cleanup, the next full computation sees it.
     /// </param>
     public LibrarySnapshot Get(bool metadata = false)
     {
@@ -169,7 +169,7 @@ public sealed class LibraryIndex
                 epCount[e.SeriesId] = epCount.GetValueOrDefault(e.SeriesId) + 1;
                 if (e.RunTimeTicks is > 0)
                 {
-                    // durée de chaque épisode : poids d'une série selon le temps réellement regardé
+                    // length of each episode: weight of a series by the time really watched
                     runtime[e.Id] = e.RunTimeTicks.Value;
                     var (sum, n) = epHours.GetValueOrDefault(e.SeriesId);
                     epHours[e.SeriesId] = (sum + (e.RunTimeTicks.Value / 36_000_000_000.0), n + 1);
@@ -292,8 +292,8 @@ public sealed class LibraryIndex
 
         _log.LogInformation("Reco+: library indexed — {Titles} titles, {Eps} episodes, {Colls} collections in {Ms} ms",
             titles.Count, episodes.Count, colls.Count, sw.ElapsedMilliseconds);
-        // bibliothèques Jellyfin : une requête par bibliothèque (quelques-unes), titres déjà connus seulement ; une erreur
-        // (forme inattendue) laisse le filtre sans effet plutôt que de casser l'index
+        // Jellyfin libraries: one query per library (a few), known titles only; an error (unexpected shape) leaves the filter
+        // without effect rather than breaking the index
         var libraries = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var libraryNames = new Dictionary<string, string>(StringComparer.Ordinal);
         try
@@ -331,7 +331,7 @@ public sealed class LibraryIndex
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // n'importe quelle erreur (base de données comprise) : ce filtre sans effet, l'index reste construit
+            // any error (database included): this filter without effect, the index stays built
             _log.LogWarning("Reco+: libraries unreadable ({Type}), the library filter of custom sections is off", ex.GetType().Name);
             libraries.Clear();
             libraryNames.Clear();

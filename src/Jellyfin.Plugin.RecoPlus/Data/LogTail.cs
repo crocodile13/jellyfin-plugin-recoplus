@@ -7,26 +7,26 @@ using System.Text.RegularExpressions;
 
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
-/// <summary>Une entrée du journal de Jellyfin.</summary>
+/// <summary>An entry of Jellyfin's log.</summary>
 public sealed record LogEntry(string Time, string Level, string Category, string Message);
 
-/// <summary>Morceau de journal lu depuis un curseur, et le curseur suivant.</summary>
+/// <summary>Piece of log read from a cursor, and the next cursor.</summary>
 public sealed record LogChunk(string Cursor, List<LogEntry> Entries, string File);
 
 /// <summary>
-/// Suivi du journal de Jellyfin (onglet Journal, mode développeur) : lit la fin du fichier de log du jour à partir d'un
-/// curseur (« fichier|position »), garde les entrées de Reco+ (ou toutes), masque ce qui ressemble à un secret. Rien
-/// n'est écrit ; le nom de fichier du curseur n'est jamais utilisé comme chemin.
+/// Following Jellyfin's log (Log tab, developer mode): reads the end of the day's log file from a cursor
+/// (« file|position »), keeps Reco+'s entries (or all), masks what looks like a secret. Nothing is written; the cursor's
+/// file name is never used as a path.
 /// </summary>
 public static partial class LogTail
 {
-    /// <summary>Au premier appel, on remonte de cette taille dans le fichier.</summary>
+    /// <summary>On the first call, this much of the file is read back.</summary>
     public const int StartBack = 256 * 1024;
 
-    /// <summary>Lu au plus par appel.</summary>
+    /// <summary>Read at most per call.</summary>
     public const int MaxBytes = 1024 * 1024;
 
-    /// <summary>Entrées renvoyées au plus par appel (les plus récentes).</summary>
+    /// <summary>Most entries returned per call (the most recent).</summary>
     public const int MaxEntries = 500;
 
     private const int MaxMessage = 8000;
@@ -34,12 +34,12 @@ public static partial class LogTail
     [GeneratedRegex(@"^\[(?<t>[^\]]{1,40})\] \[(?<l>[A-Z]{3})\] \[\d+\] (?<c>[^:\s]{1,200}): ?(?<m>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Line();
 
-    // groupes atomiques (?>…) : les espaces lus ne sont jamais rendus, donc aucun retour arrière, même sur une longue suite
-    // d'espaces après « token » (ligne de journal fabriquée) ; délai en plus, au cas où
+    // atomic groups (?>…): the spaces read are never given back, so no backtracking, even on a long run of spaces after
+    // « token » (a crafted log line); a timeout too, just in case
     [GeneratedRegex(@"(?i)(api[_-]?key|x-api-key|x-emby-token|x-mediabrowser-token|access[_-]?token|apitoken|token|password|authorization|bearer)((?>[ \t]*)[""']?(?>[ \t]*)[:=](?>[ \t]*)[""']?|(?>[ \t]+))((?:bearer|basic|mediabrowser)(?>[ \t]+))?([^\s""'&,;}]+)", RegexOptions.CultureInvariant, 250)]
     private static partial Regex Secret();
 
-    /// <summary>Masque les valeurs qui suivent un nom de secret (clé d'API, jeton, mot de passe…) ; délai dépassé : tout est masqué.</summary>
+    /// <summary>Masks the values that follow a secret's name (API key, token, password…); timeout exceeded: everything is masked.</summary>
     public static string Redact(string s)
     {
         try
@@ -52,13 +52,13 @@ public static partial class LogTail
         }
     }
 
-    /// <summary>Entrée de Reco+ (catégorie du plugin, ou message qui le nomme).</summary>
+    /// <summary>Reco+ entry (the plugin's category, or a message that names it).</summary>
     public static bool IsReco(LogEntry e)
         => e.Category.StartsWith("Jellyfin.Plugin.RecoPlus", StringComparison.Ordinal) || e.Message.Contains("Reco+", StringComparison.Ordinal);
 
     /// <summary>
-    /// Découpe des lignes en entrées : une ligne « [heure] [NIV] [fil] Catégorie: message » ouvre une entrée, les lignes
-    /// suivantes (pile d'exception) s'y ajoutent. Lignes avant la première entrée ignorées.
+    /// Splits lines into entries: a line « [time] [LVL] [thread] Category: message » opens an entry, the following lines
+    /// (exception stack) are added to it. Lines before the first entry are ignored.
     /// </summary>
     public static List<LogEntry> Parse(IEnumerable<string> lines, bool all)
     {
@@ -71,7 +71,7 @@ public static partial class LogTail
         {
             if (head is { } h && msg is not null)
             {
-                // filtrées d'abord, masquées ensuite : seules les entrées rendues passent par le masquage
+                // filtered first, masked next: only the entries returned go through masking
                 var e = new LogEntry(h.T, h.L, h.C, msg.ToString());
                 if (keep || all || IsReco(e))
                 {
@@ -106,8 +106,8 @@ public static partial class LogTail
     }
 
     /// <summary>
-    /// Lit les entrées écrites depuis le curseur dans le fichier de log le plus récent du dossier. Sans curseur : la fin
-    /// du fichier. Fichier changé (nouveau jour) : depuis son début.
+    /// Reads the entries written since the cursor in the folder's most recent log file. Without a cursor: the end of the
+    /// file. File changed (new day): from its start.
     /// </summary>
     public static LogChunk Read(string dir, string? cursor, bool all)
     {
@@ -136,11 +136,11 @@ public static partial class LogTail
         }
         else if (curFile is not null && curFile != file.Name)
         {
-            (start, partial) = (0, false);                         // nouveau fichier depuis le dernier appel
+            (start, partial) = (0, false);                         // new file since the last call
         }
         else
         {
-            start = Math.Max(0, len - StartBack);                   // premier appel (ou fichier raccourci) : la fin
+            start = Math.Max(0, len - StartBack);                   // first call (or file shortened): the end
             partial = start > 0;
         }
 
@@ -170,7 +170,7 @@ public static partial class LogTail
         int last = Array.LastIndexOf(buf, (byte)'\n', Math.Max(0, got - 1));
         if (got == 0 || last < 0)
         {
-            return new LogChunk(file.Name + "|" + start, new List<LogEntry>(), file.Name);   // pas encore de ligne complète
+            return new LogChunk(file.Name + "|" + start, new List<LogEntry>(), file.Name);   // no complete line yet
         }
 
         var lines = Encoding.UTF8.GetString(buf, 0, last + 1).Split('\n');
