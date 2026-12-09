@@ -14,7 +14,8 @@ await test('no HTML is ever inserted from a string in any page or script (only e
         const src = repoText(web + '/' + f);
         assert.doesNotMatch(src, /insertAdjacentHTML|outerHTML\s*=|document\.write|createContextualFragment|DOMParser/, f);
         for (const m of src.matchAll(/\.innerHTML\s*(\+?=)\s*([^;\n]*)/g)) {
-            assert.equal(m[1] + ' ' + m[2].trim(), "= ''", `${f}: innerHTML ${m[1]} ${m[2].trim()}`);
+            // the empty string in any quotes (the bundled page writes "")
+            assert.ok(m[1] === '=' && /^(''|""|``)$/.test(m[2].trim()), `${f}: innerHTML ${m[1]} ${m[2].trim()}`);
         }
     }
 });
