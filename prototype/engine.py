@@ -12,7 +12,7 @@ DEFAULTS = dict(
     half_life=90.0, recency_floor=0.25, fav_boost=1.0,
     movie_done=0.70, zap=0.05, abandon_days=30.0, abandon_weight=0.5,
     series_full_eps=10, series_abandon_eps=2, series_abandon_frac=0.10, series_min_eps=6,
-    decay="exp",                 # exp : 0,5^(âge/T0) ; power : (1 + âge/T0)^-1 (Larrain, Parra et al., RecSys 2015)
+    decay="exp",                 # exp: 0.5^(age/T0); power: (1 + age/T0)^-1 (Larrain, Parra et al., RecSys 2015)
     shrink=10.0, min_common=2,   # collaborative: shrinkage and minimum of common viewers
     request_weight=0.6, request_half_life=21.0, request_max_days=90.0, watchlist_weight=0.4,
     fav_season_share=0.6, fav_episode_share=0.3, rewatch_boost=0.0, rating_weight=1.0, hidden_weight=1.0,
@@ -120,7 +120,7 @@ def signal(x: Interaction, kind: str, n_eps: int, now: float, P=DEFAULTS) -> flo
             w = 1.0 / (1.0 + age / P["half_life"])
         else:
             w = 0.5 ** (age / P["half_life"])
-        base *= P["recency_floor"] if x.backfill else max(P["recency_floor"], w)   # date inconnue : goût ancien
+        base *= P["recency_floor"] if x.backfill else max(P["recency_floor"], w)   # unknown date: an old taste
     return base
 
 

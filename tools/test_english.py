@@ -20,6 +20,15 @@ class French(unittest.TestCase):
         self.assertFalse(english.french('// shows "Pas de titre pour le moment" when empty'), "quoted French")
         self.assertFalse(english.french("// Pokémon titles are data"), "one accent without a French word")
 
+    def test_short_french_comments(self):
+        # missed before: no French function word, or only « et »
+        self.assertTrue(english.french("/// <summary>Série.</summary>"))
+        self.assertTrue(english.french("/// <summary>Nom affiché.</summary>"))
+        self.assertTrue(english.french("// films et séries comptés à part"))
+        self.assertFalse(english.french("// the café is open: a loanword in an English sentence"))
+        self.assertFalse(english.french("/// (1 + age / half-life)^-1 (Larrain, Parra et al., RecSys 2015)"))
+        self.assertFalse(english.french("// Seconds per day."))
+
     def test_comments_are_found_where_they_are(self):
         self.assertEqual([(2, "# un commentaire")], english.hash_comments('x = "# pas un commentaire"\n# un commentaire\n', True))
         doc = english.hash_comments('def f():\n    """Rend la liste."""\n    return 1\n', True)
