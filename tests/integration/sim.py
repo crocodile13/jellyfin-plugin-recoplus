@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import eco
+from browser_errors import classify_home_errors, report_page_errors, watch_console
 from catalog import MOVIES, PERSONAS, SERIES
 
 BASE = os.environ.get("JF_URL", "http://127.0.0.1:8096").rstrip("/")
@@ -1307,10 +1308,7 @@ def config_page_check(users):
             page = ctx.new_page()
             page.on("dialog", lambda d: d.accept())   # « Supprimer la section … ? »
             page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
-            # an error raised by another plugin's script is attributed to it by the script's address, not by its text
-            page.on("console", lambda m: (other_plugin_errors.append(f"{m.location.get('url', '')} : {m.text}"[:300])
-                                          if OTHER_PLUGIN_SCRIPT.search(m.location.get("url") or "") else errors.append(f"console : {m.text}"[:300]))
-                    if m.type == "error" and "Failed to load resource" not in m.text else None)
+            watch_console(page, errors, other_plugin_errors)
             shots._open(page, BASE, "configurationpage?name=RecoPlus", "admin", ADMIN_PASSWORD, "#RecoPlusConfigPage .rp-tab", OUT, "config-ui")
             time.sleep(3)
             page.select_option("#rpLevel", "3")
@@ -1453,12 +1451,7 @@ def config_page_check(users):
             b.close()
     finally:
         call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, get()))
-    errors = [e for e in errors if "favicon" not in e and "🎬 Media Bar" not in e]   # erreurs des autres plugins : pas celles de Reco+
-    out["erreurs"] = errors[:10]
-    if other_plugin_errors:
-        out["erreurs d'autres plugins (attribuées par l'adresse de leur script)"] = other_plugin_errors[:10]
-    if errors:
-        problems.append(f"page de configuration : {len(errors)} erreur(s) JavaScript {errors[:3]}")
+    report_page_errors(out, problems, "page de configuration", errors, other_plugin_errors)
     return out
 
 
@@ -2244,7 +2237,7 @@ def hostile_seerr_check(users):
                     errors: list = []
                     info = call("GET", "/System/Info/Public")
                     res = browser.home(BASE, info.get("Id", ""), users[name], tok, name, PASSWORDS[name], OUT / "accueil-seerr-malveillant.png", errors)
-                    ours, known = classify_home_errors(errors)
+                    ours, known = classify_home_errors(errors, EXPECT)
                     out[m]["navigateur"] = {"script exécuté": res.get("xss"), "cartes hors bibliothèque": res.get("ext"),
                                             "erreurs de Reco+ ou inconnues": ours[:10], "erreurs connues d'ailleurs": known}
                     if res.get("xss"):
@@ -2626,31 +2619,6 @@ def gallery_take() -> dict:
     return out
 
 
-# erreurs du navigateur sur l'accueil qui ne viennent pas de Reco+ : listées avec leur raison, jamais comptées comme les
-# siennes ; toute autre erreur (de Reco+ ou inconnue) est un problème. Ne rien ajouter ici sans l'avoir attribué.
-# scripts of other plugins whose errors are theirs, whatever their text: Media Bar Enhanced (/MediaBar/slideshowpure.js,
-# seen in the stack of « Failed to parse JSON from chunk » when it loads its translations, integration of 2026-12-09)
-OTHER_PLUGIN_SCRIPT = re.compile(r"/MediaBar/")
-
-KNOWN_HOME_ERRORS = (
-    (re.compile(r"^HTTP 404 : \S+/web/avatars/list\.txt$"), "interface de Jellyfin : liste d'avatars absente du serveur"),
-    (re.compile(r"^HTTP 404 : \S+/Items/[0-9a-f]{32}/Images/\w+/\d+$"), "bibliothèque de test : image absente (l'interface de Jellyfin la demande)"),
-    (re.compile(r"^HTTP 404 : \S+/web/x$"), "titre piégé inséré comme du HTML par Media Bar Enhanced (faille connue de ce plugin)"),
-)
-
-
-def classify_home_errors(errors: list) -> tuple[list, dict]:
-    """Sépare les erreurs de l'accueil : (celles de Reco+ ou inconnues, {raison : nombre} pour les connues d'ailleurs)."""
-    ours, known = [], {}
-    for e in errors:
-        why = next((w for rx, w in KNOWN_HOME_ERRORS if rx.search(str(e))), None)
-        if why and not ("web/x" in str(e) and "mbe" not in EXPECT):   # « x » n'est attribuable qu'avec Media Bar Enhanced
-            known[why] = known.get(why, 0) + 1
-        else:
-            ours.append(e)
-    return ours, known
-
-
 def row_size(cfg: dict, row: str) -> int:
     """Taille d'une rangée, comme `RowSizeOf` et `HomeRows.SectionOf` : celle de sa section, sinon la taille commune
     (5 à 60) ; une moitié « …Films » / « …Series » est celle de sa section, « Films » / « Series » celles de la suite."""
@@ -2718,7 +2686,7 @@ def phone_check(where: str, uid: str, name: str, shot) -> dict:
     except Exception as e:
         problems.append(f"{where}, téléphone : {type(e).__name__}: {e}"[:300])
         return {"echec": str(e)[:300]}
-    ours, known = classify_home_errors(errors)
+    ours, known = classify_home_errors(errors, EXPECT)
     res["erreurs"], res["erreurs connues d'ailleurs"] = ours[:15], known
     if ours:
         problems.append(f"{where}, téléphone : {len(ours)} erreur(s) de Reco+ ou inconnues {ours[:3]}")
@@ -2816,7 +2784,7 @@ def browser_check():
                                OUT / f"accueil-{safe(label)}.png", errors, walk=label != "mode étendu remis")
         except Exception as e:
             res = {"sections": 0, "echec": str(e)[:300]}
-        ours, known = classify_home_errors(errors)
+        ours, known = classify_home_errors(errors, EXPECT)
         res["erreurs"] = ours[:15]
         res["erreurs connues d'ailleurs"] = known
         if ours:
@@ -3105,7 +3073,7 @@ def run():
             call("POST", f"/Plugins/{pid}/Configuration", cfg)
             info, errors = call("GET", "/System/Info/Public"), []
             res = browser.own_request(BASE, info.get("Id", ""), users["action"], as_user("action"), "action", PASSWORDS["action"], OUT / "accueil-cartes-recoplus.jpg", errors)
-            ours, known = classify_home_errors(errors)
+            ours, known = classify_home_errors(errors, EXPECT)
             res["erreurs"], res["erreurs connues d'ailleurs"] = ours[:10], known
             r["navigateur, cartes Reco+"] = res
             if res.get("demande") != 200 or "✓" not in (res.get("bouton après") or ""):
