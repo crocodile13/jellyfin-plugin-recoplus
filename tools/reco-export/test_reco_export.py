@@ -1,4 +1,4 @@
-"""Tests de reco-export : faux serveur Jellyfin + fausse base Playback Reporting."""
+"""Tests of reco-export: a fake Jellyfin server and a fake Playback Reporting database."""
 import gzip, importlib.util, json, os, shutil, sqlite3, sys, tempfile, threading, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -108,7 +108,7 @@ class T(unittest.TestCase):
         global EMPTY_BOX
         EMPTY_BOX = True
         try:
-            self.assertEqual(self.run_main(), 1)                                      # pas d'export silencieusement incomplet
+            self.assertEqual(self.run_main(), 1)                                      # no silently incomplete export
             self.assertFalse(list((self.tmp / "out").glob("reco-export-*.json.gz")))
         finally:
             EMPTY_BOX = False

@@ -38,13 +38,15 @@ ACCENT = re.compile(r"[àâçéèêëîïôûùüÿœÀÂÇÉÈÊËÎÏÔÛÙÜ�
 
 
 def french(text: str) -> bool:
-    """A comment reads as French (quoted text left out): two French function words, one with an accented letter, or an
-    accented word without any English function word (a short comment: « Série. »)."""
+    """A comment reads as French (quoted text left out): two French function words, one with an accented letter, an
+    accented word without any English function word (a short comment: « Série. »), or, from three words on, a French
+    function word without any English one (« pas encore sorti », « remontage de films existants »)."""
     t = re.sub(r"\bet al\b", " ", QUOTED.sub(" ", text))
     tokens = re.findall(r"[a-zàâçéèêëîïôûùüÿœ]+", t.lower())
     words = {w for w in tokens if w in FRENCH_WORDS}
     accented = bool(ACCENT.search(t))
-    return len(words) >= 2 or (len(words) >= 1 and accented) or (accented and not any(w in ENGLISH_WORDS for w in tokens))
+    english = any(w in ENGLISH_WORDS for w in tokens)
+    return len(words) >= 2 or (len(words) >= 1 and accented) or (accented and not english) or (len(tokens) >= 3 and words and not english)
 
 
 def hash_comments(src: str, python: bool) -> list[tuple[int, str]]:

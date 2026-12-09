@@ -19,10 +19,10 @@ public sealed class SeerrSnapshot
     /// <summary>Compte Jellyfin (« N ») → compte Seerr.</summary>
     public Dictionary<string, int> UserMap { get; init; } = new(StringComparer.Ordinal);
 
-    /// <summary>Compte Jellyfin (« N ») → demandes de ce compte.</summary>
+    /// <summary>Jellyfin account (« N ») → the requests of this account.</summary>
     public Dictionary<string, List<SeerrRequest>> RequestsByUser { get; init; } = new(StringComparer.Ordinal);
 
-    /// <summary>Compte Jellyfin (« N ») → liste de suivi Seerr de ce compte.</summary>
+    /// <summary>Jellyfin account (« N ») → the Seerr watchlist of this account.</summary>
     public Dictionary<string, List<SeerrWatch>> WatchlistByUser { get; init; } = new(StringComparer.Ordinal);
 
     /// <summary>Requested « movie:123 » keys (all accounts), to exclude from the extended mode what is already under way.</summary>
@@ -51,7 +51,7 @@ public sealed class SeerrSnapshot
         return res;
     }
 
-    /// <summary>Version de Seerr.</summary>
+    /// <summary>Version of Seerr.</summary>
     public string Version { get; init; } = string.Empty;
 
     /// <summary>Read succeeded.</summary>

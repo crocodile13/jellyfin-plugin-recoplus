@@ -43,7 +43,7 @@ def signal(x: Interaction, kind: str, n_eps: int, now: float, P=DEFAULTS) -> flo
         if x.played or x.completion >= P["movie_done"]:
             base = 1.0
         elif x.completion < P["zap"] or idle < P["abandon_days"]:
-            base = 0.0                                   # zapping ou simplement en cours
+            base = 0.0                                   # zapping or simply in progress
         else:
             base = -P["abandon_weight"]                  # stopped between 5 and 70 %, never resumed
     else:
@@ -136,7 +136,7 @@ def build_vectors(titles: dict) -> dict:
     for tid, f in raw.items():
         if WEIGHTING["scheme"] == "bm25":
             k1, b = WEIGHTING["k1"], WEIGHTING["b"]
-            tf = (k1 + 1) / (1 + k1 * (1 - b + b * len(f) / avg))       # BM25 sur traits binaires
+            tf = (k1 + 1) / (1 + k1 * (1 - b + b * len(f) / avg))       # BM25 on binary features
             v = {k: w * tf * math.log(1 + (n - df[k] + 0.5) / (df[k] + 0.5)) for k, w in f.items()
                  if df[k] < n * 0.5 or k.startswith("k:")}
         else:

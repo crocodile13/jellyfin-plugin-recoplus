@@ -29,6 +29,15 @@ class French(unittest.TestCase):
         self.assertFalse(english.french("/// (1 + age / half-life)^-1 (Larrain, Parra et al., RecSys 2015)"))
         self.assertFalse(english.french("// Seconds per day."))
 
+    def test_french_without_accent_from_three_words(self):
+        # missed before: one French function word and no accent (43 such comments were left in the code)
+        self.assertTrue(english.french("// pas encore sorti"))
+        self.assertTrue(english.french("// remontage de films existants"))
+        self.assertTrue(english.french("/// <summary>Nombre de cas.</summary>"))
+        self.assertFalse(english.french("// not released yet"), "English")
+        self.assertFalse(english.french("// de-duplicated"), "too short to judge")
+        self.assertFalse(english.french("/// Shrinkage of a co-occurrence: c / (√(ni·nj) + shrink), with ni and nj the counts"), "a formula in an English sentence")
+
     def test_comments_are_found_where_they_are(self):
         self.assertEqual([(2, "# un commentaire")], english.hash_comments('x = "# pas un commentaire"\n# un commentaire\n', True))
         doc = english.hash_comments('def f():\n    """Rend la liste."""\n    return 1\n', True)

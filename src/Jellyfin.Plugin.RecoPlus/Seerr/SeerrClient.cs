@@ -82,7 +82,7 @@ public sealed class SeerrDetails
 
     public string? PosterPath { get; init; }
 
-    /// <summary>Image de fond TMDb (cartes en paysage).</summary>
+    /// <summary>TMDb backdrop image (landscape cards).</summary>
     public string? BackdropPath { get; init; }
 
     public List<string> Genres { get; init; } = new();

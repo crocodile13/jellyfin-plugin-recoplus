@@ -63,7 +63,7 @@ public sealed class EngineSettings
 {
     // ---- signals (interaction → signed weight)
 
-    /// <summary>Demi-vie de l'historique, en jours.</summary>
+    /// <summary>Half-life of the history, in days.</summary>
     public double HalfLifeDays { get; set; } = 90;
 
     /// <summary>Minimum weight of an old title (fraction).</summary>
@@ -194,7 +194,7 @@ public sealed class EngineSettings
 
     // ---- collaboratif (« vus ensemble »)
 
-    /// <summary>Shrinkage: c / (√(ni·nj) + shrink).</summary>
+    /// <summary>Shrinkage of a co-occurrence: c / (√(ni·nj) + shrink), with ni and nj the counts of the two titles.</summary>
     public double Shrink { get; set; } = 10;
 
     /// <summary>Minimum of common viewers to link two titles.</summary>

@@ -19,7 +19,7 @@ public enum ArrivedPlace
     Banner,
 }
 
-/// <summary>Type de webhook de notification.</summary>
+/// <summary>Type of the notification webhook.</summary>
 public enum WebhookKind
 {
     /// <summary>Aucun.</summary>
@@ -531,7 +531,7 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <summary>Source: TMDb's best rated, all genres (a list common to every account).</summary>
     public bool ExtendedTopRated { get; set; } = true;
 
-    /// <summary>« Les mieux notés » : nombre minimal de votes TMDb.</summary>
+    /// <summary>« Best rated »: minimum number of TMDb votes.</summary>
     public int ExtendedTopRatedMinVotes { get; set; } = 1000;
 
     /// <summary>« Best rated »: pages read per kind (films, series), the first and the others drawn by the chance of the day.</summary>

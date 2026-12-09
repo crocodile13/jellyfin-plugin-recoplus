@@ -49,7 +49,7 @@ public class EngineTests
         x.Requested = Now - (21 * Core.Day);
         Assert.True(Math.Abs(Core.Signal(x, TitleKind.Movie, 0, Now, S) - (S.RequestWeight / 2)) < 1e-12); // court terme
         x.Requested = Now - (100 * Core.Day);
-        Assert.Equal(0, Core.Signal(x, TitleKind.Movie, 0, Now, S));                                     // trop vieille : ne compte plus
+        Assert.Equal(0, Core.Signal(x, TitleKind.Movie, 0, Now, S));                                     // too old: no longer counts
         var watched = Movie(1, 2, played: true);
         watched.Requested = Now - Core.Day;
         Assert.True(Math.Abs(Core.Signal(watched, TitleKind.Movie, 0, Now, S) - Core.Signal(Movie(1, 2, played: true), TitleKind.Movie, 0, Now, S)) < 1e-12); // watched: the request no longer counts
@@ -169,7 +169,7 @@ public class EngineTests
         var sc = Recommender.Score(ctx, vec, "u", cands, S);
         var list = Recommender.Rank(ctx, vec, cands, sc, 10, S);
         Assert.Equal(1, list.Count(x => x.StartsWith("hp", StringComparison.Ordinal)));
-        Assert.Contains("hp2", list);                                           // HP 1 vu → HP 2, pas HP 4
+        Assert.Contains("hp2", list);                                           // HP 1 watched → HP 2, not HP 4
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public class EngineTests
         var ds = ParityTests.LoadDataset(g.GetProperty("dataset"));
         foreach (var u in ds.Users.Keys.OrderBy(k => k, StringComparer.Ordinal).Skip(2).ToList())
         {
-            ds.Users.Remove(u);                                                 // deux comptes : trop peu de cas
+            ds.Users.Remove(u);                                                 // two accounts: too few cases
         }
 
         Assert.InRange(Calibrator.Cases(ds).Count, 0, Calibrator.MinEvents - 1);

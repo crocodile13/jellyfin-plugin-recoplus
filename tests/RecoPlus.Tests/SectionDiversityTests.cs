@@ -44,7 +44,7 @@ public class SectionDiversityTests
         var call = Assert.Single(calls);
         Assert.Equal(0.5, call.Factor);
         Assert.All(call.Ids, id => Assert.Contains("Animation", ctx.Ds.Titles[id].Genres));
-        Assert.Empty(call.Ids.Intersect(r.Rows[HomeRows.PourToi]));                         // seulement ses titres libres
+        Assert.Empty(call.Ids.Intersect(r.Rows[HomeRows.PourToi]));                         // only its free titles
         Assert.Equal(call.Ids.AsEnumerable().Reverse().Take(r.Rows["Perso1"].Count), r.Rows["Perso1"]);
     }
 

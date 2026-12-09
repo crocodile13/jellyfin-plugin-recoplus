@@ -57,7 +57,7 @@ public sealed class LibrarySnapshot
     /// <summary>Jellyfin film or series libraries: « N » identifier → name (configuration page).</summary>
     public Dictionary<string, string> LibraryNames { get; init; } = new(StringComparer.Ordinal);
 
-    /// <summary>Date de construction (UTC).</summary>
+    /// <summary>Date the snapshot was built (UTC).</summary>
     public DateTime BuiltAt { get; init; }
 }
 

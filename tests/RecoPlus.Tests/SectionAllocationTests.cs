@@ -100,7 +100,7 @@ public class SectionAllocationTests
         SectionSpec Second(double share) => new() { Id = "B", OrderBy = SectionOrderBy.Rating, RepeatShare = share };
         HomeRows.Result R(double share, int max) => Run(new RowOptions { Size = 8, RepeatMax = max, Sections = new() { first, between, Second(share) } }).R;
         Assert.Empty(R(0, 3).Rows["B"].Intersect(R(0, 3).Rows["A"]));          // never (default)
-        Assert.NotEmpty(R(1, 3).Rows["B"].Intersect(R(1, 3).Rows["A"]));       // parmi tous ses meilleurs
+        Assert.NotEmpty(R(1, 3).Rows["B"].Intersect(R(1, 3).Rows["A"]));       // among all its best
         Assert.Empty(R(1, 1).Rows["B"].Intersect(R(1, 1).Rows["A"]));          // one row at most per title: no repeat
     }
 

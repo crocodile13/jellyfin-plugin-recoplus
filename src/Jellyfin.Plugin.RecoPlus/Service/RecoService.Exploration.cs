@@ -434,8 +434,8 @@ public sealed partial class RecoService
             if (d is null || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ParentalAllowed(_loc.GetRatingScore, policy, d, country)
                 || (d.VoteCount ?? 0) < minVotesAll
                 || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime)   // short film (unknown duration: kept)
-                || Exploration.IsReEdit(d.KeywordRefs.Select(x => x.Name))     // remontage de films existants
-                || d.ReleaseDate is null || string.CompareOrdinal(d.ReleaseDate, today) > 0)   // pas encore sorti
+                || Exploration.IsReEdit(d.KeywordRefs.Select(x => x.Name))     // a re-edit of existing films
+                || d.ReleaseDate is null || string.CompareOrdinal(d.ReleaseDate, today) > 0)   // not released yet
             {
                 continue;
             }

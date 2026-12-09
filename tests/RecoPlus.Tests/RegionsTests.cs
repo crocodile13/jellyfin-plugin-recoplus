@@ -15,7 +15,7 @@ public class RegionsTests
     public void TimeZonesAndLanguagesPointToACountry()
     {
         Assert.Equal("FR", Regions.OfTimeZone("Europe/Paris"));
-        Assert.Equal("CA", Regions.OfTimeZone("America/Montreal"));   // ancien nom (alias de tzdata)
+        Assert.Equal("CA", Regions.OfTimeZone("America/Montreal"));   // old name (a tzdata alias)
         Assert.Equal("UA", Regions.OfTimeZone("Europe/Kiev"));
         Assert.Null(Regions.OfTimeZone("UTC"));
         Assert.Null(Regions.OfTimeZone("Etc/GMT+2"));
@@ -25,7 +25,7 @@ public class RegionsTests
         Assert.Equal(("BR", true), Regions.OfLanguage("pt_BR"));
         Assert.Equal(("TW", true), Regions.OfLanguage("zh-Hant-TW"));
         Assert.Equal(("FR", false), Regions.OfLanguage("fr"));
-        Assert.Equal(("FR", false), Regions.OfLanguage("fre"));        // ISO 639-2/B, comme Jellyfin
+        Assert.Equal(("FR", false), Regions.OfLanguage("fre"));        // ISO 639-2/B, as Jellyfin
         Assert.Equal(("DE", false), Regions.OfLanguage("deu"));        // ISO 639-2/T
         Assert.Equal((null, false), Regions.OfLanguage("en"));         // English alone does not tell the country
         Assert.Equal((null, false), Regions.OfLanguage(""));
@@ -100,7 +100,7 @@ public class RegionsTests
         Assert.False(Releases.IsNew(Releases.In("US", local, "2026-05-20"), now, 60));       // released six months ago there
         Assert.False(Releases.IsNew(Releases.In("DE", local, "2026-05-20"), now, 60));       // without a German date: the main date
         Assert.True(Releases.IsNew(Releases.In("DE", local, "2026-10-30"), now, 60));
-        Assert.False(Releases.IsNew(Releases.In("FR", new Dictionary<string, string> { ["FR"] = "2027-01-10" }, "2026-11-01"), now, 60));   // pas encore sorti ici
+        Assert.False(Releases.IsNew(Releases.In("FR", new Dictionary<string, string> { ["FR"] = "2027-01-10" }, "2026-11-01"), now, 60));   // not released here yet
         Assert.False(Releases.IsNew(null, now, 60));
         Assert.Null(Releases.Parse("demain"));
         Assert.Equal(Releases.Parse("2026-11-12"), Releases.Parse("2026-11-12T00:00:00.000Z"));

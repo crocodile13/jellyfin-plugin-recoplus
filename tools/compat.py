@@ -23,7 +23,7 @@ SOURCE = ROOT / "compat.json"
 V = r"(\d+\.\d+)"
 
 # (file, pattern with two groups: oldest version, then the most recent; None if the pattern has only one,
-#  forme attendue) ; {f} et {t} = « 12.2 » et « 12.4 »
+#  expected form); {f} and {t} = « 12.2 » and « 12.4 »
 RULES = [
     ("src/Jellyfin.Plugin.RecoPlus/Jellyfin.Plugin.RecoPlus.csproj",
      r"<JellyfinVersion Condition=\"'\$\(JellyfinVersion\)' == ''\">" + V + r"\.0</JellyfinVersion>",

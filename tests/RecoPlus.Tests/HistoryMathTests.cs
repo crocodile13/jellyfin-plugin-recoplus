@@ -51,7 +51,7 @@ public class HistoryMathTests
         Assert.Equal(2, HistoryMath.NewSinceCaughtUp(added, 50, 4));   // 4 episodes before the last viewing, all watched
         Assert.Equal(2, HistoryMath.NewSinceCaughtUp(added, 50, 3));   // one episode behind tolerated
         Assert.Equal(0, HistoryMath.NewSinceCaughtUp(added, 50, 2));   // not caught up: it is « in progress », not something new
-        Assert.Equal(0, HistoryMath.NewSinceCaughtUp(added, 200, 6));  // rien de nouveau
+        Assert.Equal(0, HistoryMath.NewSinceCaughtUp(added, 200, 6));  // nothing new
         Assert.Equal(0, HistoryMath.NewSinceCaughtUp(added, 0, 6));
         Assert.Equal(0, HistoryMath.NewSinceCaughtUp(null, 50, 4));
         Assert.Equal(0, HistoryMath.NewSinceCaughtUp(added, 5, 0));    // everything arrived after: never started
