@@ -9,9 +9,9 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Tasks;
 
 /// <summary>
-/// Recalcul complet de tous les comptes : après des ajouts à la bibliothèque (au plus une fois par heure), au démarrage
-/// si aucun compte n'a de liste, ou à la main (bouton « Recalculer » de la page ou Tâches planifiées). Aucun
-/// déclencheur horaire par défaut (chaque compte actif est recalculé après son activité) ; on peut en ajouter un ici.
+/// Full computation of every account: after additions to the library (at most once an hour), at startup if no account
+/// has a list, or by hand (« Compute again » button of the page or Scheduled tasks). No time trigger by default (each
+/// active account is computed again after its activity); one can be added here.
 /// </summary>
 public sealed class NightlyTask : IScheduledTask
 {
@@ -39,7 +39,7 @@ public sealed class NightlyTask : IScheduledTask
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() => Array.Empty<TaskTriggerInfo>();
 }
 
-/// <summary>Calibrage sur l'historique (manuel uniquement : aucun déclencheur par défaut).</summary>
+/// <summary>Calibration on the history (manual only: no trigger by default).</summary>
 public sealed class CalibrationTask : IScheduledTask
 {
     private readonly CalibrationService _calib;
