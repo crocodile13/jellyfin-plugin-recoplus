@@ -9,16 +9,16 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 // Previews of the settings page: genres, facets, rows and cards an account would see.
 public sealed partial class RecoService
 {
-    /// <summary>Genres présents dans la bibliothèque (page de configuration).</summary>
+    /// <summary>Genres present in the library (configuration page).</summary>
     public List<string> Genres()
         => (Library ?? _index.Current)?.Titles.Values.SelectMany(t => t.Genres).Where(g => !string.IsNullOrWhiteSpace(g))
             .GroupBy(ListOptions.Normalize).Select(g => g.First()).OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase).ToList()
            ?? new List<string>();
 
     /// <summary>
-    /// Valeurs de la bibliothèque pour les filtres des sections personnalisées (page de configuration) : bibliothèques
-    /// (identifiant, nom), et pour les genres, pays, langues originales, studios et étiquettes, les plus fréquentes d'abord
-    /// (300 au plus chacune ; une valeur absente reste saisissable à la main).
+    /// Library values for the filters of custom sections (configuration page): libraries (identifier, name), and for genres,
+    /// countries, original languages, studios and tags, the most frequent first (300 at most each; a missing value can still
+    /// be typed by hand).
     /// </summary>
     public object Facets()
     {
@@ -43,7 +43,7 @@ public sealed partial class RecoService
         };
     }
 
-    /// <summary>Aperçu lisible des 20 premiers titres d'un compte (page de configuration).</summary>
+    /// <summary>Readable preview of an account's first 20 titles (configuration page).</summary>
     public List<string> Preview(Guid user, string lang, int n = 20)
     {
         var r = For(user);
@@ -53,9 +53,9 @@ public sealed partial class RecoService
         }
 
         var name = PreviewNamer(lang);
-        // la rangée « Pour toi » telle que l'accueil la montre (titres en tête compris) ; à défaut, la liste classée
+        // the « For you » row as the home shows it (titles in front included); lacking it, the ranked list
         var pins = new HashSet<string>(r.Pinned, StringComparer.Ordinal);
-        // rangée séparée (films, séries) : les deux moitiés entrelacées
+        // split row (films, series): both halves interleaved
         var halves = new[] { HomeRows.PourToi, HomeRows.PourToi + HomeRows.MoviesSuffix, HomeRows.PourToi + HomeRows.SeriesSuffix }
             .Select(k => r.Rows.GetValueOrDefault(k)).Where(l => l is { Count: > 0 }).Select(l => l!).ToList();
         var row = halves.Count == 0 ? r.Pinned.Concat(r.Ranked).ToList()
@@ -64,8 +64,8 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Ce que lit chaque usage pour ce compte (aperçu) : section choisie et ses premiers titres, demandes arrivées en tête
-    /// comme le servent les suggestions ; une section pas encore calculée, ou Jellyfin : aucun titre.
+    /// What each use reads for this account (preview): the chosen section and its first titles, arrived requests in front as
+    /// the suggestions serve them; a section not computed yet, or Jellyfin: no title.
     /// </summary>
     public List<PreviewFeed> PreviewFeeds(Guid user, string lang, int n = 15)
     {
@@ -84,7 +84,7 @@ public sealed partial class RecoService
                 : usage == "MovieRecs" && section == Configuration.PluginConfiguration.AnchoredFeed ? r.AnchoredCategories.SelectMany(c => c.Items).ToList()
                 : Integration.SuggestionsFilter.Feed(r, section, cfg.ReadsRankedList(section));
             var lib = Library ?? _index.Current;
-            // onglet Suggestions des films : Jellyfin n'y sert que des films, l'aperçu aussi
+            // films Suggestions tab: Jellyfin serves only films there, the preview too
             bool Shown(string id) => usage != "MovieRecs" || lib is null || !lib.Titles.TryGetValue(id, out var ft) || ft.Kind == TitleKind.Movie;
             var ids = feed is null ? new List<string>() : Integration.SuggestionsFilter.PinsFor(r, cfg.PinsWholeList(section), usage == "MovieRecs" ? cfg.MovieRecsArrivedFirst : cfg.SuggestionsArrivedFirst).Concat(feed).Distinct(StringComparer.Ordinal).Where(Shown).Take(n).ToList();
             var title = section switch
@@ -101,7 +101,7 @@ public sealed partial class RecoService
         return res;
     }
 
-    /// <summary>Nom lisible d'un titre pour l'aperçu (« (série) » après une série ; l'identifiant s'il est inconnu).</summary>
+    /// <summary>A title's readable name for the preview (« (series) » after a series; the identifier if unknown).</summary>
     private Func<string, string> PreviewNamer(string lang)
     {
         var lib = Library ?? _index.Current;
@@ -109,7 +109,7 @@ public sealed partial class RecoService
         return id => lib is not null && lib.Titles.TryGetValue(id, out var t) ? t.Name + (t.Kind == TitleKind.Series ? series : string.Empty) : id;
     }
 
-    /// <summary>Aperçu des rangées d'accueil supplémentaires d'un compte : libellé → titres (page de configuration).</summary>
+    /// <summary>Preview of an account's extra home rows: label → titles (configuration page).</summary>
     public Dictionary<string, List<string>> PreviewRows(Guid user, string lang)
     {
         var r = For(user);
@@ -131,15 +131,15 @@ public sealed partial class RecoService
         return res;
     }
 
-    /// <summary>Une carte de l'aperçu visuel : titre de la bibliothèque (identifiant Jellyfin) ou hors bibliothèque (affiche TMDb).</summary>
+    /// <summary>A card of the visual preview: library title (Jellyfin identifier) or outside the library (TMDb poster).</summary>
     public sealed record PreviewCard(string? ItemId, string Name, int? Year, bool Series, bool External, string? Poster, string Reason, bool Pinned);
 
-    /// <summary>Une rangée de l'aperçu visuel, telle que l'accueil la compose.</summary>
+    /// <summary>A row of the visual preview, as the home composes it.</summary>
     public sealed record PreviewRow(string Id, string Title, List<PreviewCard> Cards);
 
     /// <summary>
-    /// Aperçu visuel : chaque rangée dans l'ordre de l'accueil, avec ses titres hors bibliothèque à leur place (même
-    /// composition que le script de l'accueil : « » = la carte suivante de la bibliothèque) et la raison de chaque titre.
+    /// Visual preview: each row in the home's order, with its titles outside the library at their place (same composition as
+    /// the home script: « » = the next library card) and each title's reason.
     /// </summary>
     public List<PreviewRow> PreviewCards(Guid user, string lang)
     {
@@ -159,7 +159,7 @@ public sealed partial class RecoService
             : null;
         PreviewCard External(ExternalRec e) => new(null, e.Name, e.Year, e.MediaType == "tv", true, e.PosterPath,
             string.IsNullOrEmpty(e.Reason) ? (e.Because.Length > 0 ? Texts.T("Because you liked {0}", lang, e.Because) : string.Empty) : Texts.Render(e.Reason, lang), false);
-        // aussi une rangée sans titre de la bibliothèque qui a des titres hors bibliothèque (« À venir », nouvelles sorties)
+        // also a row without a library title that has titles outside the library (« Upcoming », new releases)
         bool Shows(string row, List<string> ids) => ids.Count > 0 || (r.Layouts.TryGetValue(row, out var l) && l.Any(x => x.Length > 0));
         foreach (var (row, ids) in r.Rows.Where(kv => Shows(kv.Key, kv.Value)))
         {
