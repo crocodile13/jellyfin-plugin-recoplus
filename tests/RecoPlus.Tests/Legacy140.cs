@@ -22,7 +22,7 @@ public sealed class LegacyRowOptions
     /// <summary>« Séries pour toi ».</summary>
     public bool Series { get; set; }
 
-    /// <summary>« Nouveautés pour toi ».</summary>
+    /// <summary>« New for you » row of 1.4.0 (« Recently added for you » since 1.8.0).</summary>
     public bool New { get; set; }
 
     /// <summary>« New titles »: arrived in the last this many days.</summary>

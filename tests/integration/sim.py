@@ -381,7 +381,7 @@ def setup_hss():
 def hss_own_choice_check():
     """
     Ticket #80 : un compte qui a enregistré son propre choix de sections avant qu'une rangée Reco+ n'arrive au tableau ne la
-    voyait jamais. Ici « potter » enregistre un choix sans « Nouveautés pour toi » ; l'assistant la coche chez lui, une
+    voyait jamais. Ici « potter » enregistre un choix sans « Récemment ajoutés pour toi » ; l'assistant la coche chez lui, une
     fois ; décochée ensuite par le compte, elle le reste.
     """
     tok = as_user("potter")
@@ -411,7 +411,7 @@ def hss_own_choice_check():
         problems.append("Home Screen Sections : rangée décochée par le compte recochée par Reco+")
     # l'aperçu le dit
     hidden = call("GET", "/RecoPlus/Preview", query={"userId": USERS_IDS.get("potter"), "lang": "fr"}).get("hiddenRows") or []
-    if "Nouveautés pour toi" not in hidden:
+    if "Récemment ajoutés pour toi" not in hidden:
         problems.append(f"aperçu : rangée décochée par le compte non signalée ({hidden})")
     save(mine() + [row])   # remise en état pour la suite du test
     log("Home Screen Sections, choix propre d'un compte : rangée nouvelle cochée une fois, décochée respectée")

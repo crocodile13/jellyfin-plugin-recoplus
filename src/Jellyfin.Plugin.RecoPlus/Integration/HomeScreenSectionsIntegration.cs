@@ -55,7 +55,7 @@ public sealed class HssSectionHandler
     /// <summary>« Séries pour toi ».</summary>
     public QueryResult<BaseItemDto> GetSeries(HssPayload payload) => Row(payload, HomeRows.Series);
 
-    /// <summary>« Nouveautés pour toi ».</summary>
+    /// <summary>« Recently added for you » (titles arrived in the library lately).</summary>
     public QueryResult<BaseItemDto> GetNew(HssPayload payload) => Row(payload, HomeRows.Nouveautes);
 
     /// <summary>First « Because you liked … » row.</summary>
@@ -222,7 +222,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     }
 
     /// <summary>Default titles of the rows (English: the translation key; see <see cref="Texts"/>).</summary>
-    public const string DefaultPourToi = "For you", DefaultNew = "New for you", DefaultMovies = "Movies for you",
+    public const string DefaultPourToi = "For you", DefaultNew = "Recently added for you", DefaultMovies = "Movies for you",
         DefaultSeries = "Series for you", DefaultBecause = "Because you liked {title}", DefaultExtended = "Discover for you",
         DefaultTrending = "Trending", DefaultCustom = "My selection", DefaultSuite = "More for you", DefaultPopular = "Most popular of all time", DefaultBest = "Best rated of all time", DefaultReleases = "New releases", DefaultUpcoming = "Upcoming";
 
