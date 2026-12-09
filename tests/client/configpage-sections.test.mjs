@@ -1,9 +1,8 @@
 // Section cards of the settings page: node tests/client/configpage-sections.test.mjs (jsdom required).
 import assert from 'node:assert/strict';
 import { test, wait, finish } from './harness.mjs';
-import { open, PRESETS, cfg, sec, setv, chipTexts } from './configpage.harness.mjs';
+import { open, PRESETS, cfg, sec, setv, chipTexts, submit } from './configpage.harness.mjs';
 
-const submit = async (d) => { d.getElementById('rpForm').requestSubmit(); await wait(50); };
 const why = (d, id, key) => { const f = sec(d, id, key).closest('.rp-field'); return f.classList.contains('rp-off') ? f.querySelector('.rp-why').textContent : ''; };
 
 await test('anchored section of several rows: its number of rows, the liked titles numbered across the cards, saved; without anchoring, greyed with its reason', async () => {
