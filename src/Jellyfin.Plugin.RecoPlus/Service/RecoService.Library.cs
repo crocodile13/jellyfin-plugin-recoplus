@@ -154,7 +154,7 @@ public sealed partial class RecoService
                         h[id] = x = new Interaction { Title = id };
                     }
 
-                    x.Requested = x.Requested == 0 ? Core.Unix(r.CreatedAt) : Math.Min(x.Requested, Core.Unix(r.CreatedAt));
+                    x.Requested = x.Requested > 0 ? Math.Min(x.Requested, Core.Unix(r.CreatedAt)) : Core.Unix(r.CreatedAt);   // the first request; 0 = none yet
                 }
             }
 
