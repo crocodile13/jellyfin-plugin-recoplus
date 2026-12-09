@@ -41,6 +41,8 @@ TWEAKS = {"RowSize": 14, "RowNewDays": 45, "HssSectionTitle": "Rien que pour toi
 MIGRATED = {"UpcomingMinVotes",   # retiré en 1.3.0 (À venir : pas encore de votes)
             "OverrideSuggestions", "OverrideMovieRecommendations", "SuggestionsSection", "MovieRecsSection", "ListThresholdsVersion",
             "TrendingMinVotes", "TrendingMinRating", "PopularMinVotes", "PopularMinRating", "ReleasesMinVotes", "ReleasesMinRating"}
+# 1.8.0: marker of the changes of the default sections (an update keeps its sections, only the marker moves)
+MIGRATED |= {"PresetsVersion"}
 # 1.5.0 : les rangées deviennent des sections (HomeSections) ; ces réglages passent dans leur section, puis ne sont plus écrits
 ROWS = ("PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue", "Suite")   # rangées d'avant 1.5.0
 MIGRATED |= {"HssSectionTitle", "RowRepeatPercent", "RowMoviesTitle", "RowSeriesTitle", "RowSuiteTitle", "RowNewTitle", "RowNewDays", "RowBecauseTitle",
