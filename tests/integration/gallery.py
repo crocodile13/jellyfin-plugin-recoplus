@@ -117,6 +117,8 @@ def config(url: str, server_id: str, admin: tuple, folder: Path, viewport: dict,
             time.sleep(1)
             page.click("#rpBulk")
             time.sleep(1)
+            page.click("label:has(#rpBulkAll)")   # every section ticked: the editor and its unchanged / changed states
+            time.sleep(1)
             report["modifier plusieurs sections"] = {"tuiles": tiles(page, folder, "20-modifier-plusieurs-sections"), **page.evaluate(LAYOUT_JS)}
         report["erreurs"] = errors[:10]
         b.close()

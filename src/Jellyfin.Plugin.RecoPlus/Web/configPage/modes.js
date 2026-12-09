@@ -30,7 +30,7 @@ function levelHints() {
         if (!(n2 + n3)) { return; }
         h.appendChild(document.createTextNode(n2 && n3 ? tf('More settings at the advanced ({0}) or expert ({1}) level.', n2, n3)
             : n2 ? tf('More settings at the advanced level ({0}).', n2) : tf('More settings at the expert level ({0}).', n3)));
-        var go = el('button', { type: 'button', 'class': 'rp-linkbtn' }, t('Show them'));
+        var go = el('button', { is: 'emby-button', type: 'button', 'class': 'button-link' }, t('Show them'));
         go.addEventListener('click', function () { setLevel(n2 ? '2' : '3'); });
         h.appendChild(document.createTextNode(' '));
         h.appendChild(go);

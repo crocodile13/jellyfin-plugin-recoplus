@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
-import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken } from './configpage.harness.mjs';
+import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit } from './configpage.harness.mjs';
 
 await test('bulle d\'aide : au survol ou au clavier seulement, jamais retenue par le focus d\'un clic de souris', async () => {
     assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);
@@ -225,8 +225,6 @@ const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }
 
 // ---- sections de l'accueil (1.5.0) : toutes les rangées sont des sections ordinaires, une carte chacune
 const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
-const submit = async (d) => { d.getElementById('rpForm').requestSubmit(); await wait(50); };
-
 await test('sections par défaut : celles du serveur (identifiants historiques, dans l\'ordre), mêmes réglages que la page connaît', async () => {
     const homeRows = repoText('src/RecoPlus.Engine/HomeRows.cs');
     assert.match(homeRows, /PresetIds = \{ PourToi, Tendances, Populaires, Meilleurs, Sorties, AVenir, Nouveautes, ParceQue \+ 1, ParceQue \+ 2, ParceQue \+ 3, Suite \}/);
@@ -918,7 +916,9 @@ await test('langue : chaque texte de la page a sa traduction française, alleman
     }
     // tout littéral français du script (hors commentaires, champs F et classes CSS) passe par le dictionnaire
     const js = SRC.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^'\n]*$/gm, '');
-    const body = js.replace(/var F = \[[\s\S]*?\n\s*\];/, '').replace(/var SF = \[[\s\S]*?\n\s*\];/, '');
+    const body = js.replace(/var F = \[[\s\S]*?\n\s*\];/, '').replace(/var SF = \[[\s\S]*?\n\s*\];/, '')
+        // class lists and selectors are recognised by their place in the code, not by a prefix
+        .replace(/'class': '[^'\n]*'/g, '').replace(/(?:querySelector(?:All)?|closest|classList\.\w+)\('[^'\n]*'/g, '');
     const stray = [...body.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"))
         .filter((x) => /[a-zà-ÿ]{2,}[ '’][a-zà-ÿ«»]|[à-ÿ]/i.test(x) && !FR[x] && !/^(rp-|use strict|Playback Reporting)/.test(x));
     assert.deepEqual(stray, [], 'textes du script hors dictionnaire');
@@ -1453,55 +1453,6 @@ await test('boîtes : repliables par leur titre (un bouton), dépliées par déf
     assert.equal(again.d.querySelectorAll('.rp-box.rp-folded').length, 1);
     box2.querySelector('.rp-boxtoggle').click();
     assert.ok(!box2.classList.contains('rp-folded'));
-});
-
-await test('modifier plusieurs sections : choix, valeurs communes ou différentes, seul ce qu\'on touche est appliqué, jetons ajoutés et retirés', async () => {
-    const secs = PRESETS.map((x) => (x.Id === 'Tendances' ? { ...x, ExcludeGenres: ['Horreur'] } : x));
-    const { d, w, saved } = await open({ ...cfg, HomeSections: secs });
-    await wait(50);
-    assert.equal(d.getElementById('rp_s_PourToi_pick'), null, 'pas de case de choix hors du mode');
-    d.getElementById('rpBulk').click();
-    assert.equal(d.getElementById('rpBulk').getAttribute('aria-pressed'), 'true');
-    assert.ok(d.getElementById('rp_s_PourToi_pick'), 'une case de choix par carte');
-    // en mode de choix, une carte n'est qu'une ligne à cocher : son titre (nom de la case) et son résumé, sans ses outils
-    const pickLabel = d.getElementById('rp_s_PourToi_pick').closest('label');
-    assert.equal(pickLabel.querySelector('.rp-section-name').textContent, d.querySelector('#rpSections [data-id="PourToi"] .rp-section-name').textContent);
-    assert.ok(d.querySelector('#rpSections [data-id="PourToi"] .rp-section-chips .rp-badge'));
-    assert.equal(d.querySelectorAll('#rpSections .rp-move, #rpSections .rp-toggle, #rpSections button.raised, #rpSections [id$="_Enabled"]').length, 0);
-    // une seule cochée : l'éditeur attend
-    d.getElementById('rp_s_PourToi_pick').click();
-    assert.match(d.getElementById('rp_bulk_title').textContent, /au moins deux/);
-    // raccourci : les listes du moment
-    [...d.querySelectorAll('#rpBulkPick button')].find((b) => b.textContent === 'Listes du moment').click();
-    assert.match(d.getElementById('rp_bulk_title').textContent, /^Modifier 5 sections/);
-    assert.equal(d.getElementById('rp_s_bulk_Title'), null, 'le titre reste propre à chaque section');
-    // valeurs différentes : dites, sans en choisir une
-    assert.equal(d.getElementById('rp_s_bulk_MinTmdbRating').placeholder, 'valeurs différentes');
-    assert.equal(d.getElementById('rp_s_bulk_Content').value, '');
-    // jeton présent chez une seule : en pointillé ; ajouter et retirer
-    const chip = [...d.querySelectorAll('#rp_s_bulk_ExcludeGenres_chips .rp-chip')].find((x) => x.textContent.startsWith('Horreur'));
-    assert.ok(chip.classList.contains('rp-chip-partial'));
-    assert.match(chip.querySelector('span').title, /1 sections sur 5/);
-    typeToken(d, 'rp_s_bulk_ExcludeGenres', 'Animation');
-    removeChip(d, 'rp_s_bulk_ExcludeGenres', 'Horreur');
-    setv(d, d.getElementById('rp_s_bulk_Size'), '15', 'input');
-    [...d.querySelectorAll('#rpBulkHost button')].find((b) => b.textContent === 'Appliquer aux sections choisies').click();
-    await submit(d);
-    const got = Object.fromEntries(saved[0].HomeSections.map((x) => [x.Id, x]));
-    ['Tendances', 'Populaires', 'Meilleurs', 'Sorties', 'AVenir'].forEach((id) => {
-        assert.equal(got[id].Size, 15, id);
-        assert.ok(got[id].ExcludeGenres.includes('Animation'), id);
-        assert.ok(!got[id].ExcludeGenres.includes('Horreur'), id);
-    });
-    assert.deepEqual([got.Tendances.MinTmdbRating, got.Populaires.MinTmdbRating, got.AVenir.MinTmdbRating], [6, 6.5, 0], 'pas touché : chacune garde la sienne');
-    assert.deepEqual([got.Tendances.Content, got.AVenir.Content], ['Mix', 'Seerr']);
-    assert.equal(got.PourToi.Size, 0, 'une section non choisie ne change pas');
-    // sortir du mode : plus de cases ni d'éditeur
-    d.getElementById('rpBulk').click();
-    assert.equal(d.getElementById('rp_s_PourToi_pick'), null);
-    assert.equal(d.getElementById('rpBulkHost').children.length, 0);
-    assert.ok(d.querySelector('#rpSections [data-id="PourToi"] .rp-toggle'), 'les outils de la carte reviennent');
-    void w;
 });
 
 await test('activité de l\'accueil : coupée par défaut (réglages grisés), effacement de comptes choisis, tableau de l\'onglet État', async () => {

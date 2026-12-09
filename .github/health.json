@@ -11,7 +11,7 @@
   "src/RecoPlus.Engine/Recommender.cs": 1055,
   "src/RecoPlus.Engine/Sections.cs": 721,
   "tests/client/client.test.mjs": 603,
-  "tests/client/configpage.test.mjs": 1773,
+  "tests/client/configpage.test.mjs": 1724,
   "tests/integration/sim.py": 3155
  },
  "functions": {
@@ -31,7 +31,6 @@
   "src/Jellyfin.Plugin.RecoPlus/Seerr/SeerrService.cs::RefreshAsync": 83,
   "src/Jellyfin.Plugin.RecoPlus/Service/RecoWorker.cs::ExecuteAsync": 108,
   "src/Jellyfin.Plugin.RecoPlus/Web/configPage/main.js::wire": 131,
-  "src/Jellyfin.Plugin.RecoPlus/Web/configPage/section-bulk.js::renderBulk": 82,
   "src/Jellyfin.Plugin.RecoPlus/Web/configPage/status.js::renderStatus": 100,
   "src/RecoPlus.Engine/Calibrator.cs::Calibrate": 228,
   "src/RecoPlus.Engine/ChoiceModel.cs::Eval": 103,
