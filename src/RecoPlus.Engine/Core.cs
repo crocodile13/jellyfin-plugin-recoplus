@@ -7,10 +7,10 @@ namespace RecoPlus.Engine;
 /// <summary>Vecteur creux normalisé (caractéristique → poids).</summary>
 public sealed class SparseVector
 {
-    /// <summary>Clés triées (ordinal) et valeurs alignées, pour un produit scalaire par fusion.</summary>
+    /// <summary>Sorted keys (ordinal) and aligned values, for a dot product by merging.</summary>
     public string[] Keys { get; }
 
-    /// <summary>Valeurs alignées sur Keys.</summary>
+    /// <summary>Values aligned on Keys.</summary>
     public double[] Values { get; }
 
     /// <summary>Construit le vecteur.</summary>
@@ -21,12 +21,12 @@ public sealed class SparseVector
         Values = arr.Select(e => e.Value).ToArray();
     }
 
-    // rangs des clés dans le vocabulaire commun d'un lot de vecteurs (même ordre que l'ordre ordinal des clés) : la
-    // fusion compare des entiers au lieu de chaînes, dans le même ordre, donc avec exactement le même résultat
+    // ranks of the keys in the shared vocabulary of a batch of vectors (same order as the keys' ordinal order): the
+    // merge compares integers instead of strings, in the same order, hence with exactly the same result
     private int[]? _ranks;
     private object? _vocab;
 
-    /// <summary>Rattache le vecteur au vocabulaire trié d'un lot (rangs croissants comme les clés).</summary>
+    /// <summary>Attaches the vector to a batch's sorted vocabulary (ranks increasing like the keys).</summary>
     internal void UseVocabulary(object vocab, IReadOnlyDictionary<string, int> rank)
     {
         var r = new int[Keys.Length];
@@ -90,7 +90,7 @@ public sealed class SparseVector
         return s;
     }
 
-    /// <summary>Produit scalaire avec un vecteur dense indexé par clé.</summary>
+    /// <summary>Dot product with a dense vector indexed by key.</summary>
     public double Dot(IReadOnlyDictionary<string, double> dense)
     {
         double s = 0;
@@ -106,22 +106,22 @@ public sealed class SparseVector
     }
 }
 
-/// <summary>Fonctions élémentaires du moteur (strictement alignées sur le prototype Python, engine.py).</summary>
+/// <summary>The engine's elementary functions (strictly aligned on the Python prototype, engine.py).</summary>
 public static class Core
 {
     /// <summary>Secondes par jour.</summary>
     public const double Day = 86400.0;
 
     /// <summary>
-    /// Un « J'aime » de Jellyfin sur un titre de la liste de suivi (Seerr et Jellyfin Enhanced y reportent la liste) est
-    /// une envie de voir, pas un avis — tant que le titre n'est pas vu : film vu ou regardé à moitié, série vue à moitié.
-    /// Une fois vu, un « J'aime » laissé en place est un avis (le compte aurait pu le retirer).
+    /// A Jellyfin « Like » on a title of the watchlist (Seerr and Jellyfin Enhanced copy the list there) is a wish to
+    /// watch, not an opinion — as long as the title is not watched: film watched or half watched, series half watched.
+    /// Once watched, a « Like » left in place is an opinion (the account could have removed it).
     /// </summary>
     public static bool LikeIsWatchlistIntent(Interaction x, TitleKind? kind)
         => x.Watchlisted > 0 && x.Rating is 1.0
            && !(kind == TitleKind.Series ? x.Completion >= 0.5 : x.Played || x.Completion >= 0.5);
 
-    /// <summary>Poids signé d'une interaction : &gt;0 aimé, &lt;0 abandonné, 0 neutre (en cours, zapping).</summary>
+    /// <summary>Signed weight of an interaction: &gt;0 liked, &lt;0 abandoned, 0 neutral (in progress, zapping).</summary>
     public static double Signal(Interaction x, TitleKind kind, int nEpisodes, double now, EngineSettings p)
     {
         bool seenHere = x.Played || x.Episodes > 0 || x.Completion >= p.Zap;
@@ -136,7 +136,7 @@ public static class Core
             }
             else if (x.Completion < p.Zap || idle < p.AbandonDays)
             {
-                b = 0.0; // zapping, ou simplement en cours (la marge : on peut regarder un film en deux fois)
+                b = 0.0; // zapping, or simply in progress (the margin: a film can be watched in two sittings)
             }
             else
             {
@@ -157,7 +157,7 @@ public static class Core
             }
             else if (p.SeriesByTime)
             {
-                // temps regardé : 150 épisodes de 15 min ne pèsent pas autant que 150 de 45 min
+                // time watched: 150 episodes of 15 min do not weigh as much as 150 of 45 min
                 double h = x.Hours > 0 ? x.Hours : e * DefaultEpisodeHours;
                 b = Math.Min(p.SeriesMaxWeight, Math.Log(1 + h) / Math.Log(1 + p.SeriesFullHours));
             }
@@ -167,42 +167,42 @@ public static class Core
             }
         }
 
-        // Masqué (« pas intéressé ») : refus explicite, il l'emporte sur tout le reste.
+        // Hidden (« not interested »): an explicit refusal, it wins over everything else.
         if (x.Hidden)
         {
             return -p.HiddenWeight;
         }
 
-        // Favori : la série entière compte pleinement ; une saison en partie ; des épisodes un peu (un épisode aimé
-        // n'est pas une série aimée), à concurrence de 3 épisodes.
+        // Favorite: the whole series counts fully; a season partly; episodes a little (a liked episode is not a liked
+        // series), up to 3 episodes.
         double fav = FavoritePart(x, p);
         if (fav > 0)
         {
             b = Math.Max(b, 0) + (p.FavoriteBoost * fav);
         }
 
-        // Revu : signal fort d'un titre aimé (ne rattrape pas un abandon). Un titre marqué « vu » en masse n'est pas
-        // revu : re-marquer fait grimper le compteur de lectures sans visionnage.
+        // Rewatched: a strong signal of a liked title (does not make up for an abandon). A title marked « watched » in bulk is
+        // not rewatched: marking again raises the play count without viewing.
         if (x.Rewatch > 0 && b > 0 && !x.Backfill)
         {
             b += p.RewatchBoost * Math.Min(1.0, x.Rewatch);
         }
 
-        // Note explicite du compte : dans les deux sens, elle prime sur ce que le visionnage laisse deviner.
+        // The account's explicit rating: both ways, it comes before what viewing suggests.
         if (x.Rating is double r && r != 0)
         {
             r = Math.Clamp(r, -1.0, 1.0);
             b = r > 0 ? Math.Max(b, 0) + (p.RatingWeight * r) : Math.Min(b, 0) + (p.RatingWeight * r);
         }
 
-        // Aimé sans être vu ici (vu ailleurs) : un goût, plus léger qu'un visionnage, sans date donc sans oubli.
+        // Liked without being watched here (watched elsewhere): a taste, lighter than a viewing, without a date so never forgotten.
         if (!seenHere && b > 0)
         {
             return b * p.LikedUnseen;
         }
 
-        // Demande Seerr ou liste de suivi d'un titre jamais commencé : intention déclarée, de COURT terme (demi-vie
-        // propre, coupure). Dès que le titre est regardé, c'est ce visionnage (aimé, abandonné…) qui compte.
+        // Seerr request or watchlist entry of a title never started: a declared intention, SHORT term (its own half-life,
+        // cut-off). As soon as the title is watched, that viewing (liked, abandoned…) is what counts.
         if ((x.Requested > 0 || x.Watchlisted > 0) && b == 0 && !x.Played && x.Episodes == 0 && x.Completion < p.Zap && fav == 0)
         {
             return Math.Max(Intent(x.Requested, p.RequestWeight, now, p), Intent(x.Watchlisted, p.WatchlistWeight, now, p));
@@ -218,20 +218,20 @@ public static class Core
         return b;
     }
 
-    /// <summary>Durée supposée d'un épisode dont la durée est inconnue (heures).</summary>
+    /// <summary>Assumed length of an episode of unknown length (hours).</summary>
     public const double DefaultEpisodeHours = 0.75;
 
-    /// <summary>Marquage en masse : au moins ce nombre de titres « commencés » à moins de BulkGapSeconds d'écart.</summary>
+    /// <summary>Bulk marking: at least this many titles « started » less than BulkGapSeconds apart.</summary>
     public const int BulkMinTitles = 4;
 
     /// <summary>Écart maximal (secondes) entre deux titres d'un marquage en masse.</summary>
     public const double BulkGapSeconds = 120;
 
     /// <summary>
-    /// Repère les titres dont la date est inconnue : vus sans aucune date, ou marqués « vus » en masse (au moins
-    /// BulkMinTitles titres vus « commencés » à moins de BulkGapSeconds les uns des autres — personne ne lance 4 films
-    /// en quelques minutes) ; une grappe de dates de fin (« marquer comme vu » sur des titres déjà commencés) ramène la
-    /// date au début connu. Renvoie le nombre de titres marqués.
+    /// Finds the titles whose date is unknown: watched without any date, or marked « watched » in bulk (at least
+    /// BulkMinTitles watched titles « started » less than BulkGapSeconds from each other — nobody starts 4 films in a few
+    /// minutes); a cluster of end dates (« mark as watched » on titles already started) brings the date back to the known
+    /// start. Returns the number of titles marked.
     /// </summary>
     public static int MarkBackfill(IEnumerable<Interaction> history)
     {
@@ -271,9 +271,9 @@ public static class Core
             i = j + 1;
         }
 
-        // « Marquer comme vu » en masse sur des titres déjà commencés : la date de fin est réécrite, pas le début. Une
-        // grappe de fins (même règle) n'est pas une date de visionnage : on garde le début s'il est connu et antérieur,
-        // sinon la date est inconnue.
+        // « Mark as watched » in bulk on titles already started: the end date is rewritten, not the start. A cluster of ends
+        // (same rule) is not a viewing date: the start is kept if it is known and earlier, otherwise the date is
+        // unknown.
         var ends = all.Where(x => (x.Played || x.Episodes > 0) && x.Last != 0 && !x.Backfill).OrderBy(x => x.Last).ThenBy(x => x.Title, StringComparer.Ordinal).ToList();
         i = 0;
         while (i < ends.Count)
@@ -307,7 +307,7 @@ public static class Core
         return n;
     }
 
-    /// <summary>Part du bonus de favori (0..1) : série = 1, saison = FavSeasonShare, épisodes = FavEpisodeShare × min(1, n/3).</summary>
+    /// <summary>Share of the favorite bonus (0..1): series = 1, season = FavSeasonShare, episodes = FavEpisodeShare × min(1, n/3).</summary>
     public static double FavoritePart(Interaction x, EngineSettings p)
     {
         if (x.Favorite)
@@ -376,7 +376,7 @@ public static class Core
 
         f["k:" + t.Kind] = p.FeatKind;
 
-        // facultatifs : absents du vecteur quand leur poids est nul (vecteurs identiques à ceux d'avant)
+        // optional: absent from the vector when their weight is zero (vectors identical to those from before)
         if (p.FeatCountry > 0)
         {
             foreach (var x in t.Countries.Take(3))
@@ -398,7 +398,7 @@ public static class Core
     private static IEnumerable<string> Role(Title t, string role)
         => t.People.TryGetValue(role, out var l) ? l : Enumerable.Empty<string>();
 
-    /// <summary>Vecteurs de contenu normalisés (TF-IDF ou BM25), caractéristiques présentes dans plus de la moitié des titres ignorées.</summary>
+    /// <summary>Normalized content vectors (TF-IDF or BM25), features present in more than half of the titles ignored.</summary>
     public static Dictionary<string, SparseVector> BuildVectors(IReadOnlyDictionary<string, Title> titles, EngineSettings p)
     {
         var raw = titles.ToDictionary(kv => kv.Key, kv => Tokens(kv.Value, p), StringComparer.Ordinal);
@@ -443,7 +443,7 @@ public static class Core
             vec[tid] = new SparseVector(v.Select(e => new KeyValuePair<string, double>(e.Key, e.Value / norm)));
         }
 
-        // vocabulaire du lot, trié comme les clés : produits scalaires sur des entiers (même ordre, même résultat)
+        // the batch's vocabulary, sorted like the keys: dot products on integers (same order, same result)
         var vocab = vec.Values.SelectMany(x => x.Keys).Distinct(StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal)
             .Select((k, i) => (k, i)).ToDictionary(x => x.k, x => x.i, StringComparer.Ordinal);
         var tag = new object();
@@ -455,15 +455,15 @@ public static class Core
         return vec;
     }
 
-    /// <summary>Cosinus item-item sur les titres aimés, avec rétrécissement et minimum de spectateurs communs.</summary>
+    /// <summary>Item-item cosine over liked titles, with shrinkage and a minimum of common viewers.</summary>
     public static Dictionary<string, Dictionary<string, double>> ItemCooc(IEnumerable<IReadOnlyCollection<string>> userPositives, double shrink, int minCommon)
         => ItemCooc(userPositives, shrink, minCommon, null, null);
 
     /// <summary>
-    /// Même calcul, réduit à ce que lit le score d'UN compte : les lignes de <paramref name="rows"/> (ses titres aimés)
-    /// et, dans chaque ligne, rien de <paramref name="skipColumns"/> (ce qu'il a déjà vu, jamais candidat). Les valeurs
-    /// gardées sont exactement celles du calcul complet ; la taille passe du carré des titres aimés du foyer à
-    /// « titres aimés du compte × titres vus ensemble qu'il n'a pas vus » (calibrage : un contexte par cas).
+    /// Same computation, reduced to what ONE account's score reads: the rows of <paramref name="rows"/> (its liked titles)
+    /// and, in each row, nothing of <paramref name="skipColumns"/> (what it already watched, never a candidate). The values
+    /// kept are exactly those of the full computation; the size goes from the square of the household's liked titles to
+    /// « the account's liked titles × titles watched together it has not watched » (calibration: one context per case).
     /// </summary>
     public static Dictionary<string, Dictionary<string, double>> ItemCooc(IEnumerable<IReadOnlyCollection<string>> userPositives, double shrink, int minCommon,
         IReadOnlyCollection<string>? rows, IReadOnlyDictionary<string, Interaction>? skipColumns)
@@ -518,7 +518,7 @@ public static class Core
         return res;
     }
 
-    /// <summary>T0 = écart médian (jours) entre deux débuts de titres consécutifs d'un même compte (RecSys 2015).</summary>
+    /// <summary>T0 = median gap (days) between two consecutive title starts of the same account (RecSys 2015).</summary>
     public static double AutoHalfLife(IEnumerable<IEnumerable<Interaction>> hist, double floor = 30, double fallback = 90, int minGaps = 20)
     {
         var gaps = new List<double>();
