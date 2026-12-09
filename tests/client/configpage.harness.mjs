@@ -51,7 +51,7 @@ async function open(cfg, extra) {
             const u = o.url.split('?')[0];
             calls.push(o.url);
             return Promise.resolve(extra && extra[u] !== undefined ? (typeof extra[u] === 'function' ? extra[u](o) : extra[u]) : u === '/RecoPlus/I18n' ? { lang: 'fr', dict: FR } : u === '/RecoPlus/Status' ? status : u === '/RecoPlus/Genres' ? ['Animation', 'Documentaire', 'Science-Fiction']
-                : u === '/RecoPlus/Sections/Presets' ? JSON.parse(JSON.stringify(PRESETS))
+                : u === '/RecoPlus/Sections/Presets' ? JSON.parse(JSON.stringify(DEFAULTS))
                 : u === '/RecoPlus/Sections/Blank' ? JSON.parse(JSON.stringify(BASE)) : {});
         },
         getPluginConfiguration: () => Promise.resolve(JSON.parse(JSON.stringify(store))),
@@ -81,7 +81,7 @@ const BASE = {
     NewTopPercent: 100, DiversityPercent: 100, SeriesSeasonDays: 0, EraCorrection: 0, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
     Countries: [], Languages: [], Libraries: [], ExcludePeople: [], ExcludeStudios: [], ExcludeTags: [], ExcludeCountries: [], ExcludeLanguages: [],
     ExcludeLibraries: [], TopWindow: 0, TopRandomPercent: 0, TopMinMovies: 0, TopMinSeries: 0, YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,
-    TasteFloor: 0, OrderBy: 'Taste', TasteShare: 0.6, Rotation: 0, Anchored: false, SimilarityShare: 0.7, Content: 'Mix', MixMode: 'Interleave', MixEvery: 3,
+    TasteFloor: 0, OrderBy: 'Taste', TasteShare: 0.6, Rotation: 0, Anchored: false, SimilarityShare: 0.7, AnchorRows: 1, Content: 'Mix', MixMode: 'Interleave', MixEvery: 3,
     MinFree: 0, MaxFree: 0, DiscoverySlots: 0, Title: '', Size: 0, MinTitles: 0, RepeatPercent: 0,
 };
 const list = (id, taste, rot, pop, votes, rating, floor, more) => ({ Id: id, Source: 'List', List: id, TasteShare: taste, Rotation: rot, MinPopularity: pop, MinVotesMovies: votes,
@@ -91,6 +91,9 @@ const PRESETS = [{ Id: 'PourToi', Pins: true }, list('Tendances', 0.6, 0.3, 25, 
     list('Sorties', 0.3, 0.3, 10, 100, 6.5, 0.1, { LibraryThresholds: true }), list('AVenir', 0.8, 0.3, 5, 0, 0, 0.5, { Content: 'Seerr' }),
     { Id: 'Nouveautes', Source: 'New', NewTopPercent: 25, MinTitles: 4 }, ...[1, 2, 3].map((i) => ({ Id: 'ParceQue' + i, Anchored: true, MinTitles: 6 })), { Id: 'Suite', Kind: 'Split' }]
     .map((x) => ({ ...JSON.parse(JSON.stringify(BASE)), ...x }));
+// what the server sends as default sections since 1.8.0 (HomeSection.Presets): the same, with one « Because you liked … »
+// section of three rows in place of three sections; PRESETS stay the sections of an installation from before
+const DEFAULTS = PRESETS.filter((x) => x.Id !== 'ParceQue2' && x.Id !== 'ParceQue3').map((x) => (x.Anchored ? { ...x, AnchorRows: 3 } : x));
 
 const cfg = {
     Enabled: true, SeerrEnabled: true, ExtendedEnabled: true, SimilarPersonalization: 0.25, ExcludedUsers: ['bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'],
@@ -125,4 +128,4 @@ function typeToken(d, id, text, key = 'Enter') {
 // submits the form for real (requestSubmit runs the browser's validation, as a click on Save does)
 const submit = async (d) => { d.getElementById('rpForm').requestSubmit(); await wait(50); };
 
-export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit };
+export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, DEFAULTS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit };
