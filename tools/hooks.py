@@ -278,7 +278,8 @@ def merge_problems(n: str) -> list[str]:
 
 # checks fast enough to run before a merge, on the pull request rebased onto today's main
 FAST_CHECKS = (("English", ["tools/english.py", "check"]), ("sizes", ["tools/health.py", "check"]),
-               ("translations", ["tools/i18n.py", "inventory"]), ("Jellyfin window", ["tools/compat.py", "check"]))
+               ("translations", ["tools/i18n.py", "inventory"]), ("Jellyfin window", ["tools/compat.py", "check"]),
+               ("generated pages", ["tools/web.py", "check"]))
 
 
 def git_ok(*args: str, cwd: Path = ROOT) -> bool:
