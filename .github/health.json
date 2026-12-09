@@ -1,6 +1,6 @@
 {
  "files": {
-  "prototype/engine.py": 693,
+  "prototype/engine.py": 653,
   "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs": 1010,
   "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs": 806,
   "src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs": 957,
@@ -17,7 +17,7 @@
   "tests/integration/sim.py": 3177
  },
  "functions": {
-  "prototype/data.py::load": 103,
+  "prototype/data.py::load": 102,
   "prototype/engine.py::score_engine": 93,
   "prototype/golden.py::synth": 87,
   "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs::Status": 87,
