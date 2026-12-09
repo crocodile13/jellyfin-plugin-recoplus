@@ -19,6 +19,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -271,6 +272,52 @@ def merge_problems(n: str) -> list[str]:
     alerts = gh_json("api", f"repos/{REPO}/code-scanning/alerts?ref=refs/pull/{n}/merge&state=open")
     if isinstance(alerts, list) and alerts:
         bad.append(f"{len(alerts)} alerte(s) de sécurité ouverte(s) sur la PR")
+    return bad + rebased_problems(n)
+
+
+# checks fast enough to run before a merge, on the pull request rebased onto today's main
+FAST_CHECKS = (("English", ["tools/english.py", "check"]), ("sizes", ["tools/health.py", "check"]),
+               ("translations", ["tools/i18n.py", "inventory"]), ("Jellyfin window", ["tools/compat.py", "check"]))
+
+
+def git_ok(*args: str, cwd: Path = ROOT) -> bool:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=30).returncode == 0
+
+
+def rebased_problems(n: str) -> list[str]:
+    """CI judged the pull request against main as it was then; once main moved, two pull requests green alone can break
+    it together (#192 then #187: main's English check failed). When main moved, the fast checks run on the pull request
+    rebased onto today's main, in a temporary worktree; a conflict is said as such."""
+    if not (git_ok("fetch", "-q", "origin", "main") and git_ok("fetch", "-q", "origin", f"pull/{n}/head")):
+        return ["main ou la PR illisible (git fetch) : fusion refusée par prudence"]
+    head = git("rev-parse", "FETCH_HEAD")
+    if git_ok("merge-base", "--is-ancestor", "origin/main", head):
+        return []   # already on today's main: CI judged exactly what will be merged
+    with tempfile.TemporaryDirectory(prefix="rp-merge-") as d:
+        tree = Path(d) / "tree"
+        if not git_ok("worktree", "add", "-q", "--detach", str(tree), head):
+            return ["copie temporaire de la PR impossible (git worktree) : fusion refusée par prudence"]
+        try:
+            if not git_ok("rebase", "-q", "origin/main", cwd=tree):
+                git_ok("rebase", "--abort", cwd=tree)
+                return [f"PR #{n} en conflit avec main : la rebaser (nouvelle branche) avant de fusionner"]
+            return [f"sur la PR rebasée sur main à jour : {x}" for x in check_tree(tree)]
+        finally:
+            git_ok("worktree", "remove", "--force", str(tree))
+
+
+def check_tree(tree: Path) -> list[str]:
+    """The fast checks run in a copy of the repository: one line per failure, with the end of its output."""
+    bad = []
+    for name, args in FAST_CHECKS:
+        try:
+            r = subprocess.run([sys.executable, *args], cwd=tree, capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            bad.append(f"{name} : trop long (plus de 60 s)")
+            continue
+        if r.returncode != 0:
+            tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or [""]
+            bad.append(f"{name} échoue ({tail[0][:160]})")
     return bad
 
 

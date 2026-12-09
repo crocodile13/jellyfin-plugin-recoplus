@@ -156,7 +156,7 @@ class Bash(TestCase):
                                {"name": "eco", "bucket": "pass", "startedAt": "2026-12-08T11:05:40Z"}],
             ("api",): [],
         }
-        with mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]):
+        with mock.patch.object(hooks, "rebased_problems", return_value=[]), mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]):
             self.assertEqual([], hooks.merge_problems("146"))
 
     def test_merge_problems_reads_author_checks_and_alerts(self):
@@ -165,10 +165,42 @@ class Bash(TestCase):
             ("pr", "checks"): [{"name": "eco", "bucket": "pending"}, {"name": "ci", "bucket": "fail"}, {"name": "x", "bucket": "pass"}],
             ("api",): [{"number": 1}],
         }
-        with mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]):
+        with mock.patch.object(hooks, "rebased_problems", return_value=[]), mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]):
             bad = " ".join(hooks.merge_problems("123"))
         for why in ("extérieur", "en cours : eco", "échec : ci", "alerte"):
             self.assertIn(why, bad)
+
+
+class MergeResult(TestCase):
+    """The pull request rebased onto today's main is checked before a merge (two green pull requests broke main)."""
+
+    def test_up_to_date_pull_request_needs_nothing_more(self):
+        with mock.patch.object(hooks, "git_ok", return_value=True), mock.patch.object(hooks, "git", return_value="abc"), \
+                mock.patch.object(hooks, "check_tree") as check:
+            self.assertEqual([], hooks.rebased_problems("12"))
+            check.assert_not_called()
+
+    def test_unreadable_main_refuses(self):
+        with mock.patch.object(hooks, "git_ok", return_value=False):
+            self.assertIn("prudence", " ".join(hooks.rebased_problems("12")))
+
+    def test_a_failing_fast_check_is_reported_with_its_last_line(self):
+        checks = (("fine", ["-c", "pass"]), ("broken", ["-c", "print('one'); print('comment in French: build.sh:2'); raise SystemExit(1)"]))
+        with mock.patch.object(hooks, "FAST_CHECKS", checks):
+            bad = hooks.check_tree(hooks.ROOT)
+        self.assertEqual(1, len(bad))
+        self.assertIn("broken", bad[0])
+        self.assertIn("build.sh:2", bad[0])
+
+    def test_merge_problems_include_the_rebased_result(self):
+        answers = {("pr", "view"): {"author": {"login": "crocodile13"}}, ("pr", "checks"): [], ("api",): []}
+        with mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]), \
+                mock.patch.object(hooks, "rebased_problems", return_value=["sur la PR rebasée sur main à jour : English échoue"]):
+            self.assertIn("English", " ".join(hooks.merge_problems("12")))
+
+    def test_fast_checks_exist(self):
+        for _, args in hooks.FAST_CHECKS:
+            self.assertTrue((hooks.ROOT / args[0]).is_file(), args[0])
 
 
 class Edits(TestCase):
