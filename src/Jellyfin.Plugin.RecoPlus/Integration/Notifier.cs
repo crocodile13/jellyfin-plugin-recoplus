@@ -15,17 +15,17 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Integration;
 
-/// <summary>Alerte affichée en bannière sur la page de configuration (titre et message emballés : <see cref="Texts.Pack"/>).</summary>
+/// <summary>Alert shown as a banner on the configuration page (title and message packed: <see cref="Texts.Pack"/>).</summary>
 public sealed record Alert(string Key, string Title, string Message, DateTime At);
 
 /// <summary>
-/// Prévient l'administrateur quand une partie du plugin se désactive (incompatibilité de version, erreurs répétées) :
-/// journal d'activité de Jellyfin, bannière rouge sur la page du plugin, webhook facultatif. Une même alerte n'est
-/// renvoyée qu'une fois par 24 h.
+/// Warns the administrator when a part of the plugin turns itself off (version incompatibility, repeated errors):
+/// Jellyfin's activity log, a red banner on the plugin's page, an optional webhook. The same alert is sent again only
+/// once per 24 h.
 /// </summary>
 public sealed class Notifier
 {
-    /// <summary>Client HTTP nommé du webhook (sans redirection suivie, voir l'enregistrement des services).</summary>
+    /// <summary>Named HTTP client of the webhook (no redirect followed, see the service registration).</summary>
     public const string HttpName = "RecoPlusWebhook";
 
     private readonly IActivityManager _activity;
@@ -43,13 +43,13 @@ public sealed class Notifier
         _log = log;
     }
 
-    /// <summary>Alertes actives (bannière).</summary>
+    /// <summary>Active alerts (banner).</summary>
     public IReadOnlyList<Alert> Active => _alerts.Values.OrderBy(a => a.At).ToList();
 
-    /// <summary>Retire une alerte devenue sans objet.</summary>
+    /// <summary>Removes an alert that no longer applies.</summary>
     public void Clear(string key) => _alerts.TryRemove(key, out _);
 
-    /// <summary>Lève une alerte (titre et message emballés ou non : rendus dans la langue de chaque destinataire).</summary>
+    /// <summary>Raises an alert (title and message packed or not: rendered in each recipient's language).</summary>
     public void Raise(string key, string title, string message)
     {
         _alerts[key] = new Alert(key, title, message, DateTime.UtcNow);
@@ -60,7 +60,7 @@ public sealed class Notifier
         }
 
         _sent[key] = DateTime.UtcNow;
-        // journal d'activité et webhook : langue du serveur (pas de lecteur connu)
+        // activity log and webhook: the server's language (no known reader)
         var lang = I18n.Lang();
         _ = Task.Run(() => SendAsync(Texts.Render(title, lang), Texts.Render(message, lang)));
     }
@@ -84,10 +84,10 @@ public sealed class Notifier
         await SendWebhookAsync(title, message).ConfigureAwait(false);
     }
 
-    /// <summary>État renvoyé par <see cref="SendWebhookAsync"/> quand le webhook a accepté le message.</summary>
+    /// <summary>Status returned by <see cref="SendWebhookAsync"/> when the webhook accepted the message.</summary>
     public const string Sent = "sent";
 
-    /// <summary>Texte d'en-tête HTTP : tel quel s'il est en ASCII, sinon encodé « =?UTF-8?B?…?= » (RFC 2047).</summary>
+    /// <summary>HTTP header text: as is if it is ASCII, otherwise encoded « =?UTF-8?B?…?= » (RFC 2047).</summary>
     internal static string HeaderText(string s)
     {
         s = s.Replace('\r', ' ').Replace('\n', ' ');
@@ -102,13 +102,13 @@ public sealed class Notifier
         return s;
     }
 
-    /// <summary>Envoie au webhook configuré ; renvoie l'état (emballé), pour le bouton « tester ».</summary>
-    /// <param name="kindOverride">Valeurs saisies non enregistrées (bouton « tester ») ; null = valeurs enregistrées.</param>
+    /// <summary>Sends to the configured webhook; returns the status (packed), for the « test » button.</summary>
+    /// <param name="kindOverride">Values typed but not saved (« test » button); null = saved values.</param>
     public async Task<string> SendWebhookAsync(string title, string message, WebhookKind? kindOverride = null, string? urlOverride = null, string? tokenOverride = null)
     {
         var kind = kindOverride ?? Plugin.Instance?.Configuration.Webhook ?? WebhookKind.None;
         var url = string.IsNullOrWhiteSpace(urlOverride) ? _secrets.Get(SecretStore.WebhookUrl) : urlOverride.Trim();
-        // le jeton enregistré ne part qu'à l'adresse pour laquelle il a été saisi
+        // the stored token goes only to the address it was typed for
         var token = string.IsNullOrWhiteSpace(tokenOverride) ? _secrets.GetFor(SecretStore.WebhookToken, url) : tokenOverride.Trim();
         if (kind == WebhookKind.None || url is null)
         {
@@ -127,7 +127,7 @@ public sealed class Notifier
             {
                 case WebhookKind.Ntfy:
                     req.Content = new StringContent(message, Encoding.UTF8, "text/plain");
-                    req.Headers.Add("Title", HeaderText("Reco+ : " + title)); // accents : en-tête encodé (RFC 2047), compris par ntfy
+                    req.Headers.Add("Title", HeaderText("Reco+ : " + title)); // accents: encoded header (RFC 2047), understood by ntfy
                     req.Headers.Add("Priority", "high");
                     req.Headers.Add("Tags", "warning");
                     if (token is { } nt)
@@ -155,7 +155,7 @@ public sealed class Notifier
             var http = _http.CreateClient(HttpName);
             http.Timeout = TimeSpan.FromSeconds(15);
             using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-            // redirections non suivies (le jeton partirait avec) : l'adresse finale est à enregistrer
+            // redirects not followed (the token would go with them): the final address is the one to store
             if ((int)res.StatusCode is >= 300 and < 400)
             {
                 return Texts.Pack("the webhook redirects to another address: save the final address");
