@@ -6,7 +6,7 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Sagas : collections TMDb, collections de Jellyfin mélangées, suites par le nom, règle dans les rangées.</summary>
+/// <summary>Sagas: TMDb collections, mixed Jellyfin collections, sequels by name, the rule in the rows.</summary>
 public class SagasTests
 {
     private const double Now = 1_790_000_000;
@@ -32,24 +32,24 @@ public class SagasTests
     [Fact]
     public void AnOutsidePartIsProposedOnlyOnceEveryEarlierPartIsSeen()
     {
-        // tomes 1-4 dans la bibliothèque, tome 5 hors bibliothèque (même collection TMDb) ; le compte en est au tome 2
+        // volumes 1-4 in the library, volume 5 outside it (same TMDb collection); the account is at volume 2
         var t = Ts(M("h1", "Harry 1", 2001), M("h2", "Harry 2", 2002), M("h3", "Harry 3", 2004), M("h4", "Harry 4", 2005), M("x", "Other", 2010));
         t["tmdb:movie:5"] = new Title { Id = "tmdb:movie:5", Kind = TitleKind.Movie, Name = "Harry 5", Year = 2007, External = true };
         var tc = new Dictionary<string, int> { ["h1"] = 1241, ["h2"] = 1241, ["h3"] = 1241, ["h4"] = 1241, ["tmdb:movie:5"] = 1241 };
         var ds = Dataset(t, Sagas.Refine(t, new Dictionary<string, List<string>>(), tc));
         var seen = new HashSet<string> { "h1", "h2" };
-        Assert.False(Sagas.IsNextToWatch(ds, "tmdb:movie:5", seen.Contains, 12));   // les tomes 3 et 4 d'abord
+        Assert.False(Sagas.IsNextToWatch(ds, "tmdb:movie:5", seen.Contains, 12));   // volumes 3 and 4 first
         Assert.True(Sagas.IsNextToWatch(ds, "h3", seen.Contains, 12));
         seen.UnionWith(new[] { "h3", "h4" });
-        Assert.True(Sagas.IsNextToWatch(ds, "tmdb:movie:5", seen.Contains, 12));    // à jour : le tome 5 est le suivant
+        Assert.True(Sagas.IsNextToWatch(ds, "tmdb:movie:5", seen.Contains, 12));    // up to date: volume 5 is the next
         Assert.True(Sagas.IsNextToWatch(ds, "x", seen.Contains, 12));               // hors saga
-        Assert.True(Sagas.IsNextToWatch(ds, "tmdb:movie:5", _ => false, 3));         // collection trop grande : pas une saga
+        Assert.True(Sagas.IsNextToWatch(ds, "tmdb:movie:5", _ => false, 3));         // collection too large: not a saga
     }
 
     [Fact]
     public void NextPartComesFromTheSmallestSagaNeverAThematicGroup()
     {
-        // « Plus comme ceci » : le volet suivant vient des sagas reconstruites (ordre de sortie), pas d'un regroupement
+        // « More like this »: the next part comes from the rebuilt sagas (release order), not from a grouping
         var colls = new Dictionary<string, List<string>>(StringComparer.Ordinal)
         {
             ["tmdbc:1"] = new() { "a", "b", "c" },
@@ -58,10 +58,10 @@ public class SagasTests
         };
         var thematic = new HashSet<string>(StringComparer.Ordinal) { "marvel" };
         Assert.Equal("b", Sagas.Next(colls, thematic, 12, "a", _ => true));
-        Assert.Equal("c", Sagas.Next(colls, thematic, 12, "a", x => x != "b"));   // volet qui ne convient pas : le suivant
+        Assert.Equal("c", Sagas.Next(colls, thematic, 12, "a", x => x != "b"));   // part that does not fit: the next one
         Assert.Null(Sagas.Next(colls, thematic, 12, "c", _ => true));              // dernier volet
-        Assert.Null(Sagas.Next(colls, thematic, 12, "z", _ => true));              // regroupement thématique seul
-        Assert.Null(Sagas.Next(colls, thematic, 12, "x3", _ => true));             // trop grande : pas une saga
+        Assert.Null(Sagas.Next(colls, thematic, 12, "z", _ => true));              // thematic grouping alone
+        Assert.Null(Sagas.Next(colls, thematic, 12, "x3", _ => true));             // too large: not a saga
         Assert.Equal("x4", Sagas.Next(colls, thematic, 30, "x3", _ => true));
     }
 
@@ -70,7 +70,7 @@ public class SagasTests
     {
         var t = Ts(M("ts1", "Toy Story", 1995, studio: "Pixar"), M("ts2", "Toy Story 2", 1999, studio: "Pixar"),
             M("ts5", "Toy Story 5", 2026, studio: "Pixar"));
-        var box = new Dictionary<string, List<string>> { ["box"] = new() { "ts1", "ts2" } };   // Jellyfin n'a pas rangé le 5
+        var box = new Dictionary<string, List<string>> { ["box"] = new() { "ts1", "ts2" } };   // Jellyfin did not file the 5th
         var r = Sagas.Refine(t, box, new Dictionary<string, int> { ["ts1"] = 10194, ["ts2"] = 10194, ["ts5"] = 10194 });
         var saga = Assert.Single(r.Collections);
         Assert.Equal("tmdbc:10194", saga.Key);
@@ -86,17 +86,17 @@ public class SagasTests
             M("t1", "Les Tuche", 2011, "fr"), M("t2", "Les Tuche 2", 2016, "fr"), M("gs", "God Save the Tuche", 2023, "fr"));
         var box = new Dictionary<string, List<string>>
         {
-            ["marvel"] = new() { "gg", "xm", "gg2", "lo" },     // plusieurs collections TMDb : mélange prouvé
-            ["tuche"] = new() { "gs", "t2", "t1" },             // sans information TMDb : reste une saga
+            ["marvel"] = new() { "gg", "xm", "gg2", "lo" },     // several TMDb collections: mix proven
+            ["tuche"] = new() { "gs", "t2", "t1" },             // without TMDb information: stays a saga
         };
         var r = Sagas.Refine(t, box, new Dictionary<string, int> { ["gg"] = 284433, ["gg2"] = 284433, ["xm"] = 748, ["lo"] = 453993 });
         Assert.Equal(new[] { "marvel" }, r.Thematic.Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { "gg", "gg2" }, r.Collections["tmdbc:284433"]);               // la vraie saga reste
+        Assert.Equal(new[] { "gg", "gg2" }, r.Collections["tmdbc:284433"]);               // the real saga stays
         Assert.Equal(new[] { "t1", "t2", "gs" }, r.Collections.Values.Single(l => l.Contains("gs")));   // ordre de sortie
 
         var ds = Dataset(t, r);
         Assert.Equal(("tmdbc:284433", 2), (Recommender.Franchise(ds, "gg")!.Value.Id, Recommender.Franchise(ds, "gg")!.Value.Size));
-        Assert.False(Sagas.IsSaga(ds, Recommender.Franchise(ds, "xm")!.Value, 12));       // seulement dans le mélange
+        Assert.False(Sagas.IsSaga(ds, Recommender.Franchise(ds, "xm")!.Value, 12));       // only in the mix
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class SagasTests
         List<string> SagaOf(string id) => r.Collections.Values.Single(l => l.Contains(id));
         Assert.Equal(new[] { "ov", "ovf" }, SagaOf("ov"));
         Assert.Equal(new[] { "hk", "hkf" }, SagaOf("hk"));
-        Assert.Equal(new[] { "du21", "du24" }, SagaOf("du24"));                            // pas le Dune de 1984
+        Assert.Equal(new[] { "du21", "du24" }, SagaOf("du24"));                            // not the 1984 Dune
         Assert.DoesNotContain(r.Collections.Values, l => l.Contains("du84") || l.Contains("it") || l.Contains("itf") || l.Contains("alj"));
     }
 
@@ -135,16 +135,16 @@ public class SagasTests
         var cands = t.Keys.ToList();
         var sc = new Dictionary<string, double> { ["ovf"] = 9, ["hg"] = 8, ["a"] = 3, ["b"] = 2, ["c"] = 1, ["ov"] = 0.5 };
         var ranked = Recommender.Rank(ctx, vec, cands, sc, 10, s);
-        Assert.Equal("ov", ranked[0]);                      // la série d'abord, pas le film qui la prolonge
-        Assert.DoesNotContain("ovf", ranked);               // un seul volet par saga
-        Assert.Equal("hg", ranked[^1]);                     // suite sans son début : en dernier
+        Assert.Equal("ov", ranked[0]);                      // the series first, not the film that continues it
+        Assert.DoesNotContain("ovf", ranked);               // a single part per saga
+        Assert.Equal("hg", ranked[^1]);                     // sequel without its beginning: last
         Assert.True(Sagas.IsOrphanSequel(ds, "hg"));
     }
 
     [Fact]
     public void RowsShowOneVolumePerSagaAndNeverALaterOneFirst()
     {
-        // saga de 4 films, aucun vu ; une nouveauté au milieu de la saga ; un titre aimé seulement « liké » (jamais vu)
+        // saga of 4 films, none watched; a new item in the middle of the saga; a liked title only « liked » (never watched)
         var t = Ts(
             M("h1", "Harry 1", 2001, studio: "WB", director: "Columbus"), M("h2", "Harry 2", 2002, studio: "WB"),
             M("h3", "Harry 3", 2004, studio: "WB", addedDaysAgo: 2), M("h4", "Harry 4", 2005, studio: "WB"),
@@ -162,7 +162,7 @@ public class SagasTests
         var ctx = new Context(ds, Now, ds.Users, s);
         var vec = Core.BuildVectors(t, s);
         var cands = t.Keys.Where(k => k is not "x1" and not "lk").ToList();
-        // h4, h3, h2 mieux classés que h1 : sans règle, la rangée commencerait par le 4ᵉ volet
+        // h4, h3, h2 ranked better than h1: without the rule, the row would start with the 4th part
         var sc = cands.ToDictionary(k => k, k => k switch { "h4" => 10.0, "h3" => 9.5, "h2" => 9.0, "h1" => 0.1, _ => 5.0 - (cands.IndexOf(k) * 0.01) });
         var ordered = cands.OrderByDescending(k => sc[k]).ThenBy(k => k, StringComparer.Ordinal).ToList();
         var o = new LegacyRowOptions { Size = 5, Movies = true, New = true, NewDays = 30, Because = 3 };
@@ -171,13 +171,13 @@ public class SagasTests
         foreach (var (row, ids) in r.Rows)
         {
             var hp = ids.Where(id => id.StartsWith('h')).ToList();
-            Assert.True(hp.Count <= 1, row + " : " + string.Join(",", hp));             // un volet par saga
+            Assert.True(hp.Count <= 1, row + " : " + string.Join(",", hp));             // one part per saga
             Assert.True(hp.Count == 0 || hp[0] == "h1", row + " : " + string.Join(",", hp));
         }
 
-        Assert.Single(r.Rows.Values, l => l.Contains("h1"));                              // le 1er volet, une fois
+        Assert.Single(r.Rows.Values, l => l.Contains("h1"));                              // the 1st part, once
         Assert.DoesNotContain(r.Rows[HomeRows.Films], id => id is "h2" or "h3" or "h4");
-        Assert.DoesNotContain("h3", r.Rows.GetValueOrDefault(HomeRows.Nouveautes) ?? new List<string>()); // nouveauté au milieu de la saga
+        Assert.DoesNotContain("h3", r.Rows.GetValueOrDefault(HomeRows.Nouveautes) ?? new List<string>()); // new item in the middle of the saga
         Assert.DoesNotContain("Liked Only", r.Anchors.Values);                           // jamais vu : pas « tu as aimé »
     }
 
