@@ -12,12 +12,12 @@ using static RecoPlus.Tests.ConfigXml;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Passage aux sections (1.5.0) : une configuration de 1.4.0 devient des sections sans rien perdre, avec les identifiants
-/// d'avant ; l'accueil calculé est le même qu'avec la répartition de 1.4.0.
+/// Move to sections (1.5.0): a 1.4.0 configuration becomes sections without losing anything, with the identifiers from
+/// before; the home screen computed is the same as with the 1.4.0 allocation.
 /// </summary>
 public class SectionMigrationTests
 {
-    /// <summary>Configuration écrite par Reco+ 1.4.0 dans un vrai Jellyfin (test d'intégration « upgrade », réglages retouchés).</summary>
+    /// <summary>Configuration written by Reco+ 1.4.0 in a real Jellyfin (« upgrade » integration test, settings retouched).</summary>
     private static string Xml140 => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "config-1.4.0.xml"));
 
     [Fact]
@@ -28,34 +28,34 @@ public class SectionMigrationTests
         Assert.True(c.MigrateSections());
         Assert.False(c.MigrateSections(), "une seule fois");
         Assert.Equal(HomeRows.PresetIds.Where(id => id != HomeRows.Meilleurs), c.Sections().Select(s => s.Id));
-        // ce que l'administrateur avait réglé (titres, sortes, jours, taille des rangées) est dans les sections
+        // what the administrator had set (titles, kinds, days, row size) is in the sections
         Assert.Equal("Rien que pour toi", c.Section(HomeRows.PourToi)!.Title);
         Assert.True(c.Section(HomeRows.PourToi)!.Pins);
         var news = c.Section(HomeRows.Nouveautes)!;
         Assert.Equal(("Arrivées récentes", KindFilter.Split, "Films arrivés", 45, 25, 4), (news.Title, news.Kind, news.TitleMovies, news.NewDays, news.NewTopPercent, news.MinTitles));
         Assert.Equal(14, c.RowSize);
         Assert.Equal(KindFilter.Split, c.KindOf(HomeRows.Suite));
-        // listes du moment : leurs réglages, et les votes des séries désormais visibles (le quart d'avant)
+        // lists of the moment: their settings, and the series votes now visible (a quarter from before)
         var t = c.Section(HomeRows.Tendances)!;
         Assert.Equal((40, 0.6, 0.3, 300, 75, 6.0, 0.3, false), (t.ListCount, t.TasteShare, t.Rotation, t.MinVotesMovies, t.MinVotesSeries, t.MinTmdbRating, t.TasteFloor, t.LibraryThresholds));
         var so = c.Section(HomeRows.Sorties)!;
         Assert.Equal((60, 100, 25, 10.0, true), (so.ReleasedDays, so.MinVotesMovies, so.MinVotesSeries, so.MinPopularity, so.LibraryThresholds));
         Assert.Equal(RowSource.Seerr, c.Section(HomeRows.AVenir)!.Content);
-        // trois sections ancrées : « Parce que tu as aimé … » 1 à 3
+        // three anchored sections: « Because you liked … » 1 to 3
         Assert.All(new[] { "ParceQue1", "ParceQue2", "ParceQue3" }, id => Assert.True(c.Section(id)!.Anchored && c.Section(id)!.MinTitles == HomeRows.MinBecause && Math.Abs(c.Section(id)!.SimilarityShare - 0.7) < 1e-12));
-        // usages et demandes arrivées
+        // uses and arrived requests
         Assert.Equal((HomeRows.PourToi, HomeRows.ParceQue), (c.SuggestionsFeed(), c.MovieRecsFeed()));
         Assert.True(c.HomeArrivedFirst && c.SuggestionsArrivedFirst && c.MovieRecsArrivedFirst);
-        // les rangées déclarées avant comptent comme déjà proposées au tableau de Home Screen Sections : rien n'y est ajouté
+        // the rows declared before count as already offered to the Home Screen Sections table: nothing is added there
         Assert.Equal(HomeRows.PresetIds.OrderBy(x => x, StringComparer.Ordinal), c.SectionsOffered.OrderBy(x => x, StringComparer.Ordinal));
-        // 1.7.0 : « Les mieux notés de tous les temps » ajoutée coupée après « Les plus populaires » (l'accueil ne change pas),
-        // et pas comptée comme proposée à Home Screen Sections (allumée, elle y entre comme une section nouvelle) ; une fois
+        // 1.7.0: « Best rated of all time » added off after « Most popular » (the home screen does not change), and not
+        // counted as offered to Home Screen Sections (turned on, it enters it as a new section); once
         Assert.True(c.AddNewPresets(fresh: false));
         Assert.False(c.AddNewPresets(fresh: false));
         Assert.Equal(HomeRows.PresetIds, c.Sections().Select(s => s.Id));
         Assert.False(c.Section(HomeRows.Meilleurs)!.Enabled);
         Assert.DoesNotContain(HomeRows.Meilleurs, c.SectionsOffered);
-        // plus rien de l'ancienne forme n'est écrit ; relue, la configuration garde ses sections
+        // nothing of the old form is written any more; read back, the configuration keeps its sections
         var xml = Write(c);
         foreach (var old in new[] { "<ShowPourToi", "<KindNouveautes", "<RowNewTitle", "<HssSectionTitle", "<TrendingMinVotes", "<CustomSections", "<SectionOrder", "<ExtendedMixMode", "<RequestArrivedWhere" })
         {
@@ -70,7 +70,7 @@ public class SectionMigrationTests
     [Fact]
     public void CustomSectionsOrderAndSharedSettingsOf140AreKept()
     {
-        // la même configuration, avec une section personnalisée telle que 1.4.0 l'écrit, placée en tête de l'ordre
+        // the same configuration, with a custom section as 1.4.0 writes it, placed first in the order
         var xml = Xml140.Replace("<CustomSections />", "<CustomSections><CustomSection><Id>Perso4</Id><Enabled>true</Enabled><Title>Anime</Title><Source>List</Source>"
                 + "<List>Populaires</List><NewDays>30</NewDays><Kind>Split</Kind><TitleMovies /><TitleSeries /><Content>Mix</Content><OrderBy>Taste</OrderBy><Size>12</Size>"
                 + "<Genres><string>Animation</string></Genres><ExcludeGenres /><People /><Studios /><Tags /><Countries /><Languages /><Libraries /><YearMin>0</YearMin>"
@@ -87,7 +87,7 @@ public class SectionMigrationTests
         Assert.Equal(new[] { "Perso4", "PourToi" }, c.Sections().Take(2).Select(s => s.Id));
         var p = c.Section("Perso4")!;
         Assert.Equal(("Anime", SectionSource.List, HomeRows.Populaires, KindFilter.Split, 12, "Animation"), (p.Title, p.Source, p.List, p.Kind, p.Size, p.Genres.Single()));
-        // la liste qu'elle lisait, avec les réglages de cette liste ; le mélange et les reprises d'avant, communs à toutes
+        // the list it read, with that list's settings; the mix and repeats from before, common to all
         Assert.Equal((1000, 250, 6.5, 0.6), (p.MinVotesMovies, p.MinVotesSeries, p.MinTmdbRating, p.Rotation));
         Assert.All(c.Sections(), s => Assert.Equal((4, 25), (s.MixEvery, s.RepeatPercent)));
         Assert.Equal(5, c.NextCustomId);
@@ -99,25 +99,25 @@ public class SectionMigrationTests
     [Fact]
     public void TopOfListCompositionOf140MovesIntoEveryRankingSection()
     {
-        // la vraie configuration de 1.4.0, avec une composition du haut de liste (onglet Listes, commune avant 1.5.0)
+        // the real 1.4.0 configuration, with a composition of the top of the list (Lists tab, common before 1.5.0)
         var xml = Xml140.Replace("<RandomPercent>0</RandomPercent>", "<RandomPercent>10</RandomPercent>", StringComparison.Ordinal)
             .Replace("<MinSeries>0</MinSeries>", "<MinSeries>4</MinSeries>", StringComparison.Ordinal);
         var c = Read(xml);
         var old = c.Lists.Sanitized(c.RowSize);
         Assert.Equal((14, 10.0, 4), (old.Window, old.RandomPercent, old.MinSeries));
         Assert.True(c.MigrateSections());
-        // chaque section du classement la reçoit ; haut de liste automatique (la taille de la section, 14 comme avant)
+        // each ranking section receives it; automatic top of the list (the section's size, 14 as before)
         foreach (var s in c.Sections())
         {
             var want = s.Source == SectionSource.Ranking ? (0, 10.0, 0, 4) : (0, 0.0, 0, 0);
             Assert.Equal(want, (s.TopWindow, s.TopRandomPercent, s.TopMinMovies, s.TopMinSeries));
         }
 
-        // la liste présentée a exactement la composition d'avant ; « Pour toi » la lit toujours telle quelle
+        // the presented list has exactly the composition from before; « For you » still reads it as is
         Assert.True(HomeSection.SameTop(old, c.MainTop()));
         Assert.True(c.ReadsRankedList(HomeRows.PourToi));
         Assert.All(c.Sections().Where(s => s.ComposesTop), s => Assert.True(HomeSection.SameTop(old, s.Top(c.RowSize))));
-        // plus écrite à l'ancienne place ; relue, rien ne change (les filtres restent communs)
+        // no longer written at the old place; read back, nothing changes (the filters stay common)
         var written = Write(c);
         Assert.DoesNotContain("<RandomPercent>", written, StringComparison.Ordinal);
         Assert.DoesNotContain("<MinSeries>", written, StringComparison.Ordinal);
@@ -144,23 +144,23 @@ public class SectionMigrationTests
     {
         var c = new PluginConfiguration();
         var secs = c.Sections();
-        // par défaut : aucune composition, la liste présentée est le classement
+        // by default: no composition, the presented list is the ranking
         Assert.All(secs.Where(s => s.ComposesTop), s => Assert.Equal((0.0, 0, 0), (s.Top(c.RowSize).RandomPercent, s.Top(c.RowSize).MinMovies, s.Top(c.RowSize).MinSeries)));
-        // haut de liste automatique = la taille de la section
+        // automatic top of the list = the section's size
         var p = secs.First(s => s.Id == HomeRows.PourToi);
         p.Size = 12;
         Assert.Equal(12, p.Top(c.RowSize).Window);
-        // une section du classement avec sa propre composition : l'usage qui la lit ne prend plus la liste présentée
+        // a ranking section with its own composition: the use that reads it no longer takes the presented list
         var mine = HomeSection.Preset(HomeRows.PourToi).Copy();
         (mine.Id, mine.TopRandomPercent) = ("Perso1", 20);
         c.HomeSections = secs.Append(mine).ToList();
         Assert.True(c.ReadsRankedList(HomeRows.PourToi));
         Assert.False(c.ReadsRankedList("Perso1"));
-        // la composition principale suit la première section active qu'elle concerne
+        // the main composition follows the first active section it concerns
         c.HomeSections.First(s => s.Id == HomeRows.PourToi).Enabled = false;
         c.HomeSections.First(s => s.Id == HomeRows.Suite).Enabled = false;
         Assert.Equal(20.0, c.MainTop().RandomPercent);
-        // ancrée ou rangée dans un autre ordre : la composition n'a pas d'effet
+        // anchored or sorted in another order: the composition has no effect
         Assert.False(c.Sections().First(s => s.Id == "ParceQue1").ComposesTop);
         mine.OrderBy = SectionOrderBy.Rating;
         Assert.False(mine.ComposesTop);
@@ -172,19 +172,19 @@ public class SectionMigrationTests
         var c = new PluginConfiguration();
         Assert.Equal(HomeRows.PresetIds.Where(id => id != HomeRows.Meilleurs), c.Sections().Select(s => s.Id));
         Assert.Equal(1, c.SectionsVersion);
-        // nouvelle installation : les sections par défaut ajoutées depuis 1.5.0 sont actives
+        // new installation: the default sections added since 1.5.0 are on
         Assert.True(c.AddNewPresets(fresh: true));
         Assert.Equal(HomeRows.PresetIds, c.Sections().Select(s => s.Id));
         Assert.True(c.Section(HomeRows.Meilleurs)!.Enabled);
-        // supprimée ensuite, elle ne revient pas
+        // deleted afterwards, it does not come back
         c.HomeSections.RemoveAll(s => s.Id == HomeRows.Meilleurs);
         Assert.False(c.AddNewPresets(fresh: true));
         Assert.DoesNotContain(c.Sections(), s => s.Id == HomeRows.Meilleurs);
-        c.HomeSections = HomeSection.Presets();   // chaque section par défaut a les valeurs de son modèle
+        c.HomeSections = HomeSection.Presets();   // each default section has its template's values
         Assert.All(c.Sections(), s => Assert.Equal(System.Text.Json.JsonSerializer.Serialize(HomeSection.Preset(s.Id).Sanitized()), System.Text.Json.JsonSerializer.Serialize(s)));
     }
 
-    /// <summary>Options de 1.4.0 qu'aurait calculées l'ancienne version pour cette configuration (sa fonction RowOptionsOf).</summary>
+    /// <summary>1.4.0 options the old version would have computed for this configuration (its RowOptionsOf function).</summary>
     private static LegacyRowOptions Legacy140(PluginConfiguration old, HashSet<string>? shown)
     {
         bool On(string b, KindFilter k) => shown is null || shown.Contains(b) || HomeRows.Expand(b, k).Any(shown.Contains);
@@ -223,8 +223,8 @@ public class SectionMigrationTests
 
     private static void Same(HomeRows.Result a, HomeRows.Result b)
     {
-        // l'ancienne répartition crée aussi les rangées vides des formes non montrées d'une liste absente : seules comptent
-        // les rangées avec des titres et les titres aimés
+        // the old allocation also creates the empty rows of the forms not shown of a missing list: only the rows with titles
+        // and the liked titles count
         static Dictionary<string, List<string>> Full(HomeRows.Result r) => r.Rows.Where(kv => kv.Value.Count > 0).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
         Assert.Equal(Full(a).Keys.OrderBy(x => x, StringComparer.Ordinal), Full(b).Keys.OrderBy(x => x, StringComparer.Ordinal));
         foreach (var (k, v) in Full(a))
@@ -260,8 +260,8 @@ public class SectionMigrationTests
                 o.Lists[l] = ordered.Where(_ => r.Next(4) == 0).Append("nope").OrderBy(_ => r.Next()).ToList();
             }
 
-            // sections personnalisées sans filtre (un filtre change à dessein le remplaçant d'un volet de saga), sans reprise
-            // de la suite du classement (une section du classement continue désormais « Pour toi »)
+            // custom sections without a filter (a filter changes on purpose the replacement of a saga part), without repeating the
+            // rest of the ranking (a ranking section now continues « For you »)
             bool repeats = r.Next(3) == 0;
             for (int i = 1; i <= r.Next(0, 3); i++)
             {
@@ -285,8 +285,8 @@ public class SectionMigrationTests
             }
 
             o.Order = SectionOrder.LegacyRows.Concat(o.Custom.Select(c => c.Id)).OrderBy(_ => r.Next()).ToList();
-            // ce que HSS montre : parfois tout, parfois une partie (une rangée « Parce que » masquée l'est avec les suivantes :
-            // avant 1.5.0, une rangée masquée au-dessus d'une montrée prenait quand même son titre aimé)
+            // what HSS shows: sometimes everything, sometimes a part (a hidden « Because » row is hidden with the next ones: before
+            // 1.5.0, a row hidden above a shown one still took its liked title)
             if (r.Next(3) > 0)
             {
                 var all = o.ToNew().Sections.SelectMany(s => HomeRows.Expand(s.Id, s.Kind)).ToList();
@@ -298,7 +298,7 @@ public class SectionMigrationTests
                 }
 
                 o.Shown = shown;
-                // avant 1.5.0, le nombre de rangées « Parce que » calculées suivait ce que HSS montrait (RowOptionsOf)
+                // before 1.5.0, the number of « Because » rows computed followed what HSS showed (RowOptionsOf)
                 o.Because = Enumerable.Range(1, o.Because).TakeWhile(i => HomeRows.Expand(HomeRows.ParceQue + i, o.KindSetting(HomeRows.ParceQue)).Any(shown.Contains)).Count();
             }
 
