@@ -24,12 +24,13 @@ public sealed partial class RecoService
     /// arrived meanwhile, allowed by its parental control and the lists' filters. Extended mode only (cards and Request
     /// button).
     /// </summary>
-    private Dictionary<string, ListPool> ListPools(User u, RegionGuess region, Dictionary<string, Interaction> h, HashSet<string>? hidden, Dictionary<string, TmdbList> lists,
-        RowOptions rowOpts, IReadOnlyDictionary<string, HomeSection> secs, Dictionary<string, Title> titles, LibrarySnapshot lib, SeerrSnapshot seerr,
-        Configuration.PluginConfiguration cfg, ListOptions lo, Func<string, bool> nextPart)
+    private Dictionary<string, ListPool> ListPools(Run run, Account a, Func<string, bool> nextPart)
     {
+        var (u, region, h, hidden, rowOpts) = (a.U, a.Region, a.H, a.Hid, a.RowOpts);
+        var (lists, secs, titles, lib, seerr) = (run.Lists, run.Sections, run.Titles, run.Library, run.Seerr);
+        var (cfg, lo) = (run.Cfg, run.ListOptions);
         var res = new Dictionary<string, ListPool>(StringComparer.Ordinal);
-        if (!ExtendedFor(u.Id.ToString("N"), cfg))
+        if (!a.Job.Extended)
         {
             return res;
         }
