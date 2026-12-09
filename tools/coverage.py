@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Résumé de couverture (Cobertura, coverlet) en Markdown : total et part de lignes couvertes par assembly, puis les
-fichiers les moins couverts. Usage : python tools/coverage.py coverage.cobertura.xml"""
+"""Coverage summary (Cobertura, coverlet) in Markdown: total and share of lines covered per assembly, then the least
+covered files. Usage: python tools/coverage.py coverage.cobertura.xml"""
 from __future__ import annotations
 
 import sys
@@ -11,17 +11,17 @@ from collections import defaultdict
 def main(path: str) -> int:
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    # un rapport Cobertura ne déclare aucune entité : refusé sinon, pour qu'un XML piégé (expansion d'entités) ne passe pas
+    # a Cobertura report declares no entity: refused otherwise, so that a crafted XML (entity expansion) does not pass
     if "<!ENTITY" in text:
         print(f"{path}: entity declaration found, refused", file=sys.stderr)
         return 1
-    root = ET.fromstring(text)  # nosemgrep: use-defused-xml-parse — contrôlé juste au-dessus
+    root = ET.fromstring(text)  # nosemgrep: use-defused-xml-parse — checked just above
     files: dict = defaultdict(lambda: [0, 0])   # fichier → [couvertes, total]
     pkgs: dict = defaultdict(lambda: [0, 0])
     for pkg in root.iter("package"):
         for cls in pkg.iter("class"):
             name = cls.get("filename", "?").replace("\\", "/").split("/src/")[-1]
-            if "/obj/" in name:   # code généré à la compilation (expressions régulières)
+            if "/obj/" in name:   # code generated at build time (regular expressions)
                 continue
             seen = set()
             for line in cls.iter("line"):

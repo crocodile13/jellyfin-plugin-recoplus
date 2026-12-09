@@ -1,4 +1,4 @@
-"""Tests de tools/changelog.py : section d'une version, notes de sa release, vérification."""
+"""Tests of tools/changelog.py: a version's section, its release notes, the check."""
 from __future__ import annotations
 
 import os
@@ -52,8 +52,8 @@ class Changelog(unittest.TestCase):
 
     def test_check(self):
         self.assertEqual([], changelog.check(SAMPLE, "1.2.0.0"))
-        self.assertEqual(2, len(changelog.check(SAMPLE, "1.3.0")))   # ni section ni référence
-        self.assertEqual(1, len(changelog.check(SAMPLE, "1.1.0")))   # pas de référence
+        self.assertEqual(2, len(changelog.check(SAMPLE, "1.3.0")))   # neither section nor reference
+        self.assertEqual(1, len(changelog.check(SAMPLE, "1.1.0")))   # no reference
         self.assertIn("pas de section [Unreleased]", changelog.check(SAMPLE.replace("## [Unreleased]", "## Next"), "1.2.0"))
         self.assertTrue(any("sans date" in b for b in changelog.check(SAMPLE.replace("[1.2.0] - 2026-11-27", "[1.2.0]"), "1.2.0")))
 

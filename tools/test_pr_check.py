@@ -1,4 +1,4 @@
-"""Tests de tools/pr_check.py : format du titre, ligne Changelog, robots et contributeurs extérieurs."""
+"""Tests of tools/pr_check.py: title format, Changelog line, bots and outside contributors."""
 from __future__ import annotations
 
 import os
@@ -20,7 +20,7 @@ class PrCheck(unittest.TestCase):
                 self.assertEqual([], pr_check.title_problems(t))
 
     def test_bad_titles(self):
-        self.assertTrue(pr_check.title_problems("Home screen: something"))                 # pas de type
+        self.assertTrue(pr_check.title_problems("Home screen: something"))                 # no type
         self.assertTrue(pr_check.title_problems("feature(home): x"))                       # type inconnu
         self.assertIn("inconnu", pr_check.title_problems("fix(homepage): x")[0])           # domaine inconnu
         self.assertTrue(pr_check.title_problems("fix(home): " + "x" * 80))                # trop long
@@ -31,7 +31,7 @@ class PrCheck(unittest.TestCase):
         self.assertEqual([], pr_check.changelog_problems("Summary\n\nChangelog: none\n", True))
         self.assertEqual([], pr_check.changelog_problems("Changelog: The poster opens the title.", True))
         self.assertTrue(pr_check.changelog_problems("Summary only", True))
-        self.assertEqual([], pr_check.changelog_problems("Summary only", False))    # src/ inchangé
+        self.assertEqual([], pr_check.changelog_problems("Summary only", False))    # src/ unchanged
 
     def run_main(self, **env):
         import contextlib
@@ -39,7 +39,7 @@ class PrCheck(unittest.TestCase):
         old = dict(os.environ)
         os.environ.update(env)
         try:
-            # sortie avalée : ses « ::error:: » d'exemple deviendraient des annotations de la PR
+            # output swallowed: its example « ::error:: » lines would become annotations of the PR
             with contextlib.redirect_stdout(io.StringIO()):
                 return pr_check.main(["pr_check.py"])
         finally:

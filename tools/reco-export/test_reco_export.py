@@ -28,8 +28,8 @@ HIST = {U1: {"IsPlayed": [ud(MOVIES[0], Played=True, PlayCount=2, LastPlayedDate
         U2: {"IsPlayed": [], "IsResumable": [], "IsFavorite": []}}
 
 EMPTY_BOX = False
-REDIRECT = False       # le serveur renvoie ailleurs (proxy mal réglé, portail captif)
-STOLEN: list = []      # en-têtes Authorization arrivés à l'adresse de redirection
+REDIRECT = False       # the server sends elsewhere (misconfigured proxy, captive portal)
+STOLEN: list = []      # Authorization headers that reached the redirect address
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -39,15 +39,15 @@ class H(BaseHTTPRequestHandler):
             STOLEN.append(self.headers.get("Authorization")); self.send_response(200); self.end_headers(); self.wfile.write(b"{}"); return
         if REDIRECT:
             self.send_response(302); self.send_header("Location", "/stolen/redirected"); self.end_headers(); return
-        if self.headers.get("Authorization") != f'MediaBrowser Token="{KEY}"':   # X-Emby-Token refusé (Jellyfin 12)
+        if self.headers.get("Authorization") != f'MediaBrowser Token="{KEY}"':   # X-Emby-Token refused (Jellyfin 12)
             self.send_response(401); self.end_headers(); return
         if u.path == "/System/Info": body = {"Version": "12.0.0"}
         elif u.path == "/Users":
             body = [{"Id": U1, "Name": "alice", "Policy": {"IsAdministrator": True}, "LastActivityDate": "2026-10-19"},
                     {"Id": U2, "Name": "invite", "Policy": {"IsDisabled": True}, "LastActivityDate": "2025-01-01"}]
         elif u.path == "/Items":
-            collapse = q.get("CollapseBoxSetItems") != "false"            # comportement par défaut de Jellyfin
-            if "ParentId" in q:                                            # enfants filtrés par utilisateur (Jellyfin)
+            collapse = q.get("CollapseBoxSetItems") != "false"            # Jellyfin's default behavior
+            if "ParentId" in q:                                            # children filtered per user (Jellyfin)
                 allx = MOVIES[:5] if q["ParentId"] == BOX["Id"] and q.get("userId") == U1 and not EMPTY_BOX else []
             elif "Filters" in q: allx = HIST[q["userId"]][q["Filters"]]
             elif q["IncludeItemTypes"] == "Episode": allx = EPS
@@ -74,8 +74,8 @@ class T(unittest.TestCase):
         db.commit(); db.close()
     def tearDown(self):
         self.srv.shutdown()
-        self.srv.server_close()                       # socket fermé (aucun ResourceWarning)
-        shutil.rmtree(self.tmp, ignore_errors=True)   # rien ne reste dans le dossier temporaire du système
+        self.srv.server_close()                       # socket closed (no ResourceWarning)
+        shutil.rmtree(self.tmp, ignore_errors=True)   # nothing stays in the system's temporary folder
 
     def run_main(self, *extra):
         return rx.main(["--env", str(self.env), "--out", str(self.tmp / "out"), *extra])
@@ -89,7 +89,7 @@ class T(unittest.TestCase):
         self.assertEqual(len(d["episodes"]), 30)
         self.assertNotIn("BoxSet", {i["type"] for i in d["items"]})                    # films hors collections
         self.assertEqual(d["collections"], [{"id": BOX["Id"], "name": "Saga", "items": [m["Id"] for m in MOVIES[:5]]}])
-        self.assertEqual(len(d["items"][0]["people"]["Actor"]), 15)                    # acteurs plafonnés
+        self.assertEqual(len(d["items"][0]["people"]["Actor"]), 15)                    # actors capped
         a1 = d["accounts"][0]
         self.assertEqual(a1["user"], "u01"); self.assertTrue(a1["admin"])
         self.assertEqual({i["id"] for i in a1["items"]}, {MOVIES[0]["Id"], MOVIES[1]["Id"], EPS[0]["Id"]})
@@ -114,7 +114,7 @@ class T(unittest.TestCase):
             EMPTY_BOX = False
 
     def test_redirect_never_followed(self):
-        # urllib recopierait la clé d'administration vers l'adresse de redirection : refusée, rien n'y arrive
+        # urllib would copy the administration key to the redirect address: refused, nothing gets there
         global REDIRECT
         REDIRECT = True
         try:
@@ -126,8 +126,8 @@ class T(unittest.TestCase):
     def test_bad_key_and_perms(self):
         self.env.write_text(f"JF_URL=http://127.0.0.1:{self.srv.server_address[1]}\nJF_KEY=mauvaise\n")
         self.assertEqual(self.run_main(), 1)
-        # fichier de clé lisible par d'autres : refusé. Droits simulés (aucun vrai fichier trop ouvert n'est créé) : le
-        # fichier garde 600, seul ce que l'outil en lit change
+        # key file readable by others: refused. Permissions simulated (no real over-open file is created): the
+        # file keeps 600, only what the tool reads of it changes
         env, real_stat = self.env, Path.stat
         def stat(path, *a, **k):
             st = real_stat(path, *a, **k)

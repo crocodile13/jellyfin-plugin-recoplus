@@ -1,7 +1,7 @@
-"""Tests de tools/privacy.py : chaque motif attrape ce qu'il doit, rien de ce qui est permis.
+"""Tests of tools/privacy.py: each pattern catches what it must, nothing of what is allowed.
 
-Les exemples sont assemblés à l'exécution : ce fichier ne contient jamais un texte qui ressemble à un vrai secret (le
-contrôle lui-même et le scanner de secrets de GitHub le refuseraient).
+The examples are put together at run time: this file never holds a text that looks like a real secret (the check
+itself and GitHub's secret scanner would refuse it).
 """
 from __future__ import annotations
 
@@ -39,9 +39,9 @@ class Leaks(unittest.TestCase):
             "Co-Authored-By: Claude <noreply@anthropic.com>",
             "crocodile13 <134718087+crocodile13@users.noreply.github.com>",
             "admin@example.invalid",
-            'call("POST", "/Users/AuthenticateByName", {})',   # route de l'API de Jellyfin, pas un chemin
+            'call("POST", "/Users/AuthenticateByName", {})',   # a Jellyfin API route, not a path
             "/home/{user}/.config",
-            "/home/runner/work/x",   # machine de compilation de GitHub (chemin inscrit dans les DLL publiées)
+            "/home/runner/work/x",   # GitHub's build machine (path written in the published DLLs)
         ):
             with self.subTest(text):
                 self.assertEqual([], privacy.leaks(text))

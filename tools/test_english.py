@@ -42,8 +42,10 @@ class French(unittest.TestCase):
             root = Path(d)
             (root / ".github" / "workflows").mkdir(parents=True)
             (root / ".github" / "workflows" / "x.yml").write_text("# vérifie que la page est servie\n", encoding="utf-8")
-            (root / "tools").mkdir()
-            (root / "tools" / "y.py").write_text("# encore en français pour le moment\n", encoding="utf-8")
+            # a folder still pending (the last ones to switch): skipped
+            pending = root / english.PENDING[-1]
+            pending.mkdir(parents=True)
+            (pending / "y.py").write_text("# encore en français pour le moment\n", encoding="utf-8")
             bad = english.check(root)
             self.assertEqual(1, len(bad), bad)
             self.assertTrue(bad[0].startswith(".github/workflows/x.yml:1:"))

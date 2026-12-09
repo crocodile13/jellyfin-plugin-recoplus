@@ -1,13 +1,13 @@
-"""Titre et description d'une PR (charte du nommage, CLAUDE.md, CONTRIBUTING.md).
+"""Title and description of a PR (naming charter, CLAUDE.md, CONTRIBUTING.md).
 
-- Titre : `type(domaine): résumé` en anglais, 72 caractères au plus (Conventional Commits) ; types et domaines d'une
-  liste fixe (TYPES, SCOPES). `!` après le domaine : changement qui casse quelque chose.
-- Description : une ligne `Changelog: …` (la phrase pour l'administrateur, qui ira dans « Unreleased » de
-  CHANGELOG.md) ou `Changelog: none` quand rien n'est visible ; exigée dès que `src/` change.
-- Robots (Dependabot, GitHub Actions) : non vérifiés. Contributeur extérieur (EXTERNAL=1) : avertissements seulement.
+- Title: `type(scope): summary` in English, 72 characters at most (Conventional Commits); types and scopes from a fixed
+  list (TYPES, SCOPES). `!` after the scope: a breaking change.
+- Description: a `Changelog: …` line (the sentence for the administrator, which goes into « Unreleased » of
+  CHANGELOG.md) or `Changelog: none` when nothing is visible; required as soon as `src/` changes.
+- Bots (Dependabot, GitHub Actions): not checked. Outside contributor (EXTERNAL=1): warnings only.
 
-Entrées par l'environnement (jamais collées dans le script du workflow) : PR_TITLE, PR_BODY, PR_AUTHOR, EXTERNAL ; la
-plage `base..tête` en argument pour la liste des fichiers changés.
+Inputs through the environment (never pasted into the workflow's script): PR_TITLE, PR_BODY, PR_AUTHOR, EXTERNAL; the
+`base..head` range as argument for the list of changed files.
 """
 from __future__ import annotations
 

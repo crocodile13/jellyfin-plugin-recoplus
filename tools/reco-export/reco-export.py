@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""reco-export — export en lecture seule des données utiles à la mise au point
-d'un moteur de recommandation Jellyfin.
+"""reco-export — read-only export of the data useful to tune a Jellyfin
+recommendation engine.
 
-Lit :  ~/.config/jellyfin-api.env  (JF_URL, JF_KEY)   — la clé n'est jamais affichée
-       la base playback_reporting.db (facultative, --playback-db), ouverte en lecture seule
-Écrit : ~/reco-export/reco-export-AAAAMMJJ-HHMM.json.gz       (à transmettre)
-        ~/reco-export/correspondance-comptes.json (600)       (reste sur la VM)
+Reads:  ~/.config/jellyfin-api.env  (JF_URL, JF_KEY)   — the key is never shown
+        the playback_reporting.db database (optional, --playback-db), opened read-only
+Writes: ~/reco-export/reco-export-YYYYMMDD-HHMM.json.gz       (to hand over)
+        ~/reco-export/correspondance-comptes.json (600)       (stays on the VM)
 
-Contenu exporté :
-  * bibliothèque : films, séries (genres, mots-clés, acteurs/réalisateurs/scénaristes
-    principaux, studios, année, notes, durée, date d'ajout, identifiants TMDB/IMDB),
-    épisodes (série, saison, numéro, durée) ;
-  * pour chaque compte, sous pseudonyme (u01, u02…) : éléments vus, en cours ou
-    favoris avec leurs données de lecture (vu, nombre de lectures, position,
-    pourcentage, date de dernière lecture, favori) ;
-  * facultatif : historique des sessions (date, élément, durée), sans nom
-    d'appareil ni de client ; pour un film ou un épisode qui n'est plus dans la
-    bibliothèque (fichier remplacé par Radarr/Sonarr), son nom, pour le rattacher
-    au titre actuel.
-Jamais exportés : noms et identifiants des comptes, adresses, appareils, clé API.
-Aucune écriture dans Jellyfin (requêtes GET uniquement)."""
+Content exported:
+  * library: films, series (genres, keywords, main actors/directors/writers,
+    studios, year, ratings, length, date added, TMDB/IMDB identifiers),
+    episodes (series, season, number, length);
+  * for each account, under a pseudonym (u01, u02…): items watched, in progress or
+    favorite with their play data (watched, play count, position,
+    percentage, last play date, favorite);
+  * optional: session history (date, item, length), without device or client
+    name; for a film or an episode no longer in the library (file replaced by
+    Radarr/Sonarr), its name, to attach it to the current
+    title.
+Never exported: account names and identifiers, addresses, devices, API key.
+No write to Jellyfin (GET requests only)."""
 from __future__ import annotations
 
 import argparse
@@ -42,8 +42,8 @@ PEOPLE_KEEP = {"Actor": 15, "Director": 5, "Writer": 5, "Creator": 5, "Producer"
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Aucune redirection suivie : urllib recopierait l'en-tête Authorization (la clé d'administration) vers l'adresse de
-    destination, quelle qu'elle soit."""
+    """No redirect followed: urllib would copy the Authorization header (the administration key) to the target
+    address, whatever it is."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise urllib.error.HTTPError(req.full_url, code, f"redirection refusée vers {newurl.split('?')[0]} : utilisez l'adresse finale dans JF_URL", headers, fp)
@@ -72,8 +72,8 @@ class Api:
                 with _OPENER.open(req, timeout=self.timeout) as r:
                     self.calls += 1
                     return json.load(r)
-            except urllib.error.HTTPError as e:          # le message ne contient pas la clé (passée en en-tête)
-                e.close()                                 # la réponse d'erreur garde une connexion ouverte
+            except urllib.error.HTTPError as e:          # the message does not hold the key (sent in a header)
+                e.close()                                 # the error answer keeps a connection open
                 if e.code in (400, 401, 403, 404):
                     raise ApiError(f"HTTP {e.code} sur {path}") from None
                 last = f"HTTP {e.code}"
@@ -159,8 +159,8 @@ def export(api: Api, playback_db: Path | None, log=print) -> tuple[dict, dict]:
     episodes = [slim_episode(i) for i in api.paged("/Items", Recursive="true", IncludeItemTypes="Episode",
                                                    Fields="DateCreated,RunTimeTicks", EnableUserData="false",
                                                    EnableImages="false")]
-    # Les enfants d'une collection sont filtrés par utilisateur côté Jellyfin (FilterLinkedChildrenPerUser) :
-    # sans userId la liste revient vide. On lit donc avec un compte administrateur actif.
+    # A collection's children are filtered per user on Jellyfin's side (FilterLinkedChildrenPerUser):
+    # without userId the list comes back empty. So it is read with an active administrator account.
     admins = [u["Id"] for u in users
               if (u.get("Policy") or {}).get("IsAdministrator") and not (u.get("Policy") or {}).get("IsDisabled")]
     if not admins:
@@ -211,7 +211,7 @@ def export(api: Api, playback_db: Path | None, log=print) -> tuple[dict, dict]:
                 if pu:
                     s = {"at": dc, "user": pu, "id": str(iid).replace("-", "").lower(), "type": typ, "secs": dur}
                     if typ in ("Movie", "Episode") and s["id"] not in known and name:
-                        s["name"] = name          # ancien fichier : le nom permet de retrouver le titre actuel
+                        s["name"] = name          # old file: the name allows finding the current title
                     sessions.append(s)
         finally:
             db.close()

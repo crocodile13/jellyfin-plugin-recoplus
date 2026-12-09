@@ -1,14 +1,14 @@
-"""CHANGELOG.md (format Keep a Changelog) : la section d'une version, pour les notes de sa release, et sa vérification.
+"""CHANGELOG.md (Keep a Changelog format): a version's section, for its release notes, and its check.
 
-- `notes VERSION` : notes de la release GitHub de cette version — le badge de la fenêtre Jellyfin (compat.json), la
-  section de la version sans sa phrase « Jellyfin A to B. » (le badge la dit), puis le lien de comparaison avec la
-  version précédente (référence `[VERSION]: …` en bas du fichier).
-- `check VERSION` : la section « Unreleased » existe, la version a sa section datée et sa référence de comparaison.
-- `collect` : les lignes `Changelog:` des PR mergées depuis la dernière release, rangées par rubrique selon le type du
-  titre (`feat` → Added, `fix` → Fixed, `security` → Security, le reste → Changed ; `none` écartée), à relire puis à
-  coller dans « Unreleased » ; une seule source, la description de chaque PR (pas de conflit entre PR parallèles).
+- `notes VERSION`: notes of this version's GitHub release — the Jellyfin window badge (compat.json), the version's
+  section without its « Jellyfin A to B. » sentence (the badge says it), then the comparison link with the previous
+  version (reference `[VERSION]: …` at the bottom of the file).
+- `check VERSION`: the « Unreleased » section exists, the version has its dated section and its comparison reference.
+- `collect`: the `Changelog:` lines of the PRs merged since the last release, sorted by heading according to the
+  title's type (`feat` → Added, `fix` → Fixed, `security` → Security, the rest → Changed; `none` dropped), to review
+  then paste into « Unreleased »; a single source, each PR's description (no conflict between parallel PRs).
 
-VERSION : `1.7.0` ou `1.7.0.0` (le quatrième nombre, toujours 0, est celui du catalogue).
+VERSION: `1.7.0` or `1.7.0.0` (the fourth number, always 0, is the catalogue's).
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def short(version: str) -> str:
 
 
 def section(text: str, version: str) -> str | None:
-    """Corps de la section `## [version]` (sans le titre), jusqu'à la section suivante ou aux références."""
+    """Body of the `## [version]` section (without the title), up to the next section or the references."""
     v = short(version)
     heads = list(HEAD.finditer(text))
     for i, m in enumerate(heads):
@@ -79,7 +79,7 @@ ORDER = ("Added", "Changed", "Fixed", "Security")
 
 
 def entry(title: str, body: str) -> tuple[str, str] | None:
-    """(rubrique, ligne) d'une PR, ou None quand elle n'a rien de visible (`Changelog: none`, ou pas de ligne)."""
+    """(heading, line) of a PR, or None when it has nothing visible (`Changelog: none`, or no line)."""
     m = re.search(r"^Changelog:[ \t]*(\S.*)$", body or "", re.M | re.I)
     if not m or m.group(1).strip().lower().rstrip(".") == "none":
         return None
@@ -88,7 +88,7 @@ def entry(title: str, body: str) -> tuple[str, str] | None:
 
 
 def collect(prs: list[dict]) -> str:
-    """Rubriques Markdown des PR données (titre, corps, numéro), dans l'ordre de Keep a Changelog."""
+    """Markdown headings of the given PRs (title, body, number), in Keep a Changelog order."""
     by: dict[str, list[str]] = {}
     for pr in prs:
         e = entry(pr.get("title", ""), pr.get("body", ""))

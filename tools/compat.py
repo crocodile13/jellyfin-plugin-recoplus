@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Fenêtre de compatibilité de Jellyfin : les 3 dernières versions mineures, une seule source de vérité (compat.json).
+"""Jellyfin compatibility window: the last 3 minor versions, a single source of truth (compat.json).
 
-    python tools/compat.py check            chaque endroit qui la répète est-il d'accord avec compat.json ? (CI)
-    python tools/compat.py set 12.3 12.5    réécrit compat.json et tous ces endroits (nouvelle version de Jellyfin)
-    python tools/compat.py latest           une version mineure plus récente que la fenêtre est-elle sortie ? (chaque lundi)
+    python tools/compat.py check            does each place that repeats it agree with compat.json? (CI)
+    python tools/compat.py set 12.3 12.5    rewrites compat.json and all those places (new Jellyfin version)
+    python tools/compat.py latest           has a minor version newer than the window come out? (every Monday)
 
-Une nouvelle version mineure entre, la plus ancienne sort : la version la plus ancienne est celle contre laquelle le
-plugin est compilé (JellyfinVersion, targetAbi). Avant « set » : lire les notes de version de Jellyfin (API des plugins,
-base de données), puis CI et test d'intégration verts sur la nouvelle version (voir CLAUDE.md, « Versions de Jellyfin »).
+A new minor version comes in, the oldest goes out: the oldest version is the one the plugin is compiled against
+(JellyfinVersion, targetAbi). Before « set »: read Jellyfin's release notes (plugin API, database), then CI and the
+integration test green on the new version (see CLAUDE.md, « Versions de Jellyfin »).
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "compat.json"
 V = r"(\d+\.\d+)"
 
-# (fichier, motif à deux groupes : version la plus ancienne, puis la plus récente ; None si le motif n'en a qu'une,
+# (file, pattern with two groups: oldest version, then the most recent; None if the pattern has only one,
 #  forme attendue) ; {f} et {t} = « 12.2 » et « 12.4 »
 RULES = [
     ("src/Jellyfin.Plugin.RecoPlus/Jellyfin.Plugin.RecoPlus.csproj",
@@ -67,8 +67,8 @@ def check() -> int:
             bad.append(f"{path}: motif introuvable ({tpl})")
         elif want not in text:
             bad.append(f"{path}: {found} au lieu de « {want} »")
-    # l'ABI de la prochaine entrée du catalogue vient de meta.json (règle ci-dessus) : la publication l'y copie ; les
-    # entrées déjà publiées ne se modifient pas
+    # the ABI of the catalogue's next entry comes from meta.json (rule above): publishing copies it there; entries
+    # already published are not modified
     print(f"fenêtre {f} → {t} (compat.json)")
     for b in bad:
         print("  ✗ " + b)
@@ -84,7 +84,7 @@ def set_window(f: str, t: str) -> int:
         if not re.fullmatch(r"\d+\.\d+", v):
             print(f"version invalide : {v} (attendu : 12.3)")
             return 2
-    window()   # compat.json lisible avant de réécrire quoi que ce soit
+    window()   # compat.json readable before rewriting anything
     for path, pattern, tpl in RULES:
         p = ROOT / path
         text = p.read_text(encoding="utf-8")
