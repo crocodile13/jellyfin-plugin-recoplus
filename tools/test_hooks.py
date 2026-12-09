@@ -1,6 +1,6 @@
-"""Tests de tools/hooks.py : chaque règle bloquante (et ce qu'elle laisse passer), les rappels donnés une fois par
-session et par domaine, la lecture des messages de commit. Sans réseau : la fusion d'une PR (appels à GitHub) est
-remplacée par une réponse donnée."""
+"""Tests of tools/hooks.py: each blocking rule (and what it lets through), the reminders given once per session and per
+domain, the reading of commit messages. Without network: merging a PR (GitHub calls) is replaced by a given
+answer."""
 from __future__ import annotations
 
 import os
@@ -20,7 +20,7 @@ EOF"""
 
 
 def on_branch(name: str, mail: str = "1+x@users.noreply.github.com"):
-    """git remplacé : branche courante, adresse d'auteur, copie de travail propre."""
+    """git replaced: current branch, author address, clean working copy."""
     def fake(*args):
         if args[:2] == ("branch", "--show-current"):
             return name
@@ -66,7 +66,7 @@ class Bash(TestCase):
                 self.assertIn(why.lower(), bad.lower(), c)
 
     def test_words_inside_a_heredoc_or_a_message_are_not_commands(self):
-        # un message de commit qui cite les règles (« pkill -f », « gh release create ») n'est pas refusé pour autant
+        # a commit message that quotes the rules (« pkill -f », « gh release create ») is not refused for that
         msg = GOOD_COMMIT.replace("Body.", "Blocks pkill -f, gh release create, git merge origin/main, git push --force.")
         self.assertEqual([], self.blocked(msg))
         self.assertEqual([], self.blocked("echo 'do not run pkill -f here'"))
@@ -123,16 +123,16 @@ class Bash(TestCase):
         self.assertTrue(self.blocked('git commit -m "fix(home): ' + "x" * 80 + '"'))
         with on_branch("work", mail="someone@example.com"):
             self.assertIn("adresse", " ".join(hooks.bash_problems(GOOD_COMMIT)))
-        self.assertEqual([], self.blocked('git commit -m "$T"'))   # message en variable : non lisible, pas de faux refus
+        self.assertEqual([], self.blocked('git commit -m "$T"'))   # message in a variable: unreadable, no false refusal
 
     def test_title_read_on_the_whole_command(self):
-        # une description qui contient « ; » entre guillemets coupait la commande : titre tronqué, faux refus
+        # a description holding « ; » between quotes cut the command: truncated title, false refusal
         good = 'gh pr create --base main --title "ci(repo): hooks check the rules" --body "a; b & c | d" 2>&1 | tail -1'
         self.assertEqual([], self.blocked(good))
         self.assertTrue(self.blocked(good.replace("ci(repo): hooks", "Hooks")))
 
     def test_the_commit_heredoc_is_the_one_after_git_commit(self):
-        # une commande qui lance d'abord un script en heredoc puis le commit : seul le message du commit est jugé
+        # a command that first runs a script as a heredoc then the commit: only the commit's message is judged
         cmd = "python3 - <<'EOF'\nprint('x')\nEOF\n" + GOOD_COMMIT.replace("git commit -q -F - <<'EOF'", "git add -A && git commit -q -F - <<'EOF'")
         self.assertEqual([], self.blocked(cmd))
 
@@ -197,7 +197,7 @@ class Reminders(TestCase):
                 self.assertTrue(any(p.match(f) for _, p, _ in hooks.DOMAINS))
 
     def test_changed_files_keeps_the_first_path_whole(self):
-        # « git status --porcelain » rogné perdait le premier caractère du premier chemin (« github/… » : aucun rappel)
+        # « git status --porcelain » trimmed lost the first character of the first path (« github/… »: no reminder)
         with mock.patch.object(hooks, "porcelain", return_value=" M .github/workflows/ci.yml\n?? tools/new.py\n"):
             self.assertEqual({".github/workflows/ci.yml", "tools/new.py"}, set(hooks.changed_files()))
 

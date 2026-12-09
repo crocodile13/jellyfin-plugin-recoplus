@@ -35,8 +35,6 @@ PENDING = (
     "src/Jellyfin.Plugin.RecoPlus/I18n.cs",
     "tests/client/",
     "tests/integration/",
-    "tools/",
-    "build.sh",
 )
 # words of French that English does not use (« on », « plus », « a » are left out: English has them too)
 FRENCH_WORDS = frozenset("le la les des une est sont pour dans qui que sans avec sur pas aux au du de cette chaque puis où "

@@ -1,17 +1,17 @@
-"""Rien de personnel ni de privé dans ce qui devient public (le dépôt est public).
+"""Nothing personal or private in what becomes public (the repository is public).
 
-- Mots privés (nom réel, adresse…) : lus dans le secret `PRIVACY_WORDS` du dépôt (séparés par des virgules ou des retours à
-  la ligne), jamais écrits ici ni affichés : un mot trouvé est désigné par son numéro, avec les fichiers ou les commits en
-  cause. Sans le secret (PR venue d'un fork, essai local) : cette partie est sautée, et le journal le dit.
-- Motifs publics de ce qui ne doit jamais être publié, dans les fichiers suivis et les messages des commits : clés
-  privées, clés SSH, jetons (GitHub, AWS, Google, Slack), JWT, adresse e-mail qui n'est ni masquée ni fictive, chemin
-  personnel (`/home/<nom>/`, `/Users/<nom>/…`, `C:\\Users\\<nom>`). Désignés par leur nom, avec le fichier et la ligne,
-  jamais par le texte trouvé (il peut être un secret).
-- Adresses des commits de la plage donnée (`base..tête`) : auteur et committer en adresse masquée (`…@users.noreply.github.com`,
-  robots de GitHub). Une adresse personnelle publiée dans l'historique ne s'efface qu'en le réécrivant.
+- Private words (real name, address…): read from the repository's `PRIVACY_WORDS` secret (separated by commas or line
+  breaks), never written here nor shown: a word found is named by its number, with the files or commits involved.
+  Without the secret (PR from a fork, local run): this part is skipped, and the log says so.
+- Public patterns of what must never be published, in the tracked files and the commit messages: private keys, SSH
+  keys, tokens (GitHub, AWS, Google, Slack), JWT, an e-mail address that is neither masked nor fictional, a personal
+  path (`/home/<name>/`, `/Users/<name>/…`, `C:\\Users\\<name>`). Named by their name, with the file and the line,
+  never by the text found (it may be a secret).
+- Addresses of the commits of the given range (`base..head`): author and committer with a masked address
+  (`…@users.noreply.github.com`, GitHub bots). A personal address published in the history goes only by rewriting it.
 
-Usage : python3 tools/privacy.py [plage]   |   python3 tools/privacy.py --staged (hook git pre-commit, .githooks/)   (plage vide : seulement les fichiers ; EXTERNAL=1 : PR d'un contributeur
-extérieur, ses adresses sont signalées sans faire échouer).
+Usage: python3 tools/privacy.py [range]   |   python3 tools/privacy.py --staged (git pre-commit hook, .githooks/)   (empty range: files only; EXTERNAL=1: PR from an
+outside contributor, its addresses are reported without failing).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 MASKED = ("@users.noreply.github.com", "noreply@github.com")
-# adresses permises dans un texte : masquées, fictives (RFC 2606), et le co-auteur des commits
+# addresses allowed in a text: masked, fictional (RFC 2606), and the commits' co-author
 ALLOWED_MAIL = re.compile(r"@users\.noreply\.github\.com$|^noreply@(github|anthropic)\.com$|@example\.(com|org|net|invalid)$", re.I)
 PATTERNS = [
     ("clé privée", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY")),
@@ -37,7 +37,7 @@ MAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
 def leaks(text: str) -> list[str]:
-    """Noms des motifs trouvés dans un texte (jamais le texte lui-même)."""
+    """Names of the patterns found in a text (never the text itself)."""
     found = [name for name, rx in PATTERNS if rx.search(text)]
     if any(not ALLOWED_MAIL.search(m) for m in MAIL.findall(text)):
         found.append("adresse e-mail non masquée")
