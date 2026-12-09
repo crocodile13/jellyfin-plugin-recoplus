@@ -262,6 +262,15 @@ public sealed class HomeSection
     /// <summary>Anchored section: share of likeness to the liked title in the order (the rest: the account's taste).</summary>
     public double SimilarityShare { get; set; } = 0.7;
 
+    /// <summary>
+    /// Anchored section: number of rows it gives, each around the next liked title (1 to <see cref="MaxAnchorRows"/>), in
+    /// place of as many duplicated sections. Without effect for a section that is not anchored.
+    /// </summary>
+    public int AnchorRows { get; set; } = 1;
+
+    /// <summary>Most rows of one anchored section.</summary>
+    public const int MaxAnchorRows = 5;
+
     // ---- titles outside the library
 
     /// <summary>Library only, outside the library only, or both mixed.</summary>
@@ -362,6 +371,7 @@ public sealed class HomeSection
         Rotation = Unit(Rotation),
         Anchored = Anchored,
         SimilarityShare = Unit(SimilarityShare),
+        AnchorRows = Math.Clamp(AnchorRows, 1, MaxAnchorRows),
         TopWindow = Math.Clamp(TopWindow, 0, 100),
         TopRandomPercent = double.IsFinite(TopRandomPercent) ? Math.Clamp(TopRandomPercent, 0, 50) : 0,
         TopMinMovies = Math.Clamp(TopMinMovies, 0, 100),
@@ -399,6 +409,26 @@ public sealed class HomeSection
         c.ExcludeLibraries = new(ExcludeLibraries);
         return c;
     }
+
+    /// <summary>
+    /// The sections this one stands for, in priority order: itself, then for an anchored section of several rows one
+    /// copy per extra row (identifier <see cref="CopyId"/>), right after it. Each copy takes the next liked title, as
+    /// separate anchored sections do; a copy is never stored: its settings are those of its section.
+    /// </summary>
+    public IEnumerable<HomeSection> Expanded()
+    {
+        yield return this;
+        for (int k = 2; Anchored && k <= AnchorRows; k++)
+        {
+            var c = Copy();
+            c.Id = CopyId(Id, k);
+            c.AnchorRows = 1;
+            yield return c;
+        }
+    }
+
+    /// <summary>Identifier of the k-th row of an anchored section of several rows: « ParceQue1_2 ».</summary>
+    public static string CopyId(string id, int k) => id + "_" + k.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Copy without the libraries filter (Jellyfin libraries unreadable: that filter has no effect).</summary>
     public HomeSection WithoutLibraries()
@@ -604,117 +634,15 @@ public sealed class HomeSection
     /// </summary>
     public static HomeSection Blank() => Preset(string.Empty);
 
-    /// <summary>Sections created by default (and by « Reset the sections to default »), in priority order.</summary>
-    public static List<HomeSection> Presets() => HomeRows.PresetIds.Select(Preset).ToList();
-}
-
-/// <summary>A section ready for an account's allocation (<see cref="HomeRows.Allocate"/>).</summary>
-public sealed class SectionSpec
-{
-    /// <summary>Base row identifier (« PourToi », « Perso1 »).</summary>
-    public required string Id { get; init; }
-
-    /// <summary>Where its titles come from.</summary>
-    public SectionSource Source { get; init; }
-
-    /// <summary>Films, series, both, or split.</summary>
-    public KindFilter Kind { get; init; } = KindFilter.Both;
-
-    /// <summary>Ranking: arrived requests and followed new items in front (the presented list as is).</summary>
-    public bool Pins { get; init; }
-
-    /// <summary>Titles of the list of the moment, already in the section's order for this account (source <see cref="SectionSource.List"/>).</summary>
-    public IReadOnlyList<string> List { get; init; } = Array.Empty<string>();
-
-    /// <summary>Arrived in the last this many days (source <see cref="SectionSource.New"/>).</summary>
-    public int NewDays { get; init; } = 30;
-
-    /// <summary>New titles: share of the top of the account's ranking where they must be (1 = all).</summary>
-    public double NewTopShare { get; init; } = 1;
-
-    /// <summary>Filters (library title); null = none.</summary>
-    public Func<string, bool>? Accept { get; init; }
-
-    /// <summary>Order of the titles.</summary>
-    public SectionOrderBy OrderBy { get; init; }
-
-    /// <summary>Strength of diversity in the section, relative to that of the common settings (1 = the same).</summary>
-    public double Diversity { get; init; } = 1;
-
-    /// <summary>Titles of the section (0 = the size of the rows).</summary>
-    public int Size { get; init; }
-
-    /// <summary>Minimum titles, otherwise an empty row (anchored: the next liked title).</summary>
-    public int MinTitles { get; init; }
-
-    /// <summary>Repeats: share of its best titles where a title already shown may come back (0 = never).</summary>
-    public double RepeatShare { get; init; }
-
-    /// <summary>Built around a title the account liked.</summary>
-    public bool Anchored { get; init; }
-
-    /// <summary>Anchored section: share of likeness to the liked title in the order.</summary>
-    public double SimilarityShare { get; init; } = 0.7;
-
-    /// <summary>Seed of the chance of the day (account and day).</summary>
-    public string Seed { get; init; } = string.Empty;
-
     /// <summary>
-    /// Ranking section with its own composition of the top of the list: its presented list (pinned titles first); null = the
-    /// account's, received by <see cref="HomeRows.Allocate"/>.
+    /// Sections created by default (and by « Reset the sections to default »), in priority order. Since 1.8.0 a single
+    /// « Because you liked … » section of three rows stands for the three sections of before (their identifiers stay
+    /// known, <see cref="HomeRows.PresetIds"/>: an installation that has them keeps them).
     /// </summary>
-    public IReadOnlyList<string>? Presented { get; init; }
-
-    /// <summary>Same case: its order of the library titles (its presented list then the rest by score); null = the account's.</summary>
-    public IReadOnlyList<string>? Ordered { get; init; }
-}
-
-/// <summary>Priority order stored before 1.5.0 (preset and custom sections), read once for the migration.</summary>
-public static class SectionOrder
-{
-    /// <summary>Base rows adjustable before 1.5.0, in default order (« ParceQue » held for all three).</summary>
-    public static readonly string[] LegacyRows = { HomeRows.PourToi, HomeRows.Tendances, HomeRows.Populaires, HomeRows.Sorties, HomeRows.AVenir, HomeRows.Nouveautes, HomeRows.ParceQue, HomeRows.Suite };
-
-    /// <summary>
-    /// Allocation order: the one stored, repaired. An unknown identifier (deleted section) is ignored; a missing preset row
-    /// takes back its default place, right after the one before it in the default order; a missing custom section goes
-    /// before the rest of the ranking (the rest stays what comes after everything else).
-    /// </summary>
-    /// <param name="saved">Order stored (empty or null: the default order).</param>
-    /// <param name="presets">Preset rows in default order (<see cref="LegacyRows"/>).</param>
-    /// <param name="customs">Existing custom sections, in their creation order.</param>
-    public static List<string> Effective(IEnumerable<string>? saved, IReadOnlyList<string> presets, IReadOnlyList<string> customs)
+    public static List<HomeSection> Presets() => HomeRows.PresetIds.Where(id => id != HomeRows.ParceQue + 2 && id != HomeRows.ParceQue + 3).Select(id =>
     {
-        var known = new HashSet<string>(presets.Concat(customs), StringComparer.Ordinal);
-        var res = (saved ?? Array.Empty<string>()).Where(known.Contains).Distinct(StringComparer.Ordinal).ToList();
-        for (int i = 0; i < presets.Count; i++)
-        {
-            if (res.Contains(presets[i]))
-            {
-                continue;
-            }
-
-            // after the last preset row that precedes it and is already placed; otherwise first
-            int at = 0;
-            for (int j = i - 1; j >= 0; j--)
-            {
-                int k = res.IndexOf(presets[j]);
-                if (k >= 0)
-                {
-                    at = k + 1;
-                    break;
-                }
-            }
-
-            res.Insert(at, presets[i]);
-        }
-
-        foreach (var c in customs.Where(c => !res.Contains(c)))
-        {
-            int suite = res.IndexOf(HomeRows.Suite);
-            res.Insert(suite >= 0 ? suite : res.Count, c);
-        }
-
-        return res;
-    }
+        var s = Preset(id);
+        s.AnchorRows = s.Anchored ? 3 : 1;
+        return s;
+    }).ToList();
 }

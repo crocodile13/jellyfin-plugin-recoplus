@@ -27,7 +27,7 @@ public class RowSwitchTests
     public void EveryRowIsOnByDefaultAndForYouCannotBeSwitchedOff()
     {
         var c = Cfg();
-        Assert.All(HomeRows.PresetIds, r => Assert.True(c.RowOn(r), r));
+        Assert.All(AnchorRowsTests.NewInstall, r => Assert.True(c.RowOn(r), r));
         Assert.True(Cfg(x => { x.ShowSuite = false; x.ShowParceQue = false; }).RowOn(HomeRows.PourToi));
     }
 
@@ -35,7 +35,7 @@ public class RowSwitchTests
     public void ASwitchCoversEveryFormOfItsRow()
     {
         var c = Cfg(x => { x.ShowParceQue = false; x.ShowSuite = false; x.ShowTendances = false; });
-        foreach (var r in new[] { "ParceQue1", "ParceQue3Films", HomeRows.Films, HomeRows.Series, HomeRows.Suite, "TendancesSeries", HomeRows.Tendances })
+        foreach (var r in new[] { "ParceQue1", "ParceQue1_3Films", HomeRows.Films, HomeRows.Series, HomeRows.Suite, "TendancesSeries", HomeRows.Tendances })
         {
             Assert.False(c.RowOn(r), r);
         }
@@ -49,7 +49,7 @@ public class RowSwitchTests
     {
         var all = HomeScreenSectionsIntegration.Sections(Cfg(), "en").Select(x => x.Row).ToList();
         Assert.Contains(HomeRows.Tendances, all);
-        Assert.Contains("ParceQue2", all);
+        Assert.Contains("ParceQue1_2", all);
         var some = HomeScreenSectionsIntegration.Sections(Cfg(x => { x.ShowTendances = false; x.ShowParceQue = false; }), "en").Select(x => x.Row).ToList();
         Assert.DoesNotContain(HomeRows.Tendances, some);
         Assert.DoesNotContain(some, r => r.StartsWith(HomeRows.ParceQue, StringComparison.Ordinal));
@@ -70,14 +70,14 @@ public class RowSwitchTests
             Assert.DoesNotContain(HomeRows.Sorties, ids);
             Assert.Contains(HomeRows.Tendances, ids);
             Assert.True(RecoService.RowShown(o, HomeRows.Tendances));
-            // the three « Because » sections stay on; HSS shows only one
+            // the three « Because » rows stay on; HSS shows only one
             Assert.Equal(3, ids.Count(i => i.StartsWith(HomeRows.ParceQue, StringComparison.Ordinal)));
-            Assert.Equal(shown is null, RecoService.RowShown(o, "ParceQue2"));
+            Assert.Equal(shown is null, RecoService.RowShown(o, "ParceQue1_2"));
         }
 
         // nothing off: without HSS, every section (as before), in default order
         var all = RecoService.RowOptionsOf(Cfg(), null);
         Assert.Null(all.Shown);
-        Assert.Equal(HomeRows.PresetIds, all.Sections.Select(s => s.Id));
+        Assert.Equal(AnchorRowsTests.NewInstall, all.Sections.Select(s => s.Id));
     }
 }

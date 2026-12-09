@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
-import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit } from './configpage.harness.mjs';
+import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS } from './configpage.harness.mjs';
 
 await test('bulle d\'aide : au survol ou au clavier seulement, jamais retenue par le focus d\'un clic de souris', async () => {
     assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);
@@ -312,14 +312,14 @@ await test('ajouter depuis un modèle, dupliquer, supprimer, remettre par défau
     let s = saved.at(-1);
     assert.equal(s.NextCustomId, 5);
     assert.equal(s.HomeSections.find((x) => x.Id === 'Perso4').Title, 'Parce que tu as aimé {titre} (copie)');
-    // supprimer un préréglé, puis remettre les sections par défaut : les identifiants d'origine reviennent
+    // a preset deleted, then the default sections restored: those the server sends (one « Because » of three rows)
     [...d.querySelectorAll('#rpSections .rp-section[data-id="Tendances"] .rp-section-head button.raised')].at(-1).click();
     assert.ok(!cardIds(d).includes('Tendances'));
     d.getElementById('rpSectionsReset').click();
-    assert.deepEqual(cardIds(d), PRESETS.map((x) => x.Id));
+    assert.deepEqual(cardIds(d), DEFAULTS.map((x) => x.Id));
     await submit(d);
     s = saved.at(-1);
-    assert.deepEqual(s.HomeSections, PRESETS);
+    assert.deepEqual(s.HomeSections, DEFAULTS);
     assert.equal(s.NextCustomId, 5, 'jamais réutilisé, même après remise par défaut');
     void w;
 });

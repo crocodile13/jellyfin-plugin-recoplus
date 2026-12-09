@@ -26,6 +26,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import anchored
 import eco
 from browser_errors import classify_home_errors, report_page_errors, watch_console
 from catalog import MOVIES, PERSONAS, SERIES
@@ -1053,6 +1054,7 @@ def custom_section_check(lib, users):
                 problems.append(f"{name} : section C (nouveautés) vide")
             if bad := order_breaks(cards, meta, lambda m: (m.get("PremiereDate") or "")[:10] or None):
                 problems.append(f"{name} : section C pas rangée par date de sortie {bad[:3]}")
+            problems.extend(anchored.because_rows(name, rows))
             # D coupée : rien ; E : seulement avec Seerr, avec des titres hors bibliothèque
             if D in rows:
                 problems.append(f"{name} : section coupée calculée ({len(rows[D]['Cards'])} cartes)")
@@ -1060,14 +1062,8 @@ def custom_section_check(lib, users):
                 problems.append(f"{name} : section « liste du moment » sans Seerr calculée")
             if seerr:
                 res[E] = [("↗ " if x.get("External") else "") + x["Name"] for x in (rows.get(E) or {}).get("Cards", [])]
-                # F : ancrée, titre par défaut « Parce que tu as aimé X », jamais le titre aimé d'une rangée « Parce que »
-                f_row = rows.get(F) or {}
-                res[F] = {"titre": f_row.get("Title"), "titres": [x["Name"] for x in f_row.get("Cards", [])][:8]}
-                anchors = {r.get("Title") for k, r in rows.items() if k.startswith("ParceQue")}
-                if f_row and not str(f_row.get("Title") or "").startswith("Parce que tu as aimé "):
-                    problems.append(f"{name} : section ancrée sur une liste du moment, titre « {f_row.get('Title')} » sans son titre aimé")
-                if f_row and f_row.get("Title") in anchors:
-                    problems.append(f"{name} : section ancrée et rangée « Parce que » autour du même titre aimé ({f_row.get('Title')})")
+                res[F], bad = anchored.anchored_section(name, rows, F)
+                problems.extend(bad)
             # aucune section ne reprend un titre d'une autre rangée (reprises coupées par défaut)
             seen, dup = {}, set()
             for rid, r in rows.items():
@@ -1113,7 +1109,7 @@ def custom_section_check(lib, users):
                                 f"{'absent de la section' if first_anim not in in_a else 'encore dans Pour toi'}")
         else:
             out["priorité"] = "rien à vérifier : aucun titre d'animation dans « Pour toi » de anime"
-        order(["PourToi", "Tendances", "Populaires", "Meilleurs", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", A, B, C, D, E, F, "Suite"])
+        order(["PourToi", "Tendances", "Populaires", "Meilleurs", "Sorties", "AVenir", "Nouveautes", "ParceQue1", A, B, C, D, E, F, "Suite"])
 
         # usages : suggestions → B, recommandations de films → A
         save(SuggestionsSection=B, MovieRecsSection=A)
