@@ -12,7 +12,7 @@ public class ExplorationTests
     public void BecauseSaysWaitingForATitleOnlyRequested()
     {
         Assert.Equal("Because you liked {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Played = true, Completion = 1 }));
-        Assert.Equal("Because you liked {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Favorite = true }));        // aimé, vu ailleurs
+        Assert.Equal("Because you liked {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Favorite = true }));        // liked, watched elsewhere
         Assert.Equal("Because you're waiting for {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Requested = 1 }));
         Assert.Equal("Because you're waiting for {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Watchlisted = 1 }));
         Assert.Equal("Because you liked {0}", Exploration.BecauseTemplate(new Interaction { Title = "a", Requested = 1, Episodes = 3 }));
@@ -27,9 +27,9 @@ public class ExplorationTests
         Assert.Equal(1, a[0]);
         Assert.Equal(a.Distinct().Count(), a.Length);
         Assert.All(a, p => Assert.InRange(p, 1, 10));
-        Assert.Equal(a, Exploration.DailyPages("u1|2026-10-20|genre:18", 3, 10));          // même jour : mêmes pages
+        Assert.Equal(a, Exploration.DailyPages("u1|2026-10-20|genre:18", 3, 10));          // same day: same pages
 
-        // d'un jour (ou d'un compte) à l'autre, les pages tirées changent au moins une fois sur quelques essais
+        // from one day (or one account) to another, the pages drawn change at least once in a few tries
         var days = Enumerable.Range(1, 10).Select(d => string.Join(",", Exploration.DailyPages($"u1|2026-11-{d:00}|genre:18", 3, 10))).Distinct().Count();
         Assert.True(days > 3);
         Assert.Equal(new[] { 1, 2, 3 }, Exploration.DailyPages("x", 5, 3));                  // profondeur atteinte
@@ -74,7 +74,7 @@ public class ExplorationTests
             new Exploration.Source("saga", Array.Empty<string>(), 1),
         }, 6);
         Assert.Equal(new[] { "a", "b", "x", "c", "d", "y" }, m.Select(p => p.Key));
-        Assert.Equal("rel", m.First(p => p.Key == "b").Source);                            // première source qui l'apporte
+        Assert.Equal("rel", m.First(p => p.Key == "b").Source);                            // first source that brings it
         Assert.Equal(9, Exploration.Merge(new[] { new Exploration.Source("s", Enumerable.Range(0, 9).Select(i => "k" + i).ToList(), 1) }, 50).Count);
         Assert.Empty(Exploration.Merge(Array.Empty<Exploration.Source>(), 10));
     }
@@ -85,19 +85,19 @@ public class ExplorationTests
         var liked = new (IEnumerable<int>, double, string)[]
         {
             (new[] { 1, 2, 3 }, 1.0, "a"),
-            (new[] { 1, 2, 2 }, 0.5, "b"),          // doublon dans un titre : compté une fois
+            (new[] { 1, 2, 2 }, 0.5, "b"),          // duplicate in a title: counted once
             (new[] { 1, 4 }, 2.0, "c"),
         };
         var top = Exploration.Top(liked, 2, 10);
         Assert.Equal(new[] { 1, 2 }, top.Select(t => t.Item));
         Assert.Equal(3.5, top[0].Weight, 9);
-        Assert.Equal(new[] { 1, 4 }, Exploration.Top(liked, 1, 2).Select(t => t.Item));      // 3,5 puis 2,0 (1,5 et 1,0 écartés)
+        Assert.Equal(new[] { 1, 4 }, Exploration.Top(liked, 1, 2).Select(t => t.Item));      // 3.5 then 2.0 (1.5 and 1.0 dropped)
     }
 
     [Fact]
     public void ASagaIsOneWorkForTheTrailsItLeads()
     {
-        // Harry Potter 1 et 2 (même saga) partagent leur réalisateur (7) ; Toy Story et Nemo (deux œuvres) le leur (9)
+        // Harry Potter 1 and 2 (same saga) share their director (7); Toy Story and Nemo (two works) theirs (9)
         var liked = new (IEnumerable<int>, double, string)[]
         {
             (new[] { 7 }, 1.0, "c:1241"),
@@ -106,24 +106,24 @@ public class ExplorationTests
             (new[] { 9 }, 0.5, "t:nemo"),
         };
         var top = Exploration.Top(liked, 2, 10);
-        Assert.Equal(new[] { 9 }, top.Select(t => t.Item));                   // la saga seule ne suffit pas à 2 œuvres
+        Assert.Equal(new[] { 9 }, top.Select(t => t.Item));                   // the saga alone is not enough for 2 works
         Assert.Equal(1.1, top[0].Weight, 9);
         var one = Exploration.Top(liked, 1, 10);
-        Assert.Equal(1.0, one.Single(t => t.Item == 7).Weight, 9);           // une saga pèse son volet le plus aimé
+        Assert.Equal(1.0, one.Single(t => t.Item == 7).Weight, 9);           // a saga weighs its most liked part
     }
 
     [Fact]
     public void AFilmographyKeepsOnlyWhatSharesAGenreWithTheLikedTitles()
     {
-        int[] toyStory = { 16, 12, 35, 10751 };                                 // animation, aventure, comédie, familial
+        int[] toyStory = { 16, 12, 35, 10751 };                                 // animation, adventure, comedy, family
         Assert.True(Exploration.SharesGenre(toyStory, new[] { 16, 12, 35, 10751 }, "movie")); // 1001 pattes
         Assert.False(Exploration.SharesGenre(toyStory, new[] { 28, 12, 878 }, "movie"));        // John Carter : aventure seule
         Assert.False(Exploration.SharesGenre(toyStory, new[] { 10759, 10765, 18 }, "tv"));      // Obi-Wan Kenobi
         Assert.False(Exploration.SharesGenre(toyStory, new[] { 10765, 18 }, "tv"));             // 3 Body Problem
-        Assert.True(Exploration.SharesGenre(toyStory, new[] { 16 }, "tv"));                     // un seul genre, commun
-        Assert.True(Exploration.SharesGenre(toyStory, null, "movie"));                          // genres inconnus : gardée
-        Assert.True(Exploration.SharesGenre(new[] { 28 }, new[] { 10759, 18 }, "tv"));          // un seul genre aimé : action → Action & Adventure
-        Assert.True(Exploration.SharesGenre(new[] { 80, 18 }, new[] { 80, 18, 36 }, "movie")); // Scorsese : crime et drame
+        Assert.True(Exploration.SharesGenre(toyStory, new[] { 16 }, "tv"));                     // a single genre, shared
+        Assert.True(Exploration.SharesGenre(toyStory, null, "movie"));                          // genres unknown: kept
+        Assert.True(Exploration.SharesGenre(new[] { 28 }, new[] { 10759, 18 }, "tv"));          // a single liked genre: action → Action & Adventure
+        Assert.True(Exploration.SharesGenre(new[] { 80, 18 }, new[] { 80, 18, 36 }, "movie")); // Scorsese: crime and drama
         Assert.False(Exploration.SharesGenre(new[] { 27 }, new[] { 18 }, "movie"));             // rien en commun
     }
 
@@ -161,10 +161,10 @@ public class ExplorationTests
         var p = Exploration.Pairs(g, k, 3);
         Assert.Equal(new[] { (18, "ja"), (16, "ja"), (18, "ko") }, p.Select(x => (x.A, x.B)));
         Assert.Equal(6.0, p[0].Weight, 9);
-        Assert.DoesNotContain(Exploration.Pairs(g, k, 100), x => x.B == "xx");               // poids nul : écarté
+        Assert.DoesNotContain(Exploration.Pairs(g, k, 100), x => x.B == "xx");               // zero weight: dropped
         Assert.Empty(Exploration.Pairs(g, Array.Empty<(string, double)>(), 5));
         Assert.Equal(2, Exploration.Pairs(new (int, double)[] { (1, 1), (2, 1) }, new (int, double)[] { (9, 1) }, 5).Count);
-        Assert.Equal(1, Exploration.Pairs(new (int, double)[] { (1, 1), (2, 1) }, new (int, double)[] { (9, 1) }, 5)[0].A); // égalité : ordre des listes
+        Assert.Equal(1, Exploration.Pairs(new (int, double)[] { (1, 1), (2, 1) }, new (int, double)[] { (9, 1) }, 5)[0].A); // tie: the lists' order
     }
 
     [Fact]
@@ -202,43 +202,43 @@ public class ExplorationTests
         Assert.Equal(new[] { 16 }, Exploration.GenreFor(16, "tv"));
         Assert.Equal(new[] { 10765 }, Exploration.GenreFor(878, "tv"));
         Assert.Equal(new[] { 878, 14 }, Exploration.GenreFor(10765, "movie"));
-        Assert.Empty(Exploration.GenreFor(27, "tv"));                                         // horreur : pas de genre série
+        Assert.Empty(Exploration.GenreFor(27, "tv"));                                         // horror: no series genre
         Assert.Equal(new[] { 27 }, Exploration.GenreFor(27, "movie"));
     }
 
     [Fact]
     public void ParentalFollowsJellyfinRules()
     {
-        Assert.True(Parental.IsAllowed(null, null, false, 10, null));       // non classé : autorisé…
-        Assert.False(Parental.IsAllowed(null, null, true, null, null));     // …sauf si le compte bloque les non classés
-        Assert.True(Parental.IsAllowed(16, null, false, null, null));       // pas de limite
+        Assert.True(Parental.IsAllowed(null, null, false, 10, null));       // unrated: allowed…
+        Assert.False(Parental.IsAllowed(null, null, true, null, null));     // …unless the account blocks unrated titles
+        Assert.True(Parental.IsAllowed(16, null, false, null, null));       // no limit
         Assert.True(Parental.IsAllowed(12, null, false, 12, null));
         Assert.False(Parental.IsAllowed(16, null, false, 12, null));
-        Assert.False(Parental.IsAllowed(6, 1, false, 12, 0));               // deux plafonds, pas un ordre lexicographique
+        Assert.False(Parental.IsAllowed(6, 1, false, 12, 0));               // two caps, not a lexicographic order
         Assert.True(Parental.IsAllowed(12, 0, false, 12, 0));
         Assert.True(Parental.TagsAllowed(new[] { "a" }, new[] { "Drame" }, Array.Empty<string>(), Array.Empty<string>()));
         Assert.False(Parental.TagsAllowed(new[] { "gore" }, new[] { "Drame" }, new[] { "GORE" }, Array.Empty<string>()));
         Assert.False(Parental.TagsAllowed(new[] { "x" }, new[] { "Horreur" }, new[] { "horreur" }, Array.Empty<string>()));
         Assert.False(Parental.TagsAllowed(new[] { "x" }, new[] { "Drame" }, Array.Empty<string>(), new[] { "kids" }));
         Assert.True(Parental.TagsAllowed(new[] { "Kids" }, new[] { "Drame" }, Array.Empty<string>(), new[] { "kids" }));
-        Assert.False(Parental.TagsAllowed(new[] { "kids", "gore" }, Array.Empty<string>(), new[] { "gore" }, new[] { "kids" })); // bloqué l'emporte
+        Assert.False(Parental.TagsAllowed(new[] { "kids", "gore" }, Array.Empty<string>(), new[] { "gore" }, new[] { "kids" })); // blocked wins
     }
 
     [Fact]
     public void InactiveAccountsAreReexploredWhenTheirTitlesAreStaleOrUnplaced()
     {
         const double Now = 1_790_000_000, D = Core.Day;
-        // inactif (dernière lecture il y a 6 mois, pas de connexion), titres récents et placés : on garde
+        // inactive (last play 6 months ago, no sign-in), recent and placed titles: kept
         Assert.False(Exploration.Due(15, true, Now - (2 * D), null, Now - (180 * D), Now, 30, 7));
-        // … titres placés dans aucune rangée (exploration d'une ancienne version) : à refaire
+        // … titles placed in no row (exploration of an old version): to redo
         Assert.True(Exploration.Due(15, false, Now - (2 * D), null, Now - (180 * D), Now, 30, 7));
-        // … date inconnue (avant la 1.0.36) ou titres de plus d'une semaine : à refaire
+        // … unknown date (before 1.0.36) or titles more than a week old: to redo
         Assert.True(Exploration.Due(15, true, null, null, Now - (180 * D), Now, 30, 7));
         Assert.True(Exploration.Due(15, true, Now - (8 * D), null, Now - (180 * D), Now, 30, 7));
-        // une simple connexion récente suffit à être actif
+        // a simple recent sign-in is enough to be active
         Assert.True(Exploration.Due(15, true, Now - (2 * D), Now - D, Now - (180 * D), Now, 30, 7));
         Assert.True(Exploration.Due(15, true, Now - (2 * D), null, Now - (3 * D), Now, 30, 7));
-        // rien de gardé, ou fenêtre à 0 : toujours
+        // nothing kept, or window at 0: always
         Assert.True(Exploration.Due(0, true, Now - D, null, 0, Now, 30, 7));
         Assert.True(Exploration.Due(15, true, Now - D, null, 0, Now, 0, 7));
     }
