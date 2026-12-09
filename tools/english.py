@@ -28,7 +28,6 @@ PENDING = (
     "src/Jellyfin.Plugin.RecoPlus/Data/",
     "src/Jellyfin.Plugin.RecoPlus/Integration/",
     "src/Jellyfin.Plugin.RecoPlus/Seerr/",
-    "src/Jellyfin.Plugin.RecoPlus/Service/",
     "src/Jellyfin.Plugin.RecoPlus/Tasks/",
     "src/Jellyfin.Plugin.RecoPlus/Plugin",          # Plugin.cs, PluginServiceRegistrator.cs
     "src/Jellyfin.Plugin.RecoPlus/I18n.cs",

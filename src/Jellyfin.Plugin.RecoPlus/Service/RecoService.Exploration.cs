@@ -54,7 +54,7 @@ public sealed partial class RecoService
             public bool Skip(SeerrResult r, string k)
                 => r.Adult || r.MediaStatus is 2 or 3 or 4 or 5 or 6 || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
                    || Known(seen, "tmdb:" + k, proposeMarked)
-                   || (r.VoteCount > 0 && r.VoteCount < minVotesAll);   // peu de votes connus dès la liste : pas la peine d'en demander la fiche
+                   || (r.VoteCount > 0 && r.VoteCount < minVotesAll);   // few votes known from the list already: no need to ask for its details
 
             public void Add(string source, SeerrResult r, double score, string reason)
             {
@@ -88,11 +88,11 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Candidats hors bibliothèque, de plusieurs sources fusionnées à parts équilibrées : recommandations et titres
-    /// similaires des titres aimés, volets manquants des sagas, filmographies des auteurs récurrents, et les mieux notés
-    /// des thèmes, genres, studios, langues préférés et de tout TMDb. Les listes triées par note sont lues à des pages
-    /// tirées au hasard du jour. Seuls les titres retenus ont une fiche détaillée ; le moteur les classe ensuite tous de la
-    /// même façon.
+    /// Candidates outside the library, from several sources merged in balanced shares: recommendations and similar titles
+    /// of the liked titles, missing instalments of sagas, filmographies of recurring authors, and the best rated of the
+    /// favourite themes, genres, studios, languages and of all of TMDb. The lists sorted by rating are read at pages drawn
+    /// by the chance of the day. Only the titles kept get detailed information; the engine then ranks them all the same
+    /// way.
     /// </summary>
     private async Task<ExtCandidates> ExtendedCandidates(
         User u, Context ctx, LibrarySnapshot lib, Dictionary<string, string> tmdbOf, SeerrSnapshot seerr, SeerrClient cl,
@@ -107,16 +107,16 @@ public sealed partial class RecoService
             .Take(Math.Clamp(cfg.ExtendedAnchors, 1, 500))
             .ToList();
         var seen = ctx.Hist.GetValueOrDefault(key) ?? new Dictionary<string, Interaction>();
-        // toutes sources : une note TMDb ne veut rien dire avec une poignée de votes (courts métrages, avant-premières,
-        // titres pas encore sortis notés par quelques fans)
+        // every source: a TMDb rating means nothing with a handful of votes (short films, previews, titles not released yet
+        // rated by a few fans)
         int minVotesAll = Math.Clamp(cfg.ExtendedMinVotesAll, 0, 1_000_000);
         int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);
         string today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var wished = seerr.Wished(key);   // demandes et liste de suivi : le compte les veut déjà (fiche en cache ou non)
+        var wished = seerr.Wished(key);   // requests and watchlist: the account already wants them (details cached or not)
         var leads = new Leads(lib, seerr, seen, wished, cfg.ProposeMarked, minVotesAll);
         await RelatedLeads(leads, cl, anchors, seen, titles, cfg, ct).ConfigureAwait(false);
 
-        // 2) fiches des titres aimés : leurs genres, thèmes, auteurs, studios, langue et saga orientent l'exploration
+        // 2) details of the liked titles: their genres, themes, authors, studios, language and saga orient the exploration
         bool needLiked = cfg.ExtendedByGenre || cfg.ExtendedByKeyword || cfg.ExtendedCrossings || cfg.ExtendedGems || cfg.ExtendedSagas || cfg.ExtendedByPeople || cfg.ExtendedByStudio || cfg.ExtendedByLanguage;
         var likedDetails = needLiked
             ? await Task.WhenAll(anchors.Select(a =>
@@ -131,7 +131,7 @@ public sealed partial class RecoService
             ["sortBy"] = "vote_average.desc",
             ["voteAverageGte"] = Math.Clamp(cfg.ExtendedMinRating, 0, 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
             ["voteCountGte"] = Math.Clamp(cfg.ExtendedMinVotes, 0, 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["language"] = "all",                                  // langue d'ORIGINE : toutes (sauf la source « langues »)
+            ["language"] = "all",                                  // ORIGINAL language: all (except the « languages » source)
         };
         int dPages = Math.Clamp(cfg.ExtendedDiscoverPages, 1, 10), depth = Math.Clamp(cfg.ExtendedDiscoverDepth, 1, 50);
         (leads.Rated, leads.Pages) = (rated, dPages);
@@ -158,7 +158,7 @@ public sealed partial class RecoService
     private async Task RelatedLeads(Leads leads, SeerrClient cl, List<(string Id, string? Tmdb, double Weight)> anchors, Dictionary<string, Interaction> seen,
         Dictionary<string, Title> titles, Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
-        // 1) recommandations et similaires des titres aimés (en parallèle ; Seerr est limité à 4 appels simultanés)
+        // 1) recommendations and similar titles of the liked titles (in parallel; Seerr is limited to 4 simultaneous calls)
         int pages = Math.Clamp(cfg.ExtendedPages, 1, 10);
         var related = await Task.WhenAll(anchors.Select(a =>
         {
@@ -180,7 +180,7 @@ public sealed partial class RecoService
                 {
                     leads.BecauseTpl["tmdb:" + k] = Exploration.BecauseTemplate(seen.GetValueOrDefault(a.Id));
                 }
-                // proposé par les titres les plus aimés, par plusieurs titres aimés, puis le mieux noté (départage)
+                // offered by the most liked titles, by several liked titles, then the best rated (tie-break)
                 var cur = leads.BySource.TryGetValue("related", out var rm) && rm.TryGetValue(k, out var c) ? c.Score : 0;
                 leads.Add("related", r, cur + a.Weight + (r.Vote * 1e-4), string.Empty);
             }
@@ -190,7 +190,7 @@ public sealed partial class RecoService
     /// <summary>The strongest leads of the liked titles: genres, themes and original languages (shared by several sources).</summary>
     private static Profile ProfileOf(List<((string Id, string? Tmdb, double Weight) A, SeerrDetails D)> liked, Configuration.PluginConfiguration cfg)
     {
-        // pistes les plus fortes des titres aimés : genres, thèmes, langues d'origine (partagées par plusieurs sources)
+        // strongest leads of the liked titles: genres, themes, original languages (shared by several sources)
         var genreNames = liked.SelectMany(x => x.D.GenreRefs).GroupBy(g => g.Id).ToDictionary(g => g.Key, g => g.First().Name.ToLowerInvariant());
         var keywordNames = liked.SelectMany(x => x.D.KeywordRefs).GroupBy(g => g.Id).ToDictionary(g => g.Key, g => g.First().Name);
         int genreCount = Math.Max(cfg.ExtendedByGenre ? Math.Clamp(cfg.ExtendedGenres, 0, 20) : 0, Math.Max(cfg.ExtendedGems ? Math.Clamp(cfg.ExtendedGemGenres, 0, 20) : 0, cfg.ExtendedCrossings ? 5 : 0));
@@ -238,8 +238,8 @@ public sealed partial class RecoService
     /// <summary>Searches planned: crossings of the strongest leads (genre × theme, genre × original language).</summary>
     private static void PlanCrossings(Leads leads, Profile profile, Configuration.PluginConfiguration cfg)
     {
-        // croisements : genre × thème et genre × langue d'origine (hors anglais, déjà majoritaire partout), listes plus
-        // étroites donc moins de votes exigés
+        // crossings: genre × theme and genre × original language (except English, already the majority everywhere), narrower
+        // lists hence fewer votes required
         if (cfg.ExtendedCrossings && profile.TopGenres.Count > 0)
         {
             static List<(T Item, double Weight)> Norm<T>(IEnumerable<(T Item, double Weight)> l)
@@ -273,7 +273,7 @@ public sealed partial class RecoService
     /// <summary>Searches planned: little-known gems, across all genres and in the favorite genres.</summary>
     private static void PlanGems(Leads leads, Profile profile, List<((string Id, string? Tmdb, double Weight) A, SeerrDetails D)> liked, Configuration.PluginConfiguration cfg)
     {
-        // pépites : très bien notées mais peu connues (peu de votes), tous genres et dans les genres préférés
+        // gems: very well rated but little known (few votes), all genres and in the favourite genres
         if (cfg.ExtendedGems)
         {
             int lo = Math.Clamp(cfg.ExtendedGemMinVotes, 0, 1_000_000), hi = Math.Max(lo, Math.Clamp(cfg.ExtendedGemMaxVotes, 0, 1_000_000));
@@ -285,8 +285,8 @@ public sealed partial class RecoService
             };
             foreach (var t in ExploredTypes)
             {
-                // pépites tous genres : seulement pour un compte dont on connaît déjà des goûts (sans aucun titre aimé,
-                // une pépite tirée au hasard dans tout TMDb n'a aucune raison d'être là ; les mieux notés restent)
+                // gems of all genres: only for an account whose tastes are already known (without any liked title, a gem drawn at
+                // random from all of TMDb has no reason to be there; the best rated stay)
                 if (liked.Count > 0)
                 {
                     leads.Discover("gems", t, gem, 1, Texts.Pack("Little-known gem"));
@@ -337,7 +337,7 @@ public sealed partial class RecoService
     /// <summary>Runs the planned searches (page 1 and pages drawn by the account's chance of the day), in parallel.</summary>
     private async Task RunDiscovery(Leads leads, SeerrClient cl, string key, string day, int depth, CancellationToken ct)
     {
-        // listes de découverte : la page 1 et des pages tirées au hasard du jour (propres au compte), en parallèle
+        // discovery lists: page 1 and pages drawn by the chance of the day (specific to the account), in parallel
         var jobPages = leads.Jobs.Select((j, i) => (Job: j, Pages: Exploration.DailyPages($"{key}|{day}|{j.Source}|{j.Type}|{i}", j.Pages, depth))).ToList();
         var lists = await Task.WhenAll(jobPages.Select(jp => Task.WhenAll(jp.Pages.Select(pg => _seerr.DiscoverAsync(cl, jp.Job.Type, jp.Job.Query, pg, ct))))).ConfigureAwait(false);
         for (int ji = 0; ji < jobPages.Count; ji++)
@@ -355,7 +355,7 @@ public sealed partial class RecoService
     private async Task SagaLeads(Leads leads, SeerrClient cl, List<((string Id, string? Tmdb, double Weight) A, SeerrDetails D)> liked, Dictionary<string, Title> titles,
         Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
-        // sagas : volets manquants (ordre de sortie), avant les autres d'une même saga
+        // sagas: missing instalments (release order), before the others of the same saga
         if (cfg.ExtendedSagas)
         {
             var sagas = liked.Where(x => x.D.CollectionId is not null).GroupBy(x => x.D.CollectionId!.Value)
@@ -375,7 +375,7 @@ public sealed partial class RecoService
     /// <summary>Leads: the rest of the filmography of the recurring directors, creators and writers.</summary>
     private async Task PeopleLeads(Leads leads, SeerrClient cl, List<((string Id, string? Tmdb, double Weight) A, SeerrDetails D)> liked, Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
-        // auteurs : réalisateurs, créateurs, scénaristes récurrents → le reste de leur filmographie
+        // authors: recurring directors, creators, writers → the rest of their filmography
         if (cfg.ExtendedByPeople && liked.Count > 0)
         {
             var names = liked.SelectMany(x => x.D.PeopleRefs).GroupBy(g => g.Id).ToDictionary(g => g.Key, g => g.First().Name);
@@ -383,7 +383,7 @@ public sealed partial class RecoService
             var works = await Task.WhenAll(people.Select(pp => _seerr.PersonWorksAsync(cl, pp.Item, ct))).ConfigureAwait(false);
             for (int pi = 0; pi < people.Count; pi++)
             {
-                // seulement ce qui partage un genre avec les titres aimés qui ont désigné la personne
+                // only what shares a genre with the liked titles that pointed to the person
                 var pg = liked.Where(x => x.D.PeopleRefs.Any(g => g.Id == people[pi].Item)).SelectMany(x => x.D.GenreRefs.Select(g => g.Id)).Distinct().ToList();
                 foreach (var r in works[pi].Where(r => Exploration.SharesGenre(pg, r.Genres, r.MediaType)))
                 {
@@ -398,7 +398,7 @@ public sealed partial class RecoService
         Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, int minVotesAll, int minRuntime, string today,
         CancellationToken ct)
     {
-        // fusion à parts équilibrées (aucune source ne prend tout), puis fiches détaillées du budget seulement
+        // merge in balanced shares (no source takes everything), then detailed information for the budget only
         static IReadOnlyList<string> Ordered(Dictionary<string, (double Score, string Reason)>? m)
             => m is null ? Array.Empty<string>() : m.OrderByDescending(kv => kv.Value.Score).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).ToList();
         var sources = new List<Exploration.Source>
@@ -433,7 +433,7 @@ public sealed partial class RecoService
             var d = details[i];
             if (d is null || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ParentalAllowed(policy, d, country)
                 || (d.VoteCount ?? 0) < minVotesAll
-                || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime)   // court métrage (durée inconnue : gardé)
+                || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime)   // short film (unknown duration: kept)
                 || Exploration.IsReEdit(d.KeywordRefs.Select(x => x.Name))     // remontage de films existants
                 || d.ReleaseDate is null || string.CompareOrdinal(d.ReleaseDate, today) > 0)   // pas encore sorti
             {

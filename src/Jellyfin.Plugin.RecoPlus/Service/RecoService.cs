@@ -113,7 +113,7 @@ public sealed partial class RecoService : IDisposable
         _flush = new Timer(_ => Flush(), null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
     }
 
-    /// <summary>État courant.</summary>
+    /// <summary>Current state.</summary>
     public EngineStatus Status { get; } = new();
 
     /// <summary>The lists read back from disk were written by another version of the plugin (update).</summary>

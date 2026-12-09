@@ -15,14 +15,14 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 // TMDb lists (trending, popular, releases, upcoming) read through Seerr, and the pools built from them.
 public sealed partial class RecoService
 {
-    /// <summary>Titres hors bibliothèque d'une section de liste TMDb pour un compte : titres (dans l'ordre de la liste), intensité, réglages.</summary>
+    /// <summary>Titles outside the library of a TMDb list section for an account: titles (in the list's order), intensity, settings.</summary>
     private sealed record ListPool(List<(string Id, ExternalRec Rec)> Items, Dictionary<string, double> Score, HomeSection Section);
 
     /// <summary>
-    /// Titres hors bibliothèque des listes TMDb proposables à un compte, pour les sections actives affichées qui en reçoivent
-    /// (une réserve par section, sa liste lue avec ses réglages) : pas vus, pas déjà demandés ni masqués, pas arrivés
-    /// entre-temps, autorisés par son contrôle parental et les filtres des listes. Mode étendu seulement (cartes et bouton
-    /// Demander).
+    /// Titles outside the library of the TMDb lists an account may be offered, for the active sections shown that receive
+    /// them (one pool per section, its list read with its settings): not watched, not already requested nor hidden, not
+    /// arrived meanwhile, allowed by its parental control and the lists' filters. Extended mode only (cards and Request
+    /// button).
     /// </summary>
     private Dictionary<string, ListPool> ListPools(User u, RegionGuess region, Dictionary<string, Interaction> h, HashSet<string>? hidden, Dictionary<string, TmdbList> lists,
         RowOptions rowOpts, IReadOnlyDictionary<string, HomeSection> secs, Dictionary<string, Title> titles, LibrarySnapshot lib, SeerrSnapshot seerr,
@@ -38,10 +38,10 @@ public sealed partial class RecoService
         var policy = PolicyOf(u);
         var country = cfg.ClassificationCountry();
         var wished = seerr.Wished(u.Id.ToString("N"));
-        int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);   // courts métrages écartés, comme pour l'exploration
+        int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);   // short films dismissed, as for the exploration
         foreach (var (id, tl) in lists)
         {
-            // section coupée (lue pour un usage), affichée nulle part, en bibliothèque seule, ou sans titre hors bibliothèque
+            // section switched off (read for a use), shown nowhere, library only, or without titles outside the library
             if (rowOpts.Section(id) is null || !secs.TryGetValue(id, out var hs) || hs.Content == RowSource.Local || !RowShown(rowOpts, id) || tl.External.Count == 0)
             {
                 continue;
@@ -68,7 +68,7 @@ public sealed partial class RecoService
                     items.Add((x, rec));
                 }
 
-                // réservoir du tirage du jour : plus large quand la liste se renouvelle
+                // pool of the draw of the day: wider when the list renews itself
                 if (items.Count >= size * (2 + (int)Math.Ceiling(4 * hs.Rotation)))
                 {
                     break;
@@ -81,34 +81,34 @@ public sealed partial class RecoService
         return res;
     }
 
-    /// <summary>À venir : titres lus au plus, par sorte, avant de garder les plus attendus.</summary>
+    /// <summary>Upcoming: titles read at most, per kind, before keeping the most awaited.</summary>
     private const int UpcomingMaxRead = 100;
 
     /// <summary>
-    /// Une liste TMDb du moment pour une rangée : ses titres (identifiant de la bibliothèque, sinon « tmdb:sorte:id »),
-    /// leur intensité 0..1 (<see cref="Trending.Scores"/>) et ceux qui manquent à la bibliothèque, fiche chargée, du plus
-    /// fort au plus faible.
+    /// A TMDb list of the moment for a row: its titles (library identifier, otherwise « tmdb:kind:id »), their intensity
+    /// 0..1 (<see cref="Trending.Scores"/>) and those missing from the library, details loaded, from the strongest to the
+    /// weakest.
     /// </summary>
     private sealed record TmdbList(List<string> Ids, Dictionary<string, double> Score, List<string> External)
     {
         /// <summary>
-        /// Nouvelles sorties : dates de sortie de chaque titre (par pays pour les films, date principale sinon) ; null pour les
-        /// autres listes, où tout titre convient.
+        /// New releases: release dates of each title (per country for movies, main date otherwise); null for the other lists,
+        /// where any title fits.
         /// </summary>
         public Dictionary<string, (IReadOnlyDictionary<string, string>? Local, string? Primary)>? Released { get; init; }
 
-        /// <summary>Le titre a sa place pour un compte de ce pays : toujours, sauf dans les nouvelles sorties (sorti là-bas depuis peu).</summary>
+        /// <summary>The title has its place for an account of this country: always, except in the new releases (released there recently).</summary>
         public bool NewIn(string id, RegionGuess region, double now, int days)
             => Released is null || (Released.TryGetValue(id, out var r) && Releases.IsNew(Releases.For(region, r.Local, r.Primary), now, days));
     }
 
     /// <summary>
-    /// Nouvelles sorties : jours lus avant la fenêtre (date principale TMDb), car un film sort souvent dans un pays
-    /// des mois après sa première sortie dans le monde (festival, pays d'origine).
+    /// New releases: days read before the window (TMDb main date), because a movie often comes out in a country months
+    /// after its first release in the world (festival, country of origin).
     /// </summary>
     private const int ReleasesLeadDays = 180;
 
-    /// <summary>Filtres TMDb de la rangée des nouvelles sorties (dates, votes, note), lus par Seerr.</summary>
+    /// <summary>TMDb filters of the new releases row (dates, votes, rating), read through Seerr.</summary>
     private static string ReleasesQuery(string type, int days, DateTime today)
     {
         string D(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -116,13 +116,13 @@ public sealed partial class RecoService
         var q = type == "movie"
             ? "primaryReleaseDateGte=" + D(from) + "&primaryReleaseDateLte=" + D(today)
             : "firstAirDateGte=" + D(from) + "&firstAirDateLte=" + D(today);
-        // votes et note filtrés ensuite, selon l'âge et en note fiable (TMDb les filtrerait bruts)
+        // votes and rating filtered afterwards, by age and as a reliable rating (TMDb would filter them raw)
         return q + "&sortBy=popularity.desc";
     }
 
     /// <summary>
-    /// Références des époques d'une sorte (correction de l'époque des listes « de tous les temps ») : pour chaque tranche de
-    /// dates de sortie, la médiane des votes de ses titres les plus votés (une page de la découverte, en cache 6 heures).
+    /// References of the eras of a kind (era correction of the « of all time » lists): for each range of release dates,
+    /// the median of the votes of its most voted titles (one discovery page, cached 6 hours).
     /// </summary>
     private async Task<List<Eras.Reference>> EraReferences(SeerrClient cl, string list, string type, CancellationToken ct)
     {
@@ -136,23 +136,23 @@ public sealed partial class RecoService
         return res;
     }
 
-    // tranche de dates de sortie d'une époque, pour la découverte (films : sortie ; séries : première diffusion)
+    // range of release dates of an era, for the discovery (movies: release; series: first air date)
     private static string EraRange(string type, (int From, int To) w)
     {
         var (gte, lte) = type == "movie" ? ("primaryReleaseDateGte", "primaryReleaseDateLte") : ("firstAirDateGte", "firstAirDateLte");
         return FormattableString.Invariant($"{gte}={w.From}-01-01&{lte}={w.To}-12-31");
     }
 
-    // année d'une date aaaa-mm-jj (null : illisible)
+    // year of a yyyy-mm-dd date (null: unreadable)
     private static int? YearOf(string? date)
         => date is { Length: >= 4 } && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var y) && y > 1800 ? y : null;
 
     /// <summary>
-    /// Listes TMDb via Seerr (cache 6 h, partagé), une par section de liste du moment active ou lue par un usage, avec ses
-    /// réglages (période, titres lus, seuils) ; films et séries lus séparément, chacun dans l'ordre de TMDb. Deux sections
-    /// aux mêmes réglages de lecture partagent la même lecture. Les fiches des titres hors bibliothèque ne sont chargées que
-    /// si la section en reçoit (mode étendu). Renvoie aussi les tendances qui entrent dans la popularité
-    /// (<c>Dataset.Trending</c>) : celles de la première section de tendances, sinon celles de la semaine aux réglages par défaut.
+    /// TMDb lists through Seerr (cached 6 h, shared), one per list section of the moment that is active or read by a use,
+    /// with its settings (period, titles read, thresholds); movies and series read separately, each in TMDb's order. Two
+    /// sections with the same read settings share the same read. Details of titles outside the library are loaded only if
+    /// the section receives them (extended mode). Also returns the trends that enter popularity
+    /// (<c>Dataset.Trending</c>): those of the first trending section, otherwise those of the week at default settings.
     /// </summary>
     private async Task<(Dictionary<string, TmdbList> Lists, Dictionary<string, double> Trend)> TmdbListsAsync(SeerrClient cl, LibrarySnapshot lib, Dictionary<string, Title> titles,
         Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, IReadOnlyList<string> localLanguages, CancellationToken ct)
@@ -161,10 +161,10 @@ public sealed partial class RecoService
         var lr = new ListRead(cl, lib, titles, colls, localLanguages, ct);
         var counts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         var sections = cfg.Sections();
-        // section coupée : sa liste n'est pas lue, sauf celle qu'un usage lit (même coupée sur l'accueil)
+        // section switched off: its list is not read, except the one a use reads (even switched off on the home screen)
         var feeds = FeedSections(cfg).SelectMany(f => FeedTargets(cfg, f)).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         var wanted = sections.Where(x => x.Source == SectionSource.List && (x.Enabled || feeds.Contains(x.Id))).ToList();
-        // tendances dans la popularité (Dataset.Trending) : la première section de tendances, lue même coupée
+        // trends in popularity (Dataset.Trending): the first trending section, read even when switched off
         var trendSource = cfg.Engine.TrendingShare > 0
             ? sections.FirstOrDefault(x => x.Source == SectionSource.List && x.List == HomeRows.Tendances) ?? HomeSection.Preset(HomeRows.Tendances).Sanitized()
             : null;
@@ -176,7 +176,7 @@ public sealed partial class RecoService
         TmdbList? trendList = null;
         foreach (var hs in wanted)
         {
-            // une section réelle (pas la lecture par défaut des tendances pour la popularité)
+            // a real section (not the default read of the trends for popularity)
             bool real = sections.Contains(hs);
             var (tl, raw) = await ReadList(lr, hs, real && cfg.ExtendedEnabled && hs.Content != RowSource.Local).ConfigureAwait(false);
             if (real)
@@ -227,7 +227,7 @@ public sealed partial class RecoService
     private async Task<(TmdbList, int)> ReadList(ListRead lr, HomeSection hs, bool external)
     {
         var (cl, lib, titles, colls, localLanguages, ct) = (lr.Cl, lr.Lib, lr.Titles, lr.Colls, lr.LocalLanguages, lr.Ct);
-        // à venir : pas encore sortis, donc ni votes ni note (relevé : 0 vote pour tous) ; l'attente (popularité) et le goût font le tri
+        // upcoming: not released yet, so neither votes nor rating (survey: 0 votes for all); expectation (popularity) and taste sort them
         bool upcoming = hs.List == HomeRows.AVenir, releases = hs.List == HomeRows.Sorties;
         var th = hs.Copy();
         if (upcoming)
@@ -245,7 +245,7 @@ public sealed partial class RecoService
 
         int count = hs.ListCount, raw = 0;
         var perKind = new List<IReadOnlyList<string>>();
-        var dates = new Dictionary<string, string?>(StringComparer.Ordinal);   // nouvelles sorties : date principale par clé TMDb
+        var dates = new Dictionary<string, string?>(StringComparer.Ordinal);   // new releases: main date per TMDb key
         foreach (var type in new[] { "movie", "tv" })
         {
             var (kindIds, kindRaw) = await ReadKind(lr, hs, th, type, upcoming, releases, count, dates).ConfigureAwait(false);
@@ -258,7 +258,7 @@ public sealed partial class RecoService
         lr.Read += ids.Count;
         lr.InLib += ids.Count(id => !id.StartsWith("tmdb:", StringComparison.Ordinal));
 
-        // titres hors bibliothèque : fiches (en cache) seulement si la section en reçoit
+        // titles outside the library: details (cached) only if the section receives them
         var externalIds = new List<string>();
         if (external)
         {
@@ -295,24 +295,24 @@ public sealed partial class RecoService
         var (cl, lib, localLanguages, ct) = (lr.Cl, lr.Lib, lr.LocalLanguages, lr.Ct);
         int raw = 0;
         var (list, query) = ListQuery(hs, th, type);
-        // à venir : la liste de TMDb n'est pas triée par intérêt ; on en lit trois fois plus et on garde les plus
-        // attendues (popularité TMDb). Tendances et populaires sont déjà dans l'ordre de TMDb.
-        // nouvelles sorties : une partie des films lus n'est pas encore sortie dans le pays du compte, on en lit plus
-        // renouvellement du jour : un réservoir plus large où tirer (jusqu'à 3 fois plus à 1)
+        // upcoming: TMDb's list is not sorted by interest; three times more are read and the most awaited kept (TMDb
+        // popularity). Trending and popular are already in TMDb's order.
+        // new releases: part of the movies read is not released yet in the account's country, more are read
+        // renewal of the day: a wider pool to draw from (up to 3 times more at 1)
         int want = upcoming || releases ? Math.Min(3 * count, UpcomingMaxRead) : (int)Math.Round(count * (1 + (2 * hs.Rotation)));
-        // seulement les titres qui comptent (popularité, votes selon l'âge et la sorte, note fiable) ; les écartés ne
-        // prennent pas de place : on lit au plus deux fois plus de pages pour garder le nombre voulu. Les titres de la
-        // bibliothèque passent, sauf si les seuils valent aussi pour eux (nouvelles sorties : c'est ce qui fait la rangée)
+        // only the titles that count (popularity, votes by age and kind, reliable rating); those dismissed take no room: at
+        // most twice as many pages are read to keep the number wanted. Library titles pass, unless the thresholds apply to
+        // them too (new releases: that is what makes the row)
         double nowUnix = Unix(DateTime.UtcNow);
-        // correction de l'époque (réglage de la section, listes « de tous les temps ») : votes rapportés à ceux des
-        // titres de la même époque, références lues sur TMDb (une page par tranche, en cache)
+        // era correction (setting of the section, « of all time » lists): votes compared with those of the titles of the
+        // same era, references read on TMDb (one page per range, cached)
         bool era = hs.EraCorrection > 0 && hs.List is HomeRows.Populaires or HomeRows.Meilleurs;
         var refs = era ? await EraReferences(cl, list, type, ct).ConfigureAwait(false) : new List<Eras.Reference>();
         double FactorOf(SeerrResult r) => Eras.Factor(refs, YearOf(r.Date), hs.EraCorrection);
         int VotesOf(SeerrResult r) => era ? Eras.Adjusted(r.VoteCount, FactorOf(r)) : r.VoteCount;
         bool Counts(SeerrResult r) => (!th.LibraryThresholds && lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
             || (r.Popularity >= th.MinPopularity && th.PassesTmdb(r.MediaType == "tv", VotesOf(r), r.Vote, Releases.AgeDays(r.Date, nowUnix), Releases.ConfidentRating));
-        // une lecture : les titres qui comptent, jusqu'à `need`, en lisant au plus deux fois plus de pages
+        // one read: the titles that count, up to `need`, reading at most twice as many pages
         async Task<List<SeerrResult>> Read(string q, int need, string? original = null)
         {
             var res = new List<SeerrResult>();
@@ -334,8 +334,8 @@ public sealed partial class RecoService
         List<SeerrResult> found;
         if (era && hs.List == HomeRows.Meilleurs)
         {
-            // les mieux notés, époque par époque : le minimum de votes de chacune abaissé de son facteur, puis toutes
-            // ensemble par note
+            // the best rated, era by era: the minimum votes of each lowered by its factor, then all
+            // together by rating
             int min = type == "movie" ? th.MinVotesMovies : th.MinVotesSeries;
             found = new List<SeerrResult>();
             foreach (var w in Eras.Windows)
@@ -352,7 +352,7 @@ public sealed partial class RecoService
             found = await Read(query, want).ConfigureAwait(false);
             if (era)
             {
-                // les plus populaires : la liste générale et les plus votés de chaque époque, par votes corrigés
+                // the most popular: the general list and the most voted of each era, by corrected votes
                 foreach (var w in Eras.Windows)
                 {
                     found.AddRange(await Read(query + "&" + EraRange(type, w), 40).ConfigureAwait(false));
@@ -370,10 +370,10 @@ public sealed partial class RecoService
     private static (string List, string Query) ListQuery(HomeSection hs, HomeSection th, string type) => hs.List switch
     {
         HomeRows.Tendances => ("trending", "mediaType=" + type + "&timeWindow=" + (hs.Window == TrendWindow.Day ? "day" : "week")),
-        // les plus populaires de tous les temps : les plus votés sur TMDb (la popularité du moment doublait les tendances)
+        // the most popular of all time: the most voted on TMDb (the popularity of the moment duplicated the trends)
         HomeRows.Populaires => (type == "movie" ? "movies" : "tv", "sortBy=vote_count.desc"),
-        // les mieux notés de tous les temps : triés par note, avec le minimum de votes de la section envoyé à TMDb
-        // (sinon la note de titres à trois votes) ; 50 au moins, même réglé à 0
+        // the best rated of all time: sorted by rating, with the section's minimum votes sent to TMDb (otherwise the rating of
+        // titles with three votes); 50 at least, even set to 0
         HomeRows.Meilleurs => (type == "movie" ? "movies" : "tv", "sortBy=vote_average.desc&voteCountGte="
             + Math.Max(50, type == "movie" ? th.MinVotesMovies : th.MinVotesSeries).ToString(CultureInfo.InvariantCulture)),
         HomeRows.Sorties => (type == "movie" ? "movies" : "tv", ReleasesQuery(type, hs.ReleasedDays, DateTime.UtcNow.Date)),
@@ -384,10 +384,10 @@ public sealed partial class RecoService
     private static async Task<List<SeerrResult>> WithExtras(HomeSection hs, string type, string query, int want, bool releases,
         IReadOnlyList<string> localLanguages, List<SeerrResult> found, Func<string, int, string?, Task<List<SeerrResult>>> read)
     {
-        // lectures en plus, fusionnées à raison d'un titre de chacune pour deux de la liste générale (fusion équilibrée
-        // de l'exploration) : les plus populaires de tous les temps, l'animation et le familial (même tri ; relevé du
-        // 6 décembre 2026 : ni La Reine des neiges, ni Le Roi lion, ni Toy Story parmi les 40 plus votés) ; les
-        // nouvelles sorties, celles dans la langue des pays des comptes (le cinéma de chaque pays)
+        // extra reads, merged at one title from each for two of the general list (balanced merge of the exploration): the most
+        // popular of all time, animation and family (same sort; survey of 6 December 2026: neither Frozen, nor The Lion King,
+        // nor Toy Story among the 40 most voted); the new releases, those in the language of the accounts' countries (each
+        // country's cinema)
         var extra = new List<(string Name, List<SeerrResult> Items)>();
         if (hs.List == HomeRows.Populaires)
         {
@@ -418,8 +418,8 @@ public sealed partial class RecoService
         List<SeerrResult> found, Dictionary<string, string?> dates)
     {
         var (cl, lib, ct) = (lr.Cl, lr.Lib, lr.Ct);
-        // séries sans saison récente (réglage de la section) : elles reculent, sans être retirées ; début de la saison
-        // en cours lu dans la fiche (en cache) ; fiche illisible : pas de recul
+        // series without a recent season (setting of the section): they move back, without being removed; start of the
+        // current season read in the details (cached); unreadable details: no move back
         if (type == "tv" && hs.SeriesSeasonDays > 0 && found.Count > 0)
         {
             var seasons = await Task.WhenAll(found.Select(r => _seerr.DetailsAsync(cl, "tv", r.TmdbId, ct))).ConfigureAwait(false);
@@ -428,8 +428,8 @@ public sealed partial class RecoService
             found = Releases.Demote(found, r => stale.Contains(r.TmdbId));
         }
 
-        // rangs relatifs (réglage de la section) : public et note mêlés, la meilleure part gardée ; à venir n'a ni note
-        // ni votes : la popularité seule (l'attente) le classe dans les deux cas
+        // relative ranks (setting of the section): audience and rating mixed, the best share kept; upcoming has neither
+        // rating nor votes: popularity alone (expectation) ranks it in both cases
         var ranked = upcoming ? found.Select((r, i) => (r, i)).OrderByDescending(x => x.r.Popularity).ThenBy(x => x.i).Select(x => x.r)
             : hs.Ranking == ListRanking.Blend
                 ? ListRank.Order(found.Select(r => new ListRank.Item(r.Popularity, r.Vote, r.VoteCount)).ToList(), hs.QualityShare, hs.KeepShare, Releases.ConfidentRating).Select(i => found[i])
@@ -443,14 +443,14 @@ public sealed partial class RecoService
             }
         }
 
-        // nouvelles sorties : tout ce qui a été lu reste, le tri par pays (NewIn) ne vient qu'ensuite, compte par compte
+        // new releases: everything read stays, the sorting by country (NewIn) only comes afterwards, account by account
         return ranked.Select(r => r.MediaType + ":" + r.TmdbId).Distinct(StringComparer.Ordinal).Take(keep)
             .Select(k => lib.ByTmdb.TryGetValue(k, out var lid) ? lid : "tmdb:" + k).ToList();
     }
 
     /// <summary>
-    /// Dates de sortie des titres de la rangée des nouvelles sorties : par pays pour les films (fiche TMDb, en cache, lue
-    /// aussi pour ceux de la bibliothèque), date principale sinon (séries, fiche illisible).
+    /// Release dates of the titles of the new releases row: per country for movies (TMDb details, cached, read for those of
+    /// the library too), main date otherwise (series, unreadable details).
     /// </summary>
     private async Task<Dictionary<string, (IReadOnlyDictionary<string, string>? Local, string? Primary)>> ReleaseDates(SeerrClient cl, List<string> ids,
         LibrarySnapshot lib, Dictionary<string, string?> dates, CancellationToken ct)
