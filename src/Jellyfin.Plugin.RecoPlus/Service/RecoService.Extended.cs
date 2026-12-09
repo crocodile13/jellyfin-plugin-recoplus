@@ -8,6 +8,7 @@ using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.RecoPlus.Data;
+using Jellyfin.Plugin.RecoPlus.Integration;
 using Jellyfin.Plugin.RecoPlus.Seerr;
 using RecoPlus.Engine;
 
@@ -18,7 +19,7 @@ public sealed partial class RecoService
 {
     /// <summary>Titles outside the library for this account: extended mode on, and not turned off by the account on its page (if the page lets it).</summary>
     public bool ExtendedFor(string userKey, Configuration.PluginConfiguration cfg)
-        => cfg.ExtendedEnabled && !(UserPageAvailable(cfg) && cfg.UserCanSetExtended && _prefs.For(userKey).Extended == false);
+        => cfg.ExtendedEnabled && !(UserPagePolicy.Available(cfg) && cfg.UserCanSetExtended && _prefs.For(userKey).Extended == false);
 
     /// <summary>
     /// Removes a title outside the library from an account's offers (it was just requested): in the kept list, not only
@@ -106,7 +107,7 @@ public sealed partial class RecoService
             External = true,
             Votes = d.VoteCount,
             Released = DateTime.TryParse(d.ReleaseDate, System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var rd) ? Unix(rd) : null,
+                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var rd) ? Core.Unix(rd) : null,
             Language = d.OriginalLanguage,
             Countries = d.Countries,
         };
@@ -161,7 +162,7 @@ public sealed partial class RecoService
         foreach (var id in c.Ids)
         {
             var k = id[5..];
-            if (!c.Details.TryGetValue(id, out var d) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k) || Known(h, id, cfg.ProposeMarked))
+            if (!c.Details.TryGetValue(id, out var d) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k) || HistoryRules.Known(h, id, cfg.ProposeMarked))
             {
                 continue;
             }

@@ -474,13 +474,13 @@ public sealed class RecoController : ControllerBase
         var p = _prefs.For(key);
         var guess = _reco.RegionOf(u, cfg);
         var auto = _reco.RegionOf(u, cfg, withChoice: false);
-        bool open = RecoService.UserPageOpen(cfg) && !RecoService.IsExcluded(me.Value);
+        bool open = UserPagePolicy.Open(cfg) && !RecoService.IsExcluded(me.Value);
         return Ok(new
         {
             open,
             region = new
             {
-                canSet = open && RecoService.UserPageOffers(cfg).Region,
+                canSet = open && UserPagePolicy.Offers(cfg).Region,
                 chosen = cfg.UserCanSetRegion ? p.Region : null,
                 current = guess.Spec,
                 // what « automatic » would give: country set by the administrator, otherwise detected, otherwise the fallback
@@ -491,13 +491,13 @@ public sealed class RecoController : ControllerBase
             },
             extended = new
             {
-                canSet = open && RecoService.UserPageOffers(cfg).Extended && _seerr.Configured,
+                canSet = open && UserPagePolicy.Offers(cfg).Extended && _seerr.Configured,
                 server = cfg.ExtendedEnabled && _seerr.Configured,
                 mine = cfg.UserCanSetExtended ? p.Extended : null,
             },
             activity = new
             {
-                canSet = open && RecoService.UserPageOffers(cfg).Activity,
+                canSet = open && UserPagePolicy.Offers(cfg).Activity,
                 mine = p.Activity is not false,
             },
             countries = Regions.Countries,
@@ -517,7 +517,7 @@ public sealed class RecoController : ControllerBase
             return Unauthorized();
         }
 
-        if (!RecoService.UserPageOpen(cfg) || RecoService.IsExcluded(me.Value))
+        if (!UserPagePolicy.Open(cfg) || RecoService.IsExcluded(me.Value))
         {
             return StatusCode(StatusCodes.Status403Forbidden, Msg("settings closed by the administrator"));
         }
@@ -527,7 +527,7 @@ public sealed class RecoController : ControllerBase
             return BadRequest(Msg("unknown country"));
         }
 
-        if (RecoService.UserPageOffers(cfg).Activity)
+        if (UserPagePolicy.Offers(cfg).Activity)
         {
             _prefs.SetActivity(me.Value.ToString("N"), body.Activity);
         }

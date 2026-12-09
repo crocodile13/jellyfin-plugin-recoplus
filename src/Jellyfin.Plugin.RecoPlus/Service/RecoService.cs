@@ -366,30 +366,4 @@ public sealed partial class RecoService : IDisposable
     private static readonly TimeSpan ExplorationBudget = TimeSpan.FromMinutes(8);
 
     private readonly object _persistLock = new();
-
-    /// <summary>
-    /// Already watched or dismissed: watched (even a little), hidden or rated low. A title only wanted (watchlist, old
-    /// request, favourite without viewing) stays offerable — it is even the best candidate.
-    /// </summary>
-    internal static bool Seen(IReadOnlyDictionary<string, Interaction> h, string id)
-        => h.TryGetValue(id, out var x) && (x.Hidden || x.Last != 0 || x.Played || x.Episodes > 0 || x.Completion > 0 || x.Rating is < 0);
-
-    /// <summary>
-    /// Already known to the account, hence not to recommend: watched or dismissed (<see cref="Seen"/>), and — unless the
-    /// configuration asks for it — what it already marked: rated (a review or a thumb means a watched title), favourite
-    /// (title, season or episode), and outside the library, on the watchlist or requested. These marks stay taste signals
-    /// for everything else.
-    /// </summary>
-    /// <param name="h">History of the account.</param>
-    /// <param name="id">Title.</param>
-    /// <param name="proposeMarked">Offer the marked titles too.</param>
-    /// <param name="intentAllowed">
-    /// A requested or set-aside title stays a candidate (library titles): ranked without its own signals and dismissed at
-    /// first, it comes back little by little if it is still not watched (<see cref="Recommender.ScoreAll"/>).
-    /// </param>
-    internal static bool Known(IReadOnlyDictionary<string, Interaction> h, string id, bool proposeMarked, bool intentAllowed = false)
-        => Seen(h, id) || (!proposeMarked && h.TryGetValue(id, out var x)
-            && (x.Rating is not null || x.Favorite || x.FavSeasons > 0 || x.FavEpisodes > 0 || (!intentAllowed && (x.Watchlisted > 0 || x.Requested > 0))));
-
-    private static double Unix(DateTime d) => new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToUnixTimeMilliseconds() / 1000.0;
 }

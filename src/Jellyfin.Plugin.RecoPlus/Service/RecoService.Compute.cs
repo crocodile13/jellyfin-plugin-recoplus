@@ -49,7 +49,7 @@ public sealed partial class RecoService
             Status.TmdbListCounts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         }
 
-        double now = Unix(DateTime.UtcNow);
+        double now = Core.Unix(DateTime.UtcNow);
         var ds = new Dataset
         {
             Titles = titles, Users = hist, Collections = colls, Now = now, Reviews = reviews, LocalHour = LocalHourFunc(cfg),
@@ -204,7 +204,7 @@ public sealed partial class RecoService
 
                 double lastPlay = hist.TryGetValue(k, out var h) && h.Count > 0 ? h.Values.Max(x => Math.Max(x.Last, x.Start)) : 0;
                 return Exploration.Due(prev.Extended.Count, prev.Extended.Any(e => e.Row.Length > 0) || !cfg.AnyExternalRow(),
-                    prev.ExtendedAt is { } at ? Unix(at) : null, u.LastActivityDate is { } la ? Unix(la) : null, lastPlay, now,
+                    prev.ExtendedAt is { } at ? Core.Unix(at) : null, u.LastActivityDate is { } la ? Core.Unix(la) : null, lastPlay, now,
                     activeDays, ExtendedRefresh.TotalDays);
             }
 
