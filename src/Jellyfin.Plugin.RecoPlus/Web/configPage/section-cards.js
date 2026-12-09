@@ -68,7 +68,7 @@ function langName(code) { try { return new Intl.DisplayNames([LANG], { type: 'la
 // changes its settings shown, never while typing
 // rebuild: 'all' when the cards changed (added, removed, duplicated), true when this card's settings shown changed
 function secChanged(c, rebuild) {
-    if (c && c.__bulk) { return; }   // editor of several sections: nothing changes before "Apply"
+    if (c && c.__bulk) { c.__changed(); return; }   // editor of several sections: nothing changes before "Apply", it only says what will
     usageOptions();
     if (rebuild === 'all') { renderSections(); } else if (rebuild) { renderSection(c); } else { refreshHeads(c); sectionsWhen(c); }
     secsTouch();
