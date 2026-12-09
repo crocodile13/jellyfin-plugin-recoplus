@@ -442,10 +442,6 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         }
     }
 
-    /// <summary>
-    /// Comptes qui ont enregistré leur propre choix de sections dans Home Screen Sections (fichier
-    /// <c>ModularHomeSettings.json</c>) ; les autres suivent le tableau de l'administrateur.
-    /// </summary>
     /// <summary>Assemblée de Home Screen Sections chargée dans Jellyfin, ou null.</summary>
     private static Assembly? HssAssembly()
         => AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
@@ -547,6 +543,10 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         a.Save?.Invoke(a.Inst, null);
     }
 
+    /// <summary>
+    /// Accounts that saved their own choice of sections in Home Screen Sections (file <c>ModularHomeSettings.json</c>);
+    /// the others follow the administrator's table.
+    /// </summary>
     private HashSet<Guid> SavedHssUsers()
     {
         var res = new HashSet<Guid>();
