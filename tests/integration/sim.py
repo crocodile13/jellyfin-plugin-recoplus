@@ -1289,6 +1289,7 @@ def config_page_check(users):
     info = call("GET", "/System/Info/Public")
     admin_id = next(u["Id"] for u in call("GET", "/Users") if u["Name"] == "admin")
     errors: list = []
+    other_plugin_errors: list = []
     out = {}
     get = lambda: call("GET", f"/Plugins/{pid}/Configuration")
 
@@ -1306,7 +1307,10 @@ def config_page_check(users):
             page = ctx.new_page()
             page.on("dialog", lambda d: d.accept())   # « Supprimer la section … ? »
             page.on("pageerror", lambda e: errors.append(f"erreur JavaScript : {e}"))
-            page.on("console", lambda m: errors.append(f"console : {m.text}"[:300]) if m.type == "error" and "Failed to load resource" not in m.text else None)
+            # an error raised by another plugin's script is attributed to it by the script's address, not by its text
+            page.on("console", lambda m: (other_plugin_errors.append(f"{m.location.get('url', '')} : {m.text}"[:300])
+                                          if OTHER_PLUGIN_SCRIPT.search(m.location.get("url") or "") else errors.append(f"console : {m.text}"[:300]))
+                    if m.type == "error" and "Failed to load resource" not in m.text else None)
             shots._open(page, BASE, "configurationpage?name=RecoPlus", "admin", ADMIN_PASSWORD, "#RecoPlusConfigPage .rp-tab", OUT, "config-ui")
             time.sleep(3)
             page.select_option("#rpLevel", "3")
@@ -1451,6 +1455,8 @@ def config_page_check(users):
         call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, get()))
     errors = [e for e in errors if "favicon" not in e and "🎬 Media Bar" not in e]   # erreurs des autres plugins : pas celles de Reco+
     out["erreurs"] = errors[:10]
+    if other_plugin_errors:
+        out["erreurs d'autres plugins (attribuées par l'adresse de leur script)"] = other_plugin_errors[:10]
     if errors:
         problems.append(f"page de configuration : {len(errors)} erreur(s) JavaScript {errors[:3]}")
     return out
@@ -2622,6 +2628,10 @@ def gallery_take() -> dict:
 
 # erreurs du navigateur sur l'accueil qui ne viennent pas de Reco+ : listées avec leur raison, jamais comptées comme les
 # siennes ; toute autre erreur (de Reco+ ou inconnue) est un problème. Ne rien ajouter ici sans l'avoir attribué.
+# scripts of other plugins whose errors are theirs, whatever their text: Media Bar Enhanced (/MediaBar/slideshowpure.js,
+# seen in the stack of « Failed to parse JSON from chunk » when it loads its translations, integration of 2026-12-09)
+OTHER_PLUGIN_SCRIPT = re.compile(r"/MediaBar/")
+
 KNOWN_HOME_ERRORS = (
     (re.compile(r"^HTTP 404 : \S+/web/avatars/list\.txt$"), "interface de Jellyfin : liste d'avatars absente du serveur"),
     (re.compile(r"^HTTP 404 : \S+/Items/[0-9a-f]{32}/Images/\w+/\d+$"), "bibliothèque de test : image absente (l'interface de Jellyfin la demande)"),
