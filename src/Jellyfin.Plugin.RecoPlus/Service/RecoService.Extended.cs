@@ -16,13 +16,13 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 // Titles outside the library (extended mode): exploration through Seerr, kept candidates, parental rules.
 public sealed partial class RecoService
 {
-    /// <summary>Titres hors bibliothèque pour ce compte : mode étendu actif, et pas coupé par le compte dans sa page (si elle le lui permet).</summary>
+    /// <summary>Titles outside the library for this account: extended mode on, and not turned off by the account on its page (if the page lets it).</summary>
     public bool ExtendedFor(string userKey, Configuration.PluginConfiguration cfg)
         => cfg.ExtendedEnabled && !(UserPageAvailable(cfg) && cfg.UserCanSetExtended && _prefs.For(userKey).Extended == false);
 
     /// <summary>
-    /// Retire un titre hors bibliothèque des propositions d'un compte (il vient d'être demandé) : dans la liste gardée,
-    /// pas seulement dans la vue de la tranche horaire servie.
+    /// Removes a title outside the library from an account's offers (it was just requested): in the kept list, not only
+    /// in the view of the time slot served.
     /// </summary>
     public void DropExtended(Guid user, string mediaType, int tmdbId)
     {
@@ -33,14 +33,14 @@ public sealed partial class RecoService
         }
     }
 
-    /// <summary>Recommandations et titres similaires TMDb d'un titre (clé « movie:123 ») ; liste vide pour une clé mal formée.</summary>
+    /// <summary>TMDb recommendations and similar titles of a title (key « movie:123 »); empty list for a malformed key.</summary>
     private Task<List<SeerrResult>> Related(SeerrClient cl, string? key, int pages, CancellationToken ct)
         => Exploration.TryTmdbKey(key, out var type, out var tid) ? _seerr.RelatedAsync(cl, type, tid, pages, ct) : Task.FromResult(new List<SeerrResult>());
 
-    /// <summary>Hasard du jour sur le classement des titres hors bibliothèque (réglage borné entre 0 et 1).</summary>
+    /// <summary>Chance of the day on the ranking of the titles outside the library (setting bounded between 0 and 1).</summary>
     private static double NoiseOf(Configuration.PluginConfiguration cfg) => double.IsFinite(cfg.ExtendedNoise) ? Math.Clamp(cfg.ExtendedNoise, 0, 1) : 0;
 
-    /// <summary>Œuvre d'un titre aimé pour les pistes d'exploration : sa saga TMDb, sinon le titre lui-même.</summary>
+    /// <summary>Work of a liked title for the exploration leads: its TMDb saga, otherwise the title itself.</summary>
     private static string WorkOf(SeerrDetails d, string id) => d.CollectionId is int c ? "c:" + c : "t:" + id;
 
     private ExternalRec? ToExternalRec(string id, Dictionary<string, Title> titles, Dictionary<string, string> because, Dictionary<string, string> reasons)
@@ -112,7 +112,7 @@ public sealed partial class RecoService
         };
     }
 
-    /// <summary>Contrôle parental d'un compte, lu comme Jellyfin (et Jellyfin Enhanced) le lit.</summary>
+    /// <summary>An account's parental control, read as Jellyfin (and Jellyfin Enhanced) reads it.</summary>
     private sealed record ParentalPolicy(int? Max, int? MaxSub, bool BlockUnratedMovies, bool BlockUnratedSeries, string[] Blocked, string[] Allowed);
 
     private static ParentalPolicy PolicyOf(User u)
@@ -123,9 +123,9 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Titre hors bibliothèque autorisé pour le compte, avec les mêmes règles que Jellyfin Enhanced (qui refuse sinon la
-    /// fiche) : classification du pays choisi seulement, titre non classé autorisé sauf si le compte bloque les non classés
-    /// de cette sorte, deux plafonds si le compte a un sous-niveau, étiquettes bloquées / autorisées.
+    /// Title outside the library allowed for the account, with the same rules as Jellyfin Enhanced (which refuses the page
+    /// otherwise): rating of the chosen country only, an unrated title allowed unless the account blocks unrated titles of
+    /// that kind, two ceilings if the account has a sub-level, blocked / allowed tags.
     /// </summary>
     private bool ParentalAllowed(ParentalPolicy p, SeerrDetails d, string country)
     {
@@ -144,14 +144,14 @@ public sealed partial class RecoService
                && Parental.TagsAllowed(d.Keywords, d.Genres, p.Blocked, p.Allowed);
     }
 
-    /// <summary>Candidats hors bibliothèque d'un compte : identifiants, accord TMDb, titre aimé d'origine et raison affichée.</summary>
+    /// <summary>An account's candidates outside the library: identifiers, TMDb agreement, liked title of origin and displayed reason.</summary>
     private sealed record ExtCandidates(
         List<string> Ids, Dictionary<string, double> Agree, Dictionary<string, string> Because, Dictionary<string, string> Reasons,
         Dictionary<string, string> SourceOf, Dictionary<string, int> Found, Dictionary<string, SeerrDetails> Details);
 
     /// <summary>
-    /// Exploration précédente reprise : ses titres hors bibliothèque sont remis dans le jeu de données, sauf ceux qui ne
-    /// sont plus à proposer (arrivés dans la bibliothèque, demandés, vus ou marqués depuis).
+    /// Previous exploration reused: its titles outside the library are put back in the dataset, except those no longer to
+    /// offer (arrived in the library, requested, watched or marked since).
     /// </summary>
     private static ExtCandidates Reuse(ExtCandidates c, IReadOnlyDictionary<string, Interaction>? h, LibrarySnapshot lib, SeerrSnapshot seerr,
         HashSet<string> wished, Dictionary<string, Title> titles, Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg)
