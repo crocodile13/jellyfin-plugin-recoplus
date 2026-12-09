@@ -9,7 +9,7 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Rangées d'accueil sans doublons, et affichages enregistrés.</summary>
+/// <summary>Home rows without duplicates, and showings recorded.</summary>
 public class HomeRowsTests
 {
     private const double Now = 1_790_000_000;
@@ -58,8 +58,8 @@ public class HomeRowsTests
         Assert.Equal(ordered.Take(16), withRow.Rows[HomeRows.PourToi]);
         Assert.DoesNotContain(withRow.Rows[HomeRows.Suite], withRow.Rows[HomeRows.PourToi].Contains);
 
-        // « Pour toi » ni montrée par HSS ni active : la suite commence au premier titre du compte (avant 1.4.0, les 16
-        // premiers restaient réservés et disparaissaient de l'accueil)
+        // « For you » neither shown by HSS nor on: the rest starts at the account's first title (before 1.4.0, the first 16
+        // stayed held and disappeared from the home screen)
         var hidden = new LegacyRowOptions { Size = 10, Movies = true, Series = true, Kinds = { [HomeRows.Suite] = KindFilter.Both }, Shown = new HashSet<string> { HomeRows.Suite } };
         var without = HomeRows.Allocate(ctx, vec, "u", ordered.Take(30).ToList(), ordered, sc, hidden);
         Assert.False(without.Rows.ContainsKey(HomeRows.PourToi));
@@ -75,17 +75,17 @@ public class HomeRowsTests
         var r = HomeRows.Allocate(ctx, vec, "u", ordered.Take(30).ToList(), ordered, sc, o);
 
         var all = r.Rows.Values.SelectMany(x => x).ToList();
-        Assert.Equal(all.Count, all.Distinct().Count());                       // aucun titre dans deux rangées
-        Assert.Equal(ordered.Take(16), r.Rows[HomeRows.PourToi]);              // « Pour toi » intact, réserves comprises
+        Assert.Equal(all.Count, all.Distinct().Count());                       // no title in two rows
+        Assert.Equal(ordered.Take(16), r.Rows[HomeRows.PourToi]);              // « For you » intact, reserves included
         Assert.All(r.Rows.Values, l => Assert.True(l.Count <= 16));
         Assert.All(r.Rows[HomeRows.Films], id => Assert.Equal(TitleKind.Movie, ctx.Ds.Titles[id].Kind));
         Assert.All(r.Rows[HomeRows.Series], id => Assert.Equal(TitleKind.Series, ctx.Ds.Titles[id].Kind));
         Assert.All(r.Rows[HomeRows.Nouveautes], id => Assert.True(ctx.Ds.Titles[id].Added >= Now - (30 * Core.Day)));
-        // nouveautés : seulement parmi le premier quart du classement par goût
+        // new titles: only among the first quarter of the taste ranking
         var bar = sc.Values.OrderByDescending(v => v).ElementAt((int)(HomeRows140.NewTopShare * sc.Count));
         Assert.All(r.Rows[HomeRows.Nouveautes], id => Assert.True(sc[id] >= bar));
 
-        // trois titres aimés différents, jamais deux de la même saga (001 et 002 sont dans la même)
+        // three different liked titles, never two from the same saga (001 and 002 are in the same one)
         Assert.Equal(3, r.Anchors.Count);
         Assert.Equal(r.Anchors.Count, r.Anchors.Values.Distinct().Count());
         Assert.False(r.Anchors.ContainsValue("T001") && r.Anchors.ContainsValue("T002"));
@@ -106,8 +106,8 @@ public class HomeRowsTests
 
         var order = r.Rows.Where(e => e.Value.Count > 0).ToList();
         var count = order.SelectMany(e => e.Value).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
-        Assert.Contains(count.Values, c => c > 1);                            // des reprises
-        Assert.All(count.Values, c => Assert.True(c <= o.RepeatMax));          // au plus RepeatMax rangées par titre
+        Assert.Contains(count.Values, c => c > 1);                            // some repeats
+        Assert.All(count.Values, c => Assert.True(c <= o.RepeatMax));          // at most RepeatMax rows per title
         int strong = (int)Math.Round(o.Size * o.RepeatShare, MidpointRounding.AwayFromZero);
         var before = new HashSet<string>();
         for (int i = 0; i < order.Count; i++)
@@ -115,24 +115,24 @@ public class HomeRowsTests
             var l = order[i].Value;
             Assert.Equal(l.Count, l.Distinct().Count());
             var rep = l.Where(before.Contains).ToList();
-            Assert.True(rep.Count <= strong);                                  // seulement parmi les meilleurs de la rangée
-            Assert.All(rep, x => Assert.True(l.IndexOf(x) < o.Size));          // jamais dans les réserves
+            Assert.True(rep.Count <= strong);                                  // only among the row's best
+            Assert.All(rep, x => Assert.True(l.IndexOf(x) < o.Size));          // never in the reserves
             if (l.Count > rep.Count)
             {
-                Assert.DoesNotContain(l[0], rep);                              // jamais en première carte
+                Assert.DoesNotContain(l[0], rep);                              // never as the first card
             }
             if (i > 0)
             {
-                Assert.All(rep, x => Assert.DoesNotContain(x, order[i - 1].Value)); // jamais la rangée juste au-dessus
+                Assert.All(rep, x => Assert.DoesNotContain(x, order[i - 1].Value)); // never the row right above
             }
 
             before.UnionWith(l);
         }
 
-        // la suite du classement ne reprend jamais « Pour toi » (elle en est la continuation)
+        // the rest of the ranking never repeats « For you » (it is its continuation)
         Assert.All(new[] { HomeRows.Films, HomeRows.Series }, row => Assert.All(r.Rows[row], x => Assert.DoesNotContain(x, r.Rows[HomeRows.PourToi])));
 
-        // sans reprise : aucun titre dans deux rangées
+        // without repeats: no title in two rows
         var strict = HomeRows.Allocate(ctx, vec, "u", ordered.Take(14).ToList(), ordered, sc, new LegacyRowOptions { Size = 8, Movies = true, Series = true, New = true, NewDays = 30, Because = 3, RepeatShare = 0.25, RepeatMax = 1 });
         var all = strict.Rows.Values.SelectMany(x => x).ToList();
         Assert.Equal(all.Count, all.Distinct().Count());
@@ -143,7 +143,7 @@ public class HomeRowsTests
     {
         var rep = new HashSet<string> { "a", "b", "c", "e" };
         Assert.Equal(new[] { "x", "a", "y", "b", "z", "c", "e" }, HomeRows.Interleave(new[] { "a", "b", "c", "x", "y", "e", "z" }, rep));
-        Assert.Equal(new[] { "x", "a", "y" }, HomeRows.Interleave(new[] { "x", "a", "y" }, rep));       // déjà bien placées
+        Assert.Equal(new[] { "x", "a", "y" }, HomeRows.Interleave(new[] { "x", "a", "y" }, rep));       // already well placed
         Assert.Equal(new[] { "x", "y" }, HomeRows.Interleave(new[] { "x", "y" }, rep));
     }
 
@@ -151,8 +151,8 @@ public class HomeRowsTests
     public void ABecauseRowNeverContainsItsOwnAnchor()
     {
         var (ctx, vec, cands, sc) = Setup();
-        // titres aimés encore proposables (noté sans lecture, option « proposer ce qui est marqué ») : ils ne doivent
-        // jamais ouvrir la rangée « Parce que tu as aimé » dont ils sont le titre de départ
+        // liked titles still offerable (rated without playing, option « offer what is marked »): they must never open the
+        // « Because you liked » row whose starting title they are
         var withAnchors = cands.Concat(new[] { "001", "101", "201" }).ToList();
         var full = new Dictionary<string, double>(sc) { ["001"] = 9, ["101"] = 9, ["201"] = 9 };
         var ordered = withAnchors.OrderByDescending(c => full[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
@@ -169,17 +169,17 @@ public class HomeRowsTests
     [Fact]
     public void FitRowKeepsTheRowSizeAndDropsWhatFallsOff()
     {
-        // 5 titres de la bibliothèque ; hors bibliothèque après 0, 2, 2, 4 et non placé (5)
+        // 5 library titles; outside the library after 0, 2, 2, 4 and not placed (5)
         var (after, kept) = HomeRows.FitRow(new[] { 0, 2, 2, 4, 5 }, 5);
-        // rangée : E0 L0 L1 E1 E2 | L2 L3 E3 L4 coupés → 3 hors bibliothèque, 2 titres de la bibliothèque gardés
+        // row: E0 L0 L1 E1 E2 | L2 L3 E3 L4 cut → 3 outside the library, 2 library titles kept
         Assert.Equal(new[] { 0, 2, 2, 5, 5 }, after);
         Assert.Equal(2, kept);
 
-        // rien de placé : la bibliothèque entière
+        // nothing placed: the whole library
         var (a1, k1) = HomeRows.FitRow(new[] { 7, -1 }, 4);
         Assert.Equal(new[] { 4, -1 }, a1);
         Assert.Equal(4, k1);
-        // tout derrière les 2 premiers : 2 de la bibliothèque, puis les titres hors bibliothèque jusqu'à la taille
+        // all behind the first 2: 2 from the library, then the titles outside the library up to the size
         var (a2, k2) = HomeRows.FitRow(new[] { 2, 2, 2, 2 }, 4);
         Assert.Equal(new[] { 2, 2, 4, 4 }, a2);
         Assert.Equal(2, k2);
@@ -204,7 +204,7 @@ public class HomeRowsTests
     [Fact]
     public void PlaceRowInterleaveKeepsTheRowSize()
     {
-        // 6 cartes, une sur trois hors bibliothèque : L L E L L E
+        // 6 cards, one in three outside the library: L L E L L E
         var (after, kept) = HomeRows.PlaceRow(new double[] { 9, 8, 7, 6, 5, 4 }, new double[] { 1, 1, 1 }, RowSource.Mix, new MixOptions { Every = 3 }, null, 6);
         Assert.Equal(new[] { 2, 4, 6 }, after);
         Assert.Equal(4, kept);
@@ -213,11 +213,11 @@ public class HomeRowsTests
     [Fact]
     public void PlaceRowFreeMixRanksTogetherAndKeepsTheSize()
     {
-        // 9,5 devant tout ; 6,5 après 3 titres ; 1 derrière toute la rangée → non montré
+        // 9.5 ahead of everything; 6.5 after 3 titles; 1 behind the whole row → not shown
         var (after, kept) = HomeRows.PlaceRow(new double[] { 9, 8, 7, 6, 5 }, new double[] { 9.5, 6.5, 1 }, RowSource.Mix, new MixOptions { Free = true }, null, 5);
         Assert.Equal(new[] { 0, 3, 5 }, after);
         Assert.Equal(3, kept);
-        // places découverte : le troisième est placé de force
+        // discovery places: the third is forced in
         var (a2, k2) = HomeRows.PlaceRow(new double[] { 9, 8, 7, 6, 5, 4, 3, 2 }, new double[] { 9.5, 6.5, 1 }, RowSource.Mix, new MixOptions { Free = true, Discovery = 1 }, new[] { 2 }, 8);
         Assert.Equal(new[] { 0, 3, 4 }, a2);
         Assert.Equal(5, k2);
@@ -230,7 +230,7 @@ public class HomeRowsTests
         var ordered = cands.OrderByDescending(c => sc[c]).ThenBy(c => c, StringComparer.Ordinal).ToList();
         var o = new LegacyRowOptions { Size = 5, Movies = true, Series = true };
         var plain = HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, o);
-        // « Pour toi » ne garde que ses 2 premiers titres : les 3 suivants redeviennent libres pour les rangées suivantes
+        // « For you » keeps only its first 2 titles: the next 3 become free again for the following rows
         var res = HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, o, (row, anchor, shown) => row == HomeRows.PourToi ? 2 : -1);
         Assert.Equal(ordered.Take(2), res.Rows[HomeRows.PourToi].Take(2));
         Assert.True(res.Rows[HomeRows.PourToi].Count <= 2 + HomeRows.Spare);
@@ -238,7 +238,7 @@ public class HomeRowsTests
         var plainElsewhere = plain.Rows[HomeRows.Films].Take(5).Concat(plain.Rows[HomeRows.Series].Take(5)).ToList();
         Assert.All(ordered.Skip(2).Take(3), id => Assert.Contains(id, shownElsewhere));
         Assert.All(ordered.Skip(2).Take(3), id => Assert.DoesNotContain(id, plainElsewhere));
-        // le titre aimé est transmis pour les rangées « Parce que … »
+        // the liked title is passed on for the « Because … » rows
         string? seen = null;
         HomeRows.Allocate(ctx, vec, "u", ordered.Take(5).ToList(), ordered, sc, new LegacyRowOptions { Size = 5, Because = 1 },
             (row, anchor, shown) => { if (row == HomeRows.ParceQue + 1) { seen = anchor; } return -1; });
@@ -267,7 +267,7 @@ public class HomeRowsTests
             Assert.Equal(expected[i % 5], got[i]);
         }
 
-        Assert.Null(ctx.Slot);                       // le contexte d'origine n'est pas touché
+        Assert.Null(ctx.Slot);                       // the original context is not touched
         Cpu.Threads = 3;
         Assert.Equal(Math.Min(3, Environment.ProcessorCount), Cpu.Degree);
         Cpu.Threads = 0;
@@ -277,9 +277,9 @@ public class HomeRowsTests
     [Fact]
     public void CapPlacesKeepsTheBestRankedOutsideTitles()
     {
-        Assert.Equal(new[] { 0, 3, 10, 10, 10, 10 }, HomeRows.CapPlaces(new[] { 0, 3, 5, 10, 2, 7 }, 10, 2));   // 2 premiers placés gardés
+        Assert.Equal(new[] { 0, 3, 10, 10, 10, 10 }, HomeRows.CapPlaces(new[] { 0, 3, 5, 10, 2, 7 }, 10, 2));   // first 2 placed kept
         Assert.Equal(new[] { 10, 10 }, HomeRows.CapPlaces(new[] { 1, 4 }, 10, 0));
-        Assert.Equal(new[] { 1, -1, 4 }, HomeRows.CapPlaces(new[] { 1, -1, 4 }, 10, 5));                     // -1 (non calculé) intact
+        Assert.Equal(new[] { 1, -1, 4 }, HomeRows.CapPlaces(new[] { 1, -1, 4 }, 10, 5));                     // -1 (not computed) intact
     }
 
     [Fact]
@@ -307,24 +307,24 @@ public class HomeRowsTests
             using (var st = new ImpressionStore(() => file, NullLogger<ImpressionStore>.Instance))
             {
                 Assert.Equal(2, st.Record("u", new[] { A, "tmdb:movie:42", "../etc/passwd", "<script>", null }, null, Now));
-                st.Record("u", new[] { A }, null, Now + 3600);                     // même jour : pas un jour de plus
-                st.Record("u", new[] { A.ToUpperInvariant() }, null, Now + 86400); // lendemain (casse ignorée)
+                st.Record("u", new[] { A }, null, Now + 3600);                     // same day: not one more day
+                st.Record("u", new[] { A.ToUpperInvariant() }, null, Now + 86400); // next day (case ignored)
                 var e = st.For("u", Now + 86400);
                 Assert.Equal(2, e[A].Days);
                 Assert.Equal(Now + 86400, e[A].Last);
                 Assert.Equal(1, e["tmdb:movie:42"].Days);
                 Assert.Equal(2, e.Count);
-                Assert.Empty(st.For("autre", Now));                               // par compte
+                Assert.Empty(st.For("autre", Now));                               // per account
 
-                st.Record("u", new[] { "tmdb:movie:42" }, new[] { "tmdb:movie:42" }, Now + 86400 * 2); // ouvert le même jour
+                st.Record("u", new[] { "tmdb:movie:42" }, new[] { "tmdb:movie:42" }, Now + 86400 * 2); // opened the same day
                 st.Record("u", null, new[] { A }, Now + 86400 * 2);
                 Assert.Empty(st.For("u", Now + 86400 * 2));
                 st.Record("u", new[] { A }, null, Now + 86400 * 3);
             }
 
             using var again = new ImpressionStore(() => file, NullLogger<ImpressionStore>.Instance);
-            Assert.Equal(1, again.For("u", Now + 86400 * 3)[A].Days);              // relu depuis le disque
-            Assert.Empty(again.For("u", Now + (86400 * 400)));                     // oublié au-delà d'un an
+            Assert.Equal(1, again.For("u", Now + 86400 * 3)[A].Days);              // read back from disk
+            Assert.Empty(again.For("u", Now + (86400 * 400)));                     // forgotten after a year
             Assert.Equal(ImpressionStore.MaxPerCall, again.Record("v", Enumerable.Range(0, 500).Select(i => $"tmdb:tv:{i}"), null, Now));
         }
         finally
@@ -349,7 +349,7 @@ public class HomeRowsTests
             Assert.Empty(st.For("u", Now));
             File.WriteAllText(file, "{\"u\":{\"../x\":{\"Days\":3,\"LastDay\":1,\"Last\":1}}}");
             using var st2 = new ImpressionStore(() => file, NullLogger<ImpressionStore>.Instance);
-            Assert.Empty(st2.For("u", 1));                                         // identifiant refusé à la relecture
+            Assert.Empty(st2.For("u", 1));                                         // identifier refused when read back
         }
         finally
         {
@@ -362,32 +362,32 @@ public class HomeRowsTests
     {
         var lib = new[] { 0.9, 0.8, 0.7, 0.6, 0.5 };
         Assert.Equal(new[] { 0, 2, 5, 5 }, HomeRows.FreePlaces(lib, new[] { 0.95, 0.75, 0.1, 0.0 }, 0));
-        Assert.Equal(new[] { 0, 2, 5, 5 }, HomeRows.FreePlaces(lib, new[] { 0.95, 0.75, 0.1, 0.0 }, 2));   // minimum déjà atteint
-        Assert.Equal(new[] { 0, 0 }, HomeRows.FreePlaces(Array.Empty<double>(), new[] { 0.3, 0.2 }, 3));    // rangée vide : rien à faire
+        Assert.Equal(new[] { 0, 2, 5, 5 }, HomeRows.FreePlaces(lib, new[] { 0.95, 0.75, 0.1, 0.0 }, 2));   // minimum already reached
+        Assert.Equal(new[] { 0, 0 }, HomeRows.FreePlaces(Array.Empty<double>(), new[] { 0.3, 0.2 }, 3));    // empty row: nothing to do
     }
 
     [Fact]
     public void FreePlacesGuaranteeMinimumSpreadOverTheRow()
     {
         var lib = Enumerable.Range(0, 17).Select(i => 1.0 - (i * 0.01)).ToArray();
-        var ext = Enumerable.Range(0, 20).Select(i => 0.5 - (i * 0.01)).ToArray();   // tous derrière la rangée
+        var ext = Enumerable.Range(0, 20).Select(i => 0.5 - (i * 0.01)).ToArray();   // all behind the row
         var a = HomeRows.FreePlaces(lib, ext, 3);
-        Assert.Equal(new[] { 4, 9, 13 }, a.Take(3));                                  // les 3 mieux classés, répartis
-        Assert.All(a.Skip(3), x => Assert.Equal(17, x));                               // les autres restent derrière
+        Assert.Equal(new[] { 4, 9, 13 }, a.Take(3));                                  // the 3 best ranked, spread out
+        Assert.All(a.Skip(3), x => Assert.Equal(17, x));                               // the others stay behind
         Assert.Equal(new[] { 9, 17 }, HomeRows.FreePlaces(lib, new[] { 0.5, 0.4 }, 1));
 
-        // un titre déjà placé compte dans le minimum ; le complément vient des suivants, dans l'ordre du classement
+        // a title already placed counts toward the minimum; the rest comes from the next ones, in ranking order
         var mixed = HomeRows.FreePlaces(lib, new[] { 0.995, 0.5, 0.4, 0.3 }, 3);
         Assert.Equal(new[] { 1, 6, 11, 17 }, mixed);
         Assert.Equal(new[] { 8, 16 }, HomeRows.FreePlaces(lib.Take(16).ToArray(), new[] { 0.5, 0.4 }, 1));
-        Assert.Equal(new[] { 0 }, HomeRows.FreePlaces(new[] { 1.0 }, new[] { 0.5 }, 5));   // jamais au-delà de la rangée
+        Assert.Equal(new[] { 0 }, HomeRows.FreePlaces(new[] { 1.0 }, new[] { 0.5 }, 5));   // never beyond the row
     }
 
     [Fact]
     public void ForcePlacesTakesUnplacedTitlesInTheGivenOrder()
     {
         var after = new[] { 3, 17, 17, 17, 17 };
-        // découverte : les mieux notés d'abord (ordre 4, 2, …), seulement ceux sans place
+        // discovery: the best rated first (order 4, 2, …), only those without a place
         var a = HomeRows.ForcePlaces((int[])after.Clone(), 17, new[] { 0, 4, 2, 1 }, 2);
         Assert.Equal(new[] { 3, 17, 11, 17, 6 }, a);
         Assert.Equal(after, HomeRows.ForcePlaces((int[])after.Clone(), 17, new[] { 4 }, 0));
@@ -397,19 +397,19 @@ public class HomeRowsTests
     [Fact]
     public void ShortMixedRowsAreCompletedWithOutsideTitles()
     {
-        // 3 titres de la bibliothèque, 10 hors bibliothèque tous moins bien classés : avant, la rangée restait à 3 cartes
+        // 3 library titles, 10 outside the library all ranked lower: before, the row stayed at 3 cards
         var lib = new[] { 0.9, 0.8, 0.7 };
         var ext = Enumerable.Range(0, 10).Select(i => 0.5 - (i * 0.01)).ToList();
         var (after, kept) = HomeRows.PlaceRow(lib, ext, RowSource.Mix, new MixOptions { Free = true }, null, 8);
         Assert.Equal(3, kept);
-        Assert.All(after, a => Assert.Equal(3, a));                                  // aucun placé d'eux-mêmes
-        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, HomeRows.FillTail(after, lib.Length, kept, 8));   // complétée à 8, dans l'ordre
+        Assert.All(after, a => Assert.Equal(3, a));                                  // none placed on their own
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, HomeRows.FillTail(after, lib.Length, kept, 8));   // completed to 8, in order
 
-        // un titre mieux classé que la bibliothèque compte déjà dans la rangée
+        // a title ranked better than the library already counts in the row
         var (a2, k2) = HomeRows.PlaceRow(lib, new[] { 0.95, 0.4, 0.3 }, RowSource.Mix, new MixOptions { Free = true }, null, 5);
         Assert.Equal(new[] { 1 }, HomeRows.FillTail(a2, lib.Length, k2, 5));
 
-        // rangée pleine (bibliothèque coupée) : rien
+        // full row (library cut): nothing
         var big = Enumerable.Range(0, 20).Select(i => 1.0 - (i * 0.01)).ToArray();
         var (a3, k3) = HomeRows.PlaceRow(big, new[] { 0.5 }, RowSource.Mix, new MixOptions { Free = true }, null, 20);
         Assert.Empty(HomeRows.FillTail(a3, big.Length, k3, 20));
