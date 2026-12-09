@@ -7,21 +7,21 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Configuration;
 
 /// <summary>
-/// Réglages des rangées d'accueil d'avant 1.5.0 : rangées préréglées, sections personnalisées, ordre de priorité, listes du
-/// moment, mélange et reprises, tous devenus des réglages de section (<see cref="HomeSections"/>). Chacun est lu une fois
-/// dans le XML enregistré (absent d'une nouvelle installation : null = valeur par défaut d'avant), passé à sa section par
-/// <see cref="MigrateSections"/>, puis mis à null et plus jamais écrit (ShouldSerialize…). Une mise à jour ne perd aucun
-/// réglage : chaque valeur a sa place dans une section.
+/// Home row settings from before 1.5.0: preset rows, custom sections, priority order, lists of the moment, mix and
+/// repeats, all turned into section settings (<see cref="HomeSections"/>). Each is read once from the stored XML (missing
+/// from a new installation: null = the default value from before), handed to its section by
+/// <see cref="MigrateSections"/>, then set to null and never written again (ShouldSerialize…). An update loses no
+/// setting: each value has its place in a section.
 /// </summary>
 public sealed partial class PluginConfiguration
 {
-    /// <summary>Ancien : titre de la rangée principale.</summary>
+    /// <summary>Old: title of the main row.</summary>
     public string? HssSectionTitle { get; set; }
 
-    /// <summary>Ancien : reprises entre rangées, part des meilleurs titres (%).</summary>
+    /// <summary>Old: repeats between rows, share of the best titles (%).</summary>
     public int? RowRepeatPercent { get; set; }
 
-    /// <summary>Ancien : titres des rangées préréglées.</summary>
+    /// <summary>Old: titles of the preset rows.</summary>
     public string? RowMoviesTitle { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -33,7 +33,7 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public string? RowNewTitle { get; set; }
 
-    /// <summary>Ancien : nouveautés arrivées depuis (jours).</summary>
+    /// <summary>Old: new titles arrived in the last (days).</summary>
     public int? RowNewDays { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -51,7 +51,7 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public string? RowUpcomingTitle { get; set; }
 
-    /// <summary>Anciennes sortes de chaque rangée préréglée.</summary>
+    /// <summary>Old kinds of each preset row.</summary>
     public KindFilter? KindPourToi { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -75,7 +75,7 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public KindFilter? KindSuite { get; set; }
 
-    /// <summary>Anciens titres des moitiés d'une rangée préréglée séparée.</summary>
+    /// <summary>Old titles of the halves of a split preset row.</summary>
     public string? TitlePourToiFilms { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -117,7 +117,7 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public string? TitleParceQueSeries { get; set; }
 
-    /// <summary>Anciens interrupteurs des rangées préréglées.</summary>
+    /// <summary>Old switches of the preset rows.</summary>
     public bool? ShowTendances { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -141,17 +141,17 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public bool? ShowSuite { get; set; }
 
-    /// <summary>Anciennes sections personnalisées (1.4.0), éléments « CustomSection » du XML.</summary>
+    /// <summary>Old custom sections (1.4.0), « CustomSection » elements of the XML.</summary>
     [XmlArrayItem("CustomSection")]
     public List<HomeSection>? CustomSections { get; set; }
 
-    /// <summary>Ancien ordre de priorité (1.4.0).</summary>
+    /// <summary>Old priority order (1.4.0).</summary>
     public List<string>? SectionOrder { get; set; }
 
-    /// <summary>Anciennes sections personnalisées déjà ajoutées au tableau de Home Screen Sections (1.4.0).</summary>
+    /// <summary>Old custom sections already added to the Home Screen Sections table (1.4.0).</summary>
     public List<string>? CustomsOffered { get; set; }
 
-    /// <summary>Anciens réglages des listes du moment.</summary>
+    /// <summary>Old settings of the lists of the moment.</summary>
     public TrendWindow? TrendingWindow { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -235,7 +235,7 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public double? UpcomingTasteFloor { get; set; }
 
-    /// <summary>Anciens contenus des rangées préréglées.</summary>
+    /// <summary>Old contents of the preset rows.</summary>
     public RowSource? SourcePourToi { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -244,7 +244,7 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public RowSource? SourceParceQue { get; set; }
 
-    /// <summary>Ancien : contenu de la suite du classement.</summary>
+    /// <summary>Old: content of the rest of the ranking.</summary>
     public RowSource? SourceFilms { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -259,10 +259,10 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public RowSource? SourceAVenir { get; set; }
 
-    /// <summary>Ancien : nouveautés hors bibliothèque sorties depuis (jours).</summary>
+    /// <summary>Old: new titles outside the library released in the last (days).</summary>
     public int? RowNewReleasedDays { get; set; }
 
-    /// <summary>Anciens réglages du mélange, communs à toutes les rangées.</summary>
+    /// <summary>Old mix settings, common to every row.</summary>
     public MixMode? ExtendedMixMode { get; set; }
 
     /// <summary>Ancien.</summary>
@@ -277,10 +277,10 @@ public sealed partial class PluginConfiguration
     /// <summary>Ancien.</summary>
     public int? ExtendedDiscoverySlots { get; set; }
 
-    /// <summary>Ancien : où une demande arrivée passe en tête (devenu un réglage de l'accueil et de chaque usage).</summary>
+    /// <summary>Old: where an arrived request goes in front (now a setting of the home screen and of each use).</summary>
     public ArrivedPlace? RequestArrivedWhere { get; set; }
 
-    // une ancienne propriété n'est écrite que tant qu'elle a une valeur, donc jamais après la migration
+    // an old property is written only while it has a value, hence never after the migration
 #pragma warning disable SA1600, CS1591
     public bool ShouldSerializeHssSectionTitle() => HssSectionTitle is not null;
     public bool ShouldSerializeRowRepeatPercent() => RowRepeatPercent.HasValue;
@@ -372,15 +372,15 @@ public sealed partial class PluginConfiguration
     public bool ShouldSerializeRequestArrivedWhere() => RequestArrivedWhere.HasValue;
 #pragma warning restore SA1600, CS1591
 
-    /// <summary>Titre enregistré resté égal au titre français par défaut (avant 1.0.25) : titre par défaut, qui suit la langue.</summary>
+    /// <summary>Stored title left equal to the French default title (before 1.0.25): default title, which follows the language.</summary>
     private static string Own(string? stored, string frDefault)
         => string.IsNullOrWhiteSpace(stored) || stored.Trim() == frDefault ? string.Empty : stored.Trim();
 
     /// <summary>
-    /// Une fois (version 0 → 1) : les rangées d'avant 1.5.0 deviennent des sections, avec leurs valeurs et leurs
-    /// identifiants (le tableau de Home Screen Sections et le choix de chaque compte ne bougent pas), dans l'ordre de
-    /// priorité enregistré. Une nouvelle installation passe par le même chemin et reçoit les sections par défaut. Les
-    /// anciennes propriétés sont ensuite mises à null (plus écrites). Vrai si quelque chose a changé.
+    /// Once (version 0 → 1): the rows from before 1.5.0 become sections, with their values and identifiers (the Home Screen
+    /// Sections table and each account's choice do not move), in the stored priority order. A new installation goes the
+    /// same way and gets the default sections. The old properties are then set to null (no longer written). True if
+    /// something changed.
     /// </summary>
     public bool MigrateSections()
     {
@@ -395,14 +395,14 @@ public sealed partial class PluginConfiguration
                 Discovery: ExtendedDiscoverySlots ?? 0);
             int repeat = RowRepeatPercent ?? 0;
 
-            // réglages communs d'avant : mélange et reprises, les mêmes pour toutes les rangées
+            // common settings from before: mix and repeats, the same for every row
             HomeSection Common(HomeSection s)
             {
                 (s.MixMode, s.MixEvery, s.MinFree, s.MaxFree, s.DiscoverySlots, s.RepeatPercent) = (mix.Mode, mix.Every, mix.MinFree, mix.MaxFree, mix.Discovery, repeat);
                 return s;
             }
 
-            // réglages d'une liste du moment : ceux de sa rangée préréglée (une section personnalisée lisait la même liste)
+            // settings of a list of the moment: those of its preset row (a custom section read the same list)
             void ListValues(HomeSection s, string list)
             {
                 var d = HomeSection.Preset(list);
@@ -419,7 +419,7 @@ public sealed partial class PluginConfiguration
                     HomeRows.Tendances => (TrendingMinVotes ?? d.MinVotesMovies, TrendingMinRating ?? d.MinTmdbRating),
                     HomeRows.Populaires => (PopularMinVotes ?? d.MinVotesMovies, PopularMinRating ?? d.MinTmdbRating),
                     HomeRows.Sorties => (ReleasesMinVotes ?? d.MinVotesMovies, ReleasesMinRating ?? d.MinTmdbRating),
-                    _ => (0, 0),   // à venir : pas encore de votes ni de note
+                    _ => (0, 0),   // upcoming: no votes or rating yet
                 };
                 (s.MinVotesMovies, s.MinVotesSeries, s.MinTmdbRating) = (votes, HomeSection.SeriesVotes(votes), rating);
                 s.ReleasedDays = ReleasesDays ?? d.ReleasedDays;
@@ -474,7 +474,7 @@ public sealed partial class PluginConfiguration
                         sections.Add(n);
                         break;
                     case HomeRows.ParceQue:
-                        // une rangée « Parce que » par titre aimé : trois sections ancrées, mêmes réglages
+                        // one « Because » row per liked title: three anchored sections, same settings
                         for (int i = 1; i <= 3; i++)
                         {
                             var q = Preset(HomeRows.ParceQue + i, ShowParceQue, RowBecauseTitle, FrBecause, KindParceQue, SourceParceQue);
@@ -489,8 +489,8 @@ public sealed partial class PluginConfiguration
                         sections.Add(su);
                         break;
                     default:
-                        // section personnalisée de 1.4.0 : ses valeurs, la liste qu'elle lisait avec les réglages de celle-ci,
-                        // ses nouveautés hors bibliothèque depuis son propre nombre de jours, le mélange et les reprises d'avant
+                        // custom section of 1.4.0: its values, the list it read with that list's settings, its new titles outside the library
+                        // from its own number of days, the mix and repeats from before
                         var c = Common(customs.First(x => x.Id == b).Copy());
                         (c.NewTopPercent, c.NewReleasedDays, c.MinTitles, c.Pins, c.Anchored) = (100, c.NewDays, 0, false, false);
                         if (c.Source == SectionSource.List)
@@ -503,8 +503,8 @@ public sealed partial class PluginConfiguration
                 }
             }
 
-            // composition du haut de liste d'avant (onglet Listes, commune) : dans chaque section du classement, la même
-            // (haut de liste automatique d'avant = la taille des rangées ; gardé automatique si c'est la taille de la section)
+            // composition of the top of the list from before (Lists tab, common): the same in each ranking section (automatic
+            // top of the list from before = the row size; kept automatic if it is the section's size)
             var top = (Lists ?? new ListOptions()).Sanitized(RowSize);
             foreach (var s in sections.Where(x => x.Source == SectionSource.Ranking))
             {
@@ -518,8 +518,8 @@ public sealed partial class PluginConfiguration
             }
 
             HomeSections = sections;
-            // rangées déclarées avant : déjà dans le tableau de Home Screen Sections ou retirées par l'administrateur ; jamais
-            // ajoutées d'office (comme avant, le bouton de mise en route s'en charge)
+            // rows declared before: already in the Home Screen Sections table or removed by the administrator; never added
+            // automatically (as before, the setup button does it)
             SectionsOffered = HomeRows.PresetIds.Concat(CustomsOffered ?? new List<string>()).Distinct(StringComparer.Ordinal).ToList();
             NextCustomId = Math.Max(NextCustomId, 1);
             var where = RequestArrivedWhere ?? ArrivedPlace.Both;
