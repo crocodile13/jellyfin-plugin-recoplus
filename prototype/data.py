@@ -12,6 +12,48 @@ from datetime import datetime, timezone
 DAY = 86400.0
 
 
+
+BULK_MIN_TITLES, BULK_GAP = 4, 120.0   # titles marked watched in bulk: at least this many, at most this many seconds apart
+
+
+def mark_backfill(h: dict) -> int:
+    """Unknown date: watched without any date, or marked "watched" in bulk (≥ 4 titles less than 2 min apart)."""
+    n = 0
+    xs = list(h.values())
+    for x in xs:
+        if (x.played or x.episodes > 0) and not x.start and not x.last and not x.backfill:
+            x.backfill = True
+            n += 1
+    seen = sorted((x for x in xs if (x.played or x.episodes > 0) and x.start), key=lambda x: (x.start, x.title))
+    i = 0
+    while i < len(seen):
+        j = i
+        while j + 1 < len(seen) and seen[j + 1].start - seen[j].start <= BULK_GAP:
+            j += 1
+        if j - i + 1 >= BULK_MIN_TITLES:
+            for k in range(i, j + 1):
+                if not seen[k].backfill:
+                    seen[k].backfill = True
+                    n += 1
+        i = j + 1
+    # cluster of end dates ("mark as watched" on started titles): the known start, otherwise unknown date
+    ends = sorted((x for x in xs if (x.played or x.episodes > 0) and x.last and not x.backfill), key=lambda x: (x.last, x.title))
+    i = 0
+    while i < len(ends):
+        j = i
+        while j + 1 < len(ends) and ends[j + 1].last - ends[j].last <= BULK_GAP:
+            j += 1
+        if j - i + 1 >= BULK_MIN_TITLES:
+            for k in range(i, j + 1):
+                x = ends[k]
+                if x.start and x.start < x.last - BULK_GAP:
+                    x.last = x.start
+                else:
+                    x.backfill = True
+                    n += 1
+        i = j + 1
+    return n
+
 def ts(s: str | None) -> float | None:
     if not s:
         return None
@@ -182,7 +224,6 @@ def load(path: str) -> Dataset:
             inter.setdefault(sid, Interaction(sid, 0, 0, 0, False)).fav_seasons = n
         users[a["user"]] = {k: v for k, v in inter.items()
                             if v.last or v.played or v.episodes or v.fav or v.rating is not None or v.fav_seasons or v.fav_episodes}
-        from engine import mark_backfill
         mark_backfill(users[a["user"]])
     # Effective date added: a title replaced or rescanned keeps its first known appearance
     for h in users.values():
