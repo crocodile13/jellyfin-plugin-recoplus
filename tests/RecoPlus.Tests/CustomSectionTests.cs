@@ -6,7 +6,7 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Sections : ordre de priorité, filtres, ordre des titres, taille, sortes.</summary>
+/// <summary>Sections: priority order, filters, order of the titles, size, kinds.</summary>
 public class CustomSectionTests
 {
     [Fact]
@@ -14,9 +14,9 @@ public class CustomSectionTests
     {
         var presets = SectionOrder.LegacyRows;
         Assert.Equal(presets, SectionOrder.Effective(null, presets, Array.Empty<string>()));
-        // sections personnalisées absentes de l'ordre : avant la suite du classement
+        // custom sections missing from the order: before the rest of the ranking
         Assert.Equal(presets.Take(7).Append("Perso1").Append("Perso2").Append(HomeRows.Suite), SectionOrder.Effective(Array.Empty<string>(), presets, new[] { "Perso1", "Perso2" }));
-        // identifiant inconnu (section supprimée), doublon : ignorés ; rangée préréglée absente : après celle qui la précède
+        // unknown identifier (deleted section), duplicate: ignored; missing preset row: after the one before it
         var saved = new[] { "Perso2", HomeRows.PourToi, "Perso9", HomeRows.Suite, HomeRows.Tendances, HomeRows.PourToi };
         var e = SectionOrder.Effective(saved, presets, new[] { "Perso2", "Perso1" });
         Assert.Equal(presets.Length + 2, e.Count);
@@ -59,7 +59,7 @@ public class CustomSectionTests
         Assert.False(new HomeSection { Libraries = new() { "lib-anime" } }.Sanitized().Accepts(t, null), "hors bibliothèque : jamais dans une bibliothèque");
         Assert.False(Ok(new HomeSection { Studios = new() { "Pixar" } }));
         Assert.True(Ok(new HomeSection { Tags = new() { "Witch" } }));
-        // chaque filtre de liste a aussi ses exclusions (vides : rien d'exclu), cumulées avec ce qu'il inclut
+        // each list filter also has its exclusions (empty: nothing excluded), added to what it includes
         Assert.False(Ok(new HomeSection { ExcludeTags = new() { "WITCH" } }));
         Assert.False(Ok(new HomeSection { ExcludePeople = new() { "hayao miyazaki" } }));
         Assert.False(Ok(new HomeSection { ExcludeStudios = new() { "Studio Ghibli" } }));
@@ -71,13 +71,13 @@ public class CustomSectionTests
         Assert.True(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }.Sanitized().Accepts(t, null), "hors bibliothèque : dans aucune, donc pas exclu");
         Assert.True(new HomeSection { ExcludeTags = new() { "x" } }.Sanitized().Filtered);
         Assert.Empty(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }.WithoutLibraries().ExcludeLibraries);
-        // valeur inconnue : ne passe pas un filtre qui la demande
+        // unknown value: does not pass a filter that asks for it
         var bare = new Title { Id = "y", Kind = TitleKind.Movie };
         Assert.False(new HomeSection { YearMin = 1990 }.Sanitized().Accepts(bare, libs));
         Assert.False(new HomeSection { Languages = new() { "fr" } }.Sanitized().Accepts(bare, libs));
     }
 
-    /// <summary>Accueil du jeu de test (classement par goût), partagé avec les tests de la diversité par section.</summary>
+    /// <summary>Home screen of the test set (taste ranking), shared with the tests of the diversity per section.</summary>
     internal static (HomeRows.Result R, List<string> Ordered, Context Ctx) Run(RowOptions o)
     {
         var (ctx, vec, cands, sc) = HomeRowsTests.Setup();
@@ -97,7 +97,7 @@ public class CustomSectionTests
         Assert.All(mine, id => Assert.Contains("Animation", ctx.Ds.Titles[id].Genres));
         Assert.Empty(mine.Intersect(r.Rows[HomeRows.PourToi]));
         Assert.Empty(mine.Intersect(r.Rows[HomeRows.Suite]));
-        // dans l'ordre du goût, parmi ce que « Pour toi » a laissé
+        // in taste order, among what « For you » left
         Assert.Equal(ordered.Where(id => ctx.Ds.Titles[id].Genres.Contains("Animation") && !r.Rows[HomeRows.PourToi].Contains(id)).Take(mine.Count), mine);
     }
 
@@ -107,7 +107,7 @@ public class CustomSectionTests
         var spec = new SectionSpec { Id = "Perso1" };
         var o = new LegacyRowOptions { Size = 10, Custom = { spec }, Order = new List<string> { "Perso1", HomeRows.PourToi } };
         var (r, ordered, _) = Run(o);
-        Assert.Equal(ordered.First(), r.Rows["Perso1"].First());     // en premier : la tête du classement
+        Assert.Equal(ordered.First(), r.Rows["Perso1"].First());     // first: the top of the ranking
         Assert.DoesNotContain(r.Rows["Perso1"].First(), r.Rows[HomeRows.PourToi]);
     }
 
@@ -116,9 +116,9 @@ public class CustomSectionTests
     {
         var (ctx0, _, _, _) = HomeRowsTests.Setup();
         var t = ctx0.Ds.Titles;
-        // nouveautés : arrivés depuis 30 jours, les plus récents d'abord ; taille propre
+        // new titles: arrived in the last 30 days, most recent first; own size
         var news = new SectionSpec { Id = "Perso1", Source = SectionSource.New, NewDays = 30, OrderBy = SectionOrderBy.Added, Size = 6 };
-        // séparée en films et séries
+        // split into films and series
         var split = new SectionSpec { Id = "Perso2", OrderBy = SectionOrderBy.Random, Seed = "u|jour" };
         var o = new LegacyRowOptions { Size = 10, Custom = { news, split }, Kinds = { ["Perso2"] = KindFilter.Split } };
         var (r, _, ctx) = Run(o);
@@ -127,20 +127,20 @@ public class CustomSectionTests
         Assert.All(r.Rows["Perso2Films"], id => Assert.Equal(TitleKind.Movie, t[id].Kind));
         Assert.All(r.Rows["Perso2Series"], id => Assert.Equal(TitleKind.Series, t[id].Kind));
         Assert.False(r.Rows.ContainsKey("Perso2"));
-        // hasard du jour : le même pour la même graine, un autre un autre jour
+        // chance of the day: the same for the same seed, another on another day
         Assert.Equal(r.Rows["Perso2Films"], Run(o).R.Rows["Perso2Films"]);
         var other = new LegacyRowOptions { Size = 10, Custom = { news, new SectionSpec { Id = "Perso2", OrderBy = SectionOrderBy.Random, Seed = "u|demain" } }, Kinds = { ["Perso2"] = KindFilter.Split } };
         Assert.NotEqual(r.Rows["Perso2Films"], Run(other).R.Rows["Perso2Films"]);
-        // liste : ses titres seulement, dans son ordre
+        // list: its titles only, in its order
         var list = new SectionSpec { Id = "Perso3", Source = SectionSource.List, List = new[] { "205", "110", "nope", "039" } };
         var lr = Run(new LegacyRowOptions { Size = 10, Custom = { list }, Shown = new HashSet<string> { "Perso3" } }).R;
         Assert.Equal(new[] { "205", "110", "039" }, lr.Rows["Perso3"]);
-        // pas montrée au compte (HSS) : pas calculée
+        // not shown to the account (HSS): not computed
         Assert.False(Run(new LegacyRowOptions { Size = 10, Custom = { list }, Shown = new HashSet<string> { HomeRows.PourToi } }).R.Rows.ContainsKey("Perso3"));
     }
 }
 
-/// <summary>Sections côté plugin : configuration enregistrée, déclaration à HSS, rangées, usages.</summary>
+/// <summary>Sections on the plugin side: stored configuration, declaration to HSS, rows, uses.</summary>
 public class CustomSectionConfigTests
 {
     private static Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration Cfg()
@@ -164,9 +164,9 @@ public class CustomSectionConfigTests
         Assert.True(c.RepairSections());
         Assert.Equal(HomeRows.PresetIds.Concat(new[] { "Perso1", "Perso2", "Perso9" }), c.HomeSections.Select(x => x.Id));
         Assert.Equal("Anime", c.Section("Perso1")!.Title);
-        Assert.Equal(10, c.NextCustomId);   // jamais réutilisé
+        Assert.Equal(10, c.NextCustomId);   // never reused
         Assert.False(c.RepairSections());
-        // configuration enregistrée (XML) puis relue : identique, et rien de l'ancienne forme n'est écrit
+        // configuration stored (XML) then read back: identical, and nothing of the old form is written
         var xs = new System.Xml.Serialization.XmlSerializer(typeof(Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration));
         using var w = new System.IO.StringWriter();
         xs.Serialize(w, c);
@@ -195,7 +195,7 @@ public class CustomSectionConfigTests
         Assert.Equal(12, c.RowSizeOf("Perso1Films"));
         Assert.Equal(c.RowSize, c.RowSizeOf("Perso2"));
         Assert.Equal(RowSource.Local, c.SourceOf("Perso1"));
-        // sans Seerr, une section tirée d'une liste du moment n'est pas déclarée
+        // without Seerr, a section drawn from a list of the moment is not declared
         c.HomeSections.First(x => x.Id == "Perso2").Enabled = true;
         Assert.Contains("Perso2", Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.Sections(c, "fr").Select(x => x.Row));
         c.SeerrEnabled = false;
@@ -212,8 +212,8 @@ public class CustomSectionConfigTests
         var o = Jellyfin.Plugin.RecoPlus.Service.RecoService.RowOptionsOf(c, null);
         Assert.Equal("Perso1", o.Sections[0].Id);
         Assert.Equal(KindFilter.Split, o.KindSetting("Perso1"));
-        Assert.DoesNotContain(o.Sections, s => s.Id == "Perso2");   // coupée
-        // usage : une section (même coupée sur l'accueil) ; supprimée : Jellyfin répond, et la page le dit
+        Assert.DoesNotContain(o.Sections, s => s.Id == "Perso2");   // off
+        // use: a section (even off on the home screen); deleted: Jellyfin answers, and the page says so
         c.SuggestionsSection = "Perso2";
         Assert.Equal("Perso2", c.SuggestionsFeed());
         Assert.Contains("Perso2", Jellyfin.Plugin.RecoPlus.Service.RecoService.FeedSections(c));
@@ -235,19 +235,19 @@ public class CustomSectionConfigTests
         c.HomeSections.RemoveAll(x => x.Id == HomeRows.Tendances);
         Assert.False(c.RowOn(HomeRows.Tendances));
         Assert.DoesNotContain(Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.Sections(c, "fr"), x => x.Row == HomeRows.Tendances);
-        // recréée depuis son modèle : mêmes réglages que par défaut, un nouvel identifiant
+        // created again from its template: same settings as by default, a new identifier
         var again = HomeSection.Preset(HomeRows.Tendances);
         again.Id = "Perso" + c.NextCustomId++;
         c.HomeSections.Add(again);
         Assert.Equal("Tendances", Jellyfin.Plugin.RecoPlus.Integration.HomeScreenSectionsIntegration.DisplayTitle(c, again.Id, null, "fr"));
         Assert.Equal((SectionSource.List, HomeRows.Tendances, 25.0, 0), (c.Section(again.Id)!.Source, c.Section(again.Id)!.List, c.Section(again.Id)!.MinPopularity, c.Section(again.Id)!.MinVotesMovies));
-        // une section « Parce que » dupliquée : une section ancrée de plus, avec son propre titre aimé
+        // a duplicated « Because » section: one more anchored section, with its own liked title
         var dup = c.Section("ParceQue1")!.Copy();
         dup.Id = "Perso" + c.NextCustomId++;
         c.HomeSections.Add(dup);
         Assert.True(c.Section(dup.Id)!.Anchored);
         Assert.Equal(4, Jellyfin.Plugin.RecoPlus.Service.RecoService.FeedTargets(c, "ParceQue").Count);
-        // sections par défaut : les rangées d'avant, dans leur ordre
+        // default sections: the rows from before, in their order
         Assert.Equal(HomeRows.PresetIds, HomeSection.Presets().Select(x => x.Id));
  
     }
@@ -257,10 +257,10 @@ public class CustomSectionConfigTests
     {
         var c = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration { SectionsVersion = 1, ListThresholdsVersion = 1, HomeSections = HomeSection.Presets() };
         var trend = c.HomeSections.Single(x => x.Id == HomeRows.Tendances);
-        (trend.MinVotesMovies, trend.MinVotesSeries, trend.MinPopularity) = (300, 75, 0);   // valeurs par défaut d'avant 1.5.1
+        (trend.MinVotesMovies, trend.MinVotesSeries, trend.MinPopularity) = (300, 75, 0);   // default values from before 1.5.1
         c.HomeSections.Single(x => x.Id == HomeRows.AVenir).MinPopularity = 10;
         var custom = HomeSection.Preset(HomeRows.Tendances);
-        (custom.Id, custom.MinVotesMovies, custom.MinVotesSeries, custom.MinPopularity) = ("Perso1", 500, 75, 0);   // réglée à la main
+        (custom.Id, custom.MinVotesMovies, custom.MinVotesSeries, custom.MinPopularity) = ("Perso1", 500, 75, 0);   // set by hand
         c.HomeSections.Add(custom);
         Assert.True(c.MigrateListThresholds());
         Assert.Equal((0, 0, 25.0), (trend.MinVotesMovies, trend.MinVotesSeries, trend.MinPopularity));
@@ -272,7 +272,7 @@ public class CustomSectionConfigTests
     [Fact]
     public void CurrentListsOf160GetActiveSeriesAndADeeperPopularReadOnce()
     {
-        // 1.7.0 : sections de 1.6.0 (version 2) ; Tendances et Populaires aux défauts d'avant, une copie réglée à la main
+        // 1.7.0: sections of 1.6.0 (version 2); Trending and Popular at the defaults from before, a copy set by hand
         var c = new Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration { SectionsVersion = 1, ListThresholdsVersion = 2, HomeSections = HomeSection.Presets() };
         var trend = c.HomeSections.Single(x => x.Id == HomeRows.Tendances);
         var pop = c.HomeSections.Single(x => x.Id == HomeRows.Populaires);
@@ -282,10 +282,10 @@ public class CustomSectionConfigTests
         c.HomeSections.Add(mine);
         Assert.True(c.MigrateListThresholds());
         Assert.Equal((60, 80, 25), (trend.SeriesSeasonDays, pop.ListCount, mine.ListCount));
-        Assert.Equal(0.5, pop.EraCorrection);   // correction de l'époque des votes, comme une nouvelle installation
-        Assert.Equal(6.0, trend.MinTmdbRating);   // les seuils de 1.5.1 ne sont pas repassés
+        Assert.Equal(0.5, pop.EraCorrection);   // era correction of the votes, like a new installation
+        Assert.Equal(6.0, trend.MinTmdbRating);   // the 1.5.1 thresholds are not applied again
         Assert.False(c.MigrateListThresholds(), "une seule fois");
-        // nouvelle installation : les mêmes valeurs d'emblée
+        // new installation: the same values right away
         Assert.Equal((60, 80, 0), (HomeSection.Preset(HomeRows.Tendances).SeriesSeasonDays, HomeSection.Preset(HomeRows.Populaires).ListCount, HomeSection.Preset(HomeRows.Sorties).SeriesSeasonDays));
     }
 
@@ -294,12 +294,12 @@ public class CustomSectionConfigTests
     {
         double now = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
         Assert.True(Releases.SeasonFresh("2026-11-20", now, 60));     // nouvelle saison
-        Assert.True(Releases.SeasonFresh("2026-10-10", now, 60));     // sortie d'un bloc il y a huit semaines
-        Assert.False(Releases.SeasonFresh("2026-09-28", now, 60));    // 38ᵉ saison commencée fin septembre, diffusée chaque semaine
-        Assert.False(Releases.SeasonFresh("2026-12-20", now, 60));    // pas encore commencée
+        Assert.True(Releases.SeasonFresh("2026-10-10", now, 60));     // released all at once eight weeks ago
+        Assert.False(Releases.SeasonFresh("2026-09-28", now, 60));    // 38th season started at the end of September, aired every week
+        Assert.False(Releases.SeasonFresh("2026-12-20", now, 60));    // not started yet
         Assert.False(Releases.SeasonFresh(null, now, 60));
         Assert.False(Releases.SeasonFresh("pas une date", now, 60));
-        // la place d'un titre qui recule compte double : il reste dans la liste, derrière ceux qui le suivaient de près
+        // the place of a title that moves back counts double: it stays in the list, behind those that closely followed it
         var order = Releases.Demote(new[] { "ancienne", "a", "b", "c", "d" }, x => x == "ancienne");
         Assert.Equal(new[] { "a", "ancienne", "b", "c", "d" }, order);
         var two = Releases.Demote(new[] { "a", "b", "vieille", "c", "d", "e", "f" }, x => x == "vieille");
@@ -314,10 +314,10 @@ public class CustomSectionConfigTests
         Assert.Equal(5.75, Releases.MinRatingFor(6, 15), 9);
         Assert.Equal(6.0, Releases.MinRatingFor(6, 30), 9);
         Assert.Equal(6.0, Releases.MinRatingFor(6, 400), 9);
-        Assert.Equal(6.0, Releases.MinRatingFor(6, null), 9);   // sans date : la note complète
+        Assert.Equal(6.0, Releases.MinRatingFor(6, null), 9);   // without a date: the full rating
         Assert.Equal(0.0, Releases.MinRatingFor(0, 0), 9);      // aucun minimum
-        // Trinity (relevé du 6 décembre 2026) : 5,8 sur 52 votes le cinquième jour, note fiable ≈ 5,96 : écartée avant,
-        // gardée maintenant ; à 40 jours, le même titre ne passerait pas
+        // Trinity (survey of 6 December 2026): 5.8 on 52 votes on the fifth day, reliable rating ≈ 5.96: dropped before, kept
+        // now; at 40 days, the same title would not pass
         var trend = HomeSection.Preset(HomeRows.Tendances).Sanitized();
         Assert.True(trend.PassesTmdb(true, 52, 5.8, 5, Releases.ConfidentRating));
         Assert.False(trend.PassesTmdb(true, 52, 5.8, 40, Releases.ConfidentRating));
@@ -326,7 +326,7 @@ public class CustomSectionConfigTests
     [Fact]
     public void ATitleNotYetReleasedOnlyEntersAnUpcomingSection()
     {
-        // une sortie de 2027 sans vote ni note passait les seuils de Tendances (note neutre, votes dispensés) : 1.5.1
+        // a 2027 release without votes or rating passed the Trending thresholds (neutral rating, votes waived): 1.5.1
         static double Neutral(double rating, int votes) => Releases.ConfidentRating(rating, votes);
         foreach (var id in new[] { HomeRows.Tendances, HomeRows.Populaires, HomeRows.Sorties, HomeRows.PourToi })
         {
@@ -334,20 +334,20 @@ public class CustomSectionConfigTests
         }
 
         Assert.True(HomeSection.Preset(HomeRows.AVenir).PassesTmdb(false, 0, null, -150, Neutral));
-        // sorti depuis peu : les votes demandés suivent l'âge, comme avant
+        // released recently: the votes asked follow the age, as before
         Assert.True(HomeSection.Preset(HomeRows.Tendances).PassesTmdb(false, 40, 7.5, 3, Neutral));
     }
 
     [Fact]
     public void TheBlankTemplateIsThePlainRankingWithEveryDefault()
     {
-        // modèle vierge de « Ajouter une section » : le classement du compte, sans épinglés, ancrage ni filtre
+        // blank template of « Add a section »: the account's ranking, without pinned titles, anchoring or filter
         var b = HomeSection.Blank();
         Assert.Equal((SectionSource.Ranking, false, false, KindFilter.Both), (b.Source, b.Pins, b.Anchored, b.Kind));
         Assert.Empty(b.Genres);
         Assert.Empty(b.ExcludeGenres);
         Assert.Equal((0, 0, 0d, 0), (b.Size, b.MinTitles, b.MinTmdbRating, b.RepeatPercent));
-        // aucune section par défaut n'est vierge : chacune change au moins un réglage
+        // no default section is blank: each changes at least one setting
         var blank = System.Text.Json.JsonSerializer.Serialize(b);
         Assert.All(HomeSection.Presets(), p => Assert.NotEqual(blank, System.Text.Json.JsonSerializer.Serialize(Strip(p))));
     }
