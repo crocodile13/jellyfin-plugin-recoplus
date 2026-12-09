@@ -1,634 +1,627 @@
-# Reco+ — notes de développement (détail)
+# Reco+ — development notes (detail)
 
-Le détail du code, des réglages et des plugins voisins, lu avant de toucher à ce qu'il décrit. Les règles valables
-partout sont dans `CLAUDE.md` ; l'histoire des versions dans `CHANGELOG.md` ; ce qu'un administrateur doit savoir, dans
-le wiki. Ces notes décrivent l'état du code : une note qui ne correspond plus au code se corrige ou se retire dans le
-même commit que le changement.
+The detail of the code, the settings and the neighbouring plugins, read before touching what it describes. The rules
+that hold everywhere are in `CLAUDE.md`; the history of the versions in `CHANGELOG.md`; what an administrator needs to
+know, in the wiki. These notes describe the state of the code: a note that no longer matches the code is fixed or
+removed in the same commit as the change.
 
-## Organisation
+## Organization
 
-- `src/RecoPlus.Engine/` : moteur pur, sans dépendance Jellyfin, testable seul.
-  - `Model.cs` : `Title`, `Interaction` (ce qu'un compte a fait d'un titre, avec ses dates), `Dataset`, `Exposure`.
-  - `Core.cs` : signal d'une interaction (`Signal` : vu, abandon, favori, revu, note, masqué, demande), vecteurs de
-    contenu (TF-IDF / BM25, `SparseVector`), « vus ensemble » (`ItemCooc`).
-  - `Recommender.cs` : `Context` (signaux de tous les comptes à un instant), `Compute` (ingrédients : goût d'ensemble,
-    titre aimé le plus proche, vus ensemble, écart aux abandons, goût du moment, heure de la journée, nouveauté,
-    popularité, note, sortie, avis du foyer), `Score` (goût + bonus réservés aux N premiers par goût : le garde-fou),
-    `ScoreAll` (titres demandés ou en liste de suivi notés sans leur propre signal puis écartés selon `IntentFactor`),
-    `Rank` (diversité MMR / personnalisée / calibrée, règle de saga).
-  - `Pins.cs` : titres en tête (nouveautés de ce que le compte suit : nouveaux épisodes, volet suivant d'une saga ;
-    jamais un titre demandé ; filtres des listes appliqués).
-  - `Sections.cs` : sections d'accueil (`HomeSection` : toutes les rangées, préréglées ou ajoutées, ont les mêmes réglages
-    possibles — source classement / nouveautés / liste du moment et ses réglages propres (épinglés, liste, période, titres
-    lus, sorties depuis, arrivées depuis, haut du classement, composition du haut de liste `Top*` d'une section du
-    classement…), sortes, filtres de contenu (chaque filtre de liste — genres, étiquettes et mots-clés, personnes, studios,
-    pays, langues, bibliothèques — a « inclure (au moins un) » et « exclure », `Exclude…`), seuils TMDb des titres hors
-    bibliothèque (votes films et séries visibles, note fiable, popularité, goût minimal), ordre (part des goûts,
-    renouvellement), ancrage sur un titre aimé (part de la ressemblance), contenu et mélange, titre, taille, minimum,
-    reprises ; `Sanitized`, `Accepts`, `PassesTmdb`, `ComposesTop` / `Top(rowSize)` / `SameTop`, `Preset` / `Presets` = les sections par défaut, identifiants
-    historiques), `SectionSpec` (prête pour la répartition), `SectionOrder.Effective` (ordre de priorité d'avant 1.5.0,
-    lu une fois pour la migration).
-  - `HomeRows.cs` : répartition sans doublon (`Allocate` : les sections dans l'ordre de priorité, une seule mécanique :
-    `DoPins` (classement avec épinglés : la liste présentée telle quelle), `DoPlain` (source, filtres, ordre, règle de
-    saga ; une section du classement sans filtre continue celles à épinglés sans reprendre leurs titres), `DoAnchored`
-    (titres aimés pris dans l'ordre de priorité, curseur partagé, une saga au plus) ; minimum de titres, reprises par
-    section ; rappel `fit` ; diversité dans chaque section, `RowOptions.Diversify` : réglage commun
-    `EngineSettings.SectionDiversity`, force `HomeSection.DiversityPercent`, sur les titres libres d'une section rangée par le
-    goût, ni ancrée ni liste du moment ni à sa propre composition ; coupée par défaut : banc du 6 décembre 2026, écarts
-    petits et dans les deux sens, `SIM_SECTION_DIVERSITY` sur une branche `sim-*`), placement des titres hors bibliothèque (`PlaceRow`, `FitRow`, `FreePlaces`, `CapPlaces`,
-    `ForcePlaces`), `RowSource`, `MixOptions.Of`. `PresetIds` : sections par défaut ; `SectionOf` : section d'une rangée
-    (« ParceQue2Films » → « ParceQue2 », « Films » → « Suite »).
-  - `Regions.cs` : pays d'un compte (dates des nouvelles sorties, préférence de départ de l'origine des titres) : notation
-    « » automatique, « * » international, « FR » ou « FR,BE,CH » liste (`ParseSpec`, `NormalizeSpec`, au plus 12 pays
-    connus) ; `RegionGuess` (`Spec`, `Country`). Indices pondérés : fuseau du navigateur 3, langue du navigateur avec
-    région 2 (seule 1), langue de l'interface Jellyfin 2 / 1, sous-titres 1, audio 0,5 (on regarde en VO), langue du
-    serveur 0,5 ; les indices de langue d'un pays plafonnés ensemble à 2,5 (`RegionWeights`, réglables au niveau expert :
-    boîte « Détection du pays des comptes » de l'onglet Général, contrôles « facteur » ; 0 = indice ignoré). Choix du compte ou de l'administrateur
-    d'abord ; repli : `RegionFallback`, sinon pays des métadonnées du serveur, sinon US. `zones.txt` (fuseaux IANA → pays,
-    tiré de tzdata, alias compris). Pas d'adresse IP (service extérieur ou base à tenir, faux derrière un VPN).
-    `HomeOrigins` : langues (cultures .NET) et noms du pays (y compris ceux de TMDb, `TmdbNames`). `Releases.cs` : sorti
-    récemment dans un pays (types TMDb 2, 3, 4, 6 ; sans date locale, la date principale ; international : date
-    principale ; liste : la plus tôt des pays), `EnoughVotes` (seuil de votes qui monte sur 30 jours : relevé TMDb, un
-    film de moins d'un mois a 9 votes en médiane ; une série n'en demande que le quart : `SeriesVoteShare` 0,25, TMDb
-    compte environ quatre fois moins de votes pour les séries), `ConfidentRating` (note bayésienne, 10 votes à 6,8). Les
-    votes minimum ne sont plus envoyés à TMDb : filtrés après lecture. Seuils par défaut tirés des relevés (1.2.1, puis
-    décembre 2026 pour 1.5.1) : tendances popularité 25 et note 6 sans minimum de votes (les votes écartaient les sorties de
-    1 à 3 mois et laissaient passer celles de la veille : 6 titres du box-office sur 11 contre 9, et du bruit), plus
-    populaires de tous les temps 1 000 et 6,5, nouvelles sorties 100 et 6,5 (et popularité 10) ; à venir : ni votes ni note,
-    popularité 5. Un titre pas encore sorti n'entre que dans une section « À venir » (`PassesTmdb`). Anciens défauts migrés
-    (`ListThresholdsVersion`, `MigrateListThresholds`). 1.7.0, d'après les listes du 6 décembre 2026 confrontées aux vrais
-    classements (box-office, tops 10 des plateformes, IMDb) : note minimale abaissée d'au plus 0,5 pour un titre de moins de
-    30 jours (`MinRatingFor`, `RatingGrace`, comme `EnoughVotes`) ; Tendances : une série dont la saison en cours a commencé
-    il y a plus de 60 jours recule, place comptée double, sans être retirée (`SeriesSeasonDays`, `SeasonFresh`, `Demote` ;
-    fiche Seerr format 4 : `SeasonStart`) ; Populaires : 80 titres par sorte et une lecture « animation et familial » ;
-    Nouvelles sorties : une lecture dans la langue des pays des comptes (`LocalLanguages`, `original` de
-    `SeerrClient.ListAsync`) ; lectures en plus fusionnées par `Exploration.Merge` (un titre de chacune pour deux de la
-    liste générale). Seerr ne prend pas de pays pour la découverte (`region` = réglage du compte Seerr ou du serveur).
-    Correction de l'époque (`Eras.cs`, réglage `EraCorrection` des listes « de tous les temps », 50 % pour Populaires et
-    Meilleurs) : les votes TMDb viennent surtout d'après 2008 ; référence de chaque tranche de dates (médiane des votes de
-    ses 20 plus votés, une page de découverte par tranche, en cache), interpolée en logarithme selon l'année ; votes
-    divisés par (référence / plus haute) ^ force. Populaires : liste générale plus 40 par tranche, par votes corrigés ;
-    Meilleurs : une lecture par tranche, minimum de votes abaissé du facteur, puis par note. Ne pas confondre avec la
-    décennie dans les goûts (`FeatDecade`, ressemblance entre titres).
-  - `Origin.cs` : origine du titre (« l:fr » langue originale, « c:france » pays de production) ; familiarité du compte
-    = ses titres aimés de cette origine + `OriginPrior` titres fictifs pour chaque origine de son pays (`Dataset.HomeOrigins`,
-    aucune en international) ; ingrédient du goût `WOrigin` = écart à la moyenne des candidats. **Choix du mainteneur :
-    actif par défaut avec un poids prudent**, exception à la règle « sans gain prouvé, coupé ». Banc hors ligne
-    (`offline.run(w=…, home=…)`, comptes tous français) : 0,3 avec 5 titres fictifs fait baisser la part des goûts
-    (0,63 → 0,58) et hit@10 ; d'où 0,1 et 2 (`OriginPrior`) : part des goûts inchangée, compte francophile bien
-    mieux servi. À revoir sur de vrais historiques.
-  - `ListRank.cs` : rang de liste (`ListRanking.Blend`, réglage de chaque section de liste ; défaut `Tmdb`, l'ordre de
-    TMDb filtré par les seuils, en attendant la mesure sur un second relevé) : rangs centiles du public (popularité) et de la
-    qualité (note fiable) dans la liste lue, mêlés selon `QualityShare`, la meilleure part gardée (`KeepShare`) ; à venir :
-    toujours la popularité. Idée du mainteneur (« les x meilleurs mêlés aux x plus regardés plutôt que des seuils »).
-  - `Trending.cs` : listes TMDb du moment (intensité 1/√(1 + place), ordre tendance × goût), `KindFilter` (films,
-    séries, les deux, séparées), `SplitLayout` (accueil HSS d'un compte quand une rangée est séparée ou réunie).
-  - `ListPolicy.cs` (`ListOptions` : filtres communs à tout — genres et étiquettes exclus partout, note et année
-    minimales, lus aussi par « Plus comme ceci » et les épinglés — et `Shape`, composition du haut de liste reçue d'une
-    section ; la composition d'avant 1.5.0 n'y est plus écrite), `Exploration.cs` (mode étendu :
-    sources, bruit du jour, note fiable ; `Top` compte les pistes par œuvre, une saga = une œuvre ; `SharesGenre` filtre
-    les filmographies ; `IsThemeKeyword` écarte les mots-clés de fabrication, `IsReEdit` les remontages), `SimilarityIndex.cs` (produits scalaires précalculés), `Cpu.cs` (fils).
-  - `HomeActivity.cs` : mesure de l'activité de l'accueil (coupée par défaut) : événements (vu, ouvert, demandé ; rangée,
-    place, empreinte des réglages de la section), `Summarize` (par section, tranche de places et jeu de réglages ; lectures
-    recoupées : ouvert puis commencé ou fini dans N jours, un titre crédité une fois).
-  - `Calibrator.cs` / `ChoiceModel.cs` / `NeuralNet.cs` : calibrage (voir plus bas). `Settings.cs` : `EngineSettings`
-    (+ `Sanitized()`, bornes de chaque réglage).
-  - `Texts.cs` + `french.json`, `german.json`, `spanish.json` : textes de l'interface (voir Conventions).
-- `src/Jellyfin.Plugin.RecoPlus/` : intégration.
-  - `Service/RecoService*.cs` : une classe partielle, un fichier par domaine — `RecoService.cs` (état, cache, lancement
-    d'un calcul), `.Compute` (`ComputeCore`, calcul complet ou d'un compte), `.Library` (`Assemble`, jeu de calibrage,
-    Playback Reporting, sagas), `.Lists` (listes TMDb), `.Extended` (hors bibliothèque), `.Placement` (place des titres
-    hors bibliothèque dans les rangées), `.Rows` (sections, options des rangées), `.Region` (pays, fuseau), `.Preview`
-    (aperçus de la page) ; `EngineStatus.cs` (état du moteur). `RecoWorker.cs` : quand recalculer (activité du compte regroupée, écart minimal, au démarrage).
-    `CalibrationService.cs` : tâche de calibrage. `RecoModels.cs` : `UserRecs` (listes, rangées, compositions).
-    `RecoService.RegionOf` (pays d'un compte) et `ExtendedFor` (mode étendu coupé par le compte) : à utiliser partout à la
-    place de `cfg.ExtendedEnabled` pour ce qui vaut pour un compte.
-  - `Integration/` : HSS par réflexion (aucune dépendance de compilation), injection du script dans `index.html`,
-    décorateur de « Plus comme ceci » (volet suivant : `Sagas.Next` sur les sagas du dernier calcul,
-    `RecoService.SagaCollections`), filtre des suggestions, garde de compatibilité (coupe une partie qui ne colle
-    plus à Jellyfin et prévient), notifications (webhook).
-  - `Seerr/` : client et service (relevé des demandes et listes de suivi, fiches et listes TMDb en cache, rythme
-    borné, disjoncteur après échecs répétés).
-  - `Data/` : lecture de l'historique (Jellyfin, Playback Reporting, Jellyfin Enhanced), premiers lancements, titres
-    montrés, secrets, journal (`LogTail`), export du jeu de calibrage (`CalibrationExport`).
-  - `Api/RecoController.cs` : `RecoPlus/…` ; tout ce qui touche à la configuration exige les droits d'administration.
-    Côté utilisateur (session seulement, identité du jeton) : `Extended` (dont `activity` : sortes notées pour ce compte),
-    `Impressions` (titres montrés et, si la mesure est active, `Events` de l'activité, datés par le serveur), `Request`,
-    `Client` (fuseau et langues du navigateur), `Me` (lire / écrire ses réglages, seulement ceux que l'administrateur
-    ouvre ; refus d'être mesuré), `UserPage`. Administration : `Activity/Export` (pseudonymisé, réglages par empreinte),
-    `Activity/Erase` (comptes choisis ou tous ; activité, titres montrés, registre des propositions ; tout de suite).
-  - Mesure de l'activité (`Data/ActivityStore.cs`, `activite.json`, base `PerUserFile`) : coupée par défaut, déconseillée
-    sur un petit foyer ; sortes notées, détail par compte ou totaux seulement (`*`), durée et nombre bornés, comptes et
-    sections suivis, refus par l'utilisateur (`UserCanSetActivity`) ; réglages de chaque section gardés une fois par
-    empreinte (clé réservée `~settings`, jamais oubliée par `Retain`). Résumé au calcul complet (`EngineStatus.Activity`),
-    tableau dans l'onglet État. Plan suivant (mémoire « home activity tracking ») : expériences sur les réglages.
-  - Plugins manquants (`Integration/Dependencies.cs`) : Home Screen Sections absent, File Transformation absent alors que
-    HSS ou Plugin Pages en a besoin, Plugin Pages absent alors que la page des utilisateurs est active ; dits en grand en
-    tête de la page de configuration, sur chaque onglet (`dependencies` de `RecoPlus/Status`, demande du mainteneur), avec le
-    dépôt où trouver le plugin ; celui de HSS cite la rangée à part, moins complète.
-  - Page de chaque utilisateur : `Integration/PluginPagesIntegration.cs` (déclarée à Plugin Pages par réflexion,
-    `PluginInterface.RegisterPage(JObject)`, `IsEnabled(string)` appelé à chaque menu), `Web/userPage.html` (fragment HTML
-    que Plugin Pages charge avec la session et insère : scripts exécutés, rien d'inséré comme HTML), `Data/UserPrefsStore.cs`
-    (`preferences.json` : pays choisi, mode étendu coupé, fuseau et langues signalés ; valeurs revérifiées à la lecture).
-    Un réglage ouvert aux utilisateurs = un interrupteur `UserCanSet…` côté administrateur, coupé = le serveur décide.
-  - `I18n.cs` : réglage de langue (`UiLanguage` : celle de Jellyfin, français, anglais), langue et pays des
-    métadonnées du serveur (valeurs par défaut de la langue TMDb et du pays des classifications).
-  - Entrée « Reco+ » du menu du tableau de bord (`EnableInMainMenu`) : icône Material « style » de Jellyfin, telle
-    quelle, comme dans le menu des utilisateurs (choix du mainteneur : ni le logo en couleur, qui détonnait, ni un logo
-    monochrome tiré de l'original, qui n'est pas fait pour ça).
-  - `Web/ui.js` (servi par `RecoPlus/ui.js`, sans authentification comme `client.js` : du code sans donnée) : ce que
-    partagent la page de configuration et la page des utilisateurs — la palette `--rp-*` et le champ à jetons avec sa
-    feuille de style ; chaque page le charge avant de se construire (les tests jsdom l'évaluent d'abord).
-  - `Web/configPage.html` (page de configuration) et `Web/client.js` (script de l'accueil : titres des rangées
-    « Parce que … », titres montrés, titres hors bibliothèque ; sur la fiche d'un titre ouvert depuis une rangée Reco+,
-    la raison de la proposition, `Reasons.For` côté moteur). Choix du mainteneur : la raison est discrète, sur la fiche
-    seulement, jamais sur les cartes de l'accueil ; aucune raison plutôt qu'une raison vague ou fausse.
-- Fichiers dans le dossier de données du plugin : `recommandations.json`, `premiers-lancements.json`, `secrets.json`
-  (mode 600), titres montrés, activité de l'accueil (`activite.json`, seulement si mesurée) ; cache Seerr : `fiches.json`, `listes.json`. Tous écrits par fichier temporaire + renommage (`JsonFile.Write`, sauf `secrets.json` créé en 600) et relus bornés en taille (`JsonFile.Read`).
-- `assets/` : `logo.svg` (en tête des README) et `logo.png` (même logo en 512 × 512, pour les sites qui refusent le
-  SVG : forums, listes de plugins) ; `thumb.svg` est la source de `thumb.png` (image du plugin dans le catalogue et la
-  liste des plugins installés) ; `social.svg` est la source de `social.png` (aperçu social du dépôt, 1280 × 640 :
-  `thumb.svg` centré sur un fond élargi, rendu avec la police Inter ; déposé à la main dans Settings → Social preview,
-  GitHub n'a pas d'API) ; `screenshots/` est refait par le bot (voir Livraison).
-- `tests/integration/offline.py` : banc hors ligne (moteur de référence sur la bibliothèque figée du banc et ses
-  comptes), à lancer à la main pour mesurer vite une idée ; `run(extra=…)` ajoute des caractéristiques de contenu.
-- `README.md` / `README.fr.md` : README classique (présentation, installation, prise en main) ; le détail (moteur,
-  mesures, réglages, calibrage) est dans le **wiki** GitHub (dépôt `jellyfin-plugin-recoplus.wiki.git`, pages anglaises et
-  pages « …-fr ») ; `docs/how-it-works*.md` n'y renvoient plus que. Un changement de comportement, de valeur par défaut
-  ou de réglage met à jour les pages du wiki concernées (les deux langues) dans la même session.
-- `tests/RecoPlus.Tests/` (xUnit), `tests/client/*.test.mjs` (jsdom), `prototype/` (moteur Python de référence,
-  `golden.py` régénère le jeu synthétique de `golden.json`), `tools/reco-export/` (export lecture seule, pseudonymisé).
-- `tests/integration/` + `integration.yml` : vrai Jellyfin (Docker, 12.2 et 12.4) ; matrice calculée par le job `gate` depuis
-  `compat.json` (aucune version écrite dans le workflow) : chaque variante sur la plus ancienne et la plus récente version,
-  la version du milieu en `full`. Variantes : `reco` (seul), `hss` (+ File Transformation, Plugin Pages), `full` (+ Jellyfin
-  Enhanced, Playback Reporting, barre d'IAmParadox27 pour le ticket #50), `eco` (Jellyfin Enhanced, Playback Reporting, vrai
-  Media Bar Enhanced de CodeDevMLH avec ses recommandations personnelles, vrai Seerr), `seerr` (Seerr sans HSS : cartes Reco+ de
-  l'accueil Jellyfin), `je` (Jellyfin Enhanced sans HSS), `bench` (banc réaliste, pas sur les PR). Bibliothèque de vrais
-  titres (fichiers factices, métadonnées figées `nfo/`), comptes simulés (`catalog.py`), tous les points d'accroche
-  vérifiés, rapport de pertinence par compte (résumé du job, artifact) à lire en entier à chaque run. `sim.py` vérifie
-  aussi : chaque forme de section personnalisée, l'ordre de priorité, les usages, un redémarrage de Jellyfin, « Pour toi »
-  coupée, rangée séparée puis réunie, valeurs absurdes, la page de configuration dans Chromium (onglets sans erreur,
-  enregistrer sans rien toucher ne change rien, section créée / dupliquée / supprimée, allemand et espagnol), les droits
-  (routes d'administration, sans session, clé de Seerr nulle part en clair), webhooks et alertes (récepteur `hook.py`,
-  redirection jamais suivie, calcul en échec provoqué), recalcul sur l'activité, « Plus comme ceci », Playback Reporting,
-  plugin coupé / compte ignoré / compte supprimé, Seerr arrêté puis relancé, calibrage et reco-export (`full` récente et
-  banc), titres montrés et bouton « Demander » dans le navigateur, parcours d'un utilisateur sur l'accueil (chaque rangée Reco+
-  jusqu'au bout et à sa taille, clavier, clics, accueil quitté puis retrouvé, téléphone), avertissements de plugins
-  manquants, rangée à part sans HSS coupée par défaut, durée et mémoire du calcul (plafond sur le banc). Job
-  `upgrade` (`upgrade.py`) : la dernière version publiée de chaque série 1.x réglée et utilisée, remplacée par celle-ci
-  (réglages, tableau HSS et choix propre gardés, cache de l'ancienne servi ; accueil identique depuis la version publiée
-  juste avant), puis retour à l'ancienne. Job `catalog` (`store.py`, après chaque publication, le lundi, à la main) :
-  installation depuis `manifest.json` puis mise à jour par la tâche « Update Plugins ». Sur les PR qui touchent `src/`,
-  chaque lundi, à la main ; aucun secret (mots de passe aléatoires, jetons et clés masqués).
-- CI (`.github/workflows/ci.yml`) : cohérence des versions, `golden.py`, `build.sh`, compilation contre les derniers paquets
-  Jellyfin 12, code répété (jscpd), tests jsdom (Node 24), tests de reco-export (un `ResourceWarning` est une erreur). Publication
-  (`release.yml`) : seulement après une CI réussie sur un push vers `main` (`workflow_run`), pour le commit où `main` est
-  encore, si la version de `manifest.json` n'a pas encore de release ; un commit du bot remplit ensuite `sourceUrl`,
-  `checksum`, `timestamp` (il ne relance pas la CI). Un commit sans nouvelle version ne publie rien.
+- `src/RecoPlus.Engine/`: pure engine, without a Jellyfin dependency, testable alone.
+  - `Model.cs`: `Title`, `Interaction` (what an account did with a title, with its dates), `Dataset`, `Exposure`.
+  - `Core.cs`: signal of an interaction (`Signal`: watched, abandon, favorite, rewatched, rating, hidden, request),
+    content vectors (TF-IDF / BM25, `SparseVector`), « watched together » (`ItemCooc`).
+  - `Recommender.cs`: `Context` (signals of every account at an instant), `Compute` (ingredients: overall taste, closest
+    liked title, watched together, gap to abandons, current taste, time of day, novelty, popularity, rating, release,
+    household reviews), `Score` (taste + bonuses reserved to the first N by taste: the safeguard), `ScoreAll` (titles
+    requested or on the watchlist scored without their own signal then set aside by `IntentFactor`), `Rank` (MMR /
+    personalized / calibrated diversity, saga rule).
+  - `Pins.cs`: titles in front (what is new in what the account follows: new episodes, next part of a saga; never a
+    requested title; list filters applied).
+  - `Sections.cs`: home sections (`HomeSection`: every row, preset or added, has the same possible settings — source
+    ranking / new titles / list of the moment and its own settings (pins, list, period, titles read, released since,
+    arrived since, top of the ranking, composition of the top of the list `Top*` of a ranking section…), kinds, content
+    filters (each list filter — genres, tags and keywords, people, studios, countries, languages, libraries — has
+    « include (at least one) » and « exclude », `Exclude…`), TMDb thresholds of titles outside the library (film and
+    series votes visible, reliable rating, popularity, minimum taste), order (taste share, renewal), anchoring on a liked
+    title (likeness share), content and mix, title, size, minimum, repeats; `Sanitized`, `Accepts`, `PassesTmdb`,
+    `ComposesTop` / `Top(rowSize)` / `SameTop`, `Preset` / `Presets` = the default sections, historical identifiers),
+    `SectionSpec` (ready for the allocation), `SectionOrder.Effective` (priority order from before 1.5.0, read once for
+    the migration).
+  - `HomeRows.cs`: allocation without duplicates (`Allocate`: the sections in priority order, a single mechanism:
+    `DoPins` (ranking with pins: the presented list as is), `DoPlain` (source, filters, order, saga rule; a ranking
+    section without a filter continues the ones with pins without taking their titles again), `DoAnchored` (liked
+    titles taken in priority order, shared cursor, one saga at most); minimum titles, repeats per section; `fit`
+    callback; diversity in each section, `RowOptions.Diversify`: common setting `EngineSettings.SectionDiversity`,
+    strength `HomeSection.DiversityPercent`, on the free titles of a section ordered by taste, neither anchored nor a list
+    of the moment nor with its own composition; off by default: bench of 6 December 2026, small gaps both ways,
+    `SIM_SECTION_DIVERSITY` on a `sim-*` branch), placement of titles outside the library (`PlaceRow`, `FitRow`,
+    `FreePlaces`, `CapPlaces`, `ForcePlaces`), `RowSource`, `MixOptions.Of`. `PresetIds`: default sections;
+    `SectionOf`: a row's section (« ParceQue2Films » → « ParceQue2 », « Films » → « Suite »).
+  - `Regions.cs`: an account's country (dates of new releases, starting preference of the titles' origin): notation
+    « » automatic, « * » international, « FR » or « FR,BE,CH » list (`ParseSpec`, `NormalizeSpec`, at most 12 known
+    countries); `RegionGuess` (`Spec`, `Country`). Weighted clues: browser time zone 3, browser language with a region 2
+    (alone 1), Jellyfin interface language 2 / 1, subtitles 1, audio 0.5 (people watch in the original version), server
+    language 0.5; the language clues of a country capped together at 2.5 (`RegionWeights`, adjustable at expert level:
+    box « Detection of the accounts' country » of the General tab, « factor » controls; 0 = clue ignored). The account's
+    or the administrator's choice first; fallback: `RegionFallback`, otherwise the country of the server's metadata,
+    otherwise US. `zones.txt` (IANA time zones → country, drawn from tzdata, aliases included). No IP address (an outside
+    service or a database to maintain, wrong behind a VPN). `HomeOrigins`: languages (.NET cultures) and names of the
+    country (including TMDb's, `TmdbNames`). `Releases.cs`: released recently in a country (TMDb types 2, 3, 4, 6;
+    without a local date, the main date; international: main date; list: the earliest of the countries), `EnoughVotes`
+    (vote threshold rising over 30 days: TMDb survey, a film less than a month old has 9 votes as a median; a series asks
+    only a quarter: `SeriesVoteShare` 0.25, TMDb counts about four times fewer votes for series), `ConfidentRating`
+    (Bayesian rating, 10 votes at 6.8). Minimum votes are no longer sent to TMDb: filtered after reading. Default
+    thresholds drawn from the surveys (1.2.1, then December 2026 for 1.5.1): trending popularity 25 and rating 6 without
+    a minimum of votes (votes dropped releases from 1 to 3 months old and let those from the day before through: 6
+    box-office titles out of 11 against 9, and noise), most popular of all time 1,000 and 6.5, new releases 100 and 6.5
+    (and popularity 10); upcoming: neither votes nor rating, popularity 5. A title not released yet enters only an
+    « Upcoming » section (`PassesTmdb`). Old defaults migrated (`ListThresholdsVersion`, `MigrateListThresholds`). 1.7.0,
+    from the lists of 6 December 2026 compared with real charts (box office, platform top 10s, IMDb): minimum rating
+    lowered by at most 0.5 for a title less than 30 days old (`MinRatingFor`, `RatingGrace`, like `EnoughVotes`);
+    Trending: a series whose current season started more than 60 days ago moves back, place counted double, without
+    being removed (`SeriesSeasonDays`, `SeasonFresh`, `Demote`; Seerr detail page format 4: `SeasonStart`); Popular: 80
+    titles per kind and an « animation and family » read; New releases: a read in the language of the accounts'
+    countries (`LocalLanguages`, `original` of `SeerrClient.ListAsync`); extra reads merged by `Exploration.Merge` (one
+    title of each for two of the general list). Seerr takes no country for discovery (`region` = setting of the Seerr
+    account or the server). Era correction (`Eras.cs`, `EraCorrection` setting of the « all-time » lists, 50 % for
+    Popular and Best rated): TMDb votes come mostly from after 2008; reference of each date range (median of the votes
+    of its 20 most voted, one discovery page per range, cached), interpolated in logarithm by year; votes divided by
+    (reference / highest) ^ strength. Popular: general list plus 40 per range, by corrected votes; Best rated: one read
+    per range, minimum votes lowered by the factor, then by rating. Not to be confused with the decade in the tastes
+    (`FeatDecade`, likeness between titles).
+  - `Origin.cs`: the title's origin (« l:fr » original language, « c:france » production country); the account's
+    familiarity = its liked titles of that origin + `OriginPrior` virtual titles for each origin of its country
+    (`Dataset.HomeOrigins`, none in international mode); taste ingredient `WOrigin` = gap to the candidates' mean.
+    **The maintainer's choice: on by default with a cautious weight**, an exception to the rule « without a proven gain,
+    off ». Offline bench (`offline.run(w=…, home=…)`, accounts all French): 0.3 with 5 virtual titles lowers the share of
+    tastes (0.63 → 0.58) and hit@10; hence 0.1 and 2 (`OriginPrior`): share of tastes unchanged, francophile account much
+    better served. To review on real histories.
+  - `ListRank.cs`: list rank (`ListRanking.Blend`, setting of each list section; default `Tmdb`, TMDb's order filtered by
+    the thresholds, until measured on a second survey): percentile ranks of the audience (popularity) and the quality
+    (reliable rating) in the list read, blended by `QualityShare`, the best share kept (`KeepShare`); upcoming: always the
+    popularity. The maintainer's idea (« the x best blended with the x most watched rather than thresholds »).
+  - `Trending.cs`: TMDb lists of the moment (intensity 1/√(1 + place), order trend × taste), `KindFilter` (films, series,
+    both, split), `SplitLayout` (an account's HSS home when a row is split or joined).
+  - `ListPolicy.cs` (`ListOptions`: filters common to everything — genres and tags excluded everywhere, minimum rating and
+    year, also read by « More like this » and the pins — and `Shape`, composition of the top of the list received from a
+    section; the composition from before 1.5.0 is no longer written there), `Exploration.cs` (extended mode: sources,
+    noise of the day, reliable rating; `Top` counts the leads per work, a saga = one work; `SharesGenre` filters the
+    filmographies; `IsThemeKeyword` sets aside the keywords about how a title was made, `IsReEdit` the re-edits),
+    `SimilarityIndex.cs` (precomputed dot products), `Cpu.cs` (threads).
+  - `HomeActivity.cs`: measure of home activity (off by default): events (seen, opened, requested; row, place,
+    fingerprint of the section's settings), `Summarize` (by section, range of places and set of settings; matched plays:
+    opened then started or finished within N days, a title credited once).
+  - `Calibrator.cs` / `ChoiceModel.cs` / `NeuralNet.cs`: calibration (see below). `Settings.cs`: `EngineSettings`
+    (+ `Sanitized()`, bounds of each setting).
+  - `Texts.cs` + `french.json`, `german.json`, `spanish.json`: interface texts (see Conventions).
+- `src/Jellyfin.Plugin.RecoPlus/`: integration.
+  - `Service/RecoService*.cs`: one partial class, one file per domain — `RecoService.cs` (state, cache, starting a
+    computation), `.Compute` (`ComputeCore`, full or one-account computation, its phases), `.Account` (one account's
+    computation), `.Library` (`Assemble`, calibration dataset, Playback Reporting, sagas), `.Lists` (TMDb lists),
+    `.Extended` (outside the library), `.Exploration` (Seerr exploration and its leads), `.Placement` (place of the titles
+    outside the library in the rows), `.Rows` (sections, row options), `.Region` (country, time zone), `.Preview` (the
+    page's previews); `EngineStatus.cs` (engine status). `RecoWorker.cs`: when to compute again (account activity
+    grouped, minimum gap, at startup).
+    `CalibrationService.cs`: calibration task. `RecoModels.cs`: `UserRecs` (lists, rows, compositions).
+    `RecoService.RegionOf` (an account's country) and `ExtendedFor` (extended mode turned off by the account): to use
+    everywhere instead of `cfg.ExtendedEnabled` for what holds for one account.
+  - `Integration/`: HSS by reflection (no compile dependency), script injection into `index.html`, « More like this »
+    decorator (next part: `Sagas.Next` on the last computation's sagas, `RecoService.SagaCollections`), suggestions
+    filter, compatibility guard (turns off a part that no longer fits Jellyfin and warns), notifications (webhook).
+  - `Seerr/`: client and service (requests and watchlists read, TMDb detail pages and lists cached, bounded pace,
+    circuit breaker after repeated failures).
+  - `Data/`: reading the history (Jellyfin, Playback Reporting, Jellyfin Enhanced), first starts, titles shown, secrets,
+    log (`LogTail`), export of the calibration dataset (`CalibrationExport`).
+  - `Api/RecoController.cs`: `RecoPlus/…`; everything touching the configuration requires administrator rights. On the
+    user side (session only, identity from the token): `Extended` (including `activity`: kinds recorded for this account),
+    `Impressions` (titles shown and, if the measure is on, the activity `Events`, dated by the server), `Request`,
+    `Client` (browser time zone and languages), `Me` (read / write their settings, only those the administrator opens;
+    refusal to be measured), `UserPage`. Administration: `Activity/Export` (pseudonymized, settings by fingerprint),
+    `Activity/Erase` (chosen accounts or all; activity, titles shown, ledger of offers; right away).
+  - Activity measure (`Data/ActivityStore.cs`, `activite.json`, base `PerUserFile`): off by default, advised against on a
+    small household; kinds recorded, detail per account or totals only (`*`), bounded age and number, accounts and
+    sections followed, refusal by the user (`UserCanSetActivity`); each section's settings kept once per fingerprint
+    (reserved key `~settings`, never forgotten by `Retain`). Summary at the full computation (`EngineStatus.Activity`),
+    table in the Status tab. Next plan (memory « home activity tracking »): experiments on the settings.
+  - Missing plugins (`Integration/Dependencies.cs`): Home Screen Sections missing, File Transformation missing while HSS
+    or Plugin Pages needs it, Plugin Pages missing while the users page is on; said in large at the top of the
+    configuration page, on every tab (`dependencies` of `RecoPlus/Status`, the maintainer's request), with the repository
+    where to find the plugin; HSS's names the separate row, less complete.
+  - Each user's page: `Integration/PluginPagesIntegration.cs` (declared to Plugin Pages by reflection,
+    `PluginInterface.RegisterPage(JObject)`, `IsEnabled(string)` called at each menu), `Web/userPage.html` (HTML fragment
+    Plugin Pages loads with the session and inserts: scripts run, nothing inserted as HTML), `Data/UserPrefsStore.cs`
+    (`preferences.json`: chosen country, extended mode off, reported time zone and languages; values checked again when
+    read). A setting opened to users = a `UserCanSet…` switch on the administrator's side, off = the server decides.
+  - `I18n.cs`: language setting (`UiLanguage`: Jellyfin's, or a fixed language), language and country of the server's
+    metadata (default values of the TMDb language and of the ratings country).
+  - « Reco+ » entry of the dashboard menu (`EnableInMainMenu`): Jellyfin's Material « style » icon, as is, as in the
+    users' menu (the maintainer's choice: neither the colour logo, which clashed, nor a monochrome logo drawn from the
+    original, which is not made for it).
+  - `Web/ui.js` (served by `RecoPlus/ui.js`, without authentication like `client.js`: code without data): what the
+    configuration page and the users page share — the `--rp-*` palette and the token field with its style sheet; each
+    page loads it before building itself (the jsdom tests evaluate it first).
+  - `Web/configPage.html` (configuration page) and `Web/client.js` (home script: titles of the « Because … » rows, titles
+    shown, titles outside the library; on the page of a title opened from a Reco+ row, the reason for the offer,
+    `Reasons.For` on the engine side). The maintainer's choice: the reason is discreet, on the title's page only, never
+    on the home cards; no reason rather than a vague or wrong one.
+- Files in the plugin's data folder: `recommandations.json`, `premiers-lancements.json`, `secrets.json` (mode 600),
+  titles shown, home activity (`activite.json`, only if measured); Seerr cache: `fiches.json`, `listes.json`. All written
+  through a temporary file + rename (`JsonFile.Write`, except `secrets.json` created in 600) and read back bounded in
+  size (`JsonFile.Read`).
+- `assets/`: `logo.svg` (at the top of the READMEs) and `logo.png` (the same logo in 512 × 512, for the sites that refuse
+  SVG: forums, plugin lists); `thumb.svg` is the source of `thumb.png` (the plugin's image in the catalogue and the list
+  of installed plugins); `social.svg` is the source of `social.png` (the repository's social preview, 1280 × 640:
+  `thumb.svg` centered on a wider background, rendered with the Inter font; uploaded by hand in Settings → Social
+  preview, GitHub has no API); `screenshots/` is redone by the bot (see Delivery).
+- `tests/integration/offline.py`: offline bench (reference engine on the bench's frozen library and its accounts), to run
+  by hand to measure an idea quickly; `run(extra=…)` adds content features.
+- `README.md` / `README.fr.md`: classic README (presentation, installation, getting started); the detail (engine,
+  measures, settings, calibration) is in the GitHub **wiki** (repository `jellyfin-plugin-recoplus.wiki.git`, English
+  pages and « …-fr » pages); `docs/how-it-works*.md` only point to it. A change of behavior, default value or setting
+  updates the wiki pages concerned (both languages) in the same session.
+- `tests/RecoPlus.Tests/` (xUnit), `tests/client/*.test.mjs` (jsdom), `prototype/` (Python reference engine, `golden.py`
+  regenerates the synthetic set of `golden.json`), `tools/reco-export/` (read-only, pseudonymized export).
+- `tests/integration/` + `integration.yml`: real Jellyfin (Docker, 12.2 and 12.4); matrix computed by the `gate` job from
+  `compat.json` (no version written in the workflow): each variant on the oldest and the most recent version, the middle
+  version in `full`. Variants: `reco` (alone), `hss` (+ File Transformation, Plugin Pages), `full` (+ Jellyfin Enhanced,
+  Playback Reporting, IAmParadox27's bar for issue #50), `eco` (Jellyfin Enhanced, Playback Reporting, CodeDevMLH's real
+  Media Bar Enhanced with its personal recommendations, real Seerr), `seerr` (Seerr without HSS: Reco+ cards on the
+  Jellyfin home), `je` (Jellyfin Enhanced without HSS), `bench` (realistic bench, not on PRs). A library of real titles
+  (dummy files, frozen metadata `nfo/`), simulated accounts (`catalog.py`), every hook point checked, a relevance report
+  per account (job summary, artifact) to read in full at each run. `sim.py` also checks: each form of custom section, the
+  priority order, the uses, a Jellyfin restart, « For you » off, a row split then joined, absurd values, the
+  configuration page in Chromium (tabs without errors, saving without touching anything changes nothing, section created
+  / duplicated / deleted, German and Spanish), the rights (administration routes, without a session, Seerr key nowhere in
+  plain text), webhooks and alerts (receiver `hook.py`, redirect never followed, a computation made to fail), computing
+  again on activity, « More like this », Playback Reporting, plugin off / account ignored / account deleted, Seerr stopped
+  then restarted, calibration and reco-export (recent `full` and bench), titles shown and the « Request » button in the
+  browser, a user's journey on the home screen (each Reco+ row to its end and at its size, keyboard, clicks, home left
+  then found again, phone), missing-plugin warnings, separate row without HSS off by default, duration and memory of the
+  computation (cap on the bench). `upgrade` job (`upgrade.py`): the last published version of each 1.x series set up and
+  used, replaced by this one (settings, HSS table and own choice kept, the old cache served; home identical from the
+  version published just before), then back to the old one. `catalog` job (`store.py`, after each publication, on
+  Mondays, by hand): installation from `manifest.json` then update by the « Update Plugins » task. On the PRs that touch
+  `src/`, every Monday, by hand; no secret (random passwords, tokens and keys masked).
+- CI (`.github/workflows/ci.yml`): version consistency, `golden.py`, `build.sh`, build against the latest Jellyfin 12
+  packages, repeated code (jscpd), jsdom tests (Node 24), reco-export tests (a `ResourceWarning` is an error).
+  Publication (`release.yml`): only after a successful CI on a push to `main` (`workflow_run`), for the commit `main` is
+  still at, if the version of `manifest.json` has no release yet; a bot commit then fills `sourceUrl`, `checksum`,
+  `timestamp` (it does not run CI again). A commit without a new version publishes nothing.
 
-## Calcul
+## Computation
 
-- `ComputeCore` : bibliothèque, historiques (tous les comptes non ignorés), relevé Seerr, `Assemble` (titres, votes
-  TMDb du cache, demandes et listes de suivi, avis et masquages de Jellyfin Enhanced), exploration Seerr (comptes
-  actifs ; budget de 8 min par calcul complet, `ExplorationBudget` : au-delà, les comptes restants gardent leurs titres
-  hors bibliothèque et restent dus — réglages poussés à leurs maximums : 33 min mesurées sur le banc), vecteurs, puis chaque compte en parallèle : candidats (ni vus ni déjà connus), tranches horaires si
-  l'heure de la journée est active, rangées, titres hors bibliothèque et composition des rangées.
-- Sections d'accueil (1.5.0, demande du mainteneur : les rangées préréglées sont des sections ordinaires) :
-  `PluginConfiguration.HomeSections`, dans l'ordre de priorité (= ordre des cartes ; la première prend ses titres
-  d'abord). Les sections par défaut (`HomeSection.Presets`) gardent les identifiants d'avant (`PourToi`, `Tendances`,
-  `Populaires`, `Sorties`, `AVenir`, `Nouveautes`, `ParceQue1`-`3`, `Suite` dont les moitiés restent `Films` et
-  `Series`) : le tableau de HSS et le choix de chaque compte ne bougent pas. Section par défaut nouvelle (1.7.0 :
-  `Meilleurs`, « Les mieux notés de tous les temps », découverte triée par note avec le minimum de votes de la section
-  envoyé à TMDb) : `AddNewPresets` (`PresetsVersion`) l'ajoute une fois, active sur une nouvelle installation (aucune
-  configuration enregistrée : `Plugin.Migrate` le regarde avant de la lire), coupée sinon (l'accueil ne change pas) et
-  retirée de `SectionsOffered` (allumée, elle entre dans HSS comme une section nouvelle) ; supprimée, elle ne revient pas.
-  Les sections converties d'avant 1.5.0 n'en ont jamais (`MigrateSections` ne connaît que `LegacyRows`). Une section ajoutée : « Perso<n> »,
-  `NextCustomId` jamais réutilisé. « Parce que tu as aimé … » n'est pas une source : c'est l'ancrage (`Anchored`), possible
-  pour toute source (règle simple pour une source autre que le classement : sa réserve filtrée par la ressemblance, ordre
-  ressemblance × part + goût × reste ; **à mesurer en phase 3**). Un réglage d'une carte propre aux films ou aux séries
-  (`…Movies`, `…Series`) est grisé dans une section d'une seule sorte (`kindOff`). Anciens réglages (rangées, `CustomSections`,
-  `SectionOrder`, listes, mélange, reprises, `RequestArrivedWhere`) : `PluginConfiguration.Legacy.cs`, nullables, lus une
-  fois par `MigrateSections` (`SectionsVersion` 0 → 1 ; une nouvelle installation passe par le même chemin), jamais réécrits.
-  Test : un vrai XML de 1.4.0 (`config-1.4.0.xml`, test d'intégration « upgrade ») et la répartition de 1.4.0 gardée comme
-  référence (`Legacy140.cs`) : mêmes rangées sur 300 accueils tirés au hasard. Seule différence voulue : une rangée
-  « Parce que » masquée par HSS au-dessus d'une montrée ne prend plus de titre aimé.
-- Calcul d'une section : `RowOptionsOf` (sections actives → `SpecOf`), puis par compte `Complete` (liste du moment lue
-  pour cette section, filtres, graine du jour) ; une section de liste n'existe que si sa liste a été lue (Seerr).
-- Composition du haut de liste (hasard du jour, minimums de films et de séries, haut de liste ; onglet Listes et commune
-  avant 1.5.0) : réglage de la source « classement du compte » de chaque section (`TopWindow`, `TopRandomPercent`,
-  `TopMinMovies`, `TopMinSeries` ; sans effet pour une section ancrée ou rangée autrement, `ComposesTop`). La liste
-  présentée du compte (`UserRecs.Ranked`, lue telle quelle par « Pour toi » et les suggestions) a celle de la première
-  section active qu'elle concerne (`PluginConfiguration.MainTop`) ; elle ordonne aussi les nouveautés. Une section du
-  classement d'une autre composition a sa propre liste présentée (`SectionSpec.Presented` / `Ordered`, une par
-  composition) ; un usage qui lit une telle section la calcule seule (`ReadsRankedList` faux). Migration : les valeurs
-  d'avant dans chaque section du classement (haut de liste automatique = la taille de la section), test sur le vrai XML
-  de 1.4.0. Onglet Listes dissous (demande du mainteneur : pas de réglages de l'accueil dispersés) : filtres, exclus partout,
-  diversité et sagas dans « Réglages communs à toutes les sections ».
-  `TmdbListsAsync` lit une liste par section active ou lue par un usage (réglages de lecture identiques : une lecture) ; la
-  tendance de la popularité (`Dataset.Trending`) est celle de la première section de tendances, sinon la semaine aux
-  réglages par défaut. `ListPools` : une réserve hors bibliothèque par section ; `PlaceExternals` : tout vient de la
-  section (filtres, seuils TMDb, mélange, taille, ancrage). Sans section à épinglés montrée, les épinglés passent en tête
-  des autres. Raison d'un titre (`Reasons.For`) : selon la source de sa section, ou son titre aimé.
-- Une section coupée (`Enabled`) n'est pas déclarée à HSS (`Sections`), sa méthode renvoie vide, elle n'est ni calculée ni
-  lue sur TMDb (sauf pour un usage ou la popularité). HSS n'a pas de retrait : déclarée, elle reste jusqu'au redémarrage
-  (vide, donc masquée). `SyncSectionRows` : une section nouvelle (ajoutée, dupliquée, recréée) est ajoutée au tableau de
-  HSS une fois (`SectionsOffered` ; les sections d'avant 1.5.0 comptent comme proposées) ; supprimée, elle sort du tableau,
-  du choix des comptes et des sections proposées (recréée, elle est nouvelle) ; `OfferedRows.Apply(…, alive)` de même
-  pour chaque compte. `ReconcileSplits` : toutes les sections.
-- Usages (onglet Accueil, « Ce que Reco+ remplit », une carte chacun avec ses réglages) : `SuggestionsSection`
-  (une section, ou « ParceQue » = les sections ancrées à tour de rôle), `MovieRecsSection` (« ParceQue » = les
-  catégories `MovieCategories` d'avant, « Ancrees » = une catégorie par section ancrée, `UserRecs.AnchoredCategories`, ou
-  une section = une catégorie), « Plus comme ceci » (`OverrideSimilar`, `SimilarPersonalization`). Un usage garde les
-  filtres et l'ordre de sa section ; section supprimée : Jellyfin répond (`FeedOf`, `FeedMissing`, dit sur la carte).
-  La liste présentée (`Ranked`) seulement pour une section du classement à épinglés sans filtre ni autre ordre
-  (`ReadsRankedList`) ; sinon calcul à part (`FeedSections`, `FeedOptions` : seulement ses sections, 60 titres, sans
-  reprise). En tête (`PinsFor`) : tous les épinglés avec une section à épinglés ou les titres aimés, sinon les demandes
-  arrivées ; chaque usage choisit d'y mettre les demandes arrivées (`SuggestionsArrivedFirst`, `MovieRecsArrivedFirst`),
-  l'accueil aussi (`HomeArrivedFirst`) ; `UserRecs.Pinned` = tous les épinglés.
-- Listes du moment : « Les plus populaires de tous les temps » (`Populaires`) = découverte Seerr triée par `vote_count.desc`
-  (la popularité du moment doublait Tendances). Renouvellement du jour par liste (`…Rotation`, `Trending.Daily` : clé en
-  logarithme + Gumbel(compte, jour, rangée, titre) × renouvellement, même graine dans `Trending.Order` et `PlaceExternals`) ;
-  réservoir lu plus large (× (1 + 2 r)). `ListsLongAgoWatched` / `ListsLongAgoYears` : un titre vu il y a très longtemps peut
-  revenir dans les listes (coupé par défaut). **Piège Seerr** : sur `/discover/movies` et `/discover/tv`, le paramètre
-  `language` est le filtre de langue ORIGINALE (la langue d'affichage est celle du compte Seerr) : toujours `language=all`
-  (`SeerrClient.ListAsync`, exploration) ; avec la langue du serveur, un serveur français n'avait que des séries françaises.
-- Demande arrivée (`Pins.Arrived`, `RequestArrivedDays` 3 ; accueil et chaque usage : leur propre case) : en tête
-  quelques jours puis classée comme les autres (`IntentFactor` = 1 une fois arrivée ; choix du mainteneur). Avant l'arrivée,
-  une demande reste un signal de goût (0,6, demi-vie 21 j, coupée à 90 j) et n'est proposée nulle part pendant une demi-vie.
-- Reprises entre rangées (par section : `RepeatPercent`, 0 = jamais, défaut ; commun : `RowRepeatMax` 3) :
-  chaque source de rangée garde tous ses titres dans son ordre propre (ne pas filtrer `used` d'avance) ; `Take` prend un
-  titre déjà montré seulement parmi les premiers de la rangée, jamais de la rangée juste au-dessus (`above`), jamais de
-  `forbid` (la suite ne reprend pas « Pour toi », dont elle est la continuation), dans la limite de rangées par titre ;
-  `Interleave` les éloigne de la première carte et les sépare. Coupé par défaut : sur le banc, 25 % ne change presque
-  rien (accueil 33 % → 35 % dans les goûts). Piège : une première mesure à 37 % → 50 % venait de la suite qui répétait
-  « Pour toi » ; relire les listes, pas seulement les chiffres.
+- `ComputeCore`: library, histories (every account not ignored), Seerr read, `Assemble` (titles, TMDb votes from the
+  cache, requests and watchlists, Jellyfin Enhanced reviews and hidden items), Seerr exploration (active accounts;
+  budget of 8 min per full computation, `ExplorationBudget`: beyond, the remaining accounts keep their titles outside the
+  library and stay due — settings pushed to their maximums: 33 min measured on the bench), vectors, then each account
+  in parallel: candidates (neither watched nor already known), time slots if the time of day is on, rows, titles
+  outside the library and composition of the rows.
+- Home sections (1.5.0, the maintainer's request: the preset rows are ordinary sections): `PluginConfiguration.HomeSections`,
+  in priority order (= order of the cards; the first takes its titles first). The default sections
+  (`HomeSection.Presets`) keep the identifiers from before (`PourToi`, `Tendances`, `Populaires`, `Sorties`, `AVenir`,
+  `Nouveautes`, `ParceQue1`-`3`, `Suite` whose halves stay `Films` and `Series`): the HSS table and each account's
+  choice do not move. New default section (1.7.0: `Meilleurs`, « Best rated of all time », discovery sorted by rating
+  with the section's minimum votes sent to TMDb): `AddNewPresets` (`PresetsVersion`) adds it once, on for a new
+  installation (no stored configuration: `Plugin.Migrate` looks at it before reading it), off otherwise (the home does
+  not change) and removed from `SectionsOffered` (turned on, it enters HSS as a new section); deleted, it does not come
+  back. The sections converted from before 1.5.0 never have any (`MigrateSections` knows only `LegacyRows`). An added
+  section: « Perso<n> », `NextCustomId` never reused. « Because you liked … » is not a source: it is the anchoring
+  (`Anchored`), possible for any source (simple rule for a source other than the ranking: its pool filtered by likeness,
+  order likeness × share + taste × rest; **to measure in phase 3**). A card setting specific to films or series
+  (`…Movies`, `…Series`) is greyed in a section of a single kind (`kindOff`). Old settings (rows, `CustomSections`,
+  `SectionOrder`, lists, mix, repeats, `RequestArrivedWhere`): `PluginConfiguration.Legacy.cs`, nullable, read once by
+  `MigrateSections` (`SectionsVersion` 0 → 1; a new installation goes the same way), never written again. Test: a real
+  1.4.0 XML (`config-1.4.0.xml`, « upgrade » integration test) and the 1.4.0 allocation kept as a reference
+  (`Legacy140.cs`): same rows on 300 random homes. The only wanted difference: a « Because » row hidden by HSS above a
+  shown one no longer takes a liked title.
+- Computing a section: `RowOptionsOf` (active sections → `SpecOf`), then per account `Complete` (list of the moment
+  read for this section, filters, seed of the day); a list section exists only if its list was read (Seerr).
+- Composition of the top of the list (chance of the day, minimum films and series, top of the list; Lists tab and
+  common before 1.5.0): setting of the « account's ranking » source of each section (`TopWindow`, `TopRandomPercent`,
+  `TopMinMovies`, `TopMinSeries`; no effect for an anchored section or one sorted otherwise, `ComposesTop`). The
+  account's presented list (`UserRecs.Ranked`, read as is by « For you » and the suggestions) has that of the first
+  active section it concerns (`PluginConfiguration.MainTop`); it also orders the new titles. A ranking section of
+  another composition has its own presented list (`SectionSpec.Presented` / `Ordered`, one per composition); a use that
+  reads such a section computes it alone (`ReadsRankedList` false). Migration: the values from before in each ranking
+  section (automatic top of the list = the section's size), test on the real 1.4.0 XML. Lists tab dissolved (the
+  maintainer's request: no home settings scattered around): filters, excluded everywhere, diversity and sagas in
+  « Settings common to every section ».
+  `TmdbListsAsync` reads one list per active section or per section read by a use (identical read settings: one read);
+  the popularity trend (`Dataset.Trending`) is that of the first trending section, otherwise the week at default
+  settings. `ListPools`: one pool outside the library per section; `PlaceExternals`: everything comes from the section
+  (filters, TMDb thresholds, mix, size, anchoring). Without a section with pins shown, the pins go in front of the
+  others. A title's reason (`Reasons.For`): by the source of its section, or its liked title.
+- A section turned off (`Enabled`) is not declared to HSS (`Sections`), its method returns empty, it is neither computed
+  nor read on TMDb (except for a use or popularity). HSS has no removal: declared, it stays until restart (empty, hence
+  hidden). `SyncSectionRows`: a new section (added, duplicated, recreated) is added to the HSS table once
+  (`SectionsOffered`; the sections from before 1.5.0 count as offered); deleted, it leaves the table, the accounts'
+  choice and the offered sections (recreated, it is new); `OfferedRows.Apply(…, alive)` likewise for each account.
+  `ReconcileSplits`: every section.
+- Uses (Home tab, « What Reco+ fills », one card each with its settings): `SuggestionsSection` (a section, or « ParceQue »
+  = the anchored sections in turn), `MovieRecsSection` (« ParceQue » = the `MovieCategories` from before, « Ancrees » = one
+  category per anchored section, `UserRecs.AnchoredCategories`, or a section = one category), « More like this »
+  (`OverrideSimilar`, `SimilarPersonalization`). A use keeps the filters and order of its section; section deleted:
+  Jellyfin answers (`FeedOf`, `FeedMissing`, said on the card). The presented list (`Ranked`) only for a ranking section
+  with pins and no filter or other order (`ReadsRankedList`); otherwise a separate computation (`FeedSections`,
+  `FeedOptions`: only its sections, 60 titles, no repeat). In front (`PinsFor`): every pin with a section with pins or
+  the liked titles, otherwise the arrived requests; each use chooses to put arrived requests there
+  (`SuggestionsArrivedFirst`, `MovieRecsArrivedFirst`), the home too (`HomeArrivedFirst`); `UserRecs.Pinned` = every pin.
+- Lists of the moment: « Most popular of all time » (`Populaires`) = Seerr discovery sorted by `vote_count.desc` (the
+  popularity of the moment duplicated Trending). Daily renewal per list (`…Rotation`, `Trending.Daily`: key in logarithm
+  + Gumbel(account, day, row, title) × renewal, same seed in `Trending.Order` and `PlaceExternals`); wider pool read
+  (× (1 + 2 r)). `ListsLongAgoWatched` / `ListsLongAgoYears`: a title watched very long ago may come back in the lists
+  (off by default). **Seerr trap**: on `/discover/movies` and `/discover/tv`, the `language` parameter is the ORIGINAL
+  language filter (the display language is the Seerr account's): always `language=all` (`SeerrClient.ListAsync`,
+  exploration); with the server's language, a French server had only French series.
+- Arrived request (`Pins.Arrived`, `RequestArrivedDays` 3; home and each use: their own checkbox): in front for a few
+  days then ranked like the others (`IntentFactor` = 1 once arrived; the maintainer's choice). Before arriving, a request
+  stays a taste signal (0.6, half-life 21 d, cut at 90 d) and is offered nowhere for a half-life.
+- Repeats between rows (per section: `RepeatPercent`, 0 = never, default; common: `RowRepeatMax` 3): each row source
+  keeps all its titles in its own order (do not filter `used` beforehand); `Take` takes a title already shown only among
+  the first of the row, never from the row right above (`above`), never from `forbid` (the rest does not repeat « For
+  you », whose continuation it is), within the limit of rows per title; `Interleave` keeps them away from the first card
+  and apart. Off by default: on the bench, 25 % changes almost nothing (home 33 % → 35 % in the tastes). Trap: a first
+  measure at 37 % → 50 % came from the rest repeating « For you »; read the lists again, not only the numbers.
 
-## Calibrage
+## Calibration
 
-- Données : exactement celles du calcul (`BuildCalibrationDatasetAsync`, Seerr en cache seulement, comptes ignorés
-  exclus). `Calibrator.Snapshot` ne laisse rien passer du futur (titre en cours à la date du cas, demande seulement
-  après sa date). Un titre voulu avant d'être regardé (demandé, en liste de suivi) n'est pas un cas.
-- Mesure : gain de rang 1/log2(1 + rang) sur tous les candidats, cas pondérés (historique déjà connu, comptes
-  équilibrés).
-- Méthodes : recherche par curseurs (grille + section dorée, deux moitiés de comptes en garde-fou), modèle de choix
-  (logit conditionnel régularisé vers l'actuel), réseau (correction non linéaire, expérimental) ; automatique = toutes.
-- Validation croisée par comptes à k groupes (`FoldCount` : √comptes ; méthodes longues `SlowFoldCount` : √(2k)) ;
-  chaque méthode donne un chemin, l'étape retenue suit la règle 1-SE (réglable : `CalibrationOptions`) ; recommandé
-  seulement si l'IC95 bootstrap par compte est au-dessus de zéro et le gain au-dessus du minimum. Gain annoncé et
-  recommandation : `HonestSelection` (choix du pas et de la méthode refait sans chaque groupe, jugé sur lui, à partir
-  des mesures hors échantillon `MethodResult.Oof`, sans réapprendre) : sinon « malédiction du gagnant ».
-- Mémoire et durée : `SimCache` (index par jeu de vecteurs, borné), `ContextCache` (une version, budget en entrées :
-  `Budget`, 6 millions ; au-delà, recalculé au lieu d'être gardé), `ChoiceModel.FeatureCache` (réglage de départ
-  seulement, budget de 32 millions de valeurs), avancement pondéré par le coût mesuré de chaque étape. Le `Context` d'un
-  cas ne garde que ce que lit le classement de son compte (`Context(…, onlyFor)` : lignes « vus ensemble » de ses titres
-  aimés vers ce qu'il n'a pas vu) : 4,3 Go → 1,2 Go sur un serveur MovieLens, mêmes résultats (tests `CalibrationTests`).
-- Le bouton « Exporter le jeu de calibrage » produit le format lu par `ParityTests.LoadDataset` (comptes u01, u02…).
+- Data: exactly the computation's (`BuildCalibrationDatasetAsync`, Seerr from the cache only, ignored accounts
+  excluded). `Calibrator.Snapshot` lets nothing through from the future (title in progress at the case's date, request
+  only after its date). A title wanted before being watched (requested, on the watchlist) is not a case.
+- Measure: rank gain 1/log2(1 + rank) over all candidates, weighted cases (history already known, balanced accounts).
+- Methods: slider search (grid + golden section, two halves of accounts as safeguard), choice model (conditional logit
+  regularized toward the current setting), network (non-linear correction, experimental); automatic = all.
+- Cross-validation over accounts with k groups (`FoldCount`: √accounts; long methods `SlowFoldCount`: √(2k)); each
+  method gives a path, the step kept follows the 1-SE rule (adjustable: `CalibrationOptions`); recommended only if the
+  bootstrap CI95 by account is above zero and the gain above the minimum. Gain announced and recommendation:
+  `HonestSelection` (choice of step and method redone without each group, judged on it, from the out-of-sample measures
+  `MethodResult.Oof`, without learning again): otherwise « winner's curse ».
+- Memory and duration: `SimCache` (index per set of vectors, bounded), `ContextCache` (one version, budget in entries:
+  `Budget`, 6 million; beyond, computed again instead of kept), `ChoiceModel.FeatureCache` (starting setting only,
+  budget of 32 million values), progress weighted by the measured cost of each step. A case's `Context` keeps only what
+  its account's ranking reads (`Context(…, onlyFor)`: « watched together » rows of its liked titles toward what it has
+  not watched): 4.3 GB → 1.2 GB on a MovieLens server, same results (tests `CalibrationTests`).
+- The « Export the calibration dataset » button produces the format read by `ParityTests.LoadDataset` (accounts u01, u02…).
 
-## Page de configuration (`configPage.html`)
+## Configuration page (`configPage.html`)
 
-- Générée (`tools/web.py build`, vérifiée en CI) depuis `Web/configPage/` : `page.html` (balisage et mise en page, un
-  marqueur `/* SCRIPT */`) et des modules ES regroupés par esbuild : `i18n` (langue), `util` (éléments, appels, stockage
-  du navigateur), `settings` (définitions `F`), `fields` (rendu, lecture et écriture des réglages, signaux des champs),
-  `greying` (raisons et grisage par signaux), `countries`, `boldness`, `tokens`, `sections` (modèle), `section-cards`,
-  `section-bulk`, `status`, `modes` (niveaux, développeur, expérimental), `log`, `preview`, `main` (câblage et
-  démarrage). Une variable partagée n'est réassignée que par son module (un import ne se réassigne pas) ; une
-  instruction exécutée au chargement ne lit que des modules évalués avant elle. On modifie les sources, jamais la page
-  générée (le hook le refuse) ; les tests exécutent la page générée et lisent les sources pour la structure.
-
-- Chaque réglage : une ligne du tableau `F` (clé, libellé, type, aide, pas, min, max, groupe, cible, défaut affiché).
-  Le test `configpage.test.mjs` vérifie que chaque clé existe côté serveur.
-- Aide au survol pour chaque réglage, valeur par défaut indiquée ; « 0 = automatique » quand il y a un mode auto.
-- Un réglage sans effet dans la configuration actuelle : choisir le plus parlant pour la situation, valeur toujours
-  gardée et enregistrée.
-  - **Grisé et désactivé, avec la raison** (`WHY` / `reason`) quand il dépend d'un autre réglage que l'on peut changer
-    (Seerr coupé, mode étendu coupé, facteur coupé, rangée en bibliothèque seule…) : l'utilisateur doit voir qu'il
-    existe et ce qui le rallume. Une raison commune à toute une boîte est dite une fois en tête.
-  - **Masqué** seulement quand il n'a aucun sens dans la forme choisie et réapparaît à côté du choix qui le fait
-    exister (sous-lignes des moitiés d'une rangée séparée) : jamais ailleurs que juste sous ce choix.
-- Avant d'ajouter un réglage, relire **toute** la page (tous les onglets) :
-  - pas de doublon ni de chevauchement avec un réglage existant (même effet, ou l'un qui annule l'autre) : étendre
-    l'existant, ou dériver la valeur automatiquement (« 0 = comme … ») ;
-  - même vocabulaire, même unité, même sens de lecture que les réglages voisins et ceux des autres onglets (« goût
-    minimal », « part des goûts », « votes TMDb minimum » veulent dire la même chose partout) ;
-  - à sa place logique : avec ce qu'il règle (onglet de la fonction, boîte de la rangée), le courant visible, le fin
-    au niveau expert dans la boîte de ce qu'il règle (une source d'exploration : ses réglages juste sous son
-    interrupteur, `.rp-src-adv` ; une liste du moment : ses filtres sous elle), le diagnostic en mode développeur.
-    Pas de menu dépliant « Réglages avancés » : il doublait le sélecteur de niveau ; chaque boîte a un titre ;
-  - aide au survol qui dit l'effet concret, les bornes, la valeur par défaut, et ce qui le rend sans effet ;
-  - compréhensible sans lire le code : si l'explication demande plus de deux phrases, revoir le réglage.
-- Pas de réglage obsolète : un réglage retiré est migré (`Plugin.Migrate`) puis supprimé de la page. **Une mise à jour ne
-  perd jamais un réglage** : l'ancienne propriété devient `bool?` / nullable (lue dans le XML enregistré, absente d'une
-  nouvelle installation), sa valeur passe au nouveau réglage, puis elle est mise à null et n'est plus écrite
-  (`ShouldSerialize…`) ; test qui relit un vrai XML de l'ancienne version (`SectionFeedTests`). Un nouveau réglage a pour
-  défaut le comportement d'avant.
-- Onglet Accueil : « Ce que Reco+ remplit » (une petite carte par usage, ses réglages dessous), « Réglages communs à toutes
-  les sections » (filtres et exclus partout, basiques ; diversité et sagas, taille, rangées au plus par titre, vus il y a
-  longtemps, épinglés, avancés), puis une carte par section
-  (`#rpSections`, `renderSections`) dans l'ordre de priorité, **repliée par défaut** : en-tête sur une ligne (↑↓,
-  interrupteur et titre, résumé `secChips` : source · sortes · contenu · ancrée, Dupliquer, Supprimer, bouton déplier
-  `aria-expanded`) ; dépliage retenu par navigateur (`recoplus.sections.open`, jamais dans la configuration ; une carte
-  ajoutée ou dupliquée s'ouvre dépliée) ; l'enregistrement lit le modèle `SECS`, pas le DOM : une carte repliée garde
-  tout. Corps : groupes Source (ses réglages propres seulement quand ils existent, `SF[10]` : part des goûts et
-  renouvellement sous une liste du moment, composition du haut de liste sous le classement), Films ou séries, Affichage,
-  Ordre, Filtres, Titres hors bibliothèque, chacun dans un cadre titré (`fieldset.rp-sgroup`) ; ses sous-ensembles dans
-  un cadre plus léger sous ses réglages (`SEC_SUB` : haut de liste, ancrage, années et note, seuils TMDb ; un filtre =
-  sa boîte, inclure et exclure côte à côte) ; chaque réglage a son niveau (`SF[8]`) et sa raison s'il est sans effet
-  (`sfWhy`) ; en bas d'une carte dépliée, « Plus de réglages au niveau avancé (n) ou expert (m) » et un lien pour les
-  afficher (`levelHints`). « Modifier plusieurs sections » (`BULK`, `renderBulk`) : une case de choix par carte et des
-  raccourcis ; l'éditeur (`#rpBulkHost`, hors de `#rpSections`) construit son corps avec la même fonction que les cartes
-  (`secBody`) sur une section virtuelle (valeur commune, sinon « valeurs différentes ») ; seul ce qui est touché est
-  appliqué, au clic sur « Appliquer » ; jetons : ajoutés et retirés, jamais remplacés (pointillé : présent chez certaines) ;
-  titres jamais modifiés ensemble (`BULK_SKIP`) ; en mode de choix, une carte n'est qu'une case à cocher nommée par son titre,
-  avec son résumé (`headChips` : « coupée » à la place de l'interrupteur), sans ses outils (ordre, dupliquer, supprimer,
-  déplier), qui reviennent à la fin du mode (demande du mainteneur : « Choisir » sur chaque carte chevauchait l'en-tête). Réglages d'une section : tableau `SF` (même forme que `F`, niveau à la place de la cible). « Ajouter une
-  section » depuis un modèle et « Remettre les sections par défaut » : `RecoPlus/Sections/Presets` (une seule source de
-  vérité, `HomeSection.Presets`) ; modèle vierge en tête : `RecoPlus/Sections/Blank` (`HomeSection.Blank`). Les listes déroulantes des usages proposent les sections par leur titre.
-- Un `enum:` absent de la configuration reçue prend sa première option (sa valeur par défaut) : la mettre en premier.
-- Le formulaire est en `novalidate` : un champ grisé (désactivé, donc non validé) qui redevient actif, ou une valeur écrite
-  par le calibrage hors du pas, bloquait l'enregistrement sans message (ticket #44). Le serveur borne chaque valeur ;
-  `configpage.test.mjs` vérifie que chaque défaut respecte min / max / pas, et soumet le formulaire pour de vrai
-  (`requestSubmit`, pas un événement `submit` qui contourne la validation).
-- Trois niveaux d'affichage (`data-level` sur onglets, panneaux, boîtes et sections ; sélecteur `#rpLevel`, retenu par
-  navigateur) : 1 basiques (par défaut : ce qu'il faut pour que tout marche), 2 avancés (Moteur, Calibrage, listes du
-  moment, mélange, tête de liste, sources de découverte), 3 experts (réglages fins du moteur, de l'exploration, statistiques
-  du calibrage). Un réglage caché garde sa valeur et reste enregistré. Mode développeur à part (outils, pas réglages :
-  Journal, export, chemin du calibrage, apport des sources ; case de la boîte « Diagnostic » de l'onglet État). Un nouveau réglage : choisir son niveau en se demandant
-  « faut-il le toucher pour que ça marche ? » (1), « pour ajuster ? » (2), sinon 3.
-- Aperçu : `RecoService.PreviewCards` compose chaque rangée comme le script de l'accueil (`Layouts` : « » = carte
-  suivante de la bibliothèque), avec la raison de chaque titre ; la page la montre en affiches (`renderCards`, affiche
-  TMDb seulement d'un chemin d'image valide). `items` / `rows` restent dans la réponse : le test d'intégration les lit.
-- Onglet État : résumé de santé et mise en route (`renderHealth`) — chaque point dit ce qui manque et propose l'action
-  (premier calcul, rangées dans HSS par `RecoPlus/HomeSections/Setup`, Seerr). Après Enregistrer : bandeau « recalculer
-  et voir l'aperçu ».
-- Les réglages du calibrage s'enregistrent dès qu'ils changent (eux seuls), comme la méthode.
-- Audace des découvertes (`ExtendedBoldness`, type `slider`) : un préréglage de la page, pas un réglage lu par le calcul.
-  Le curseur écrit `ExtendedMinVotes`, `ExtendedMinRating`, `ExtendedGemGenres`, `ExtendedNoise` (courbe `BOLD`, deux
-  moitiés, 50 = leurs défauts) ; un de ces champs changé à la main affiche « réglée à la main ». Même courbe dans
-  `tests/integration/sim.py` (`bold_values`, arrondi comme `Math.round`) ; expérience sur les branches `sim-*`
+- Generated (`tools/web.py build`, checked in CI) from `Web/configPage/`: `page.html` (markup and layout, a
+  `/* SCRIPT */` marker) and ES modules bundled by esbuild: `i18n` (language), `util` (elements, calls, browser
+  storage), `settings` (`F` definitions), `fields` (rendering, reading and writing of the settings, signals of the
+  fields), `greying` (reasons and greying by signals), `countries`, `boldness`, `tokens`, `sections` (model),
+  `section-cards`, `section-bulk`, `status`, `modes` (levels, developer, experimental), `log`, `preview`, `main` (wiring
+  and start). A shared variable is reassigned only by its module (an import cannot be reassigned); a statement run at
+  load time reads only modules evaluated before it. The sources are edited, never the generated page (the hook refuses
+  it); the tests run the generated page and read the sources for the structure.
+- Each setting: a row of the `F` table (key, label, type, help, step, min, max, group, target, default shown). The
+  `configpage.test.mjs` test checks that each key exists on the server side.
+- Hover help for each setting, default value given; « 0 = automatic » when there is an automatic mode.
+- A setting without effect in the current configuration: choose what speaks best for the situation, the value always
+  kept and saved.
+  - **Greyed and disabled, with the reason** (`WHY` / `reason`) when it depends on another setting that can be changed
+    (Seerr off, extended mode off, factor off, row in library only…): the user must see that it exists and what turns
+    it back on. A reason common to a whole box is said once at its top.
+  - **Hidden** only when it has no meaning in the chosen form and reappears next to the choice that makes it exist
+    (sub-rows of the halves of a split row): never anywhere else than right under that choice.
+- Before adding a setting, read **the whole** page again (every tab):
+  - no duplicate nor overlap with an existing setting (same effect, or one cancelling the other): extend the existing
+    one, or derive the value automatically (« 0 = like … »);
+  - same vocabulary, same unit, same reading direction as the neighbouring settings and those of the other tabs
+    (« minimum taste », « taste share », « minimum TMDb votes » mean the same thing everywhere);
+  - at its logical place: with what it sets (the feature's tab, the row's box), the common visible, the fine at expert
+    level in the box of what it sets (an exploration source: its settings right under its switch, `.rp-src-adv`; a list
+    of the moment: its filters under it), the diagnosis in developer mode. No « Advanced settings » expander: it
+    duplicated the level selector; each box has a title;
+  - hover help that says the concrete effect, the bounds, the default value, and what makes it without effect;
+  - understandable without reading the code: if the explanation takes more than two sentences, rework the setting.
+- No obsolete setting: a removed setting is migrated (`Plugin.Migrate`) then deleted from the page. **An update never
+  loses a setting**: the old property becomes `bool?` / nullable (read from the stored XML, missing from a new
+  installation), its value goes to the new setting, then it is set to null and no longer written (`ShouldSerialize…`);
+  a test reads back a real XML of the old version (`SectionFeedTests`). A new setting defaults to the behavior from before.
+- Home tab: « What Reco+ fills » (a small card per use, its settings under it), « Settings common to every section »
+  (filters and excluded everywhere, basic; diversity and sagas, size, most rows per title, watched long ago, pins,
+  advanced), then one card per section (`#rpSections`, `renderSections`) in priority order, **folded by default**: header
+  on one line (↑↓, switch and title, summary `secChips`: source · kinds · content · anchored, Duplicate, Delete, unfold
+  button `aria-expanded`); unfolding remembered per browser (`recoplus.sections.open`, never in the configuration; a card
+  added or duplicated opens unfolded); saving reads the `SECS` model, not the DOM: a folded card keeps everything. Body:
+  groups Source (its own settings only when they exist, `SF[10]`: taste share and renewal under a list of the moment,
+  composition of the top of the list under the ranking), Films or series, Display, Order, Filters, Titles outside the
+  library, each in a titled frame (`fieldset.rp-sgroup`); their subsets in a lighter frame under their settings (`SEC_SUB`:
+  top of the list, anchoring, years and rating, TMDb thresholds; a filter = its box, include and exclude side by side);
+  each setting has its level (`SF[8]`) and its reason if without effect (`sfWhy`); at the bottom of an unfolded card,
+  « More settings at advanced (n) or expert (m) level » and a link to show them (`levelHints`). « Edit several sections »
+  (`BULK`, `renderBulk`): a choice checkbox per card and shortcuts; the editor (`#rpBulkHost`, outside `#rpSections`)
+  builds its body with the same function as the cards (`secBody`) on a virtual section (common value, otherwise
+  « different values »); only what is touched is applied, on clicking « Apply »; tokens: added and removed, never
+  replaced (dotted: present in some); titles never edited together (`BULK_SKIP`); in choice mode, a card is only a
+  checkbox named by its title, with its summary (`headChips`: « off » in place of the switch), without its tools (order,
+  duplicate, delete, unfold), which come back at the end of the mode (the maintainer's request: « Choose » on each card
+  overlapped the header). Settings of a section: table `SF` (same shape as `F`, level in place of the target). « Add a
+  section » from a template and « Reset the sections to default »: `RecoPlus/Sections/Presets` (a single source of
+  truth, `HomeSection.Presets`); blank template first: `RecoPlus/Sections/Blank` (`HomeSection.Blank`). The uses' drop-down
+  lists offer the sections by their title.
+- An `enum:` missing from the configuration received takes its first option (its default value): put it first.
+- The form is `novalidate`: a greyed field (disabled, hence not validated) that becomes active again, or a value written
+  by calibration off the step, blocked saving without a message (issue #44). The server bounds each value;
+  `configpage.test.mjs` checks that each default respects min / max / step, and submits the form for real
+  (`requestSubmit`, not a `submit` event that bypasses validation).
+- Three display levels (`data-level` on tabs, panels, boxes and sections; selector `#rpLevel`, remembered per browser):
+  1 basic (default: what is needed for everything to work), 2 advanced (Engine, Calibration, lists of the moment, mix,
+  head of the list, discovery sources), 3 expert (fine settings of the engine, of the exploration, calibration
+  statistics). A hidden setting keeps its value and stays saved. Developer mode apart (tools, not settings: Log, export,
+  calibration path, contribution of the sources; checkbox of the « Diagnosis » box of the Status tab). A new setting:
+  choose its level by asking « must it be touched for things to work? » (1), « to adjust? » (2), otherwise 3.
+- Preview: `RecoService.PreviewCards` composes each row like the home script (`Layouts`: « » = next library card), with
+  each title's reason; the page shows it as posters (`renderCards`, TMDb poster only from a valid image path).
+  `items` / `rows` stay in the answer: the integration test reads them.
+- Status tab: health summary and setup (`renderHealth`) — each point says what is missing and offers the action (first
+  computation, rows in HSS through `RecoPlus/HomeSections/Setup`, Seerr). After Save: banner « compute again and see the
+  preview ».
+- The calibration settings are saved as soon as they change (them only), like the method.
+- Boldness of discoveries (`ExtendedBoldness`, type `slider`): a preset of the page, not a setting the computation reads.
+  The slider writes `ExtendedMinVotes`, `ExtendedMinRating`, `ExtendedGemGenres`, `ExtendedNoise` (curve `BOLD`, two
+  halves, 50 = their defaults); one of these fields changed by hand shows « set by hand ». Same curve in
+  `tests/integration/sim.py` (`bold_values`, rounded like `Math.round`); experiment on the `sim-*` branches
   (`SIM_BOLDNESS`).
-- Relevé TMDb : `tests/integration/tmdb_stats.py` (branche `sim-*`, `SIM_TMDB_STATS`, eco 12.4) écrit les titres bruts de
-  chaque liste dans l'artifact (`tmdb-stats.json`) pour choisir les seuils ; l'analyse se fait à part.
-- Construction après le chargement de la langue (`__rpReady`) ; une variable locale ne s'appelle jamais `t`.
-- Une option de liste `enum:` ne contient pas de virgule dans son libellé (séparateur des options).
+- TMDb survey: `tests/integration/tmdb_stats.py` (`sim-*` branch, `SIM_TMDB_STATS`, eco 12.4) writes the raw titles of
+  each list into the artifact (`tmdb-stats.json`) to choose the thresholds; the analysis is done apart.
+- Built after the language is loaded (`__rpReady`); a local variable is never named `t`.
+- An `enum:` list option holds no comma in its label (separator of the options).
 
-## Charte de l'interface (page de configuration, page des utilisateurs, script de l'accueil)
+## Interface charter (configuration page, users page, home script)
 
-Demandée par le mainteneur : une interface cohérente d'un onglet à l'autre, où la forme d'un réglage dit ce qu'il est. Vérifiée
-par `configpage.test.mjs` (type de chaque réglage d'après ses bornes, libellés, tri, structure des listes déroulantes).
+Asked by the maintainer: an interface consistent from one tab to the next, where the form of a setting says what it is.
+Checked by `configpage.test.mjs` (type of each setting from its bounds, labels, sorting, structure of the drop-down lists).
 
-- **Style de Jellyfin d'abord.** Composants et classes de Jellyfin (`emby-input`, `emby-select`, `emby-checkbox`,
-  `emby-button`, `selectContainer`, `inputContainer`, `checkboxContainer`,
-  `fieldDescription`…) et variables de son thème (`--jf-palette-*`, avec une valeur de repli) ; aucune couleur en dur
-  hors repli. Avant d'écrire une règle CSS : chercher dans les sources de jellyfin-web (version la plus ancienne prise en
-  charge) si une classe le fait déjà. Notre CSS ne fait que la mise en page (grilles, cartes, bulles d'aide) et reste
-  préfixée `#RecoPlusConfigPage`, en CSS plat : pas d'imbrication native (jsdom, qui fait tourner les tests de la page,
-  ne la lit pas et ignore alors toute la feuille) ; une seule requête `@media` par largeur, valeurs répétées en
-  variables `--rp-*`. Exception justifiée : le libellé d'une case de Jellyfin a une hauteur fixe (une ligne) ; la page la
-  rend minimale pour un libellé sur plusieurs lignes. Jamais le CSS d'un autre plugin : il change sans prévenir et peut être absent (seule
-  exception : les cartes de Jellyfin Enhanced, réutilisées entières quand il est là).
-- **Une forme par sorte de réglage** :
-  - activer / couper : case à cocher (`emby-checkbox`), libellé positif (« Utiliser… », pas « Ne pas… ») ;
-  - choisir parmi des options nommées : liste déroulante, première option = défaut ;
-  - **une part, un dosage, une force** (borné, sans unité : 0 à 1, pourcentage d'un tout, multiplicateur) : curseur
-    natif (`input type=range`, couleur d'accent du thème ; `emby-slider` de Jellyfin est fait pour le lecteur et n'est
-    pas chargé à coup sûr sur le tableau de bord), valeur affichée à côté du libellé (« 60 % », « ×1,5 ») ; type `share`
-    (0–1, affiché en %) ou `pct` (0–100). La valeur enregistrée reste celle reçue tant qu'on n'y touche pas (le curseur
-    l'arrondirait à son pas) ; une valeur écrite par la page (préréglage) passe par `setValue` ;
-  - **un nombre qui compte ou mesure** (titres, jours, votes, minutes, note sur 10, année) : champ numérique, unité entre
-    parenthèses dans le libellé (« (jours) », « (sur 10) ») sauf si le libellé nomme déjà ce qu'il compte (« Titres par
-    rangée », « Pages lues par titre aimé »), « 0 = automatique » dans l'aide s'il y a un mode automatique ; un même
-    réglage à deux niveaux (commun et par section, ou un par usage) porte le même libellé ;
-  - texte libre (titre, adresse) : champ texte, valeur par défaut en filigrane ; secret : champ masqué + état « …1234 » ;
-  - un pays parmi ceux que connaît le serveur : liste déroulante (type `country`, défaut en premier, valeur inconnue
-    gardée et signalée) ;
-  - **plusieurs valeurs libres ou proposées** (genres, étiquettes, personnes, studios, pays, langues, bibliothèques,
-    comptes — affichés par leur nom, enregistrés par leur identifiant —, pays des comptes — type `countries`, notation
-    reçue gardée tant qu'on n'y touche pas —) : propositions **triées par ordre alphabétique** (`localeCompare` dans la
-    langue de la page) ;
-    champ à jetons `tokenField` (un seul composant : une saisie qui cherche et ajoute, propositions de la bibliothèque
-    par `<datalist>` triée, Entrée ou clic sur une proposition ajoute, × nommé « Retirer … » retire, Retour arrière dans le
-    champ vide retire le dernier, texte laissé en quittant le champ ajouté, valeur inconnue gardée, doublon ignoré sans
-    tenir compte de la casse, ordre de saisie). Un filtre de liste d'une section = deux champs à jetons, « Inclure (au
-    moins un) » et « Exclure », sous le nom du filtre (`SF[11]`, nom accessible = filtre + libellé) ; genres et étiquettes
-    sont toujours deux filtres distincts.
-- **Libellés** : groupe nominal, majuscule au premier mot seulement, même vocabulaire partout (« goût minimal », « part
-  des goûts », « votes TMDb minimum », « note TMDb minimale », « note du public » — jamais « de la communauté » —,
-  « renouvellement chaque jour », « titres lus par sorte », « force de … »). **Section** = ce qui se règle (une carte de
-  l'onglet Accueil) ; **rangée** = ce que Home Screen Sections affiche (une section séparée en donne deux) : les aides de
-  la page parlent de sections, celles qui décrivent l'accueil vu par un compte (page des utilisateurs) de rangées. Un nom
-  qui ne dit pas l'effet (« pénalité de redondance ») se renomme.
-  Chaque liste déroulante a un libellé **visible** au-dessus (`selectLabel`) : le style de Jellyfin place la flèche en
-  dessous d'un libellé (`.selectArrow { margin-top: 1.2em }`) ; dans une barre d'outils, `selectContainer-inline` avec
-  son libellé à gauche. Jamais de libellé caché pour un champ visible.
-- **Structure** : onglet → boîte (`rp-box` : titre, au plus deux phrases d'explication, contenu) → groupe (intertitre)
-  → grille de réglages. Chaque boîte se replie par son titre (bouton dans le `h3`, `aria-expanded`, `foldBoxes`) :
-  dépliée par défaut, repliage retenu par navigateur (`recoplus.boxes.folded`), jamais dans la configuration ; repliée,
-  ses réglages restent enregistrés. Une carte de section a la même logique, repliée par défaut (elles sont nombreuses).
-  Replier n'est pas un niveau : pas de menu « Réglages avancés » dépliant, le sélecteur de niveau s'en charge. Un groupe logique = **une seule grille** (pas deux grilles pour deux niveaux d'affichage : le
-  niveau se met sur le réglage), colonnes régulières. Un réglage fin vit **sous ce qu'il règle** (facteur du moteur,
-  source d'exploration, section d'accueil), en retrait, et se grise avec lui ; jamais dans une boîte à part.
-- **Aide au survol** : l'effet concret d'abord, en une phrase ; ensuite seulement la valeur par défaut, les bornes, ce
-  qui le rend sans effet, et une phrase par option d'une liste. Le détail d'un calcul (formule, référence, mesure) va dans
-  le wiki, pas dans la bulle.
-- **Renvois** : un texte qui renvoie ailleurs nomme l'onglet et le titre exact (« onglet Général, « Ce qui est lu en plus
-  de l'historique » ») ou dit « juste dessous » ; un réglage déplacé ou renommé : chercher son ancien nom et son ancien
-  endroit dans toutes les aides, les raisons (`WHY`, `sfWhy`), les textes des boîtes, la page des utilisateurs et le wiki.
-- **Cartes de section** : un cadre titré par groupe (`fieldset`), un cadre plus léger par sous-ensemble et par filtre
-  (inclure et exclure côte à côte) ; en bas d'une carte dépliée, une ligne discrète dit combien de réglages les autres
-  niveaux ajoutent, avec un lien pour les afficher.
-- **Pas de chevauchement** : un libellé long passe à la ligne et sa ligne grandit (jamais de hauteur fixe) ; un réglage
-  fin sous un autre ne touche pas le trait du dessus ; vérifié sur les captures, à la largeur d'un écran courant et d'un
-  téléphone.
-- **Sans effet** : grisé et désactivé avec la raison ; masqué seulement quand il n'a aucun sens dans la forme choisie et
-  réapparaît juste sous ce choix (voir « Page de configuration »).
-- **Expérimental** (demande du mainteneur) : un réglage dont le gain n'est pas prouvé par une mesure (règle du moteur : sans gain
-  prouvé, coupé ou neutre) porte une pastille « expérimental » à côté de son libellé (`.rp-exp`, couleur d'avertissement du
-  thème, aucune couleur en dur) et sa raison en fin de bulle d'aide (« Expérimental : … ») ; une seule liste, `EXPERIMENTAL`
-  (clé → raison) dans `configPage.html`, lue par `control()` et les facteurs. Une option expérimentale d'une liste
-  déroulante le dit dans son libellé (« (expérimental) »). Un réglage mesuré avec gain sort de la liste ; sans gain, il
-  reste marqué ou part. Ne pas confondre avec le niveau d'affichage (expert = réglage fin, pas forcément expérimental).
-  Masqués par défaut (demande du mainteneur, 2026-12-08) : visibles seulement avec « Mode expérimental », case de la boîte
-  Diagnostic de l'onglet État à côté du mode développeur, réglage du navigateur (`recoplus.exp`, classe `rp-expmode`) ;
-  `tagExp` marque la cellule entière (`rp-is-exp`, réglages fins d'un facteur compris), une option de liste porte
-  `data-exp` et reste visible quand elle est choisie. Masqué, un réglage garde sa valeur et reste enregistré.
-- **Niveaux** : basique, avancé, expert (sélecteur de la barre des onglets). Le mode développeur n'est pas un niveau :
-  c'est une case de la boîte « Diagnostic » en bas de l'onglet État (journal, export, chemin du calibrage).
-- **Nombres** : virgule décimale et « 50 % » hors anglais ; dates et heures au format du navigateur.
-- **Accessibilité** : chaque contrôle a un nom accessible, chaque texte un contraste AA (audit axe du test d'intégration),
-  tout se fait au clavier (bulles d'aide comprises).
-- **Icône** du menu du tableau de bord : l'icône Material « style » de Jellyfin (cartes en éventail), comme dans le menu
-  des utilisateurs (Plugin Pages) ; le logo en couleur reste pour le catalogue et les README.
-- Avant une refonte d'interface : présenter le plan au mainteneur et attendre son accord ; captures de chaque onglet ouvertes
-  et relues avant de les montrer.
+- **Jellyfin's style first.** Jellyfin's components and classes (`emby-input`, `emby-select`, `emby-checkbox`,
+  `emby-button`, `selectContainer`, `inputContainer`, `checkboxContainer`, `fieldDescription`…) and its theme variables
+  (`--jf-palette-*`, with a fallback value); no hard-coded colour except a fallback. Before writing a CSS rule: look in
+  the jellyfin-web sources (oldest supported version) for a class that already does it. Our CSS only does the layout
+  (grids, cards, help bubbles) and stays prefixed `#RecoPlusConfigPage`, in flat CSS: no native nesting (jsdom, which
+  runs the page's tests, does not read it and then ignores the whole sheet); a single `@media` query per width, repeated
+  values in `--rp-*` variables. Justified exception: the label of a Jellyfin checkbox has a fixed height (one line); the
+  page makes it minimal for a label on several lines. Never another plugin's CSS: it changes without warning and may be
+  missing (only exception: Jellyfin Enhanced's cards, reused whole when it is there).
+- **One form per kind of setting**:
+  - turn on / off: checkbox (`emby-checkbox`), positive label (« Use… », not « Do not… »);
+  - choose among named options: drop-down list, first option = default;
+  - **a share, a blend, a strength** (bounded, without a unit: 0 to 1, a percentage of a whole, a multiplier): native
+    slider (`input type=range`, the theme's accent colour; Jellyfin's `emby-slider` is made for the player and is not
+    surely loaded on the dashboard), value shown next to the label (« 60 % », « ×1.5 »); type `share` (0–1, shown in %)
+    or `pct` (0–100). The saved value stays the one received as long as it is not touched (the slider would round it to
+    its step); a value written by the page (preset) goes through `setValue`;
+  - **a number that counts or measures** (titles, days, votes, minutes, rating out of 10, year): numeric field, unit in
+    parentheses in the label (« (days) », « (out of 10) ») unless the label already names what it counts (« Titles per
+    row », « Pages read per liked title »), « 0 = automatic » in the help if there is an automatic mode; the same setting
+    at two levels (common and per section, or one per use) carries the same label;
+  - free text (title, address): text field, default value as placeholder; secret: masked field + state « …1234 »;
+  - one country among those the server knows: drop-down list (type `country`, default first, unknown value kept and
+    reported);
+  - **several free or offered values** (genres, tags, people, studios, countries, languages, libraries, accounts — shown
+    by their name, saved by their identifier —, accounts' countries — type `countries`, notation received kept as long as
+    it is not touched —): offers **sorted alphabetically** (`localeCompare` in the page's language); token field
+    `tokenField` (a single component: an input that searches and adds, library offers through a sorted `<datalist>`,
+    Enter or a click on an offer adds, × named « Remove … » removes, Backspace in the empty field removes the last, text
+    left when leaving the field added, unknown value kept, duplicate ignored regardless of case, typing order). A list
+    filter of a section = two token fields, « Include (at least one) » and « Exclude », under the filter's name (`SF[11]`,
+    accessible name = filter + label); genres and tags are always two distinct filters.
+- **Labels**: noun phrase, capital on the first word only, the same vocabulary everywhere (« minimum taste », « taste
+  share », « minimum TMDb votes », « minimum TMDb rating », « audience rating » — never « community » —, « renewal every
+  day », « titles read per kind », « strength of … »). **Section** = what is set (a card of the Home tab); **row** = what
+  Home Screen Sections shows (a split section gives two): the page's help texts speak of sections, those describing the
+  home as an account sees it (users page) of rows. A name that does not say the effect (« redundancy penalty ») is
+  renamed. Each drop-down list has a **visible** label above it (`selectLabel`): Jellyfin's style places the arrow below a
+  label (`.selectArrow { margin-top: 1.2em }`); in a toolbar, `selectContainer-inline` with its label on the left. Never a
+  hidden label for a visible field.
+- **Structure**: tab → box (`rp-box`: title, at most two sentences of explanation, content) → group (subheading) → grid of
+  settings. Each box folds by its title (button in the `h3`, `aria-expanded`, `foldBoxes`): unfolded by default, folding
+  remembered per browser (`recoplus.boxes.folded`), never in the configuration; folded, its settings stay saved. A
+  section card has the same logic, folded by default (there are many). Folding is not a level: no « Advanced settings »
+  expander, the level selector does that. A logical group = **a single grid** (not two grids for two display levels: the
+  level goes on the setting), regular columns. A fine setting lives **under what it sets** (engine factor, exploration
+  source, home section), indented, and greys with it; never in a box of its own.
+- **Hover help**: the concrete effect first, in one sentence; only then the default value, the bounds, what makes it
+  without effect, and one sentence per option of a list. The detail of a computation (formula, reference, measure) goes
+  in the wiki, not in the bubble.
+- **References**: a text that points elsewhere names the tab and the exact title (« General tab, « What is read on top of
+  the history » ») or says « just below »; a setting moved or renamed: look for its old name and old place in every help
+  text, the reasons (`WHY`, `sfWhy`), the boxes' texts, the users page and the wiki.
+- **Section cards**: a titled frame per group (`fieldset`), a lighter frame per subset and per filter (include and
+  exclude side by side); at the bottom of an unfolded card, a discreet line says how many settings the other levels add,
+  with a link to show them.
+- **No overlap**: a long label wraps and its row grows (never a fixed height); a fine setting under another does not
+  touch the line above; checked on the screenshots, at the width of a common screen and of a phone.
+- **Without effect**: greyed and disabled with the reason; hidden only when it has no meaning in the chosen form and
+  reappears just under that choice (see « Configuration page »).
+- **Experimental** (the maintainer's request): a setting whose gain is not proven by a measure (engine rule: without a
+  proven gain, off or neutral) carries an « experimental » badge next to its label (`.rp-exp`, the theme's warning
+  colour, no hard-coded colour) and its reason at the end of the help bubble (« Experimental: … »); a single list,
+  `EXPERIMENTAL` (key → reason) in `configPage.html`, read by `control()` and the factors. An experimental option of a
+  drop-down list says so in its label (« (experimental) »). A setting measured with a gain leaves the list; without a
+  gain, it stays marked or goes. Not to be confused with the display level (expert = fine setting, not necessarily
+  experimental). Hidden by default (the maintainer's request, 2026-12-08): visible only with « Experimental mode »,
+  checkbox of the Diagnosis box of the Status tab next to developer mode, a browser setting (`recoplus.exp`, class
+  `rp-expmode`); `tagExp` marks the whole cell (`rp-is-exp`, a factor's fine settings included), a list option carries
+  `data-exp` and stays visible when chosen. Hidden, a setting keeps its value and stays saved.
+- **Levels**: basic, advanced, expert (selector of the tab bar). Developer mode is not a level: it is a checkbox of the
+  « Diagnosis » box at the bottom of the Status tab (log, export, calibration path).
+- **Numbers**: decimal comma and « 50 % » outside English; dates and times in the browser's format.
+- **Accessibility**: each control has an accessible name, each text an AA contrast (axe audit of the integration test),
+  everything is done by keyboard (help bubbles included).
+- **Icon** of the dashboard menu: Jellyfin's Material « style » icon (fanned cards), as in the users' menu (Plugin
+  Pages); the colour logo stays for the catalogue and the READMEs.
+- Before an interface redesign: present the plan to the maintainer and wait for their agreement; screenshots of each tab
+  opened and read before showing them.
 
-## Faits utiles (vérifiés dans les sources des autres plugins)
+## Useful facts (checked in the other plugins' sources)
 
-- HSS : une section de plugin a une instance (Limit 1, Min/Max ignorés) ; les sections de même ordre sont mélangées ;
-  une section sans élément est masquée ; rangées de plugin en paysage par défaut. Classes DOM `RecoPlus<Rangée>`.
-- HSS, ce qui est affiché : les sections du tableau de l'administrateur (`SectionSettings` de sa configuration : ordre,
-  `Enabled`, `AllowUserOverride`, affichage) croisées avec le choix du compte. Une section déclarée mais absente du
-  tableau n'est jamais montrée (sa page ne l'ajoute qu'à l'enregistrement). Choix des comptes :
-  `plugins/configurations/Jellyfin.Plugin.HomeScreenSections/ModularHomeSettings.json` ; un compte sans entrée suit les
-  sections actives du tableau ; `AllowUserOverride` coupé impose l'état `Enabled` à tous.
-- Un compte qui a enregistré son propre choix garde la liste de ce moment-là : une rangée ajoutée ensuite au tableau n'y
-  est pas cochée et il ne la voit jamais (ticket #80). HSS ne retient que les sections cochées, pas celles proposées :
-  Reco+ retient les rangées proposées à chaque compte (`rangees-proposees.json`, `OfferedRows`) et coche une fois celles
-  jamais proposées (`EnableNewRows` : au démarrage, à chaque enregistrement, dans l'assistant) ; décochée, elle le reste.
-  L'aperçu dit quelles rangées HSS ne montre pas au compte. Une section sans élément est créée masquée (`hide`) : le
-  script de l'accueil la remplit et la démasque quand elle ne vit que hors bibliothèque.
-- **Cache de HSS par compte** (`UserSectionsDataCache`, 3.0.4) : la liste des sections d'un compte est gardée une heure
-  après sa dernière visite, prolongée à chaque visite ; un compte qui ouvre l'accueil avant que Reco+ ait déclaré ses
-  rangées (redémarrage, mise à jour) ne les voit plus tant qu'il revient dans l'heure (1.7.0, chez le mainteneur).
-  `ExpireHssCache` la fait expirer après chaque déclaration (`ExpireAll` dans les versions qui l'ont, sinon chaque page
-  marquée expirée) ; le test d'intégration le vérifie (section supprimée puis remise, servie de nouveau sans redémarrage).
-- **Piège HSS 3.0** (`HomeScreenSectionService.GetCachedSectionsForUser`) : les places (`OrderIndex`) du tableau doivent se
-  suivre après la place 0 ; un écart juste après elle et HSS ne sert plus **aucune** section à personne (accueil vide,
-  « Il n'y a rien ici »). Supprimer une section retire son entrée du tableau : `SyncSectionRows` referme la place laissée vide
-  (`OfferedRows.CloseGaps`) ; le test d'intégration vérifie que HSS sert encore des sections après une suppression.
-- Rangée séparée ou réunie (`ReconcileSplits`) : le tableau de l'administrateur est mis à jour (la nouvelle forme
-  reprend les réglages de l'ancienne, à sa place), puis seulement les comptes qui ont leur propre choix. Enregistrer
-  le choix d'un compte qui suit le tableau le figerait.
-- jellyfin-web (`homeSections.pause`, en quittant l'onglet Accueil) appelle `pause()` sur chaque `.itemsContainer` sans
-  vérifier qu'elle existe (`resume()` vérifie) : un `itemsContainer` créé par le script a un `pause()` vide (ticket #123,
-  tekac ; test de contrat jsdom). Pas `emby-itemscontainer` pour des cartes hors bibliothèque (sélection multiple, menu
-  contextuel, rafraîchissement supposent des titres de la bibliothèque) ; `emby-scroller` oui (flèches, molette, glisser,
-  focus TV), activé par jellyfin-web d'après l'attribut `is`, repli natif avec barre visible s'il ne l'est pas.
-- Sans Home Screen Sections : rangée à part de titres hors bibliothèque (`StandaloneRow`, coupée sur une nouvelle
-  installation, gardée par une mise à jour : `MigrateStandaloneRow`) ; seulement les titres trouvés selon les goûts
-  (`ExternalRec.HomeRow` : sans ceux des listes du moment, source `ExternalRec.ListSource`), à la taille de la section
-  principale. Choix du mainteneur : HSS est la vraie forme de l'accueil ; la page avertit en tête quand il manque.
-- Les titres hors bibliothèque n'existent que dans le client web (script) ; les applications TV ne voient que la
-  bibliothèque.
-- Media Bar Enhanced (CodeDevMLH, assembly `Jellyfin.Plugin.MediaBarEnhanced`) : n'utilise Reco+ que si son option
-  « Personalized Recommendations » (`UseRecommendations`) est active (`/Movies/Recommendations`, `/Users/{id}/Suggestions`) ;
-  bibliothèque seulement ; vérifié dans un vrai navigateur (variante `eco`). La barre d'IAmParadox27
-  (`Jellyfin.Plugin.MediaBar`) est un autre plugin, sans cette option ni appel à ces routes. Media Bar Enhanced 3.12 insère
-  le titre (sans logo) et les genres d'un titre comme du HTML (`innerHTML` ; le résumé passe par `textContent`) : un script
-  placé dans les métadonnées s'y exécute (trouvé par la bibliothèque piégée du test, 2026-11-30 ; signalement au projet : à la main du mainteneur). Le test
-  attribue un script exécuté sur l'accueil en rechargeant sans ses scripts.
-- Jellyfin Enhanced : cartes et fiche Seerr réutilisées s'il est présent et relié à Seerr ; sinon cartes Reco+. Depuis
-  1.7.0, les cartes Reco+ s'affichent tout de suite (le serveur envoie tout) et chacune est remplacée à sa place dès que sa
-  fiche Jellyfin Enhanced arrive (`upgradeCards`, 8 à la fois, fiches gardées 10 minutes) : avant, la rangée attendait
-  toutes les fiches (quelques secondes). Un titre sorti entre-temps laisse sa place à la carte de bibliothèque suivante. Depuis
-  12.17, son module Seerr n'est chargé que sur ses pages : `client.js` le demande par son chargeur public
-  (`JE.loader.ensure(['seerr-api', 'seerr'])`, une fois). Le test d'intégration le vérifie dans un vrai navigateur.
+- HSS: a plugin section has one instance (Limit 1, Min/Max ignored); sections of the same order are mixed; a section
+  without items is hidden; plugin rows in landscape by default. DOM classes `RecoPlus<Row>`.
+- HSS, what is shown: the sections of the administrator's table (`SectionSettings` of its configuration: order,
+  `Enabled`, `AllowUserOverride`, display) crossed with the account's choice. A section declared but missing from the
+  table is never shown (its page adds it only on saving). Accounts' choices:
+  `plugins/configurations/Jellyfin.Plugin.HomeScreenSections/ModularHomeSettings.json`; an account without an entry
+  follows the table's active sections; `AllowUserOverride` off imposes the `Enabled` state on all.
+- An account that saved its own choice keeps the list from that time: a row added afterwards to the table is not
+  checked there and it never sees it (issue #80). HSS remembers only the checked sections, not those offered: Reco+
+  remembers the rows offered to each account (`rangees-proposees.json`, `OfferedRows`) and checks once those never
+  offered (`EnableNewRows`: at startup, at each save, in the assistant); unchecked, it stays so. The preview says which
+  rows HSS does not show to the account. A section without items is created hidden (`hide`): the home script fills it
+  and shows it when it lives only outside the library.
+- **HSS cache per account** (`UserSectionsDataCache`, 3.0.4): an account's list of sections is kept one hour after its
+  last visit, extended at each visit; an account that opens the home before Reco+ declared its rows (restart, update) no
+  longer sees them as long as it comes back within the hour (1.7.0, at the maintainer's). `ExpireHssCache` expires it
+  after each declaration (`ExpireAll` in the versions that have it, otherwise each page marked expired); the integration
+  test checks it (section deleted then restored, served again without a restart).
+- **HSS 3.0 trap** (`HomeScreenSectionService.GetCachedSectionsForUser`): the places (`OrderIndex`) of the table must
+  follow each other after place 0; a gap right after it and HSS serves **no** section to anyone (empty home, « There's
+  nothing here »). Deleting a section removes its entry from the table: `SyncSectionRows` closes the place left empty
+  (`OfferedRows.CloseGaps`); the integration test checks that HSS still serves sections after a deletion.
+- Row split or joined (`ReconcileSplits`): the administrator's table is updated (the new form takes over the old one's
+  settings, at its place), then only the accounts that have their own choice. Saving the choice of an account that
+  follows the table would freeze it.
+- jellyfin-web (`homeSections.pause`, when leaving the Home tab) calls `pause()` on each `.itemsContainer` without
+  checking it exists (`resume()` checks): an `itemsContainer` created by the script has an empty `pause()` (issue #123,
+  tekac; jsdom contract test). Not `emby-itemscontainer` for cards outside the library (multiple selection, context menu,
+  refresh assume library titles); `emby-scroller` yes (arrows, wheel, drag, TV focus), activated by jellyfin-web from the
+  `is` attribute, native fallback with a visible bar if it is not.
+- Without Home Screen Sections: separate row of titles outside the library (`StandaloneRow`, off on a new installation,
+  kept by an update: `MigrateStandaloneRow`); only the titles found from the tastes (`ExternalRec.HomeRow`: without those
+  of the lists of the moment, source `ExternalRec.ListSource`), at the main section's size. The maintainer's choice: HSS
+  is the real form of the home; the page warns at the top when it is missing.
+- Titles outside the library exist only in the web client (script); the TV apps see only the library.
+- Media Bar Enhanced (CodeDevMLH, assembly `Jellyfin.Plugin.MediaBarEnhanced`): uses Reco+ only if its « Personalized
+  Recommendations » option (`UseRecommendations`) is on (`/Movies/Recommendations`, `/Users/{id}/Suggestions`); library
+  only; checked in a real browser (`eco` variant). IAmParadox27's bar (`Jellyfin.Plugin.MediaBar`) is another plugin,
+  without that option nor calls to these routes. Media Bar Enhanced 3.12 inserts a title's name (without a logo) and
+  genres as HTML (`innerHTML`; the overview goes through `textContent`): a script placed in the metadata runs there
+  (found by the test's trapped library, 2026-11-30; report to the project: by the maintainer's hand). The test attributes
+  a script run on the home by reloading without its scripts.
+- Jellyfin Enhanced: cards and Seerr detail page reused if it is present and linked to Seerr; otherwise Reco+ cards.
+  Since 1.7.0, the Reco+ cards show right away (the server sends everything) and each is replaced at its place as soon as
+  its Jellyfin Enhanced detail arrives (`upgradeCards`, 8 at a time, details kept 10 minutes): before, the row waited for
+  every detail (a few seconds). A title released meanwhile leaves its place to the next library card. Since 12.17, its
+  Seerr module is loaded only on its pages: `client.js` asks for it through its public loader
+  (`JE.loader.ensure(['seerr-api', 'seerr'])`, once). The integration test checks it in a real browser.
 
-## Versions de Jellyfin
+## Jellyfin versions
 
-- À chaque session, avant le reste : dernière version de Jellyfin (releases GitHub, paquets NuGet, images Docker),
-  ses notes de version, et mise à jour de compatibilité si elle dépasse `TestedTo` ; de même pour les plugins et services
-  utilisés (tableau ci-dessous) : notes de version, et test d'intégration (`integration.yml`) avec leur dernière version.
-- Fenêtre de compatibilité : les 3 dernières versions mineures de Jellyfin, écrite une seule fois dans `compat.json`.
-  `python tools/compat.py check` (CI) vérifie chaque endroit qui la répète (csproj, `meta.json`, `Plugin.TestedFrom/To`,
-  README fr/en, `CLAUDE.md`, ces notes, ABI de l'entrée en tête de `manifest.json`) ;
-  `set 12.3 12.5` les réécrit tous ; `latest` (workflow `jellyfin-watch.yml`, chaque lundi) échoue quand une version
-  mineure plus récente sort, avec la marche à suivre. Un nouvel endroit qui cite la fenêtre = une règle de plus dans
-  `RULES`. Une nouvelle version entre, la plus ancienne sort : `JellyfinVersion` (donc `targetAbi`) remonte, ses
-  chemins de repli et ses tests partent, le changelog dit « nécessite Jellyfin ≥ … ». Les anciennes entrées de `manifest.json` restent : un serveur plus ancien garde la dernière
-  version de Reco+ qui lui convient. Une nouvelle majeure (ABI des plugins) ouvre une nouvelle ligne de versions.
-- Suivis (dernière vérification 2026-12-07 ; versions verrouillées des tests : `tests/integration/versions.json`) :
+- At each session, before anything else: latest Jellyfin version (GitHub releases, NuGet packages, Docker images), its
+  release notes, and a compatibility update if it goes beyond `TestedTo`; likewise for the plugins and services used
+  (table below): release notes, and integration test (`integration.yml`) with their latest version.
+- Compatibility window: the last 3 minor versions of Jellyfin, written once in `compat.json`. `python tools/compat.py
+  check` (CI) checks each place that repeats it (csproj, `meta.json`, `Plugin.TestedFrom/To`, README fr/en, `CLAUDE.md`,
+  these notes, ABI of the first entry of `manifest.json`); `set 12.3 12.5` rewrites them all; `latest` (workflow
+  `jellyfin-watch.yml`, every Monday) fails when a newer minor version comes out, with the steps to follow. A new place
+  that cites the window = one more rule in `RULES`. A new version comes in, the oldest goes out: `JellyfinVersion` (hence
+  `targetAbi`) goes up, its fallback paths and tests go, the changelog says « requires Jellyfin ≥ … ». The old entries of
+  `manifest.json` stay: an older server keeps the latest Reco+ version that suits it. A new major (plugin ABI) opens a new
+  line of versions.
+- Followed (last check 2026-12-07; locked versions of the tests: `tests/integration/versions.json`):
 
-  | Projet | Ce que Reco+ en utilise | Version |
+  | Project | What Reco+ uses of it | Version |
   |---|---|---|
-  | Jellyfin | API des plugins, base (`UserData`), contrôleurs | 12.4 |
-  | Home Screen Sections (+ File Transformation, Plugin Pages) | réflexion : `RegisterSection`, `GetUserSettings`, `UpdateUserSettings`, `SectionSettings`, `ModularHomeSettings.json` | 3.0.4.0 (3.0.3.0, 3.0.3.0) |
-  | Jellyfin Enhanced | `hidden-content.json`, `reviews.json`, cartes et proxy Seerr côté client | 12.19.0.0 |
-  | Playback Reporting | base SQLite `PlaybackActivity` | v19 |
-  | Media Bar Enhanced (CodeDevMLH ; ne pas confondre avec la barre d'IAmParadox27, sans cette option) | option « Personalized Recommendations » : `/Movies/Recommendations`, `/Users/{id}/Suggestions` | 3.12.0.0 |
-  | Seerr | API v1 (demandes, listes de suivi, découverte, fiches) | v3.5.2 |
-- Test d'intégration : plugins tiers et Seerr aux versions verrouillées de `tests/integration/versions.json` sur les PR et
-  les pushs (une nouvelle version d'un autre projet ne casse pas une PR sans rapport), les dernières le lundi et à la main
-  (`LATEST`), le résumé du run disant quels verrous sont dépassés ; tout passe par `tests/integration/fetch.sh` (nouveaux
-  essais espacés : une 502 de GitHub faisait échouer un run). Monter un verrou = une PR, après un run du lundi vert.
-- `Plugin.TestedFrom` / `TestedTo` : intervalle testé (avertissement hors intervalle). `targetAbi` et les paquets
-  restent sur la plus ancienne (`JellyfinVersion` du csproj) ; la CI compile aussi contre les derniers paquets 12.x.
-- Nouvelle version de Jellyfin : lire ses notes de version (changements d'API, de base de données, de plugins), CI
-  verte contre ses paquets, points d'accroche verts sur un serveur réel, puis élargir `TestedTo` (README, badge).
+  | Jellyfin | plugin API, database (`UserData`), controllers | 12.4 |
+  | Home Screen Sections (+ File Transformation, Plugin Pages) | reflection: `RegisterSection`, `GetUserSettings`, `UpdateUserSettings`, `SectionSettings`, `ModularHomeSettings.json` | 3.0.4.0 (3.0.3.0, 3.0.3.0) |
+  | Jellyfin Enhanced | `hidden-content.json`, `reviews.json`, cards and Seerr proxy on the client side | 12.19.0.0 |
+  | Playback Reporting | SQLite database `PlaybackActivity` | v19 |
+  | Media Bar Enhanced (CodeDevMLH; not to be confused with IAmParadox27's bar, without this option) | « Personalized Recommendations » option: `/Movies/Recommendations`, `/Users/{id}/Suggestions` | 3.12.0.0 |
+  | Seerr | API v1 (requests, watchlists, discovery, detail pages) | v3.5.2 |
+- Integration test: third-party plugins and Seerr at the locked versions of `tests/integration/versions.json` on PRs and
+  pushes (a new version of another project does not break an unrelated PR), the latest on Mondays and by hand
+  (`LATEST`), the run's summary saying which locks are outdated; everything goes through `tests/integration/fetch.sh`
+  (spaced retries: a GitHub 502 made a run fail). Raising a lock = a PR, after a green Monday run.
+- `Plugin.TestedFrom` / `TestedTo`: tested range (warning outside the range). `targetAbi` and the packages stay on the
+  oldest (`JellyfinVersion` of the csproj); CI also builds against the latest 12.x packages.
+- New Jellyfin version: read its release notes (API, database, plugin changes), CI green against its packages, hook
+  points green on a real server, then widen `TestedTo` (README, badge).
 
-## Pièges propres à un composant
+## Traps specific to one component
 
-Chacun est commenté à côté de son code, et la plupart ont leur test : demande de recalcul gardée pendant un calcul
-complet (`RecoWorker`, `_dueAll`), `index.html` réécrite sans cache périmé (`ScriptInjection`), choix des comptes HSS
-modifiés seulement pour ceux qui ont enregistré le leur (`EditSavedUsers`), fenêtres jsdom fermées à la fin de chaque test
-(`track`, `harness.mjs`), scripts d'un fragment réinsérés dans jsdom (`userpage.test.mjs`), défaut d'un champ numérique
-compatible avec son pas (`configpage.test.mjs`). Un seul n'a pas de place dans le code : un test jsdom qui dépend d'une
-minuterie (journal relu toutes les 2 s) devient instable si la page ralentit ; garder les recalculs de la page bon marché
-(éléments mis en cache, rien à refaire quand rien ne change).
+Each is commented next to its code, and most have their test: computation request kept during a full computation
+(`RecoWorker`, `_dueAll`), `index.html` rewritten without a stale cache (`ScriptInjection`), HSS accounts' choices
+modified only for those who saved theirs (`EditSavedUsers`), jsdom windows closed at the end of each test (`track`,
+`harness.mjs`), a fragment's scripts re-inserted in jsdom (`userpage.test.mjs`), default of a numeric field compatible
+with its step (`configpage.test.mjs`). Only one has no place in the code: a jsdom test that depends on a timer (log read
+again every 2 s) becomes unstable if the page slows down; keep the page's recomputations cheap (elements cached, nothing
+to redo when nothing changes).
 
-## Détail des conventions et de l'outillage
+## Detail of the conventions and tooling
 
-Les règles sont dans `CLAUDE.md` ; ce qui suit en donne le détail et les noms à connaître.
+The rules are in `CLAUDE.md`; what follows gives their detail and the names to know.
 
-### Traduction
+### Translation
 
-- Traduction (`Texts`, `french.json`, `german.json`, `spanish.json` dans le moteur) : le texte anglais est la clé
-  (langue source depuis 1.8.0), chaque fichier sa traduction ; un texte absent d'un dictionnaire se rabat sur l'anglais
-  (`Texts.T`, et `RecoPlus/I18n` envoie à la page le dictionnaire complété, vide en anglais). Un nouveau texte se
-  traduit dans les trois langues (test `FrenchGermanAndSpanishCoverEveryTextWithTheSamePlaceholders`). Contexte après
-  « | » pour deux textes que l'anglais écrit pareil (`on` / `on|feminine` : activé / activée ; `English|endonym` : le
-  nom de la langue en elle-même), retiré en anglais par `Texts.T` et par `t()` / `tr()` côté page. Clé française de
-  1.7 (message emballé enregistré par une ancienne version) : relue par l'inverse de `french.json`
-  (`Texts.KeyOf`). Le code n'a plus de clé française, sauf les mots français qui sont des données (`DATA` de
-  `tools/i18n.py` : identifiants des rangées, titres de 1.x relus par les migrations) ; l'inventaire échoue sinon (CI).
-  Page : virgule décimale et « 50 % » hors anglais (`comma()`),
-  guillemets propres à chaque langue (`quote`). Ton : vouvoiement dans la page (Sie, usted), tutoiement dans les
-  rangées de l'accueil (du, tú). Langues de `UiLanguage` ajoutées en fin d'énumération (valeurs enregistrées stables).
-  - Un texte affiché passe par `Texts.Pack` (message avec paramètres `{0}`, rendu plus tard dans la langue du lecteur ;
-    `Texts.Pack("texte")` sans paramètre marque un texte simple), `Texts.T` (rendu tout de suite), `Texts.Translatable`
-    (paramètre à traduire lui aussi) ; jamais de `$"…"` ni de concaténation pour un texte affiché.
-  - Un état ou une erreur gardé en mémoire reste emballé ; il est rendu à la frontière : `RecoController` (`L`, `Msg`,
-    langue = réglage du plugin, sinon `?lang=`, sinon Accept-Language, sinon serveur), notifications et journal
-    d'activité (langue du serveur), journaux du serveur (anglais, `Render(…, "en")`).
-  - Côté page : `t('…')` / `tf('…', x)` pour chaque texte construit, `translateDom` pour le HTML statique ; chaque appel
-    à l'API porte `lang`. Côté accueil : textes fournis par `RecoPlus/Extended` (`texts`).
-  - Les tests vérifient que chaque texte (sources C#, page, libellés du moteur) a sa traduction, avec les mêmes
-    paramètres. Une donnée (titre, genre TMDb) n'est jamais traduite. Ligne à ignorer : commentaire `i18n:skip`.
-  - Pas de « .fr. » dans le nom d'une ressource : MSBuild en ferait un assembly satellite (d'où `french.json`).
+- Translation (`Texts`, `french.json`, `german.json`, `spanish.json` in the engine): the English text is the key (source
+  language since 1.8.0), each file its translation; a text missing from a dictionary falls back to English (`Texts.T`,
+  and `RecoPlus/I18n` sends the page the completed dictionary, empty in English). A new text is translated into the
+  three languages (test `FrenchGermanAndSpanishCoverEveryTextWithTheSamePlaceholders`). A context after « | » for two
+  texts English writes alike (`on` / `on|feminine`: activé / activée; `English|endonym`: the language's name in itself),
+  removed in English by `Texts.T` and by `t()` / `tr()` on the page side. A French key from 1.7 (packed message stored by
+  an old version): read back through the reverse of `french.json` (`Texts.KeyOf`). The code no longer has a French key,
+  except the French words that are data (`DATA` of `tools/i18n.py`: row identifiers, 1.x titles read back by the
+  migrations); the inventory fails otherwise (CI). Page: decimal comma and « 50 % » outside English (`comma()`), quotes
+  specific to each language (`quote`). Tone: formal address in the page (Sie, usted), informal in the home rows (du,
+  tú). `UiLanguage` languages added at the end of the enumeration (stable stored values).
+  - A displayed text goes through `Texts.Pack` (message with `{0}` parameters, rendered later in the reader's language;
+    `Texts.Pack("text")` without a parameter marks a plain text), `Texts.T` (rendered right away), `Texts.Translatable`
+    (a parameter to translate too); never `$"…"` nor a concatenation for a displayed text.
+  - A state or an error kept in memory stays packed; it is rendered at the boundary: `RecoController` (`L`, `Msg`,
+    language = the plugin's setting, otherwise `?lang=`, otherwise Accept-Language, otherwise the server's),
+    notifications and activity log (the server's language), server logs (English, `Render(…, "en")`).
+  - On the page side: `t('…')` / `tf('…', x)` for each text built, `translateDom` for the static HTML; each API call
+    carries `lang`. On the home side: texts provided by `RecoPlus/Extended` (`texts`).
+  - The tests check that each text (C# sources, page, engine labels) has its translation, with the same parameters. Data
+    (title, TMDb genre) is never translated. Line to ignore: an `i18n:skip` comment.
+  - No « .fr. » in a resource's name: MSBuild would make it a satellite assembly (hence `french.json`).
 
 ### Code
 
-- `TreatWarningsAsErrors` : attention aux `cref` ambigus entre surcharges. Une méthode ne porte pas le nom d'un type
-  qu'elle renvoie (`BuildCalibrationOptions`, pas `CalibrationOptions`). Le journal masque ce qui ressemble à un secret.
-- Calcul parallèle : seule la tranche horaire est propre au fil (`ctx.Fork()`).
+- `TreatWarningsAsErrors`: beware of `cref`s ambiguous between overloads. A method is not named after a type it returns
+  (`BuildCalibrationOptions`, not `CalibrationOptions`). The log masks what looks like a secret.
+- Parallel computation: only the time slot is specific to the thread (`ctx.Fork()`).
 
-- Clé TMDb « movie:123 » (ou « tmdb:movie:123 ») : toujours `Exploration.TryTmdbKey` (lecture invariante, sorte
-  vérifiée, clé mal formée ignorée), jamais un `Split(':')` à la main. Bootstrap par compte : `BootstrapByAccount`.
-- **Factoriser intelligemment, partout** (C#, JavaScript, CSS, Python, tests, workflows ; règle du mainteneur) : une même
-  idée écrite deux fois devient une fonction, une variable, une classe ou une règle partagée ; une valeur répétée (couleur,
-  marge, seuil, liste) a un seul nom. Sans tomber dans l'abstraction gratuite : on factorise ce qui change ensemble, pas ce
-  qui se ressemble par hasard. Avant d'écrire, chercher ce qui existe (`grep`) ; en relisant un fichier, retirer le code
-  mort (classes CSS, fonctions, réglages sans lecteur). **Vérifié par la CI** : jscpd (`.jscpd.json`, tout le dépôt, tests
-  et workflows compris) échoue dès qu'un bloc est répété ; la réponse est de factoriser, jamais de relever le seuil. Seule
-  exception : une copie figée gardée exprès comme référence (`Legacy140.cs`, répartition de 1.4.0), ignorée nommément.
-  À lancer avant chaque livraison : `npx --yes jscpd@4.0.5 --config .jscpd.json`. Ce qui existe déjà et se réutilise :
-  fichiers JSON du plugin `Data/JsonFile` (écriture atomique, lecture bornée), registres par compte écrits en différé
-  `Data/PerUserFile<T>`, choix des comptes dans HSS `EditSavedUsers` / `UserSettingsApi` / `SaveTable`, contrôles de la
-  page `control()`, stockage du navigateur `stored` / `store` / `storedIds`, nombres saisis `numberOf`, rapport d'un run
-  d'intégration `sim.publish` / `sim.problem_lines`, tests jsdom `harness.mjs` (`test`, `wait`, `finish`, `repoText`),
-  configuration XML des tests `ConfigXml`.
-- Une seule source de vérité : sections (`PluginConfiguration.Sections()` / `Section(row)`, sections par défaut
-  `HomeSection.Presets`, listes `HomeRows.ListRows`), titres (`HomeScreenSectionsIntegration.DisplayTitle` /
-  `DefaultTitle`), réglages d'une rangée = ceux de sa section (`SourceOf` / `KindOf` / `RowSizeOf` / `RowOn`) ; aucun
-  `switch` par identifiant de section préréglée dans le calcul : une section se reconnaît à ses réglages (seuls les titres
-  par défaut et les identifiants historiques de HSS — moitiés `Films` et `Series` de la suite, méthodes — en dépendent). Avant d'écrire une liste, un `switch` par rangée ou un petit utilitaire, chercher s'il existe déjà
-  (`grep`) ; deux copies d'un même calcul = le factoriser.
-- API Jellyfin : seulement des appels déjà utilisés dans le plugin (copier l'usage existant) ou vérifiés dans les
-  sources de la plus ancienne version prise en charge. La compilation partielle ne voit pas un membre Jellyfin
-  inexistant (`IUserManager.Users` n'existe pas : `GetUsers()`). Réflexion sur un autre plugin : vérifiée dans ses
-  sources, et protégée (`try`/`catch` ciblé, rien si la forme n'est pas celle attendue).
-- Vérifications, toutes, avant de livrer : tests du moteur (projet local, `RECOPLUS_ROOT` pointant le dépôt), tests
-  jsdom (`client`, `configpage`), diagnostics Roslyn du plugin comparés à la base, `golden.py` régénéré puis tests de
-  parité, cohérence des versions (csproj, `meta.json`, `manifest.json`), traductions, docs fr/en, `CLAUDE.md` et ces notes ; test
-  d'intégration vert sur la PR, et son rapport relu (pertinence de chaque rangée, hors bibliothèque compris).
-- Le projet de tests référence `Jellyfin.Controller` et `Jellyfin.Model` (le plugin les compile sans les copier) et voit
-  les membres `internal` du plugin (`InternalsVisibleTo`) : la configuration et les fonctions statiques du calcul se
-  testent directement (`RowSwitchTests`).
+- TMDb key « movie:123 » (or « tmdb:movie:123 »): always `Exploration.TryTmdbKey` (invariant read, kind checked,
+  malformed key ignored), never a hand-made `Split(':')`. Bootstrap by account: `BootstrapByAccount`.
+- **Factor intelligently, everywhere** (C#, JavaScript, CSS, Python, tests, workflows; the maintainer's rule): the same
+  idea written twice becomes a shared function, variable, class or rule; a repeated value (colour, margin, threshold,
+  list) has a single name. Without falling into needless abstraction: factor what changes together, not what looks
+  alike by chance. Before writing, look for what exists (`grep`); when reading a file again, remove dead code (CSS
+  classes, functions, settings without a reader). **Checked by CI**: jscpd (`.jscpd.json`, the whole repository, tests
+  and workflows included) fails as soon as a block is repeated; the answer is to factor, never to raise the threshold.
+  Only exception: a frozen copy kept on purpose as a reference (`Legacy140.cs`, 1.4.0 allocation), ignored by name. To
+  run before each delivery: `npx --yes jscpd@4.0.5 --config .jscpd.json`. What already exists and is reused: the
+  plugin's JSON files `Data/JsonFile` (atomic write, bounded read), per-account ledgers written later
+  `Data/PerUserFile<T>`, accounts' choices in HSS `EditSavedUsers` / `UserSettingsApi` / `SaveTable`, page controls
+  `control()`, browser storage `stored` / `store` / `storedIds`, typed numbers `numberOf`, an integration run's report
+  `sim.publish` / `sim.problem_lines`, jsdom tests `harness.mjs` (`test`, `wait`, `finish`, `repoText`), XML
+  configuration of the tests `ConfigXml`.
+- A single source of truth: sections (`PluginConfiguration.Sections()` / `Section(row)`, default sections
+  `HomeSection.Presets`, lists `HomeRows.ListRows`), titles (`HomeScreenSectionsIntegration.DisplayTitle` /
+  `DefaultTitle`), a row's settings = its section's (`SourceOf` / `KindOf` / `RowSizeOf` / `RowOn`); no `switch` per
+  preset section identifier in the computation: a section is recognized by its settings (only the default titles and
+  HSS's historical identifiers — halves `Films` and `Series` of the rest, methods — depend on them). Before writing a
+  list, a `switch` per row or a small utility, look for whether it already exists (`grep`); two copies of the same
+  computation = factor it.
+- Jellyfin API: only calls already used in the plugin (copy the existing use) or checked in the sources of the oldest
+  supported version. Partial compilation does not see a Jellyfin member that does not exist (`IUserManager.Users` does
+  not exist: `GetUsers()`). Reflection on another plugin: checked in its sources, and protected (targeted
+  `try`/`catch`, nothing if the shape is not the expected one).
+- Checks, all of them, before delivering: engine tests (local project, `RECOPLUS_ROOT` pointing at the repository),
+  jsdom tests (`client`, `configpage`), the plugin's Roslyn diagnostics compared with the base, `golden.py` regenerated
+  then the parity tests, version consistency (csproj, `meta.json`, `manifest.json`), translations, fr/en docs,
+  `CLAUDE.md` and these notes; integration test green on the PR, and its report read (relevance of each row, outside the
+  library included).
+- The test project references `Jellyfin.Controller` and `Jellyfin.Model` (the plugin compiles them without copying them)
+  and sees the plugin's `internal` members (`InternalsVisibleTo`): the configuration and the computation's static
+  functions are tested directly (`RowSwitchTests`).
 
-### Livraison (outillage)
+### Delivery (tooling)
 
-- Tout passe par `main` (pas de branche de développement) : une branche de travail partant de `origin/main` à jour, PR,
-  CI et test d'intégration verts (boucle `gh pr checks` sans `watch` ; échec : `gh run view --log-failed`), rapport
-  relu, merge `--rebase`. Une correction après push = un commit de plus sur la même branche avant merge.
-- Captures du README et du wiki (`assets/screenshots/`) : refaites par `integration.yml` après chaque publication (job
-  `gate` : seulement si `assets/screenshots/VERSION` n'est pas la dernière release), commit direct du bot sur `main`.
-  À la main : pousser une branche `sim-*` (`SIM_SHOTS`, artifact `integration-12.4-eco`, dossier `shots/`).
+- Everything goes through `main` (no development branch): a working branch from an up-to-date `origin/main`, PR, CI and
+  integration test green (loop `gh pr checks` without `watch`; failure: `gh run view --log-failed`), report read, merge
+  `--rebase`. A fix after a push = one more commit on the same branch before merging.
+- README and wiki screenshots (`assets/screenshots/`): redone by `integration.yml` after each publication (`gate` job:
+  only if `assets/screenshots/VERSION` is not the latest release), a direct bot commit on `main`. By hand: push a `sim-*`
+  branch (`SIM_SHOTS`, artifact `integration-12.4-eco`, folder `shots/`).
