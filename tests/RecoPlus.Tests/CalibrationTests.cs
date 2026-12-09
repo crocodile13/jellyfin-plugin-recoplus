@@ -18,27 +18,27 @@ public class CalibrationTests
         var titles = new[] { T("m", TitleKind.Movie), T("s", TitleKind.Series), T("r", TitleKind.Movie), T("f", TitleKind.Movie) }.ToDictionary(t => t.Id);
         var h = new System.Collections.Generic.Dictionary<string, Interaction>
         {
-            // film commencé à 100, fini à 300 (favori, revu)
+            // film started at 100, finished at 300 (favorite, rewatched)
             ["m"] = new() { Title = "m", Start = 100, Last = 300, Played = true, Completion = 1, Rewatch = 1, Favorite = true },
-            // demandé à 150, jamais regardé
+            // requested at 150, never watched
             ["r"] = new() { Title = "r", Requested = 150 },
-            // demandé à 400 et regardé à 450
+            // requested at 400 and watched at 450
             ["f"] = new() { Title = "f", Requested = 400, Start = 450, Last = 460, Played = true, Completion = 1 },
             ["s"] = new() { Title = "s", Start = 50, Last = 90, Episodes = 4 },
         };
         var ds = new Dataset { Titles = titles, Users = new() { ["u"] = h }, Now = 1000 };
 
         var at200 = Calibrator.Snapshot(ds, 200)["u"];
-        Assert.False(at200["m"].Played);                    // en cours à 200
+        Assert.False(at200["m"].Played);                    // in progress at 200
         Assert.Equal(200, at200["m"].Last);
         Assert.Equal(0, at200["m"].Rewatch);
-        Assert.Equal(150, at200["r"].Requested);           // la demande existe déjà
-        Assert.False(at200.ContainsKey("f"));              // ni demandé ni commencé à 200
-        Assert.Same(h["s"], at200["s"]);                   // rien de postérieur : tel quel
-        Assert.True(h["m"].Played);                         // l'historique d'origine n'est pas touché
+        Assert.Equal(150, at200["r"].Requested);           // the request already exists
+        Assert.False(at200.ContainsKey("f"));              // neither requested nor started at 200
+        Assert.Same(h["s"], at200["s"]);                   // nothing later: as is
+        Assert.True(h["m"].Played);                         // the original history is not touched
 
         var at420 = Calibrator.Snapshot(ds, 420)["u"];
-        Assert.Equal(400, at420["f"].Requested);           // demandé, pas encore regardé
+        Assert.Equal(400, at420["f"].Requested);           // requested, not watched yet
         Assert.False(at420["f"].Played);
         Assert.Equal(0, at420["f"].Start);
         var at100 = Calibrator.Snapshot(ds, 120)["u"];
@@ -67,7 +67,7 @@ public class CalibrationTests
         var cache = new Calibrator.ContextCache();
         var s0 = new EngineSettings();
         var sim = new SimilarityIndex(Core.BuildVectors(ds.Titles, s0));
-        // poids du score (contexte gardé), puis un réglage de signal (contexte refait), puis retour
+        // score weight (context kept), then a signal setting (context redone), then back
         foreach (var s in new[] { s0, new EngineSettings { WMaxSim = 0.7, WFresh = 0.5, Mmr = 0.9 }, new EngineSettings { HalfLifeDays = 30, AbandonDays = 5 }, s0 })
         {
             var a = Calibrator.EvaluateRanks(ds, sim, cases, s);
@@ -79,7 +79,7 @@ public class CalibrationTests
     [Fact]
     public void ContextForOneAccountScoresLikeTheFullOneAndIsSmaller()
     {
-        // calibrage : un contexte par cas, réduit à ce que lit le score du compte du cas (mêmes scores, bien moins de mémoire)
+        // calibration: one context per case, reduced to what the score of the case's account reads (same scores, far less memory)
         var ds = Golden();
         var s = new EngineSettings { WCollab = 1.0 };
         var vec = Core.BuildVectors(ds.Titles, s);
@@ -107,12 +107,12 @@ public class CalibrationTests
         var small = new Calibrator.ContextCache { Budget = one * 3 };
         var a = Calibrator.EvaluateRanks(ds, sim, cases, s);
         var b = Calibrator.EvaluateRanks(ds, sim, cases, s, contexts: small);
-        var c = Calibrator.EvaluateRanks(ds, sim, cases, s, contexts: small);   // cas gardés relus, les autres refaits
+        var c = Calibrator.EvaluateRanks(ds, sim, cases, s, contexts: small);   // kept cases read back, the others redone
         Assert.Equal(a.PerEventGain, b.PerEventGain);
         Assert.Equal(a.PerEventGain, c.PerEventGain);
         Assert.InRange(small.Cost, 1, small.Budget);
 
-        // modèle de choix : caractéristiques gardées dans le budget, mêmes poids appris qu'avec un cache sans limite
+        // choice model: features kept within the budget, same weights learned as with an unbounded cache
         var big = new ChoiceModel.FeatureCache(s);
         var tiny = new ChoiceModel.FeatureCache(s) { Budget = 5_000 };
         var x = ChoiceModel.Learn(ds, sim, cases, s, 1.0, cache: big);
@@ -131,7 +131,7 @@ public class CalibrationTests
         var f = Calibrator.Folds(cases, k);
         Assert.All(f.Values, v => Assert.InRange(v, 0, k - 1));
         Assert.Equal(cases.Select(c => c.Ev.User).Distinct().Count(), f.Count);
-        // valeur qui fait gagner partout : choisie ; sans différence : la dernière (la plus prudente)
+        // value that wins everywhere: chosen; without a difference: the last (the most cautious)
         Assert.Equal(2, Calibrator.SelectByCv(cases, new[] { 1, 2, 3 }, (tr, te, v) => v == 2 ? 1.0 : 0.5));
         Assert.Equal(3, Calibrator.SelectByCv(cases, new[] { 1, 2, 3 }, (tr, te, v) => 0.5));
     }
@@ -144,7 +144,7 @@ public class CalibrationTests
         var auto = new CalibrationOptions();
         Assert.Equal(Calibrator.FoldCount(cases), auto.FoldsFor(cases));
         Assert.Equal(Calibrator.SlowFoldCount(auto.FoldsFor(cases)), auto.SlowFoldsFor(cases));
-        // fonctions continues (arrondies), pas de paliers
+        // continuous functions (rounded), no steps
         Assert.Equal(new[] { 2, 2, 2, 3, 4, 5, 7, 10, 10 }, new[] { 1, 3, 4, 9, 16, 25, 50, 100, 400 }.Select(Calibrator.FoldCount).ToArray());
         Assert.Equal(new[] { 2, 2, 3, 3, 4 }, new[] { 2, 3, 4, 5, 10 }.Select(Calibrator.SlowFoldCount).ToArray());
         Assert.Equal(2, auto.InnerFoldsEff);
@@ -152,7 +152,7 @@ public class CalibrationTests
         Assert.Equal((2, 4), (auto.PassesEff, auto.RefineEff));
         Assert.Equal(Calibrator.MinPracticalGain, auto.MinGain);
         var accounts = cases.Select(c => c.Ev.User).Distinct().Count();
-        Assert.Equal(Math.Min(10, accounts), new CalibrationOptions { Folds = 50 }.FoldsFor(cases));   // jamais plus que les comptes
+        Assert.Equal(Math.Min(10, accounts), new CalibrationOptions { Folds = 50 }.FoldsFor(cases));   // never more than the accounts
         Assert.Equal(0, new CalibrationOptions { Prudence = CalibrationPrudence.Best }.SeMultiplier);
 
         var rep = Calibrator.Calibrate(ds, new EngineSettings(), method: CalibrationMethod.ChoiceModel, options: new CalibrationOptions { Folds = 2, MinGainPercent = 5 });
@@ -188,7 +188,7 @@ public class CalibrationTests
         var ds = Golden();
         var s = new EngineSettings();
         var vec = Core.BuildVectors(ds.Titles, s);
-        var tiny = new SimilarityIndex(vec, maxCells: vec.Count * 2L);   // deux lignes au plus
+        var tiny = new SimilarityIndex(vec, maxCells: vec.Count * 2L);   // two lines at most
         var ctx = new Context(ds, ds.Now, ds.Users, s);
         var u = ds.Users.Keys.First(k => ds.Users[k].Count > 5);
         var cands = ds.Titles.Keys.Where(k => !ds.Users[u].ContainsKey(k)).ToList();
@@ -204,8 +204,8 @@ public class CalibrationTests
         Assert.True(cases.Count > 0);
         Assert.True(cases.All(c => c.Prior >= Calibrator.MinPrior));
         Assert.Equal(1.0, cases.Average(c => c.Weight), 9);
-        // à compte égal, un cas avec plus d'historique pèse plus
-        Assert.Contains(cases, c => !c.Adopted);                                // commencés sans être adoptés : demi-poids
+        // for the same account, a case with more history weighs more
+        Assert.Contains(cases, c => !c.Adopted);                                // started without being adopted: half weight
         foreach (var g in cases.GroupBy(c => (c.Ev.User, c.Adopted)))
         {
             var o = g.OrderBy(c => c.Prior).ToList();
@@ -240,7 +240,7 @@ public class CalibrationTests
         int n = cases.Count;
         var rng = new Random(7);
         var baseG = Enumerable.Range(0, n).Select(_ => 0.3).ToArray();
-        // trois méthodes de quatre étapes, chacune du pur bruit autour de l'actuel
+        // three methods of four steps, each pure noise around the current one
         var paths = Enumerable.Range(0, 3).Select(_ => Enumerable.Range(0, 5)
             .Select(step => step == 0 ? (double[])baseG.Clone() : baseG.Select(b => b + (0.2 * (rng.NextDouble() - 0.5))).ToArray()).ToArray()).ToList();
         double naive = paths.SelectMany(p => p.Skip(1)).Max(o => o.Zip(baseG, (a, b) => a - b).Average());
@@ -248,7 +248,7 @@ public class CalibrationTests
         Assert.True(h.Delta <= naive + 1e-12, $"honnête {h.Delta} ≤ meilleur tirage {naive}");
         Assert.True(h.Ci.Low <= 0, "du bruit ne prouve rien");
 
-        // une méthode qui gagne vraiment partout : retrouvée
+        // a method that really wins everywhere: found
         var real = new[] { (double[])baseG.Clone(), baseG.Select(b => b + 0.05).ToArray() };
         var g = Calibrator.HonestSelection(cases, baseG, paths.Append(real).ToList(), 3, 1.0);
         Assert.True(g.Delta > 0.03 && g.Ci.Low > 0, $"gain réel retrouvé : {g.Delta} [{g.Ci.Low} ; {g.Ci.High}]");

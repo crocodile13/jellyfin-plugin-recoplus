@@ -9,7 +9,7 @@ using Xunit;
 
 namespace RecoPlus.Tests;
 
-/// <summary>Mesure de l'effet des propositions : registre, taux par rangée et par place, part des lectures.</summary>
+/// <summary>Measure of the offers' effect: ledger, rates by row and by place, share of plays.</summary>
 public class MeasurementTests
 {
     private const double Now = 1_790_000_000;
@@ -22,7 +22,7 @@ public class MeasurementTests
     public void LedgerKeepsTheFirstOfferAndForgetsStaleOnes()
     {
         var l = new Dictionary<string, Measurement.Entry>(StringComparer.Ordinal);
-        // même titre dans deux rangées : la meilleure place l'emporte ; titre hors bibliothèque ignoré
+        // same title in two rows: the best place wins; title outside the library ignored
         Measurement.Record(l, Rows(("Films", new[] { "a", "b" }), ("PourToi", new[] { "x", "y", "b" }), ("ParceQue2", new[] { "c" }), ("Series", new[] { "tmdb:tv:1" })),
             id => !id.StartsWith("tmdb:", StringComparison.Ordinal), Now - (10 * D));
         Assert.Equal(("Films", 2), (l["b"].Row, l["b"].Position));
@@ -30,15 +30,15 @@ public class MeasurementTests
         Assert.Equal(("ParceQue", 1), (l["c"].Row, l["c"].Position));      // « ParceQue2 » → « ParceQue »
         Assert.False(l.ContainsKey("tmdb:tv:1"));
 
-        // proposé de nouveau ailleurs : la première proposition reste, la dernière avance
+        // offered again elsewhere: the first offer stays, the last moves forward
         Measurement.Record(l, Rows(("Series", new[] { "b" })), _ => true, Now);
         Assert.Equal(("Films", 2, Now - (10 * D), Now), (l["b"].Row, l["b"].Position, l["b"].First, l["b"].Last));
 
-        // plus proposé depuis plus de ForgetDays : oublié
+        // not offered for more than ForgetDays: forgotten
         Measurement.Record(l, Rows(("Films", new[] { "b" })), _ => true, Now + ((Measurement.ForgetDays - 5) * D));
         Assert.Equal(new[] { "b" }, l.Keys.ToArray());
 
-        // taille bornée : les plus anciennes dernières propositions partent d'abord
+        // bounded size: the oldest last offers leave first
         var m = new Dictionary<string, Measurement.Entry>(StringComparer.Ordinal);
         Measurement.Record(m, Rows(("Films", new[] { "1", "2" })), _ => true, Now - D, max: 3);
         Measurement.Record(m, Rows(("Films", new[] { "3", "4" })), _ => true, Now, max: 3);
@@ -53,14 +53,14 @@ public class MeasurementTests
         {
             ["u"] = new(StringComparer.Ordinal)
             {
-                ["m1"] = E("PourToi", 1, 40),   // commencé 2 j après, fini : compte partout
+                ["m1"] = E("PourToi", 1, 40),   // started 2 d after, finished: counts everywhere
                 ["m2"] = E("PourToi", 2, 40),   // jamais lu
-                ["m3"] = E("Films", 8, 40),     // lu 10 j après : pas « sous 7 j », fini sous 30 j
-                ["m4"] = E("Films", 25, 40),    // déjà lu AVANT la proposition : rien
-                ["m5"] = E("PourToi", 3, 3),    // trop récent, pas lu : pas encore compté
-                ["m6"] = E("PourToi", 4, 3),    // trop récent mais déjà commencé : compté (succès connu)
-                ["s1"] = E("Series", 12, 40),   // série commencée, pas finie (10 %)
-                ["k1"] = E("PourToi", 5, 40),   // seulement aimé (liste de suivi) : pas une lecture
+                ["m3"] = E("Films", 8, 40),     // played 10 d after: not « within 7 d », finished within 30 d
+                ["m4"] = E("Films", 25, 40),    // already played BEFORE the offer: nothing
+                ["m5"] = E("PourToi", 3, 3),    // too recent, not played: not counted yet
+                ["m6"] = E("PourToi", 4, 3),    // too recent but already started: counted (known success)
+                ["s1"] = E("Series", 12, 40),   // series started, not finished (10 %)
+                ["k1"] = E("PourToi", 5, 40),   // only liked (watchlist): not a play
             },
         };
         var titles = new Dictionary<string, Title>(StringComparer.Ordinal)
@@ -79,21 +79,21 @@ public class MeasurementTests
                 ["m6"] = I("m6", 1, 1, false, 0.3),
                 ["s1"] = I("s1", 39, 20, true, 0.1, 2),
                 ["k1"] = new() { Title = "k1", Start = Now - (39 * D), Watchlisted = Now - (39 * D), Rating = 1.0 },
-                ["z"] = I("z", 5, 5, true, 1),           // lu récemment sans avoir été proposé
+                ["z"] = I("z", 5, 5, true, 1),           // played recently without having been offered
             },
         };
 
         var r = Measurement.Compute(ledger, hist, titles, Now);
-        // sous 7 j : m1, m2, m3, m4, s1, k1 (≥ 7 j) + m6 (déjà commencé) ; commencés : m1, s1, m6
+        // within 7 d: m1, m2, m3, m4, s1, k1 (≥ 7 d) + m6 (already started); started: m1, s1, m6
         Assert.Equal((7, 3), (r.All.Proposed7, r.All.Started7));
-        // sous 30 j : m1, m2, m3, m4, s1, k1 ; finis : m1, m3 (la série à 10 % ne l'est pas)
+        // within 30 d: m1, m2, m3, m4, s1, k1; finished: m1, m3 (the series at 10 % is not)
         Assert.Equal((6, 2), (r.All.Proposed30, r.All.Finished30));
         Assert.Equal(Math.Round(3.0 / 7, 4), r.All.StartRate);
         Assert.Equal((4, 2), (r.ByRow["PourToi"].Proposed7, r.ByRow["PourToi"].Started7));
         Assert.Equal((2, 0, 2, 1), (r.ByRow["Films"].Proposed7, r.ByRow["Films"].Started7, r.ByRow["Films"].Proposed30, r.ByRow["Films"].Finished30));
         Assert.Equal(new[] { "1-5", "11-20", "21+", "6-10" }, r.ByPosition.Keys.ToArray());
         Assert.Equal(2, r.ByPosition["1-5"].Started7);              // m1, m6
-        // lectures des 30 derniers jours : m3 (il y a 30 j), m6, z ; proposées peu avant : m3, m6
+        // plays of the last 30 days: m3 (30 d ago), m6, z; offered shortly before: m3, m6
         Assert.Equal((3, 2), (r.RecentStarts, r.RecentFromReco));
         Assert.Equal(40, r.Days);
     }
@@ -142,9 +142,9 @@ public class MeasurementTests
             {
                 st.Record("u", Rows(("PourToi", new[] { "a", "b" })), _ => true, Now);
                 st.Record("v", Rows(("Films", new[] { "c" })), _ => true, Now);
-                st.ForgetUsers(new[] { "v" });   // écrit tout de suite (oubli demandé)
+                st.ForgetUsers(new[] { "v" });   // written right away (forgetting asked)
                 var snap = st.Snapshot();
-                snap["u"]["a"].Position = 99;                                    // copie : le registre ne bouge pas
+                snap["u"]["a"].Position = 99;                                    // copy: the ledger does not move
                 Assert.Equal(1, st.Snapshot()["u"]["a"].Position);
             }
 
