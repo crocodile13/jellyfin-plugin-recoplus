@@ -10,8 +10,8 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Demandes, titres aimés sans être vus, marquages en masse et titres placés en tête (1.0.29) : une demande participe
-/// aux goûts sans se recommander elle-même ; ce qui est en tête, ce sont les nouveautés de ce que le compte suit.
+/// Requests, titles liked without being watched, bulk markings and titles placed in front (1.0.29): a request takes
+/// part in the tastes without recommending itself; what is in front is what is new in what the account follows.
 /// </summary>
 public class IntentAndPinsTests
 {
@@ -31,7 +31,7 @@ public class IntentAndPinsTests
 
         var watched = new Interaction { Title = "m", Favorite = true, Played = true, Completion = 1, Start = Now - (2 * Day), Last = Now - Day };
         Assert.True(Core.Signal(watched, TitleKind.Movie, 0, Now, new EngineSettings()) > Sig(0.5), "vu et aimé pèse plus qu'aimé seul");
-        // un pouce négatif sans visionnage reste un rejet franc (la réduction ne vaut que pour les goûts)
+        // a negative thumb without viewing stays a clear rejection (the reduction only holds for the tastes)
         var disliked = new Interaction { Title = "m", Rating = -1 };
         Assert.True(Core.Signal(disliked, TitleKind.Movie, 0, Now, new EngineSettings()) < 0);
     }
@@ -42,13 +42,13 @@ public class IntentAndPinsTests
         var h = new List<Interaction>();
         for (int i = 0; i < 5; i++)
         {
-            // commencés à des mois d'écart, « marqués comme vus » ensemble aujourd'hui
+            // started months apart, « marked as watched » together today
             h.Add(new Interaction { Title = "started" + i, Played = true, Completion = 1, Start = Now - ((100 + (20.0 * i)) * Day), Last = Now - 3600 + (10.0 * i) });
         }
 
-        // jamais commencés ici, marqués dans la même minute : date inconnue
+        // never started here, marked within the same minute: unknown date
         h.Add(new Interaction { Title = "nostart", Played = true, Completion = 1, Last = Now - 3600 + 60 });
-        // regardé pour de vrai, loin de la grappe
+        // really watched, far from the cluster
         h.Add(new Interaction { Title = "real", Played = true, Completion = 1, Start = Now - (3 * Day), Last = Now - (3 * Day) + 7200 });
         Core.MarkBackfill(h);
 
@@ -56,7 +56,7 @@ public class IntentAndPinsTests
         {
             var x = h.Single(y => y.Title == "started" + i);
             Assert.False(x.Backfill);
-            Assert.Equal(x.Start, x.Last);    // date de visionnage : le vrai début, pas le jour du marquage
+            Assert.Equal(x.Start, x.Last);    // viewing date: the real start, not the day of the marking
         }
 
         Assert.True(h.Single(y => y.Title == "nostart").Backfill);
@@ -77,10 +77,10 @@ public class IntentAndPinsTests
         Assert.Equal(0.0, Recommender.IntentFactor(new Interaction { Title = "a", Requested = Now }, t, Now, w), 12);
         Assert.Equal(0.5, Recommender.IntentFactor(new Interaction { Title = "a", Requested = Now - (21 * Day) }, t, Now, w), 12);
         Assert.Equal(0.5, Recommender.IntentFactor(new Interaction { Title = "a", Watchlisted = Now - (21 * Day) }, t, Now, w), 12);
-        // demandé puis arrivé dans la bibliothèque : quelques jours en tête (Pins), puis un titre comme les autres
+        // requested then arrived in the library: a few days in front (Pins), then a title like the others
         var late = new Title { Id = "a", Kind = TitleKind.Movie, Added = Now - Day };
         Assert.Equal(1.0, Recommender.IntentFactor(new Interaction { Title = "a", Requested = Now - (200 * Day) }, late, Now, w));
-        // mis de côté (liste de suivi) après son arrivée : retenu comme avant
+        // put aside (watchlist) after its arrival: held back as before
         Assert.True(Recommender.IntentFactor(new Interaction { Title = "a", Watchlisted = Now - Day }, t, Now, w) < 0.05);
     }
 
@@ -93,7 +93,7 @@ public class IntentAndPinsTests
         Assert.False(Recommender.HeldBack(new Interaction { Title = "a", Requested = Now - (22 * Day) }, t, Now, w));
         Assert.False(Recommender.HeldBack(new Interaction { Title = "a" }, t, Now, w));
         Assert.False(Recommender.HeldBack(null, t, Now, w));
-        // demandé il y a longtemps, arrivé il y a 5 jours : plus retenu (il est passé en tête, puis classé normalement)
+        // requested long ago, arrived 5 days ago: no longer held back (it went in front, then ranked normally)
         var late = new Title { Id = "a", Kind = TitleKind.Movie, Added = Now - (5 * Day) };
         Assert.False(Recommender.HeldBack(new Interaction { Title = "a", Requested = Now - (300 * Day) }, late, Now, w));
     }
@@ -124,30 +124,30 @@ public class IntentAndPinsTests
         var (ctx, vec, cands, s) = Library(Now - 3600);
         var plain = Recommender.Score(ctx, vec, "u", cands, s, prior: Recommender.ColdStart(ctx.Sig["u"]));
         var all = Recommender.ScoreAll(ctx, vec, "u", cands, s);
-        // les autres titres : inchangés (la demande compte toujours pour les goûts)
+        // the other titles: unchanged (the request still counts for the tastes)
         Assert.All(cands.Where(c => c != "t10"), c => Assert.Equal(plain[c], all[c], 12));
-        // le titre demandé : écarté juste après la demande, et jamais en tête grâce à sa propre demande
+        // the requested title: set aside right after the request, and never in front thanks to its own request
         Assert.True(all["t10"] < plain["t10"]);
         Assert.True(all["t10"] <= cands.Where(c => c != "t10").Max(c => all[c]));
 
-        // longtemps après, toujours pas vu : il revient à son score « sans sa demande »
+        // long after, still not watched: it comes back to its score « without its request »
         var (ctx2, vec2, cands2, s2) = Library(Now - (365 * Day));
         var without = new Dictionary<string, double>(ctx2.Sig["u"], StringComparer.Ordinal);
         without.Remove("t10");
         var bare = Recommender.Score(ctx2, vec2, "u", cands2, s2, signals: without, prior: Recommender.ColdStart(ctx2.Sig["u"]));
         var later = Recommender.ScoreAll(ctx2, vec2, "u", cands2, s2);
-        Assert.Equal(bare["t10"], later["t10"], 3);   // demandé il y a un an, arrivé il y a 300 jours : ½^(300/21) près
+        Assert.Equal(bare["t10"], later["t10"], 3);   // requested a year ago, arrived 300 days ago: within ½^(300/21)
         Assert.True(later["t10"] > all["t10"]);
     }
 
     [Fact]
     public void ANewAccountGetsWhatTheHouseholdWatchesNotAnArbitraryOrder()
     {
-        // sans goût connu, tous les scores de goût valent 0 : l'a priori (popularité dans le foyer, note) décide
+        // without a known taste, every taste score is 0: the prior (popularity in the household, rating) decides
         Assert.Equal(Recommender.ColdStartWeight, Recommender.ColdStart(null), 12);
         Assert.Equal(Recommender.ColdStartWeight / 2, Recommender.ColdStart(new Dictionary<string, double> { ["a"] = Recommender.ColdStartMass }), 12);
         Assert.True(Recommender.ColdStart(new Dictionary<string, double> { ["a"] = 80 }) < 1e-3);
-        Assert.Equal(Recommender.ColdStartWeight, Recommender.ColdStart(new Dictionary<string, double> { ["a"] = -3 }), 12);   // seuls les goûts comptent
+        Assert.Equal(Recommender.ColdStartWeight, Recommender.ColdStart(new Dictionary<string, double> { ["a"] = -3 }), 12);   // only the tastes count
 
         var titles = new Dictionary<string, Title>(StringComparer.Ordinal);
         for (int i = 0; i < 6; i++)
@@ -166,11 +166,11 @@ public class IntentAndPinsTests
         var w = new EngineSettings();
         var ctx = new Context(ds, Now, users, w);
         var sc = Recommender.ScoreAll(ctx, Core.BuildVectors(titles, w), "new", titles.Keys.ToList(), w);
-        Assert.Equal("t2", sc.OrderByDescending(kv => kv.Value).First().Key);   // ce que le foyer regarde
-        Assert.True(sc["t5"] > sc["t0"]);                                          // puis la mieux notée
+        Assert.Equal("t2", sc.OrderByDescending(kv => kv.Value).First().Key);   // what the household watches
+        Assert.True(sc["t5"] > sc["t0"]);                                          // then the best rated
 
-        // classement commun avec les titres hors bibliothèque : la popularité dans le foyer n'existe que d'un côté, l'a
-        // priori ne garde que la note (à note égale, même score)
+        // common ranking with titles outside the library: popularity in the household exists on one side only, the prior
+        // keeps only the rating (at equal rating, same score)
         titles["tmdb:movie:1"] = new Title { Id = "tmdb:movie:1", Kind = TitleKind.Movie, Name = "ext", Genres = new[] { "g9" }, Community = 6.5, External = true };
         var ds2 = new Dataset { Titles = titles, Users = users, Now = Now };
         var ctx2 = new Context(ds2, Now, users, w);
@@ -182,7 +182,7 @@ public class IntentAndPinsTests
         Assert.Equal(shared["t2"], shared["tmdb:movie:1"], 12);
     }
 
-    // ------------------------------------------------------------------ en tête
+    // ------------------------------------------------------------------ in front
 
     private sealed class World
     {
@@ -241,20 +241,20 @@ public class IntentAndPinsTests
     public void AnArrivedRequestGoesFirstForAFewDaysThenTakesItsNormalPlace()
     {
         var w = new World();
-        w.Movie("arrive", Now - Day, Now - (30 * Day));                       // demandé il y a 10 jours, arrivé hier
+        w.Movie("arrive", Now - Day, Now - (30 * Day));                       // requested 10 days ago, arrived yesterday
         w.H["arrive"] = new Interaction { Title = "arrive", Requested = Now - (10 * Day) };
-        w.Movie("ancien", Now - (5 * Day), Now - (300 * Day));                // arrivé il y a 5 jours : fenêtre passée
+        w.Movie("ancien", Now - (5 * Day), Now - (300 * Day));                // arrived 5 days ago: window past
         w.H["ancien"] = new Interaction { Title = "ancien", Requested = Now - (20 * Day) };
-        w.Movie("suivi", Now - Day, Now - (30 * Day));                        // seulement mis de côté : jamais en tête
+        w.Movie("suivi", Now - Day, Now - (30 * Day));                        // only put aside: never in front
         w.H["suivi"] = new Interaction { Title = "suivi", Watchlisted = Now - (10 * Day) };
-        w.Movie("vu", Now - Day, Now - (30 * Day));                           // déjà regardé : plus une nouvelle
+        w.Movie("vu", Now - Day, Now - (30 * Day));                           // already watched: no longer news
         w.H["vu"] = Watched("vu", Now - (Day / 2));
         w.H["vu"].Requested = Now - (10 * Day);
         w.Series("caught", 10, Now - (200 * Day), 3, Now - (2 * Day));
         w.H["caught"] = Watched("caught", Now - (30 * Day), 10);
         Assert.Equal(new[] { "arrive", "caught" }, w.Pins(arrivedDays: 3));
-        Assert.Equal(new[] { "caught" }, w.Pins(arrivedDays: 0));           // 0 = jamais en tête
-        w.Denied.Add("arrive");                                               // interdit au compte (contrôle parental)
+        Assert.Equal(new[] { "caught" }, w.Pins(arrivedDays: 0));           // 0 = never in front
+        w.Denied.Add("arrive");                                               // forbidden to the account (parental control)
         Assert.Equal(new[] { "caught" }, w.Pins(arrivedDays: 3));
     }
 
@@ -263,11 +263,11 @@ public class IntentAndPinsTests
     {
         var w = new World();
         w.Series("caught", 10, Now - (200 * Day), 3, Now - (2 * Day));
-        w.H["caught"] = Watched("caught", Now - (30 * Day), 10);             // vu, pas aimé : un poids positif suffit
+        w.H["caught"] = Watched("caught", Now - (30 * Day), 10);             // watched, not liked: a positive weight is enough
         w.Series("halfway", 10, Now - (200 * Day), 3, Now - (2 * Day));
-        w.H["halfway"] = Watched("halfway", Now - (30 * Day), 4);            // laissée en plan : pas « suivie »
+        w.H["halfway"] = Watched("halfway", Now - (30 * Day), 4);            // left halfway: not « followed »
         w.Series("stale", 10, Now - (200 * Day), 3, Now - (90 * Day));
-        w.H["stale"] = Watched("stale", Now - (120 * Day), 10);              // nouveautés trop anciennes
+        w.H["stale"] = Watched("stale", Now - (120 * Day), 10);              // new items too old
         w.Series("hidden", 10, Now - (200 * Day), 3, Now - (2 * Day));
         w.H["hidden"] = Watched("hidden", Now - (30 * Day), 10);
         w.H["hidden"].Hidden = true;
@@ -281,7 +281,7 @@ public class IntentAndPinsTests
     [Fact]
     public void PinnedNewsRespectTheListFilters()
     {
-        // « un titre filtré n'est jamais proposé » : pas plus en tête qu'ailleurs
+        // « a filtered title is never offered »: no more in front than elsewhere
         var w = new World();
         w.Series("anime", 10, Now - (200 * Day), 3, Now - (2 * Day));
         w.H["anime"] = Watched("anime", Now - (30 * Day), 10);
@@ -301,10 +301,10 @@ public class IntentAndPinsTests
     public void ALikedSeriesSeenElsewhereNeedsEpisodesThatAiredRecently()
     {
         var w = new World();
-        // aimée sans être vue ici : on ne sait pas jusqu'où il l'a vue, seuls les épisodes diffusés récemment sont « nouveaux »
+        // liked without being watched here: how far it was watched is unknown, only episodes aired recently are « new »
         w.Series("fresh", 10, Now - (200 * Day), 2, Now - (3 * Day), aired: Now - (4 * Day));
         w.H["fresh"] = new Interaction { Title = "fresh", Favorite = true };
-        w.Series("backlog", 10, Now - (200 * Day), 20, Now - (3 * Day), aired: Now - (2000 * Day));   // vieille saison ajoutée
+        w.Series("backlog", 10, Now - (200 * Day), 20, Now - (3 * Day), aired: Now - (2000 * Day));   // old season added
         w.H["backlog"] = new Interaction { Title = "backlog", Favorite = true };
         Assert.Equal(new[] { "fresh" }, w.Pins());
     }
@@ -315,20 +315,20 @@ public class IntentAndPinsTests
         var w = new World();
         w.Movie("p1", Now - (400 * Day), Now - (3000 * Day), "saga");
         w.Movie("p2", Now - (400 * Day), Now - (2000 * Day), "saga");
-        w.Movie("p3", Now - (5 * Day), Now - (300 * Day), "saga");           // volet suivant, arrivé récemment
+        w.Movie("p3", Now - (5 * Day), Now - (300 * Day), "saga");           // next part, arrived recently
         w.H["p1"] = Watched("p1", Now - (100 * Day));
         w.H["p2"] = Watched("p2", Now - (90 * Day));
         Assert.Equal(new[] { "p3" }, w.Pins());
 
-        // demandé par le compte : il sait déjà qu'il le veut
+        // requested by the account: it already knows it wants it
         w.H["p3"] = new Interaction { Title = "p3", Requested = Now - (40 * Day) };
         Assert.Empty(w.Pins());
 
-        // toute la saga vue : rien à placer
+        // the whole saga watched: nothing to place
         w.H["p3"] = Watched("p3", Now - Day);
         Assert.Empty(w.Pins());
 
-        // un volet précédent pas vu : ce n'est pas le « suivant »
+        // an earlier part not watched: it is not the « next » one
         var v = new World();
         v.Movie("a1", Now - (400 * Day), Now - (3000 * Day), "s");
         v.Movie("a2", Now - (400 * Day), Now - (2000 * Day), "s");
@@ -342,7 +342,7 @@ public class IntentAndPinsTests
     {
         var w = new World();
         w.Movie("p1", Now - (400 * Day), Now - (3000 * Day), "saga");
-        w.Movie("p2", Now - (5 * Day), Now - (2000 * Day), "saga");          // vieux film ajouté récemment
+        w.Movie("p2", Now - (5 * Day), Now - (2000 * Day), "saga");          // old film added recently
         w.H["p1"] = new Interaction { Title = "p1", Favorite = true };
         Assert.DoesNotContain("p2", w.Pins());
 
@@ -370,7 +370,7 @@ public class IntentAndPinsTests
         };
         Assert.Equal(200, HistoryMath.MapPlaybackStarts(rows, known.Contains, movies, series, out _)[(u, movie)]);
         Assert.Equal(3000, HistoryMath.MapPlaybackLasts(rows, known.Contains, movies, series)[(u, movie)]);
-        // dernière date inconnue (ancienne ligne) : le premier lancement en tient lieu
+        // last date unknown (old row): the first start stands in for it
         Assert.Equal(1000, HistoryMath.MapPlaybackLasts(new[] { new PlaybackStart(u, movie, "Movie", "Alien", 1000) }, known.Contains, movies, series)[(u, movie)]);
     }
 
