@@ -27,7 +27,7 @@ public class RegionsTests
         Assert.Equal(("FR", false), Regions.OfLanguage("fr"));
         Assert.Equal(("FR", false), Regions.OfLanguage("fre"));        // ISO 639-2/B, comme Jellyfin
         Assert.Equal(("DE", false), Regions.OfLanguage("deu"));        // ISO 639-2/T
-        Assert.Equal((null, false), Regions.OfLanguage("en"));         // l'anglais seul ne dit pas le pays
+        Assert.Equal((null, false), Regions.OfLanguage("en"));         // English alone does not tell the country
         Assert.Equal((null, false), Regions.OfLanguage(""));
         Assert.Contains("FR", Regions.Countries);
         Assert.True(Regions.Countries.Count > 200);
@@ -36,55 +36,55 @@ public class RegionsTests
     [Fact]
     public void EachClueWeightIsSettableAndZeroIgnoresIt()
     {
-        // Belge au navigateur en fr-FR : le fuseau l'emporte par défaut ; fuseau coupé, la langue désigne la France
+        // a Belgian with a browser in fr-FR: the time zone wins by default; time zone off, the language points to France
         var w = RegionWeights.Default with { TimeZone = 0 };
         Assert.Equal("BE", Regions.Detect(null, Regions.Clues("Europe/Brussels", new[] { "fr-FR" }, null, null, null, null, null), "US").Country);
         Assert.Equal("FR", Regions.Detect(null, Regions.Clues("Europe/Brussels", new[] { "fr-FR" }, null, null, null, null, null, weights: w), "US", w).Country);
-        // interface Jellyfin en pt-BR face à un navigateur en en-US : à poids égal le premier indice, plus forte elle gagne
+        // Jellyfin interface in pt-BR against a browser in en-US: at equal weight the first clue, stronger it wins
         var strong = RegionWeights.Default with { Interface = 4 };
         Assert.Equal("BR", Regions.Detect(null, Regions.Clues(null, new[] { "en-US" }, null, null, null, null, null, "pt-BR", strong), "US", strong).Country);
         Assert.Equal("US", Regions.Detect(null, Regions.Clues(null, new[] { "en-US" }, null, null, null, null, null, "pt-BR", RegionWeights.Default with { Interface = 0 }), "FR").Country);
-        // plafond des langues relevé : quatre indices français battent le fuseau belge
+        // language cap raised: four French clues beat the Belgian time zone
         var cap = RegionWeights.Default with { LanguageCap = 10 };
         Assert.Equal("FR", Regions.Detect(null, Regions.Clues("Europe/Brussels", new[] { "fr-FR" }, "fre", "fre", null, null, null, "fr-FR", cap), "US", cap).Country);
-        // bornes : ni négatif ni infini
+        // bounds: neither negative nor infinite
         Assert.Equal(new RegionWeights(0, 10, 2, 1, 0.5, 0.5, 2.5), new RegionWeights(-1, 99, double.NaN, 1, 0.5, 0.5, 2.5).Sanitized());
     }
 
     [Fact]
     public void TheStrongestCluesWinAndAChoiceComesFirst()
     {
-        // fuseau belge, navigateur en français de France, audio français : le fuseau (3) pèse plus que la langue
+        // Belgian time zone, browser in French from France, French audio: the time zone (3) weighs more than the language
         var clues = Regions.Clues("Europe/Brussels", new[] { "fr-FR" }, "fre", null, null, null, null);
         Assert.Equal("BE", Regions.Detect(null, clues, "FR").Country);
         Assert.True(Regions.Detect(null, clues, "FR").Detected);
 
-        // les indices de langue disent la même chose : plafonnés ensemble, ils ne battent pas le fuseau (Belge en fr-FR,
-        // audio et sous-titres français ; Suisse en de-DE, audio et sous-titres allemands)
+        // the language clues say the same thing: capped together, they do not beat the time zone (a Belgian in fr-FR, French
+        // audio and subtitles; a Swiss in de-DE, German audio and subtitles)
         Assert.Equal("BE", Regions.Detect(null, Regions.Clues("Europe/Brussels", new[] { "fr-FR" }, "fre", "fre", null, "fr", null), "FR").Country);
         Assert.Equal("CH", Regions.Detect(null, Regions.Clues("Europe/Zurich", new[] { "de-DE", "de" }, "ger", "ger", null, null, null), "FR").Country);
 
-        // langue de l'interface Jellyfin : un indice de langue (avec région, comme le navigateur) ; audio en VO pèse moitié moins
-        // que les sous-titres (fan d'anime en VOSTFR : audio japonais, sous-titres français)
+        // language of the Jellyfin interface: a language clue (with a region, like the browser); original-version audio weighs
+        // half as much as subtitles (anime fan with subtitles: Japanese audio, French subtitles)
         Assert.Equal("BR", Regions.Detect(null, Regions.Clues(null, null, null, null, null, null, null, "pt-BR"), "US").Country);
         Assert.Equal("FR", Regions.Detect(null, Regions.Clues(null, null, "jpn", "fre", null, null, null), "US").Country);
 
-        // sans fuseau : la langue avec région l'emporte sur la langue seule
+        // without a time zone: the language with a region wins over the language alone
         clues = Regions.Clues(null, new[] { "fr-CA", "en-US" }, "fre", "fre", null, null, null);
         Assert.Equal("CA", Regions.Detect(null, clues, "FR").Country);
 
-        // choix du compte ou de l'administrateur : avant les indices, sans être « détecté »
+        // choice of the account or the administrator: before the clues, without being « detected »
         var g = Regions.Detect("de", clues, "FR");
         Assert.Equal(("DE", false), (g.Country, g.Detected));
 
-        // rien : le pays de repli ; un repli mal formé redevient la France
+        // nothing: the fallback country; a malformed fallback becomes France again
         Assert.Equal(("IT", false), (Regions.Detect(null, Regions.Clues(null, new[] { "en" }, null, null, null, null, "UTC"), "it").Country, false));
         Assert.Equal("US", Regions.Detect(null, Array.Empty<RegionClue>(), "???").Country);
-        Assert.Equal("FR", Regions.Detect("UK", Array.Empty<RegionClue>(), "FR").Country);   // « UK » n'est pas un code (c'est GB) : le repli
+        Assert.Equal("FR", Regions.Detect("UK", Array.Empty<RegionClue>(), "FR").Country);   // « UK » is not a code (it is GB): the fallback
         Assert.Null(Regions.Clean("ZZ"));
         Assert.Equal("GB", Regions.Clean(" gb "));
 
-        // le serveur seul compte peu, mais suffit quand il n'y a rien d'autre
+        // the server alone counts little, but is enough when there is nothing else
         clues = Regions.Clues(null, null, null, null, "ES", null, null);
         Assert.Equal("ES", Regions.Detect(null, clues, "FR").Country);
         clues = Regions.Clues("Europe/Rome", null, null, null, "ES", "es", "Europe/Madrid");
@@ -97,8 +97,8 @@ public class RegionsTests
         double now = Releases.Parse("2026-11-26")!.Value;
         var local = new Dictionary<string, string> { ["FR"] = "2026-11-12", ["US"] = "2026-06-01" };
         Assert.True(Releases.IsNew(Releases.In("FR", local, "2026-05-20"), now, 60));
-        Assert.False(Releases.IsNew(Releases.In("US", local, "2026-05-20"), now, 60));       // sorti il y a six mois là-bas
-        Assert.False(Releases.IsNew(Releases.In("DE", local, "2026-05-20"), now, 60));       // sans date allemande : la date principale
+        Assert.False(Releases.IsNew(Releases.In("US", local, "2026-05-20"), now, 60));       // released six months ago there
+        Assert.False(Releases.IsNew(Releases.In("DE", local, "2026-05-20"), now, 60));       // without a German date: the main date
         Assert.True(Releases.IsNew(Releases.In("DE", local, "2026-10-30"), now, 60));
         Assert.False(Releases.IsNew(Releases.In("FR", new Dictionary<string, string> { ["FR"] = "2027-01-10" }, "2026-11-01"), now, 60));   // pas encore sorti ici
         Assert.False(Releases.IsNew(null, now, 60));
@@ -109,15 +109,15 @@ public class RegionsTests
     [Fact]
     public void RecentTitlesNeedVotesInProportionToTheirAgeAndAreJudgedOnAConfidentRating()
     {
-        // relevé TMDb : Focker In-Law, 6 jours, 18 votes, attendu par le public ; Dracula Eternal, 315 jours, 2 votes
+        // TMDb survey: Focker In-Law, 6 days, 18 votes, awaited by the audience; Dracula Eternal, 315 days, 2 votes
         Assert.True(Releases.EnoughVotes(18, 6, 20));
         Assert.False(Releases.EnoughVotes(2, 315, 50));
-        Assert.True(Releases.EnoughVotes(0, -19, 50));      // pas encore sorti (Avengers: Doomsday dans les tendances)
-        Assert.False(Releases.EnoughVotes(19, 45, 20));     // un mois passé : le minimum complet
-        Assert.False(Releases.EnoughVotes(5, null, 20));    // sans date : le minimum complet
+        Assert.True(Releases.EnoughVotes(0, -19, 50));      // not released yet (Avengers: Doomsday in the trends)
+        Assert.False(Releases.EnoughVotes(19, 45, 20));     // a month past: the full minimum
+        Assert.False(Releases.EnoughVotes(5, null, 20));    // without a date: the full minimum
         Assert.True(Releases.EnoughVotes(0, 400, 0));
         Assert.Equal(-19, Releases.AgeDays("2026-12-16", Releases.Parse("2026-11-27")!.Value)!.Value, 6);
-        // note fiable : peu de votes ramenés vers la médiane ; une mauvaise note avec des votes reste mauvaise
+        // reliable rating: few votes pulled toward the median; a bad rating with votes stays bad
         Assert.True(Releases.ConfidentRating(9.0, 8) is > 7.5 and < 8);
         Assert.True(Releases.ConfidentRating(5.5, 25) < 6);          // Hexed
         Assert.True(Releases.ConfidentRating(5.2, 55) < 6);          // Blade Runner 2099
@@ -135,33 +135,33 @@ public class RegionsTests
             var u = Guid.NewGuid().ToString("N");
             var store = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance);
             Assert.True(store.Report(u, "Europe/Paris", new[] { "fr-FR", "<script>", "en", "de", "es", "it" }));
-            Assert.False(store.Report(u, "Europe/Kyiv", null));   // moins d'une minute après : ignoré
+            Assert.False(store.Report(u, "Europe/Kyiv", null));   // less than a minute after: ignored
             var p = store.For(u);
             Assert.Equal("Europe/Paris", p.BrowserZone);
             Assert.Equal(new[] { "fr-FR", "en", "de", "es" }, p.BrowserLanguages);
 
-            // un fuseau inconnu n'est pas gardé (magasin sans intervalle entre deux signalements)
+            // an unknown time zone is not kept (store without an interval between two reports)
             var quick = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance) { ReportInterval = TimeSpan.Zero };
             Assert.False(quick.Report(u, "Mars/Olympus", null));
-            Assert.Equal("Europe/Paris", quick.For(u).BrowserZone);   // un navigateur qui ne dit rien d'utile n'efface pas l'indice connu
+            Assert.Equal("Europe/Paris", quick.For(u).BrowserZone);   // a browser that says nothing useful does not erase the known clue
             Assert.True(quick.Report(u, "Europe/Brussels", null));
-            Assert.Equal(("Europe/Brussels", "fr-FR"), (quick.For(u).BrowserZone, quick.For(u).BrowserLanguages![0]));   // langues gardées
+            Assert.Equal(("Europe/Brussels", "fr-FR"), (quick.For(u).BrowserZone, quick.For(u).BrowserLanguages![0]));   // languages kept
             store = quick;
 
-            // seulement ce que l'administrateur ouvre ; un pays mal formé est refusé
+            // only what the administrator opens; a malformed country is refused
             Assert.True(store.Set(u, "be", false, canRegion: true, canExtended: false));
             Assert.Equal<(string?, bool?)>(("BE", null), (store.For(u).Region, store.For(u).Extended));
             Assert.False(store.Set(u, "Belgique", null, canRegion: true, canExtended: true));
             Assert.True(store.Set(u, null, false, canRegion: false, canExtended: true));
             Assert.Equal(("BE", (bool?)false), (store.For(u).Region, store.For(u).Extended));
 
-            // relu depuis le disque, et oublié quand le compte disparaît
+            // read back from disk, and forgotten when the account disappears
             var again = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance);
             Assert.Equal("BE", again.For(u).Region);
             Assert.Equal(1, again.Retain(new HashSet<string>()));
             Assert.Null(new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance).For(u).Region);
 
-            // un fichier modifié à la main ne fait rien passer d'invalide
+            // a hand-edited file lets nothing invalid through
             File.WriteAllText(path, "{\"" + u + "\":{\"Region\":\"xyz\",\"BrowserZone\":\"../../etc\",\"BrowserLanguages\":[\"fr\",\"<b>\"]},\"pas-un-compte\":{\"Region\":\"FR\"}}");
             var read = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance).For(u);
             Assert.Null(read.Region);
@@ -185,9 +185,9 @@ public class ListThresholdTests
     {
         Assert.True(Releases.EnoughVotes(100, 60, 100, series: false));
         Assert.False(Releases.EnoughVotes(99, 60, 100, series: false));
-        Assert.True(Releases.EnoughVotes(25, 60, 100, series: true));      // TMDb : environ quatre fois moins de votes pour une série
+        Assert.True(Releases.EnoughVotes(25, 60, 100, series: true));      // TMDb: about four times fewer votes for a series
         Assert.False(Releases.EnoughVotes(24, 60, 100, series: true));
-        Assert.True(Releases.EnoughVotes(50, 15, 100, series: false));     // sorti depuis quinze jours : la moitié suffit
+        Assert.True(Releases.EnoughVotes(50, 15, 100, series: false));     // released two weeks ago: half is enough
         Assert.True(Releases.EnoughVotes(0, 5, 0, series: false));         // 0 = aucun minimum
     }
 }
