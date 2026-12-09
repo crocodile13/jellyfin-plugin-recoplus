@@ -10,8 +10,8 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 | Rule | Check |
 |---|---|
 | A code file holds at most 600 lines, a function at most 80. Today's offenders are listed and may only shrink. | **checked**: `tools/health.py check` (CI); the hook says "split before adding" before an edit of an over-budget file |
-| One domain per file; a file that mixes domains is split, not extended. | **partly**: size budget; the settings page moves to one ES module per domain |
-| No dead code, no ghost setting: what is removed leaves no caller, no translation, no test. | **partly**: unused translations fail CI (`tools/i18n.py`); linters for the rest: **not yet** (ESLint, ruff, .NET analyzers) |
+| One domain per file; a file that mixes domains is split, not extended. | **partly**: size budget; the settings page is one ES module per domain (`Web/configPage/`) |
+| No dead code, no ghost setting: what is removed leaves no caller, no translation, no test. | **partly**: unused translations fail CI (`tools/i18n.py`); unused names in the page modules and the jsdom tests fail CI (ESLint); linters for the rest: **not yet** (ESLint beyond them, ruff, .NET analyzers) |
 
 ## One source of truth
 
@@ -25,7 +25,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 
 | Rule | Check |
 |---|---|
-| Shared state has one owner; others change it only through the owner's functions. | **partly**: by convention; enforced by the language once the page is in ES modules (an import cannot be reassigned) |
+| Shared state has one owner; others change it only through the owner's functions. | **partly**: enforced by the language in the settings page (ES modules: an import cannot be reassigned); by convention elsewhere |
 | What depends on what is derived from the code (signals), never listed by hand; a change refreshes only what depends on it, the rest is updated in place. | **partly**: common settings' greying runs on signals; section cards next; then the dependency map and its tests generated from the signals graph |
 | A cache says what invalidates it; memory is bounded everywhere. | review |
 
@@ -66,7 +66,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 | Rule | Check |
 |---|---|
 | Warnings are errors (C#); nullable references enabled. | **checked**: build |
-| One style per language, applied by a tool. | **not yet**: ESLint, ruff, `.editorconfig` with the .NET code style in the build |
+| One style per language, applied by a tool. | **partly**: ESLint (pinned, `eslint.config.mjs`) checks names in the page modules and jsdom tests; **not yet**: style rules, ruff, `.editorconfig` with the .NET code style in the build |
 | Every dependency pinned and watched. | **partly**: actions by SHA (zizmor), NuGet (Dependabot); dev tools (jsdom, jscpd, Playwright, esbuild) **not yet** in a lock file |
 
 ## Security and privacy
