@@ -1,0 +1,2 @@
+# size budgets: merged by tools/health.py (driver set up once per clone, see CLAUDE.md)
+.github/health.json merge=health

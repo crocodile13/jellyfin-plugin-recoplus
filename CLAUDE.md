@@ -57,6 +57,7 @@ cd tools/reco-export && python test_reco_export.py
 python3 tools/compat.py check                                  # fenêtre Jellyfin partout où elle est répétée
 python3 tools/privacy.py "origin/main..HEAD"                   # rien de personnel (PRIVACY_WORDS pour les mots privés)
 git config core.hooksPath .githooks                            # une fois par clone : commit refusé s'il publierait du personnel ou ferait grossir un fichier listé
+git config merge.health.driver "python3 tools/health.py merge %O %A %B"   # once per clone: size budgets merged by git (.gitattributes)
 python3 tools/changelog.py collect                             # lignes « Changelog: » des PR mergées depuis la release
 python3 -W error tools/test_hooks.py                           # hooks : règles bloquantes et rappels par domaine
 python3 tools/english.py check                                 # commentaires en anglais (hors PENDING, en cours de bascule)

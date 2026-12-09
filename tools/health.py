@@ -6,6 +6,9 @@ What drifts is what nothing measures: files and functions grew until they were h
 - the offenders of the day are listed in .github/health.json with their size: a new offender, or a listed one that
   grows, fails `check` (CI). The list only shrinks: `baseline` rewrites it with the current sizes but never raises one,
   and drops what is back within budget.
+- almost every pull request touches the list, so git merges it with `merge` (merge driver declared in .gitattributes,
+  set up once per clone, see CLAUDE.md): a budget both sides keep takes the lower value, an entry one side removed
+  goes, an entry one side added stays.
 
 Strings, comments and regular expressions are blanked before counting braces (tools/i18n_scan.py), so a brace in a text
 is not a block. Python functions come from the syntax tree.
@@ -200,6 +203,17 @@ def baseline(now: dict, base: dict) -> dict:
     return out
 
 
+def merged(base: dict, ours: dict, theirs: dict) -> dict:
+    """Three-way merge of two lists: a budget both keep takes the lower value; an entry one side removed (back within
+    budget, or its code gone) goes; an entry one side added stays."""
+    out = {}
+    for kind in ("files", "functions"):
+        b, o, t = (x.get(kind, {}) for x in (base, ours, theirs))
+        out[kind] = {k: min(o.get(k, t.get(k)), t.get(k, o.get(k))) for k in sorted(o.keys() | t.keys())
+                     if (k in o and k in t) or k not in b}
+    return out
+
+
 def main(argv: list[str]) -> int:
     if argv[1:] == ["check"]:
         now, base = current(), load()
@@ -215,6 +229,10 @@ def main(argv: list[str]) -> int:
         out = baseline(current(), load())
         BASELINE.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         print(f"{BASELINE.relative_to(ROOT)}: {len(out['files'])} file(s), {len(out['functions'])} function(s)")
+        return 0
+    if len(argv) == 5 and argv[1] == "merge":   # git merge driver: base, ours (written with the result), theirs
+        base, ours, theirs = (json.loads(Path(p).read_text(encoding="utf-8")) for p in argv[2:])
+        Path(argv[3]).write_text(json.dumps(merged(base, ours, theirs), indent=1, sort_keys=True) + "\n", encoding="utf-8")
         return 0
     if argv[1:] == ["report"]:
         now = current()
