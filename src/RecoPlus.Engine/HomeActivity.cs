@@ -6,25 +6,25 @@ using System.Text.RegularExpressions;
 namespace RecoPlus.Engine;
 
 /// <summary>
-/// Mesure de l'activité de l'accueil (réglage coupé par défaut) : ce que chaque compte voit, ouvre et demande dans les
-/// sections Reco+, puis ce qu'il commence ou finit ensuite ; résumé par section, par tranche de places et par jeu de
-/// réglages (empreinte de la section au moment de l'événement), pour retravailler les réglages sur des données réelles.
+/// Measure of home activity (setting off by default): what each account sees, opens and requests in the Reco+ sections,
+/// then what it starts or finishes afterwards; summed up by section, by range of places and by set of settings (the
+/// section's fingerprint at the time of the event), to rework the settings on real data.
 /// </summary>
 public static partial class HomeActivity
 {
-    /// <summary>Carte restée à l'écran (au plus une fois par jour et par titre).</summary>
+    /// <summary>Card that stayed on screen (at most once a day per title).</summary>
     public const string Shown = "shown";
 
     /// <summary>Carte ouverte.</summary>
     public const string Open = "open";
 
-    /// <summary>Titre hors bibliothèque demandé par le bouton de Reco+.</summary>
+    /// <summary>Title outside the library requested through Reco+'s button.</summary>
     public const string Request = "request";
 
-    /// <summary>Clé du compte en mode « totaux seulement » : ni compte ni titre gardés.</summary>
+    /// <summary>Account key in « totals only » mode: neither account nor title kept.</summary>
     public const string Anonymous = "*";
 
-    /// <summary>Une action sur l'accueil.</summary>
+    /// <summary>One action on the home screen.</summary>
     public sealed class Event
     {
         /// <summary>Moment (secondes Unix).</summary>
@@ -36,16 +36,16 @@ public static partial class HomeActivity
         /// <summary>Titre (identifiant Jellyfin ou « tmdb:movie:123 ») ; vide en mode « totaux seulement ».</summary>
         public string Item { get; set; } = string.Empty;
 
-        /// <summary>Rangée Reco+ (« PourToi », « Perso3Films », « Extended » pour la rangée à part).</summary>
+        /// <summary>Reco+ row (« PourToi », « Perso3Films », « Extended » for the separate row).</summary>
         public string Row { get; set; } = string.Empty;
 
-        /// <summary>Place dans la rangée (1 = première).</summary>
+        /// <summary>Place in the row (1 = first).</summary>
         public int Pos { get; set; }
 
         /// <summary>Titre hors bibliothèque.</summary>
         public bool Ext { get; set; }
 
-        /// <summary>Empreinte des réglages de la section à ce moment.</summary>
+        /// <summary>Fingerprint of the section's settings at that time.</summary>
         public string Fp { get; set; } = string.Empty;
     }
 
@@ -61,16 +61,16 @@ public static partial class HomeActivity
         /// <summary>Demandes.</summary>
         public int Requested { get; set; }
 
-        /// <summary>Titres ouverts puis commencés dans la fenêtre.</summary>
+        /// <summary>Titles opened then started within the window.</summary>
         public int Started { get; set; }
 
-        /// <summary>Titres ouverts puis finis dans la fenêtre.</summary>
+        /// <summary>Titles opened then finished within the window.</summary>
         public int Finished { get; set; }
 
-        /// <summary>Part des cartes vues qui ont été ouvertes (null sans carte vue).</summary>
+        /// <summary>Share of the cards seen that were opened (null without a card seen).</summary>
         public double? OpenRate => Shown > 0 ? Math.Round((double)Opened / Shown, 4) : null;
 
-        /// <summary>Part des titres ouverts qui ont été commencés (null sans ouverture).</summary>
+        /// <summary>Share of the opened titles that were started (null without an opening).</summary>
         public double? StartRate => Opened > 0 ? Math.Round((double)Started / Opened, 4) : null;
     }
 
@@ -80,19 +80,19 @@ public static partial class HomeActivity
         /// <summary>Par section.</summary>
         public SortedDictionary<string, Counts> BySection { get; } = new(StringComparer.Ordinal);
 
-        /// <summary>Par tranche de places (<see cref="Measurement.Bucket"/>).</summary>
+        /// <summary>By range of places (<see cref="Measurement.Bucket"/>).</summary>
         public SortedDictionary<string, Counts> ByPosition { get; } = new(StringComparer.Ordinal);
 
-        /// <summary>Par section et jeu de réglages (« section · empreinte »).</summary>
+        /// <summary>By section and set of settings (« section · fingerprint »).</summary>
         public SortedDictionary<string, Counts> BySettings { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Toutes sections.</summary>
         public Counts All { get; } = new();
 
-        /// <summary>Comptes qui ont une activité (0 en mode « totaux seulement »).</summary>
+        /// <summary>Accounts with activity (0 in « totals only » mode).</summary>
         public int Accounts { get; set; }
 
-        /// <summary>Recul : jours depuis le plus ancien événement.</summary>
+        /// <summary>Hindsight: days since the oldest event.</summary>
         public double Days { get; set; }
     }
 
@@ -105,10 +105,10 @@ public static partial class HomeActivity
            && e.Item.Length <= 40 && e.Fp.Length <= 16;
 
     /// <summary>
-    /// Résumé de l'activité de tous les comptes. Une ouverture compte « commencé » si la première lecture du titre suit
-    /// l'ouverture de moins de <paramref name="startDays"/> jours, « fini » s'il est vu en entier dans les
-    /// <paramref name="finishDays"/> jours ; une lecture antérieure ne doit rien à l'accueil. Un titre ouvert plusieurs
-    /// fois n'est crédité qu'une fois, à sa première ouverture.
+    /// Summary of every account's activity. An opening counts as « started » if the title's first play follows the opening
+    /// by less than <paramref name="startDays"/> days, « finished » if it is watched in full within
+    /// <paramref name="finishDays"/> days; an earlier play owes nothing to the home screen. A title opened several times is
+    /// credited only once, at its first opening.
     /// </summary>
     public static Summary Summarize(IReadOnlyDictionary<string, List<Event>> byUser, IReadOnlyDictionary<string, Dictionary<string, Interaction>> history,
         IReadOnlyDictionary<string, Title> titles, double now, double startDays, double finishDays)
