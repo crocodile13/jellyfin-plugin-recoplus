@@ -10,8 +10,8 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 public sealed partial class RecoService
 {
     /// <summary>
-    /// Section prête pour la répartition : ses réglages, et pour un compte ses titres de liste du moment (dans son ordre),
-    /// ses filtres et sa graine du jour.
+    /// Section ready for the allocation: its settings, and for an account its titles of the list of the moment (in its
+    /// order), its filters and its seed of the day.
     /// </summary>
     internal static SectionSpec SpecOf(HomeSection h, IReadOnlyList<string>? list = null, Func<string, bool>? accept = null, string seed = "",
         IReadOnlyList<string>? presented = null, IReadOnlyList<string>? ordered = null) => new()
@@ -37,8 +37,8 @@ public sealed partial class RecoService
     };
 
     /// <summary>
-    /// Diversité dans chaque section (réglage commun « Diversité dans chaque section ») : le classement du moteur sur les
-    /// titres libres de la section, à sa force relative (réglages d'une force gardés, un compte à la fois) ; null = coupée.
+    /// Diversity in each section (common setting « Diversity in each section »): the engine's ranking on the section's free
+    /// titles, at its relative strength (settings of one strength kept, one account at a time); null = off.
     /// </summary>
     internal static Func<IReadOnlyList<string>, double, int, List<string>>? SectionDiversify(Context ctx, IReadOnlyDictionary<string, SparseVector> vec,
         IReadOnlyDictionary<string, double> sc, EngineSettings s, string user, SimilarityIndex sim)
@@ -61,23 +61,23 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Rangées d'accueil à remplir pour un compte : ses sections actives dans l'ordre de priorité, celles que Home Screen
-    /// Sections lui affiche (null = toutes, si HSS ne dit rien). Les usages (suggestions, recommandations de films) ont leur
-    /// propre calcul de la section qu'ils lisent (<see cref="FeedOptions"/>). Les titres de liste et les filtres d'un compte
-    /// sont ajoutés au calcul (<see cref="SpecOf"/>).
+    /// Home rows to fill for an account: its active sections in priority order, those Home Screen Sections shows it (null =
+    /// all, if HSS says nothing). The uses (suggestions, movie recommendations) have their own computation of the section
+    /// they read (<see cref="FeedOptions"/>). An account's list titles and filters are added to the computation
+    /// (<see cref="SpecOf"/>).
     /// </summary>
     internal static RowOptions RowOptionsOf(Configuration.PluginConfiguration cfg, HashSet<string>? shown, bool switches = true) => new()
     {
         Size = Math.Clamp(cfg.RowSize, 5, 60),
         RepeatMax = Math.Clamp(cfg.RowRepeatMax, 1, 10),
         Shown = shown,
-        // section coupée dans Reco+ : ni calculée ni réservant de titre
+        // section off in Reco+: neither computed nor holding titles
         Sections = cfg.Sections().Where(h => !switches || h.Enabled).Select(h => SpecOf(h)).ToList(),
     };
 
     /// <summary>
-    /// Sections à calculer seules pour les usages (suggestions, recommandations de films) : celles choisies, sauf la liste
-    /// présentée elle-même (« Pour toi ») et les catégories « Parce que » des recommandations de films (calculées à part,
+    /// Sections to compute alone for the uses (suggestions, movie recommendations): those chosen, except the presented list
+    /// itself (« For you ») and the « Because » categories of the movie recommendations (computed apart,
     /// <see cref="Categories"/>).
     /// </summary>
     internal static IEnumerable<string> FeedSections(Configuration.PluginConfiguration cfg)
@@ -98,17 +98,17 @@ public sealed partial class RecoService
         return res;
     }
 
-    /// <summary>Sections lues par un usage : les sections ancrées (« Parce que », une catégorie par section), sinon la sienne.</summary>
+    /// <summary>Sections read by a use: the anchored sections (« Because », one category per section), otherwise its own.</summary>
     internal static List<HomeSection> FeedTargets(Configuration.PluginConfiguration cfg, string feed)
         => cfg.Sections().Where(h => feed is Configuration.PluginConfiguration.BecauseFeed or Configuration.PluginConfiguration.AnchoredFeed ? h.Anchored : h.Id == feed).ToList();
 
-    /// <summary>Formes des sections d'un usage (moitiés séparées, sections ancrées), dans l'ordre.</summary>
+    /// <summary>Forms of a use's sections (split halves, anchored sections), in order.</summary>
     internal static IEnumerable<string> FeedForms(Configuration.PluginConfiguration cfg, string feed)
         => FeedTargets(cfg, feed).SelectMany(h => HomeRows.Expand(h.Id, h.Kind));
 
     /// <summary>
-    /// Rangées d'un usage : seulement les sections qu'il lit, même coupées sur l'accueil (l'interrupteur vaut pour la rangée)
-    /// et quel que soit ce que HSS montre au compte ; plus larges qu'une rangée (60 titres), sans reprise.
+    /// Rows of a use: only the sections it reads, even off on the home (the switch holds for the row) and whatever HSS shows
+    /// the account; wider than a row (60 titles), without repeats.
     /// </summary>
     internal static RowOptions FeedOptions(Configuration.PluginConfiguration cfg, string feed)
     {
@@ -131,8 +131,8 @@ public sealed partial class RecoService
         => o.Shown is null || o.Shown.Contains(baseRow) || HomeRows.Expand(baseRow, o.KindSetting(baseRow)).Any(o.Shown.Contains);
 
     /// <summary>
-    /// Raison propre aux titres d'une section selon sa source (texte français, clé de traduction) : liste du moment,
-    /// nouveautés ; null pour une autre source (la raison vient alors du titre aimé le plus proche).
+    /// Reason specific to a section's titles by its source (a translation key): list of the moment, new titles; null for
+    /// another source (the reason then comes from the closest liked title).
     /// </summary>
     private static string? RowReason(HomeSection hs) => hs.Source switch
     {
@@ -149,8 +149,8 @@ public sealed partial class RecoService
     };
 
     /// <summary>
-    /// Nouvelles sorties : les N premières de la liste par sorte (films, séries) parmi celles sorties dans le pays du compte
-    /// (« titres lus par sorte ») ; les autres listes passent telles quelles.
+    /// New releases: the first N of the list per kind (films, series) among those released in the account's country
+    /// (« titles read per kind »); the other lists pass as they are.
     /// </summary>
     private static IEnumerable<string> CapPerKind(HomeSection hs, IEnumerable<string> ids, IReadOnlyDictionary<string, Title> titles)
     {
