@@ -1,251 +1,256 @@
-# Reco+ — règles de travail
+# Reco+ — working rules
 
-Plugin Jellyfin 12.2 à 12.4 (.NET 10 ; compilé contre 12.2, la CI compile aussi contre les derniers paquets 12.x) :
-recommandations personnelles précalculées qui remplacent celles de Jellyfin, rangées d'accueil de Home Screen Sections
-(HSS), titres hors bibliothèque par Seerr (mode étendu), calibrage sur l'historique. Mainteneur : crocodile13.
+Jellyfin plugin 12.2 to 12.4 (.NET 10; built against 12.2, CI also builds against the latest 12.x packages):
+precomputed personal recommendations that replace Jellyfin's, home rows of Home Screen Sections (HSS), titles outside
+the library through Seerr (extended mode), calibration on the history. Maintainer: crocodile13.
 
-**Dépôt public** : tout ce qui sort est public (fichiers, commits et leurs adresses, PR, wiki, releases, artifacts,
-journaux de CI) : aucune information personnelle ou privée (nom réel, e-mail, adresse, nom de machine, chemin personnel),
-aucune donnée réelle de visionnage, aucun secret ; le mainteneur s'y nomme crocodile13 ou « le mainteneur ». Vérifié par
-la CI (`tools/privacy.py`, testé par `tools/test_privacy.py`) : mots privés du secret `PRIVACY_WORDS`, motifs de clés,
-jetons, adresses e-mail et chemins personnels, adresses masquées des commits.
+**Public repository**: everything that goes out is public (files, commits and their addresses, PRs, wiki, releases,
+artifacts, CI logs): no personal or private information (real name, e-mail, address, machine name, personal path), no
+real viewing data, no secret; the maintainer is named crocodile13 or « the maintainer » there. Checked by CI
+(`tools/privacy.py`, tested by `tools/test_privacy.py`): private words of the `PRIVACY_WORDS` secret, key patterns,
+tokens, e-mail addresses and personal paths, masked addresses of the commits.
 
-## Où va quoi
+## What goes where
 
-Ce fichier ne garde que ce qui vaut pour tout le projet et dont l'oubli ferait faire une erreur. Avant d'y ajouter une
-ligne : « est-ce vrai partout, et l'oublier me ferait-il me tromper ? » Sinon, elle va ailleurs :
+This file keeps only what holds for the whole project and whose omission would cause a mistake. Before adding a line:
+« is it true everywhere, and would forgetting it make me wrong? » Otherwise it goes elsewhere:
 
-| Quoi | Où |
+| What | Where |
 |---|---|
-| Ce qui peut se vérifier automatiquement | un test, un lint, la CI (ici au plus une ligne qui le nomme) |
-| Les règles du code et ce qui vérifie chacune | `docs/code-charter.md` (une règle sans contrôle y est marquée « not yet ») |
-| Ce qui doit tenir au moment d'agir (commande, modification d'un fichier) | un hook Claude Code : `tools/hooks.py` (`.claude/settings.json`), blocage ou rappel du domaine |
-| Le pourquoi d'un bout de code, un piège local | un commentaire juste à côté du code |
-| Détail du moteur, des sections, de la page, des plugins voisins, mesures de référence | `docs/notes-dev.md`, lu avant d'y toucher |
-| Ce qu'un administrateur ou un utilisateur doit savoir | le wiki (fr et en, à la première personne) |
-| L'histoire : versions, tickets, ce qui a changé quand | `CHANGELOG.md` et git |
-| Préférences et décisions du mainteneur, ce qui reste à faire | mémoires de l'assistant et son arbre des tâches |
+| What can be checked automatically | a test, a lint, CI (here at most one line naming it) |
+| The rules of the code and what checks each | `docs/code-charter.md` (a rule without a check is marked « not yet » there) |
+| What must hold at the time of acting (command, change of a file) | a Claude Code hook: `tools/hooks.py` (`.claude/settings.json`), a block or the domain's reminder |
+| The why of a piece of code, a local trap | a comment right next to the code |
+| Detail of the engine, the sections, the page, the neighbouring plugins, reference measures | `docs/notes-dev.md`, read before touching them |
+| What an administrator or a user must know | the wiki (fr and en, in the first person) |
+| History: versions, issues, what changed when | `CHANGELOG.md` and git |
+| The maintainer's preferences and decisions, what is left to do | the assistant's memories and its task tree |
 
-Un piège rencontré devient d'abord un contrôle, sinon un commentaire près du code ; il ne vient ici que s'il touche la
-façon de travailler partout. L'audit périodique (mémoires, ce fichier, les notes) retire ce qu'un contrôle couvre
-désormais et ce qui ne correspond plus au code.
+A trap met becomes a check first, otherwise a comment near the code; it comes here only if it touches the way of
+working everywhere. The periodic audit (memories, this file, the notes) removes what a check now covers and what no
+longer matches the code.
 
-## Carte du code
+## Code map
 
-- `src/RecoPlus.Engine/` : moteur pur, sans dépendance Jellyfin, testable seul (signaux, score, classement, sections,
-  répartition des rangées, listes du moment, exploration, calibrage, réglages, textes et traductions).
-- `src/Jellyfin.Plugin.RecoPlus/` : intégration — `Service/` (calcul, données), `Integration/` (HSS et autres plugins par
-  réflexion, script de l'accueil, garde de compatibilité, plugins manquants), `Seerr/`, `Data/` (fichiers du plugin),
-  `Api/` (routes), `Configuration/` (réglages, migrations), `Web/` (page de configuration, page des utilisateurs, script
-  de l'accueil).
-- `tests/RecoPlus.Tests/` (xUnit), `tests/client/` (jsdom), `tests/integration/` (vrai Jellyfin en Docker, `sim.py`,
-  navigateur), `prototype/` (moteur Python de référence, parité 1e-9 par `golden.json`), `tools/` (compatibilité,
-  confidentialité, notes de version, contrôle des PR, export), `assets/`, `docs/notes-dev.md`.
-- Le détail de chaque fichier, du calcul, du calibrage, de la page et des faits vérifiés chez les autres plugins :
+- `src/RecoPlus.Engine/`: pure engine, without a Jellyfin dependency, testable alone (signals, score, ranking, sections,
+  allocation of the rows, lists of the moment, exploration, calibration, history rules, settings, texts and
+  translations).
+- `src/Jellyfin.Plugin.RecoPlus/`: integration — `Service/` (computation, data), `Integration/` (HSS and other plugins by
+  reflection, home script, compatibility guard, missing plugins, users page policy), `Seerr/`, `Data/` (the plugin's
+  files), `Api/` (routes), `Configuration/` (settings, migrations), `Web/` (settings page generated from its modules,
+  users page, home script).
+- `tests/RecoPlus.Tests/` (xUnit), `tests/client/` (jsdom), `tests/integration/` (real Jellyfin in Docker, `sim.py`,
+  browser), `prototype/` (reference Python engine, 1e-9 parity through `golden.json`), `tools/` (compatibility,
+  privacy, release notes, PR check, export, size budgets, page build), `assets/`, `docs/notes-dev.md`.
+- The detail of each file, of the computation, the calibration, the page and the facts checked in the other plugins:
   `docs/notes-dev.md`.
 
-## Commandes
+## Commands
 
 ```
-./build.sh                                                     # tests, compilation, paquet (SDK .NET 10)
+./build.sh                                                     # tests, build, package (.NET 10 SDK)
 dotnet test tests/RecoPlus.Tests -c Release
 cd tests/client && npm install --no-save jsdom@24.1.3 && for f in *.test.mjs; do node "$f" || break; done
-npx --yes eslint@9.17.0 src/Jellyfin.Plugin.RecoPlus/Web/configPage tests/client   # noms inutilisés ou non définis
-python3 tools/web.py build                                     # page de réglages : générée depuis Web/configPage/ (gabarit + modules ES)
-TEST_ONLY='^pays' node configpage.test.mjs                         # seulement les tests dont le nom correspond
-npx --yes jscpd@4.0.5 --config .jscpd.json                     # code répété (la CI échoue s'il y en a)
+npx --yes eslint@9.17.0 src/Jellyfin.Plugin.RecoPlus/Web/configPage tests/client   # unused or undefined names
+python3 tools/web.py build                                     # settings page: generated from Web/configPage/ (template + ES modules)
+TEST_ONLY='^pays' node configpage.test.mjs                     # only the tests whose name matches
+npx --yes jscpd@4.0.5 --config .jscpd.json                     # repeated code (CI fails if there is any)
 cd prototype && python golden.py ../tests/RecoPlus.Tests/golden.json
 cd tools/reco-export && python test_reco_export.py
-python3 tools/compat.py check                                  # fenêtre Jellyfin partout où elle est répétée
-python3 tools/privacy.py "origin/main..HEAD"                   # rien de personnel (PRIVACY_WORDS pour les mots privés)
-git config core.hooksPath .githooks                            # une fois par clone : commit refusé s'il publierait du personnel ou ferait grossir un fichier listé
+python3 tools/compat.py check                                  # Jellyfin window everywhere it is repeated
+python3 tools/privacy.py "origin/main..HEAD"                   # nothing personal (PRIVACY_WORDS for the private words)
+git config core.hooksPath .githooks                            # once per clone: commit refused if it would publish something personal or grow a listed file
 git config merge.health.driver "python3 tools/health.py merge %O %A %B"   # once per clone: size budgets merged by git (.gitattributes)
-python3 tools/changelog.py collect                             # lignes « Changelog: » des PR mergées depuis la release
-python3 -W error tools/test_hooks.py                           # hooks : règles bloquantes et rappels par domaine
-python3 tools/english.py check                                 # commentaires en anglais (hors PENDING, en cours de bascule)
-python3 tools/health.py check                                  # tailles : 600 l. par fichier, 80 par fonction, liste qui ne fait que rétrécir
+python3 tools/changelog.py collect                             # « Changelog: » lines of the PRs merged since the release
+python3 -W error tools/test_hooks.py                           # hooks: blocking rules and reminders per domain
+python3 tools/english.py check                                 # comments in English (outside PENDING, still being switched)
+python3 tools/health.py check                                  # sizes: 600 lines per file, 80 per function, a list that only shrinks
 ```
 
-Sans accès NuGet : le moteur et les tests se compilent avec un projet local qui référence `RecoPlus.Engine.csproj` et un
-petit substitut de xUnit (`[Fact]`, `Assert`) ; le code du plugin se vérifie par compilation Roslyn partielle en comparant
-les diagnostics avant et après. La vraie compilation est celle de la CI.
+Without NuGet access: the engine and the tests build with a local project referencing `RecoPlus.Engine.csproj` and a
+small xUnit stand-in (`[Fact]`, `Assert`); the plugin's code is checked by partial Roslyn compilation, comparing the
+diagnostics before and after. The real build is CI's.
 
-## Livraison
+## Delivery
 
-- Tout passe par `main`, sans branche de développement : une branche partant de `origin/main` à jour, une PR par sujet
-  (poussée tôt pour que l'intégration tourne pendant le reste), CI et intégration vertes, rapport relu, alertes de la PR
-  vérifiées **dans une étape à part** puis merge `--rebase`. Une correction après push = un commit de plus sur la branche.
-- Le dépôt n'accepte que les fusions par rebase et le force-push m'est refusé : une branche de PR en retard sur `main`
-  ne s'y met jamais à jour en fusionnant `main` (le commit de fusion empêche le rebase) ; la rebaser en local, et si elle
-  était déjà poussée, la pousser sous un nouveau nom en remplaçant la PR.
-- **Numéros de version** `1.MINEUR.CORRECTIF.0` (le catalogue de Jellyfin attend quatre nombres, le dernier reste 0) :
-  correctif = un défaut corrigé, rien de nouveau de visible ; mineure = une fonction ou un changement visible, la mise à
-  jour garde les réglages et l'accueil ; majeure = seulement une vraie rupture (nouvelle interface des plugins de
-  Jellyfin, réglage abandonné sans reprise). Une version publiée = un ensemble cohérent : les PR intermédiaires se mergent
-  sans version, un correctif qui gêne des utilisateurs sort tout de suite. Pas de préversion publique (essais : branches
-  `sim-*` et PR). Une version publiée ne se modifie pas.
-- **Monter une version** : `Version`, `AssemblyVersion`, `FileVersion` du csproj ; `meta.json` (version, texte du
-  catalogue) ; dans `CHANGELOG.md`, « Unreleased » renommée `## [1.x.y] - AAAA-MM-JJ` (phrase « Jellyfin A to B. résumé »
-  en tête), sa référence de comparaison en bas, une « Unreleased » vide au-dessus. **`manifest.json` ne se touche
-  jamais** (sauf pour retirer une version, ci-dessous) : la publication (`release.yml`, après une CI verte sur `main`) y
-  ajoute l'entrée une fois le zip publié. La
-  CI vérifie le format, le catalogue (ordre, versions publiées seulement, rien de plus récent que `meta.json`) et la
-  section datée (`tools/changelog.py check`). Avant de publier : relecture complète du plugin, pas seulement des
-  changements.
-- **Défaut dans une version publiée** : par défaut, un correctif `1.x.(y+1)` publié au plus vite, sans toucher au
-  catalogue. **Retrait** seulement si la version casse vraiment (perte de données, serveur qui ne démarre plus, accueil
-  vide pour tous, faille de sécurité) et que le correctif ne peut pas sortir tout de suite : une PR `fix(release):
-  withdraw 1.x.y from the catalogue` supprime seulement son entrée de `manifest.json` (les serveurs qui l'ont la gardent,
-  une nouvelle installation prend la précédente), sa release GitHub reste (immuable), le correctif le dit dans sa rubrique
-  Upgrading. La publication se décide sur l'existence de la release, pas sur le catalogue : un retrait ne republie rien.
-- **Notes de version** ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)) : « Unreleased » rempli à partir des
-  lignes `Changelog:` des PR mergées (`tools/changelog.py collect`, relu), versions datées, rubriques Added / Changed /
-  Fixed / Security / Upgrading, références de comparaison. La release GitHub (« Reco+ 1.x.y ») reprend la section de sa
-  version (`tools/changelog.py notes`) ; le texte du catalogue (`meta.json`, Markdown rendu par Jellyfin) est court :
-  « 1.MINEUR.CORRECTIF (Jellyfin A to B): » et le résumé, 3 à 6 points, « Settings are kept » et le lien des notes,
-  environ 80 mots. Écrit pour l'administrateur : ce qu'il voit, pas comment c'est fait.
-- **Ton de tout ce qui est publié** (notes, catalogue, README, wiki, PR) : neutre et professionnel, sans émojis ni effets.
-- **Badges** (shields.io, texte alternatif anglais complet, aucun service qui collecte) : un badge = un fait utile d'un
-  coup d'œil que rien d'autre au même endroit ne dit (ni le titre, ni un libellé de GitHub), trois au plus, seulement en
-  tête du README et des notes d'une release (fenêtre Jellyfin, statut qui distingue une release). Couleurs à sens fixe,
-  les mêmes que l'interface : bleu Jellyfin `00a4dc` compatibilité, bleu information, vert état bon ou étape, orange
-  précaution (même sens que la pastille « expérimental »), gris absence. Les 1.0.x sont des préversions « (development
-  build) », la 1.1.0 porte « first grouped release ».
-- **Nommage des PR et des commits** ([Conventional Commits](https://www.conventionalcommits.org/)) : `type(domaine):
-  résumé` en anglais, minuscule après les deux-points, 72 caractères au plus ; types et domaines de la liste de
-  `tools/pr_check.py` (CONTRIBUTING et le modèle de PR la répètent : les changer ensemble). La description se termine par
-  `Changelog: …` (phrase pour l'administrateur) ou `Changelog: none`, exigée quand `src/` change. Vérifié par
-  `.github/workflows/pr.yml`, qui pose l'étiquette du type (une seule source : `.github/labels.json`, `tools/labels.py`
-  check en CI, `sync` aligne les étiquettes du dépôt) ; robots exemptés, contributeur extérieur averti seulement. Jalon
-  GitHub de la version (`1.x.y`) sur chaque PR qui part dans une version.
-  Auteur : `crocodile13 <134718087+crocodile13@users.noreply.github.com>`.
-- **PR des autres** : contributeurs extérieurs vérifiés par la CI, validés et mergés **par le mainteneur seulement** (jamais
-  moi, sauf demande explicite). Dependabot : je vérifie (CI verte, nombre de tests inchangé, intégration verte si `src/`
-  change ; une dépendance fournie par Jellyfin ne dépasse jamais sa version), je merge les saines, je ferme les autres
-  avec la raison et j'empêche leur retour dans `dependabot.yml`. Je ne commente jamais un ticket ni une discussion.
-- **Alertes de sécurité** (CodeQL, analyse IA, Dependabot, secrets) : relevées à chaque session et sur chaque PR,
-  corrigées dans le code ; une vraie fausse alerte est fermée par le mainteneur (je donne la commande), jamais par moi.
-- Captures du README et du wiki (`assets/screenshots/`) : refaites par le bot après chaque publication ; ouvertes et
-  relues avant d'être citées ou commitées.
+- Everything goes through `main`, without a development branch: a branch from an up-to-date `origin/main`, one PR per
+  subject (pushed early so that the integration runs during the rest), CI and integration green, report read, the PR's
+  alerts checked **in a separate step**, then merge `--rebase` (the merge hook also runs the fast checks on the PR
+  rebased onto today's main). A fix after a push = one more commit on the branch.
+- The repository only accepts rebase merges and force-push is refused to me: a PR branch behind `main` is never brought
+  up to date by merging `main` (the merge commit prevents the rebase); rebase it locally, and if it was already pushed,
+  push it under a new name, replacing the PR.
+- **Version numbers** `1.MINOR.PATCH.0` (Jellyfin's catalogue expects four numbers, the last stays 0): patch = a defect
+  fixed, nothing new visible; minor = a feature or a visible change, the update keeps the settings and the home screen;
+  major = only a real break (new Jellyfin plugin interface, a setting dropped without carrying it over). A published
+  version = a consistent whole: intermediate PRs are merged without a version, a fix that bothers users goes out right
+  away. No public pre-release (trials: `sim-*` branches and PRs). A published version is never changed.
+- **Bumping a version**: `Version`, `AssemblyVersion`, `FileVersion` of the csproj; `meta.json` (version, catalogue
+  text); in `CHANGELOG.md`, « Unreleased » renamed `## [1.x.y] - YYYY-MM-DD` (sentence « Jellyfin A to B. summary » on
+  top), its comparison reference at the bottom, an empty « Unreleased » above. **`manifest.json` is never touched**
+  (except to withdraw a version, below): publishing (`release.yml`, after a green CI on `main`) adds the entry once the
+  zip is published. CI checks the format, the catalogue (order, published versions only, nothing newer than
+  `meta.json`) and the dated section (`tools/changelog.py check`). Before publishing: a full review of the plugin, not
+  only of the changes.
+- **Defect in a published version**: by default, a patch `1.x.(y+1)` published as soon as possible, without touching the
+  catalogue. **Withdrawal** only if the version really breaks (data loss, server that no longer starts, empty home for
+  everyone, security flaw) and the fix cannot go out right away: a PR `fix(release): withdraw 1.x.y from the catalogue`
+  removes only its entry from `manifest.json` (servers that have it keep it, a new installation takes the previous one),
+  its GitHub release stays (immutable), the fix says so in its Upgrading section. Publishing is decided by the existence
+  of the release, not by the catalogue: a withdrawal republishes nothing.
+- **Release notes** ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)): « Unreleased » filled from the
+  `Changelog:` lines of the merged PRs (`tools/changelog.py collect`, read again), dated versions, sections Added /
+  Changed / Fixed / Security / Upgrading, comparison references. The GitHub release (« Reco+ 1.x.y ») takes its version's
+  section (`tools/changelog.py notes`); the catalogue text (`meta.json`, Markdown rendered by Jellyfin) is short:
+  « 1.MINOR.PATCH (Jellyfin A to B): » and the summary, 3 to 6 points, « Settings are kept » and the notes' link, about
+  80 words. Written for the administrator: what they see, not how it is done.
+- **Tone of everything published** (notes, catalogue, README, wiki, PRs): neutral and professional, without emojis or
+  effects.
+- **Badges** (shields.io, full English alt text, no service that collects): a badge = a useful fact at a glance that
+  nothing else at the same place says (neither the title nor a GitHub label), three at most, only at the top of the
+  README and of a release's notes (Jellyfin window, a status that distinguishes a release). Colours with a fixed meaning,
+  the same as the interface: Jellyfin blue `00a4dc` compatibility, blue information, green good state or step, orange
+  caution (same meaning as the « experimental » badge), grey absence. The 1.0.x are pre-releases « (development
+  build) », 1.1.0 carries « first grouped release ».
+- **Naming of PRs and commits** ([Conventional Commits](https://www.conventionalcommits.org/)): `type(scope): summary` in
+  English, lowercase after the colon, 72 characters at most; types and scopes from the list of `tools/pr_check.py`
+  (CONTRIBUTING and the PR template repeat it: change them together). The description ends with `Changelog: …` (a
+  sentence for the administrator) or `Changelog: none`, required when `src/` changes. Checked by
+  `.github/workflows/pr.yml`, which sets the type's label (a single source: `.github/labels.json`, `tools/labels.py`
+  check in CI, `sync` aligns the repository's labels); bots exempted, an outside contributor only warned. GitHub
+  milestone of the version (`1.x.y`) on each PR that goes into a version.
+  Author: `crocodile13 <134718087+crocodile13@users.noreply.github.com>`.
+- **Others' PRs**: outside contributors checked by CI, approved and merged **by the maintainer only** (never by me,
+  unless explicitly asked). Dependabot: I check (CI green, same number of tests, integration green if `src/` changes; a
+  dependency provided by Jellyfin never goes beyond its version), I merge the sound ones, I close the others with the
+  reason and prevent their return in `dependabot.yml`. I never comment on an issue or a discussion.
+- **Security alerts** (CodeQL, AI analysis, Dependabot, secrets): looked at in each session and on each PR, fixed in the
+  code; a real false alarm is dismissed by the maintainer (I give the command), never by me.
+- README and wiki screenshots (`assets/screenshots/`): redone by the bot after each publication; opened and read before
+  being cited or committed.
 
 ## Conventions
 
-- **Anglais par défaut pour tout** (décision du mainteneur, 2026-12-08) : code, commentaires et docs XML (phrases
-  complètes), noms des tests, documentation, fichiers, commits, PR, notes de version, journaux, catalogue. Le français est
-  une traduction (interface, README.fr, wiki fr). Tout nouveau texte suit cette règle dès maintenant ; l'existant encore
-  en français (commentaires, ce fichier) bascule pour 1.8.0 sans changement visible. Interface :
-  anglais, français, allemand, espagnol.
-- **Traduction** : le texte anglais est la clé de `french.json`, `german.json`, `spanish.json` (moteur) ; un nouveau
-  texte se traduit dans les trois (test), avec les mêmes paramètres. Deux textes que l'anglais écrit pareil et le
-  français non (accord) : un contexte après « | » (`on|feminine`), retiré à l'affichage en anglais. Une clé française de
-  1.7 encore trouvée (donnée enregistrée) se relit par l'inverse de `french.json`. Un texte affiché passe par
-  `Texts.Pack` / `Texts.T` / `Texts.Translatable`, jamais `$"…"` ni concaténation ; un état gardé en mémoire reste
-  emballé et se rend à la frontière (contrôleur, notifications, journaux en anglais). Page : `t()` / `tf()`,
-  `translateDom`. Une donnée (titre, genre) ne se traduit jamais. Pas de code de langue (« .fr. », « .de. ») dans le nom
-  d'une ressource (MSBuild en ferait un assembly satellite).
-- `TreatWarningsAsErrors` : un avertissement casse la CI. Dans l'espace de noms `Jellyfin.Plugin.RecoPlus`, `using
-  RecoPlus.Engine;` (sinon CS0234). Une méthode ne porte pas le nom d'un type qu'elle renvoie.
-- **Secrets** : magasin à part, liés à l'adresse pour laquelle ils ont été saisis (jamais d'après une valeur de la
-  requête), jamais en clair dans le code, la configuration, les journaux ni l'interface (4 derniers caractères au plus).
-- **Moteur** : valeurs automatiques continues (√n, log, interpolation) plutôt que des paliers ; toute nouveauté mesurée
-  (calibrage, validation croisée par comptes, banc) avant de fixer son défaut — sans gain prouvé, coupée ou neutre, et
-  marquée « expérimental » sur la page ; jamais « plus pertinent » sans mesure ; déterministe (mêmes entrées, mêmes
-  listes) ; un changement de calcul se fait aussi dans le prototype (`golden.json`, parité 1e-9).
-- **Calcul parallèle** : un `Context` par fil (`ctx.Fork()`), rien de modifiable partagé entre comptes, les appels
-  Jellyfin et HSS avant la boucle. **Mémoire bornée partout** (index, caches, tout cache par réglage).
-- **L'extérieur est hostile** (Seerr, TMDb, autres plugins, métadonnées, requêtes, fichiers) : délais, disjoncteur, bornes
-  de taille avant lecture, types et formats vérifiés, regex à quantificateurs bornés et délai, jamais de HTML inséré
-  tel quel (`textContent`), aucune redirection suivie pour une requête qui porte un secret.
-- **Workflows** : jamais de `${{ … }}` collé dans un script `run:` (passer par `env:`) ; une valeur lue d'un fichier du
-  dépôt est vérifiée avant usage ; actions épinglées par SHA.
+- **English by default for everything** (the maintainer's decision, 2026-12-08): code, comments and XML docs (full
+  sentences), test names, documentation, files, commits, PRs, release notes, logs, catalogue. French is a translation
+  (interface, README.fr, French wiki). Every new text follows this rule; what is still in French (comments of
+  `tests/client/` and `tests/integration/`) switches for 1.8.0 without a visible change. Interface: English, French,
+  German, Spanish.
+- **Translation**: the English text is the key of `french.json`, `german.json`, `spanish.json` (engine); a new text is
+  translated into the three (test), with the same parameters. Two texts English writes alike and French does not
+  (agreement): a context after « | » (`on|feminine`), removed on display in English. A French key of 1.7 still found
+  (stored data) is read back through the reverse of `french.json`. A displayed text goes through `Texts.Pack` /
+  `Texts.T` / `Texts.Translatable`, never `$"…"` nor a concatenation; a state kept in memory stays packed and is
+  rendered at the boundary (controller, notifications, logs in English). Page: `t()` / `tf()`, `translateDom`. Data
+  (title, genre) is never translated. No language code (« .fr. », « .de. ») in a resource's name (MSBuild would make it
+  a satellite assembly).
+- `TreatWarningsAsErrors`: a warning breaks CI. In the `Jellyfin.Plugin.RecoPlus` namespace, `using RecoPlus.Engine;`
+  (otherwise CS0234). A method is not named after a type it returns.
+- **Secrets**: a separate store, bound to the address they were typed for (never from a value of the request), never in
+  clear in the code, the configuration, the logs or the interface (the last 4 characters at most).
+- **Engine**: continuous automatic values (√n, log, interpolation) rather than steps; every novelty measured
+  (calibration, cross-validation by accounts, bench) before setting its default — without a proven gain, off or
+  neutral, and marked « experimental » on the page; never « more relevant » without a measure; deterministic (same
+  inputs, same lists); a change of the computation is made in the prototype too (`golden.json`, 1e-9 parity).
+- **Parallel computation**: one `Context` per thread (`ctx.Fork()`), nothing modifiable shared between accounts, the
+  Jellyfin and HSS calls before the loop. **Memory bounded everywhere** (indexes, caches, every cache per setting).
+- **The outside is hostile** (Seerr, TMDb, other plugins, metadata, requests, files): timeouts, circuit breaker, size
+  bounds before reading, types and formats checked, regular expressions with bounded quantifiers and a timeout, never
+  HTML inserted as is (`textContent`), no redirect followed for a request that carries a secret.
+- **Workflows**: never `${{ … }}` pasted into a `run:` script (go through `env:`); a value read from a file of the
+  repository is checked before use; actions pinned by SHA.
 
-## Interface (page de configuration, page des utilisateurs, script de l'accueil)
+## Interface (settings page, users page, home script)
 
-- **Style de Jellyfin d'abord** : ses composants, classes et variables de thème ; notre CSS ne fait que la mise en page,
-  préfixée, en CSS plat ; aucune couleur en dur hors repli ; jamais le CSS d'un autre plugin.
-- **Une forme par sorte de réglage** : case à cocher (libellé positif), liste déroulante (première option = défaut,
-  libellé visible), curseur pour une part ou une force (valeur affichée), champ numérique avec unité pour un nombre,
-  champ à jetons trié pour plusieurs valeurs. Même vocabulaire partout ; « section » pour ce qui se règle, « rangée »
-  pour ce que l'accueil affiche.
-- **Sans effet** : grisé et désactivé avec la raison (masqué seulement quand il n'a aucun sens dans la forme choisie et
-  réapparaît juste sous ce choix). **Expérimental** : pastille et raison (liste `EXPERIMENTAL`), masqué hors « Mode
-  expérimental » (case de la boîte Diagnostic, réglage du navigateur). Valeur toujours gardée.
-- Aide au survol : l'effet concret d'abord, puis défaut, bornes, ce qui le rend sans effet. Renvois par onglet et titre
-  exact ; un réglage renommé ou déplacé : chercher son ancien nom partout (aides, raisons, page des utilisateurs, wiki).
-- Trois niveaux (basique, avancé, expert) ; un réglage caché garde sa valeur. Enregistrer sans rien changer ne change
-  aucune valeur ; un champ n'est jamais réécrit pendant la frappe ; une traduction n'est jamais figée dans une donnée.
-- Accessibilité : nom accessible, contraste AA, tout au clavier. Pas de chevauchement (vérifié sur captures, écran
-  courant et téléphone). Avant une refonte d'interface : présenter le plan au mainteneur et attendre son accord.
-- Un réglage retiré est migré (`Plugin.Migrate`) puis supprimé ; une mise à jour ne perd jamais un réglage (ancienne
-  propriété nullable lue une fois, test sur un vrai XML de l'ancienne version) ; un nouveau réglage a pour défaut le
-  comportement d'avant, sauf décision du mainteneur (alors : nouvelle installation seulement, `fresh`).
-- Détail de la page, de la charte et des cartes de section : `docs/notes-dev.md`.
+- **Jellyfin's style first**: its components, classes and theme variables; our CSS only does the layout, prefixed, in
+  flat CSS; no hard-coded colour except a fallback; never another plugin's CSS. Its legacy components behave like its
+  current dashboard (MUI): for example the focus shown from the keyboard only.
+- **One form per kind of setting**: checkbox (positive label), drop-down list (first option = default, visible label),
+  slider for a share or a strength (value shown), numeric field with a unit for a number, sorted token field for
+  several values. The same vocabulary everywhere; « section » for what is set, « row » for what the home screen shows.
+- **Without effect**: greyed and disabled with the reason (hidden only when it has no meaning in the chosen form, and it
+  reappears right under that choice). **Experimental**: badge and reason (`EXPERIMENTAL` list), hidden outside
+  « Experimental mode » (checkbox of the Diagnosis box, a browser setting). The value is always kept.
+- Hover help: the concrete effect first, then default, bounds, what makes it without effect. References by tab and
+  exact title; a setting renamed or moved: look for its old name everywhere (help texts, reasons, users page, wiki).
+- Three levels (basic, advanced, expert); a hidden setting keeps its value. Saving without changing anything changes no
+  value; a field is never rewritten while typing; a translation is never frozen in data.
+- Accessibility: accessible name, AA contrast, everything by keyboard. No overlap (checked on screenshots, common screen
+  and phone). Before an interface redesign: present the plan to the maintainer and wait for their agreement.
+- A removed setting is migrated (`Plugin.Migrate`) then deleted; an update never loses a setting (old nullable property
+  read once, a test on a real XML of the old version); a new setting defaults to the behaviour from before, unless the
+  maintainer decides otherwise (then: new installation only, `fresh`).
+- Detail of the page, of the charter and of the section cards: `docs/notes-dev.md`.
 
 ## Tests
 
-- **Tout nouveau comportement a son test** (moteur : xUnit ; page et script : jsdom), y compris sans Seerr, sans HSS et
-  en anglais ; chaque réglage a un test qui montre son effet, activé contre coupé. Tests sans `[Theory]`.
-- **Un défaut trouvé a son test de régression**, qui échoue sans la correction ; puis chercher le même schéma ailleurs.
-- **Un changement ou un retrait met à jour, dans le même commit, tous les tests qui le touchent** (xUnit, jsdom,
-  intégration, outils, workflows : chercher chaque identifiant, classe, route, texte ou réglage) ; un test devenu
-  inutile (comportement disparu, ne peut plus échouer) est réécrit ou retiré.
-- **Un test du navigateur fait ce que fait un utilisateur** : quitter la page et y revenir, défiler chaque rangée
-  jusqu'au bout, tout atteindre au clavier, ne rien promettre au clic sans effet, la même page sur un téléphone
-  (`browser.journey`, `browser.phone`). Charger et compter ne suffit pas.
-- **Chaque nombre du rapport a sa borne** : hors borne, c'est un problème qui fait échouer le run. **Contrat avec
-  jellyfin-web** : un élément qui porte les classes d'un composant de Jellyfin supporte ce que jellyfin-web appelle dessus.
-- Un test imite l'usage réel (frappe caractère par caractère, vraie durée d'une lecture, vraie mise à jour : installer,
-  utiliser, remplacer, redémarrer), sinon il passe à côté du défaut. Captures, tests et exemples n'utilisent que les
-  comptes fictifs du test d'intégration, jamais une donnée réelle, même reçue du mainteneur.
-- Une erreur relevée est toujours jugée (erreurs connues attribuées une à une, jamais un compteur qui monte en vert) ; un
-  test qui ne peut pas prouver ce qu'il annonce le dit dans le rapport. Vérifier une structure, pas un mot dans un texte.
-- Chaque rapport d'intégration se lit en entier (pertinence de chaque rangée, nombres face à leurs bornes, captures).
+- **Every new behaviour has its test** (engine: xUnit; page and script: jsdom), including without Seerr, without HSS and
+  in English; each setting has a test that shows its effect, on against off. Tests without `[Theory]`.
+- **A defect found has its regression test**, which fails without the fix; then look for the same pattern elsewhere.
+- **A change or a removal updates, in the same commit, every test that touches it** (xUnit, jsdom, integration, tools,
+  workflows: look for each identifier, class, route, text or setting); a test that became useless (behaviour gone, can
+  no longer fail) is rewritten or removed.
+- **A browser test does what a user does**: leave the page and come back, scroll each row to the end, reach everything
+  by keyboard, promise nothing on a click without effect, the same page on a phone (`browser.journey`,
+  `browser.phone`). Loading and counting is not enough.
+- **Each number of the report has its bound**: out of bounds, it is a problem that fails the run. **Contract with
+  jellyfin-web**: an element carrying the classes of a Jellyfin component supports what jellyfin-web calls on it.
+- A test imitates real use (typing character by character, real duration of a play, real update: install, use,
+  replace, restart), otherwise it misses the defect. Screenshots, tests and examples use only the fictional accounts
+  of the integration test, never real data, even received from the maintainer.
+- An error noticed is always judged (known errors attributed one by one, never a counter that rises in green); a test
+  that cannot prove what it claims says so in the report. Check a structure, not a word in a text.
+- Each integration report is read in full (relevance of each row, numbers against their bounds, screenshots).
 
-## Travail propre
+## Clean work
 
-- **Taille bornée** (`tools/health.py`, CI) : un fichier de code au plus 600 lignes, une fonction au plus 80 ; les
-  dépassements d'aujourd'hui sont listés (`.github/health.json`) et ne peuvent que rétrécir. Découper avant d'ajouter.
-- **Factoriser** ce qui change ensemble (code, CSS, Python, tests, workflows), sans abstraction gratuite ; une valeur
-  répétée a un seul nom ; retirer le code mort. Vérifié par jscpd (on factorise, on ne relève jamais le seuil ; seule
-  exception nommée : `Legacy140.cs`).
-- **Une seule source de vérité** (sections, titres, réglages d'une rangée, fenêtre Jellyfin `compat.json`) ; aucun
-  `switch` par identifiant de section préréglée dans le calcul ; avant d'écrire un utilitaire, chercher s'il existe.
-- **API Jellyfin** : seulement des appels déjà utilisés ou vérifiés dans les sources de la plus ancienne version prise en
-  charge ; réflexion sur un autre plugin vérifiée dans ses sources et protégée (`try`/`catch` ciblé).
-- **Avant de livrer** : tests du moteur, jsdom, jscpd, `golden.py` et parité si le calcul change, cohérence des versions,
-  traductions, wiki fr/en si un comportement, un défaut ou un réglage change, ce fichier et `docs/notes-dev.md` s'ils
-  ne correspondent plus ; intégration verte et rapport lu. Ne jamais annoncer fait, publié ou testé sans l'avoir vérifié.
+- **Cut by concept**: each module, class and function stands for a concept of the domain and owns its data; a cut that
+  needs many parameters or a positional unpacking is in the wrong place. **Bounded size** (`tools/health.py`, CI) is
+  the safety net, never the goal: a code file at most 600 lines, a function at most 80; today's offenders are listed
+  (`.github/health.json`) and may only shrink.
+- **Factor** what changes together (code, CSS, Python, tests, workflows), without needless abstraction; a repeated value
+  has a single name; remove dead code. Checked by jscpd (factor, never raise the threshold; the only named exception:
+  `Legacy140.cs`).
+- **A single source of truth** (sections, titles, a row's settings, Jellyfin window `compat.json`); no `switch` per
+  preset section identifier in the computation; before writing a utility, look for whether it exists.
+- **Jellyfin API**: only calls already used or checked in the sources of the oldest supported version; reflection on
+  another plugin checked in its sources and protected (targeted `try`/`catch`).
+- **Before delivering**: engine tests, jsdom, jscpd, `golden.py` and parity if the computation changes, version
+  consistency, translations, wiki fr/en if a behaviour, a defect or a setting changes, this file and `docs/notes-dev.md`
+  if they no longer match; integration green and report read. Never announce done, published or tested without having
+  checked it.
 
-## Versions de Jellyfin
+## Jellyfin versions
 
-- À chaque session, avant le reste : dernière version de Jellyfin (releases, NuGet, Docker) et de chaque projet suivi,
-  leurs notes de version ; mise à jour de compatibilité si nécessaire.
-- Fenêtre : les 3 dernières mineures, écrite une seule fois dans `compat.json` ; `tools/compat.py check` (CI) vérifie
-  chaque endroit qui la répète, `set A B` les réécrit, `latest` (chaque lundi) échoue quand une mineure plus récente sort.
-  Une mineure entre, la plus ancienne sort (`JellyfinVersion` donc `targetAbi` remonte, ses replis et tests partent) ;
-  une nouvelle majeure ouvre une nouvelle ligne de versions. Les anciennes entrées du catalogue restent.
-- Plugins tiers et Seerr du test d'intégration : versions verrouillées (`tests/integration/versions.json`) sur les PR,
-  les dernières le lundi ; un verrou monte par une PR après un lundi vert.
-- Tableau des versions suivies et marche à suivre détaillée : `docs/notes-dev.md`.
+- In each session, before the rest: latest version of Jellyfin (releases, NuGet, Docker) and of each followed project,
+  their release notes; compatibility update if needed.
+- Window: the last 3 minor versions, written once in `compat.json`; `tools/compat.py check` (CI) checks each place that
+  repeats it, `set A B` rewrites them, `latest` (every Monday) fails when a newer minor version comes out. A minor
+  version comes in, the oldest goes out (`JellyfinVersion` hence `targetAbi` goes up, its fallbacks and tests go); a
+  new major opens a new line of versions. The old catalogue entries stay.
+- Third-party plugins and Seerr of the integration test: locked versions (`tests/integration/versions.json`) on PRs,
+  the latest on Mondays; a lock goes up through a PR after a green Monday.
+- Table of the followed versions and detailed procedure: `docs/notes-dev.md`.
 
-## Règles générales (erreurs déjà faites)
+## General rules (mistakes already made)
 
-- Couper ou rendre conditionnelle une étape : chercher qui consommait ses sorties. Changer la source d'une donnée :
-  relire ce qui s'y ajoutait implicitement.
-- Un cache dit exactement ce qui l'invalide ; jamais de cache sur un objet modifiable sans clé de contenu.
-- Rien au démarrage (constructeur, migration) ne lève d'exception sur une donnée enregistrée (`TryParse`, bornes
-  cohérentes avec le type).
-- Deux conditions liées : n'en tester qu'une et dire laquelle (les tester ensemble cache une branche morte).
-- Chaque fichier écrit : un verrou qui englobe préparation, écriture et renommage ; lister tous les appelants. Oublier une
-  donnée personnelle s'écrit tout de suite. Une écriture qui échoue prévient (alerte). Avant d'affirmer « protégé »,
-  relire le code exact de chaque appel.
-- Une valeur qui répète une source de vérité se calcule depuis elle, jamais en dur.
+- Removing a step or making it conditional: look for who consumed its outputs. Changing the source of a piece of data:
+  read again what was implicitly added to it.
+- A cache says exactly what invalidates it; never a cache on a modifiable object without a content key.
+- Nothing at startup (constructor, migration) throws on stored data (`TryParse`, bounds consistent with the type).
+- Two linked conditions: test only one and say which (testing them together hides a dead branch).
+- Each file written: a lock covering preparation, writing and renaming; list every caller. Forgetting a piece of
+  personal data is written right away. A write that fails warns (alert). Before asserting « protected », read again
+  the exact code of each call.
+- A value that repeats a source of truth is computed from it, never hard-coded.
 
-## Pièges de la façon de travailler
+## Traps of the way of working
 
-- `pkill -f motif` et `pgrep -f motif` voient aussi le shell dont la ligne de commande contient le motif (une boucle
-  d'attente ne finit jamais, un nettoyage se tue lui-même) : viser un PID.
-- Le contrôle des permissions refuse certaines actions sur GitHub (suppression de références, secrets) : ne pas le
-  contourner, donner la commande au mainteneur.
-- Releases immuables : un tag publié ne bouge plus, l'historique qu'il contient non plus.
-- Une suite de tests en cours lit les fichiers de la copie de travail : ne pas y changer de branche avant sa fin.
+- `pkill -f pattern` and `pgrep -f pattern` also see the shell whose command line contains the pattern (a wait loop
+  never ends, a clean-up kills itself): target a PID.
+- The permission check refuses some actions on GitHub (deleting references, secrets): do not work around it, give the
+  command to the maintainer.
+- Immutable releases: a published tag no longer moves, nor does the history it contains.
+- A running test suite reads the files of the working copy: do not switch branches in it before it ends.
+- GitHub merges without the local merge driver: two PRs that both touch `.github/health.json` conflict there; the
+  second is rebased locally (where the driver merges the list) and pushed under a new name.

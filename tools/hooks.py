@@ -537,7 +537,7 @@ def post(data: dict) -> None:
     reply("PostToolUse", context="\n\n".join(parts))
 
 
-SESSION = """Début de session (CLAUDE.md, « Versions de Jellyfin », « Livraison ») :
+SESSION = """Début de session (CLAUDE.md, « Jellyfin versions », « Delivery ») :
 - dernière version de Jellyfin (releases, NuGet, Docker) et de chaque projet suivi, leurs notes ; compatibilité si besoin ;
 - alertes de sécurité du dépôt (CodeQL, Dependabot, secrets) ; PR ouvertes, leurs contrôles et leur jalon de version ;
 - arbre des tâches (mémoire task-tree) relu et tenu à jour ; dire pour chaque changement la version où il part."""
