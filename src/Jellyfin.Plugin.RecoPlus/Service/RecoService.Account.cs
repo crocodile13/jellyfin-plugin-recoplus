@@ -15,10 +15,12 @@ public sealed partial class RecoService
     /// One account being computed (one thread): its inputs, then what each step of <see cref="ComputeAccount"/> adds, in
     /// order. Never shared between threads.
     /// </summary>
-    private sealed class Account(User u, Context uc, string key, Dictionary<string, Interaction> h, HashSet<string> accessible, UserRecs r,
-        List<string> cands, List<string> pinned, List<string> homePins, RowOptions rowOpts, RegionGuess region, Dictionary<string, Exposure>? expo)
+    private sealed class Account(Job job, Context uc, string key, Dictionary<string, Interaction> h, UserRecs r, List<string> cands, List<string> pinned,
+        List<string> homePins)
     {
-        public User U { get; } = u;
+        public Job Job { get; } = job;
+
+        public User U => Job.User;
 
         public Context Uc { get; } = uc;
 
@@ -26,7 +28,7 @@ public sealed partial class RecoService
 
         public Dictionary<string, Interaction> H { get; } = h;
 
-        public HashSet<string> Accessible { get; } = accessible;
+        public HashSet<string> Accessible => Job.Accessible;
 
         public UserRecs R { get; } = r;
 
@@ -36,11 +38,11 @@ public sealed partial class RecoService
 
         public List<string> HomePins { get; } = homePins;
 
-        public RowOptions RowOpts { get; } = rowOpts;
+        public RowOptions RowOpts => Job.Rows;
 
-        public RegionGuess Region { get; } = region;
+        public RegionGuess Region => Job.Region;
 
-        public Dictionary<string, Exposure>? Expo { get; } = expo;
+        public Dictionary<string, Exposure>? Expo => Job.Exposure;
 
         /// <summary>One view per time slot (set by <see cref="Rank"/>).</summary>
         public List<HomeView> Views { get; } = new();
@@ -113,14 +115,8 @@ public sealed partial class RecoService
         // uses: every pin, each chooses whether to put the arrived requests there (SuggestionsFilter.PinsFor)
         r.Pinned = pinned;
         r.PinnedArrived = pinned.Where(arrivedPins.Contains).ToList();
-        // rows HSS shows to this account: the others « reserve » no title
-        var rowOpts = job.Rows;
-        // account's country: release dates of the new releases row
-        var region = job.Region;
 
-        // shown without being opened (only what the account really saw on screen)
-        var expo = cfg.TrackImpressions && s.WImpression > 0 ? _impressions.For(key, now) : null;
-        return new Account(u, uc, key, h, accessible, r, cands, pinned, homePins, rowOpts, region, expo);
+        return new Account(job, uc, key, h, r, cands, pinned, homePins);
     }
 
     /// <summary>The account's lists for each time slot: ranked, shaped, its home rows and the rows its uses read.</summary>
@@ -429,7 +425,7 @@ public sealed partial class RecoService
 
             r.Extended = recs.Select(p => p.Rec!).ToList();
             r.ExtendedAt = DateTime.UtcNow;
-            var pools = ListPools(u, region, h, hid, lists, rowOpts, secs, titles, lib, seerr, cfg, lo, NextPart);
+            var pools = ListPools(run, a, NextPart);
             var placedFrom = PlaceAll(run, a, recs.Select(p => (p.Id, p.Rec!)).ToList(), pools, noise, noiseSeed);
 
             // summary per source (preview): found, detailed and allowed, offered, placed in the row
@@ -458,7 +454,7 @@ public sealed partial class RecoService
         var wished = a.Wished;
         // no exploration for this account (inactive, or Seerr unreachable): its previous titles outside the library stay
         // (without what changed since: watched, hidden, requested, arrived in the library, or forbidden to the account)
-        if (ExtendedFor(key, cfg) && !extCands.ContainsKey(key) && _recs.TryGetValue(key, out var prevRecs))
+        if (a.Job.Extended && !extCands.ContainsKey(key) && a.Job.Previous is { } prevRecs)
         {
             var policy = PolicyOf(u);
             var country = cfg.ClassificationCountry();
@@ -494,9 +490,9 @@ public sealed partial class RecoService
         var extIds = a.ExtIds;
         // no exploration for this account: the lists of the moment still receive their titles outside the library,
         // and the titles outside the library kept are placed again with them (rows composed again)
-        if (ExtendedFor(key, cfg) && !(ex is not null && extIds.Count > 0))
+        if (a.Job.Extended && !(ex is not null && extIds.Count > 0))
         {
-            var pools = ListPools(u, region, h, hid, lists, rowOpts, secs, titles, lib, seerr, cfg, lo, NextPart);
+            var pools = ListPools(run, a, NextPart);
             if (pools.Count > 0)
             {
                 var kept = r.Extended.Select(e => (Id: "tmdb:" + e.MediaType + ":" + e.TmdbId, Rec: e)).Where(p => titles.ContainsKey(p.Id)).ToList();
