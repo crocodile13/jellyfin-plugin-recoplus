@@ -23,7 +23,7 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Api;
 
-/// <summary>Demande d'un titre du mode étendu.</summary>
+/// <summary>Request of a title of the extended mode.</summary>
 public sealed class RequestBody
 {
     public string MediaType { get; set; } = string.Empty;
@@ -31,7 +31,7 @@ public sealed class RequestBody
     public int TmdbId { get; set; }
 }
 
-/// <summary>Test de Seerr avec les valeurs du formulaire.</summary>
+/// <summary>Seerr test with the form's values.</summary>
 public sealed class SeerrTestBody
 {
     public string? Url { get; set; }
@@ -39,7 +39,7 @@ public sealed class SeerrTestBody
     public string? ApiKey { get; set; }
 }
 
-/// <summary>Test du webhook avec les valeurs du formulaire.</summary>
+/// <summary>Webhook test with the form's values.</summary>
 public sealed class WebhookTestBody
 {
     public Configuration.WebhookKind? Kind { get; set; }
@@ -49,75 +49,75 @@ public sealed class WebhookTestBody
     public string? Token { get; set; }
 }
 
-/// <summary>Titres vus à l'écran / ouverts par le compte connecté (script de l'interface web).</summary>
+/// <summary>Titles seen on screen / opened by the signed-in account (web interface script).</summary>
 public sealed class ImpressionsBody
 {
     public List<string>? Shown { get; set; }
 
     public List<string>? Opened { get; set; }
 
-    /// <summary>Activité de l'accueil (seulement quand l'administrateur la mesure) : vu, ouvert, demandé, avec la rangée et la place.</summary>
+    /// <summary>Home activity (only when the administrator measures it): seen, opened, requested, with the row and place.</summary>
     public List<HomeActivity.Event>? Events { get; set; }
 }
 
-/// <summary>Effacement de données par compte, demandé par l'administrateur.</summary>
+/// <summary>Erasure of data per account, asked by the administrator.</summary>
 public sealed class EraseBody
 {
-    /// <summary>Comptes (identifiants) ; ignoré si <see cref="All"/>.</summary>
+    /// <summary>Accounts (identifiers); ignored if <see cref="All"/>.</summary>
     public List<string>? Accounts { get; set; }
 
-    /// <summary>Tous les comptes.</summary>
+    /// <summary>Every account.</summary>
     public bool All { get; set; }
 
-    /// <summary>Sortes de données : « activity », « impressions », « ledger ».</summary>
+    /// <summary>Kinds of data: « activity », « impressions », « ledger ».</summary>
     public List<string>? Kinds { get; set; }
 }
 
-/// <summary>Indices du pays signalés par le navigateur du compte connecté (script de l'accueil).</summary>
+/// <summary>Clues to the country reported by the signed-in account's browser (home script).</summary>
 public sealed class ClientBody
 {
     public string? TimeZone { get; set; }
 
     public List<string>? Languages { get; set; }
 
-    /// <summary>Langue de l'interface Jellyfin (attribut lang de la page).</summary>
+    /// <summary>Language of the Jellyfin interface (the page's lang attribute).</summary>
     public string? Ui { get; set; }
 }
 
-/// <summary>Réglages choisis par le compte connecté dans sa page Reco+.</summary>
+/// <summary>Settings chosen by the signed-in account on its Reco+ page.</summary>
 public sealed class MeBody
 {
-    /// <summary>Pays (« FR », « FR,BE », « * » international) ; vide = détecté.</summary>
+    /// <summary>Country (« FR », « FR,BE », « * » international); empty = detected.</summary>
     public string? Region { get; set; }
 
-    /// <summary>Titres hors bibliothèque ; null = comme le serveur.</summary>
+    /// <summary>Titles outside the library; null = like the server.</summary>
     public bool? Extended { get; set; }
 
-    /// <summary>Activité de l'accueil mesurée ; faux = le compte refuse ; null = comme le serveur.</summary>
+    /// <summary>Home activity measured; false = the account refuses; null = like the server.</summary>
     public bool? Activity { get; set; }
 }
 
-/// <summary>Écriture d'un secret (jamais relu par l'API).</summary>
+/// <summary>Writing a secret (never read back by the API).</summary>
 public sealed class SecretBody
 {
     public string Name { get; set; } = string.Empty;
 
     public string? Value { get; set; }
 
-    /// <summary>Adresse pour laquelle le secret est saisi (URL de Seerr ou du webhook du formulaire) ; vide = celle enregistrée.</summary>
+    /// <summary>Address the secret is typed for (Seerr URL or webhook URL of the form); empty = the stored one.</summary>
     public string? For { get; set; }
 }
 
 /// <summary>
-/// Refuse (413) un corps de requête annoncé plus grand que la limite, avant toute lecture ; un corps sans taille annoncée est
-/// coupé à la lecture. Un corps illisible (plus grand que la limite, ou coupé parce que le navigateur s'est fermé pendant
-/// l'envoi : onglet fermé pendant l'envoi des titres montrés) répond par son propre code (413, 400) : avant, l'exception
-/// de la lecture finissait en erreur 500 et en ligne d'erreur dans le journal de l'administrateur.
+/// Refuses (413) a request body announced larger than the limit, before any read; a body without an announced size is
+/// cut while reading. An unreadable body (larger than the limit, or cut because the browser closed during the upload:
+/// tab closed while sending the titles shown) answers with its own code (413, 400): before, the read's exception ended
+/// as a 500 error and an error line in the administrator's log.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class MaxBodyAttribute(long max) : Attribute, IResourceFilter
 {
-    /// <summary>Taille maximale du corps, en octets.</summary>
+    /// <summary>Largest body size, in bytes.</summary>
     public long Max { get; } = max;
 
     /// <inheritdoc />
@@ -144,12 +144,12 @@ public sealed class MaxBodyAttribute(long max) : Attribute, IResourceFilter
     }
 }
 
-/// <summary>API du plugin. Tout ce qui touche à la configuration exige un administrateur.</summary>
+/// <summary>The plugin's API. Everything touching the configuration requires an administrator.</summary>
 [ApiController]
 [Route("RecoPlus")]
 public sealed class RecoController : ControllerBase
 {
-    /// <summary>Taille maximale du corps d'une requête d'un compte (titres montrés, réglages, demande) : 64 Kio.</summary>
+    /// <summary>Largest body size of an account's request (titles shown, settings, request): 64 KiB.</summary>
     private const int UserBodyLimit = 64 * 1024;
 
     private readonly RecoService _reco;
@@ -190,9 +190,9 @@ public sealed class RecoController : ControllerBase
     private string? _lang;
 
     /// <summary>
-    /// Langue des textes de la réponse (« fr », « en ») : réglage du plugin, sinon celle que le client indique (paramètre
-    /// <c>lang</c> : langue de l'interface Jellyfin), sinon la préférée de son navigateur (Accept-Language), sinon celle
-    /// du serveur.
+    /// Language of the answer's texts (« fr », « en »): the plugin's setting, otherwise the one the client gives (parameter
+    /// <c>lang</c>: language of the Jellyfin interface), otherwise its browser's preferred one (Accept-Language), otherwise
+    /// the server's.
     /// </summary>
     private string Lang => _lang ??= I18n.Lang(ClientLanguage(Request));
 
@@ -208,10 +208,10 @@ public sealed class RecoController : ControllerBase
             .OrderByDescending(a => a.Quality ?? 1).Select(a => a.Value.Value).FirstOrDefault();
     }
 
-    /// <summary>Texte (emballé ou non) rendu dans la langue de la réponse.</summary>
+    /// <summary>Text (packed or not) rendered in the answer's language.</summary>
     private string L(string? text) => Texts.Render(text, Lang);
 
-    /// <summary>Message d'erreur ou d'état (emballé ou non), rendu dans la langue de la réponse.</summary>
+    /// <summary>Error or status message (packed or not), rendered in the answer's language.</summary>
     private object Msg(string text) => new { message = L(text) };
 
     /// <summary>
@@ -228,15 +228,15 @@ public sealed class RecoController : ControllerBase
         return Ok(new { lang = Lang, dict });
     }
 
-    /// <summary>Script client (rangée du mode étendu). Public, comme tout fichier de l'interface web.</summary>
+    /// <summary>Client script (extended mode row). Public, like every file of the web interface.</summary>
     [HttpGet("client.js")]
     [AllowAnonymous]
     [Produces("application/javascript")]
     public ActionResult ClientScript() => EmbeddedScript("client.js");
 
     /// <summary>
-    /// Composants communs à la page de configuration et à la page des utilisateurs (palette, champ à jetons) : du code
-    /// sans donnée, chargé par une balise script (sans en-tête d'authentification), comme <c>client.js</c>.
+    /// Components shared by the configuration page and the users page (palette, token field): code without data, loaded by
+    /// a script tag (without an authentication header), like <c>client.js</c>.
     /// </summary>
     [HttpGet("ui.js")]
     [AllowAnonymous]
@@ -255,7 +255,7 @@ public sealed class RecoController : ControllerBase
         return File(s, "application/javascript; charset=utf-8");
     }
 
-    /// <summary>Mode étendu du compte connecté.</summary>
+    /// <summary>Extended mode of the signed-in account.</summary>
     [HttpGet("Extended")]
     [Authorize]
     public ActionResult Extended()
@@ -270,8 +270,8 @@ public sealed class RecoController : ControllerBase
         var r = _reco.For(me.Value);
         bool on = cfg.Enabled && _reco.ExtendedFor(me.Value.ToString("N"), cfg) && _seerr.Configured;
         bool hss = HomeScreenSectionsIntegration.Registered && CompatibilityGuard.Allowed(Feature.HomeScreenSection);
-        // titre de chaque rangée Reco+ tel que configuré, dans la langue du compte (effet immédiat dans le client web),
-        // et pour les rangées « Parce que … » le titre aimé de ce compte
+        // title of each Reco+ row as configured, in the account's language (immediate effect in the web client), and for the
+        // « Because … » rows this account's liked title
         var rowTitles = HomeScreenSectionsIntegration.Sections(cfg, Lang).ToDictionary(x => x.Id, x => x.Title, StringComparer.Ordinal);
         foreach (var (row, anchor) in r?.RowAnchors ?? new Dictionary<string, string>())
         {
@@ -281,25 +281,25 @@ public sealed class RecoController : ControllerBase
         return Ok(new
         {
             rowTitles = cfg.Enabled ? rowTitles : new Dictionary<string, string>(),
-            // affichages comptés seulement si le compte reçoit des recommandations Reco+
+            // showings counted only if the account receives Reco+ recommendations
             track = cfg.Enabled && cfg.TrackImpressions && (cfg.Engine?.WImpression ?? 0) > 0 && r is not null,
-            // activité de l'accueil (mesure coupée par défaut) : les sortes notées pour ce compte, vide sinon
+            // home activity (measure off by default): the kinds recorded for this account, empty otherwise
             activity = cfg.Enabled && r is not null && cfg.ActivityFor(me.Value.ToString("N"), _prefs.For(me.Value.ToString("N")).Activity is false)
                 ? cfg.ActivityKinds().OrderBy(x => x, StringComparer.Ordinal).ToList() : new List<string>(),
             enabled = on,
-            // sans Home Screen Sections : rangée à part, si l'administrateur l'allume et que la section principale (« Pour
-            // toi ») reçoit des titres hors bibliothèque
+            // without Home Screen Sections: separate row, if the administrator turns it on and the main section (« For you »)
+            // gets titles outside the library
             homeRow = on && cfg.StandaloneRowOn && cfg.MainSection() is { Content: not RowSource.Local } && CompatibilityGuard.Allowed(Feature.ClientScript),
             hss,
-            // avec HSS : composition de chaque rangée qui reçoit des titres hors bibliothèque (« » = carte de la bibliothèque)
+            // with HSS: composition of each row that gets titles outside the library (« » = a library card)
             layouts = on && hss ? (r?.Layouts ?? new Dictionary<string, List<string>>()).Where(kv => cfg.SourceOf(kv.Key) != RowSource.Local)
                 .ToDictionary(kv => HomeScreenSectionsIntegration.Prefix + kv.Key, kv => kv.Value, StringComparer.Ordinal) : new Dictionary<string, List<string>>(),
             rowSize = Math.Clamp(cfg.RowSize, 5, 60),
-            // taille propre de chaque rangée composée (une section personnalisée peut avoir la sienne)
+            // own size of each composed row (a custom section can have its own)
             rowSizes = on && hss ? (r?.Layouts ?? new Dictionary<string, List<string>>()).Keys.Where(k => cfg.SourceOf(k) != RowSource.Local)
                 .ToDictionary(k => HomeScreenSectionsIntegration.Prefix + k, cfg.RowSizeOf, StringComparer.Ordinal) : new Dictionary<string, int>(),
             title = HomeScreenSectionsIntegration.ExtendedTitle(cfg, Lang),
-            // textes du script de l'accueil
+            // texts of the home script
             texts = new
             {
                 request = Texts.T("Request", Lang),
@@ -310,21 +310,21 @@ public sealed class RecoController : ControllerBase
                 title = HomeScreenSectionsIntegration.ExtendedTitle(cfg, Lang),
             },
             canRequest = on && cfg.ExtendedRequestButton && (r?.SeerrUserId ?? 0) > 0,
-            // fuseau et langues du navigateur à signaler (détection du pays du compte), une fois par session
+            // the browser's time zone and languages to report (detection of the account's country), once per session
             report = cfg.Enabled && !RecoService.IsExcluded(me.Value) && Regions.ParseSpec(cfg.Region) is null,
-            // adresse publique seulement : l'adresse interne de Seerr n'a rien à faire chez les utilisateurs
+            // public address only: Seerr's internal address has nothing to do with users
             seerrUrl = string.IsNullOrWhiteSpace(cfg.SeerrPublicUrl) ? string.Empty : cfg.SeerrPublicUrl.TrimEnd('/'),
-            // avec HSS : tous (chaque rangée prend les siens) ; sans : ceux de la rangée à part seulement, à la taille de la section principale
+            // with HSS: all (each row takes its own); without: those of the separate row only, at the main section's size
             items = on ? (hss ? r?.Extended ?? new List<ExternalRec>() : ExternalRec.HomeRow(r?.Extended ?? new List<ExternalRec>(), cfg.MainSection() is { } main ? cfg.RowSizeOf(main.Id) : 0))
                 .Select(e => e.In(Lang)).ToList() : new List<ExternalRec>(),
-            // pourquoi chaque titre de la bibliothèque des rangées est proposé (fiche du titre), dans la langue du compte
+            // why each library title of the rows is offered (the title's page), in the account's language
             reasons = cfg.Enabled && r is not null ? r.Reasons.ToDictionary(kv => kv.Key, kv => L(kv.Value), StringComparer.Ordinal) : new Dictionary<string, string>(),
         });
     }
 
     /// <summary>
-    /// Ce que le compte connecté a vu à l'écran dans une rangée Reco+ (carte visible au moins une seconde) et ce qu'il a
-    /// ouvert. Rien n'est compté pour un autre compte : l'identité vient du jeton de session.
+    /// What the signed-in account saw on screen in a Reco+ row (card visible at least one second) and what it opened.
+    /// Nothing is counted for another account: the identity comes from the session token.
     /// </summary>
     [HttpPost("Impressions")]
     [MaxBody(UserBodyLimit)]
@@ -355,7 +355,7 @@ public sealed class RecoController : ControllerBase
             _impressions.Record(key, body.Shown, body.Opened, now);
         }
 
-        // activité : seulement les sortes notées, les sections mesurées, un compte mesuré ; le compte vient du jeton de session
+        // activity: only the kinds recorded, the sections measured, an account measured; the account comes from the session token
         var kinds = cfg.ActivityKinds();
         if (body.Events is { Count: > 0 } ev && kinds.Count > 0 && cfg.ActivityFor(key, _prefs.For(key).Activity is false))
         {
@@ -368,7 +368,7 @@ public sealed class RecoController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Demande un titre du mode étendu, au nom du compte connecté (ses droits et quotas Seerr).</summary>
+    /// <summary>Requests a title of the extended mode, on behalf of the signed-in account (its Seerr rights and quotas).</summary>
     [HttpPost("Request")]
     [MaxBody(UserBodyLimit)]
     [Authorize]
@@ -392,7 +392,7 @@ public sealed class RecoController : ControllerBase
             return BadRequest(Msg("account not linked to Seerr"));
         }
 
-        // seuls les titres effectivement proposés à ce compte peuvent être demandés par cette voie
+        // only titles actually offered to this account can be requested this way
         if (!r.Extended.Any(e => e.MediaType == body.MediaType && e.TmdbId == body.TmdbId))
         {
             return BadRequest(Msg("title not suggested"));
@@ -415,8 +415,8 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Fuseau horaire et langues du navigateur du compte connecté, pour détecter son pays : rien d'autre (ni adresse, ni
-    /// appareil), seulement pour ce compte (identité du jeton de session), valeurs vérifiées.
+    /// Time zone and languages of the signed-in account's browser, to detect its country: nothing else (neither address nor
+    /// device), only for this account (identity from the session token), values checked.
     /// </summary>
     [HttpPost("Client")]
     [MaxBody(UserBodyLimit)]
@@ -440,7 +440,7 @@ public sealed class RecoController : ControllerBase
             return BadRequest(Msg("invalid values"));
         }
 
-        // fuseau ou langues nouveaux : le pays du compte peut changer, ses listes aussi (regroupé avec son activité)
+        // new time zone or languages: the account's country may change, its lists too (grouped with its activity)
         if (_prefs.Report(me.Value.ToString("N"), body.TimeZone, body.Languages, body.Ui))
         {
             RecoWorker.Instance?.ScheduleUser(me.Value);
@@ -450,8 +450,8 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Réglages du compte connecté (sa page Reco+) : ceux que l'administrateur lui ouvre, leur valeur, et le pays retenu
-    /// avec les indices qui l'ont désigné.
+    /// Settings of the signed-in account (its Reco+ page): those the administrator opens to it, their value, and the country
+    /// kept with the clues that pointed to it.
     /// </summary>
     [HttpGet("Me")]
     [Authorize]
@@ -483,7 +483,7 @@ public sealed class RecoController : ControllerBase
                 canSet = open && RecoService.UserPageOffers(cfg).Region,
                 chosen = cfg.UserCanSetRegion ? p.Region : null,
                 current = guess.Spec,
-                // ce que donnerait « automatique » : pays fixé par l'administrateur, sinon détecté, sinon le repli
+                // what « automatic » would give: country set by the administrator, otherwise detected, otherwise the fallback
                 auto = auto.Spec,
                 detected = auto.Detected,
                 server = Regions.NormalizeSpec(cfg.Region),
@@ -504,7 +504,7 @@ public sealed class RecoController : ControllerBase
         });
     }
 
-    /// <summary>Enregistre les réglages du compte connecté (seulement ceux que l'administrateur lui ouvre) ; recalcule ses listes.</summary>
+    /// <summary>Saves the signed-in account's settings (only those the administrator opens to it); computes its lists again.</summary>
     [HttpPost("Me")]
     [MaxBody(UserBodyLimit)]
     [Authorize]
@@ -536,7 +536,7 @@ public sealed class RecoController : ControllerBase
         return Ok(new { message = L("Saved: your lists are being recomputed.") });
     }
 
-    /// <summary>Page Reco+ de l'utilisateur, servie à Plugin Pages (fragment HTML chargé avec la session du compte).</summary>
+    /// <summary>The user's Reco+ page, served to Plugin Pages (HTML fragment loaded with the account's session).</summary>
     [HttpGet("UserPage")]
     [Authorize]
     [Produces("text/html")]
@@ -554,7 +554,7 @@ public sealed class RecoController : ControllerBase
 
     // ------------------------------------------------------------------ administration
 
-    /// <summary>État complet pour la page de configuration (sans aucun secret).</summary>
+    /// <summary>Full status for the configuration page (without any secret).</summary>
     [HttpGet("Status")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Status()
@@ -585,16 +585,16 @@ public sealed class RecoController : ControllerBase
                 e.Running,
             },
             alerts = _notifier.Active.Select(a => new { a.Key, Title = L(a.Title), Message = L(a.Message), a.At }),
-            // plugins manquants dont une partie réglée dépend : en tête de la page, sur chaque onglet
+            // missing plugins a configured part depends on: at the top of the page, on every tab
             dependencies = Dependencies.Current(Plugin.Instance!.Configuration).Select(w => new { w.Key, Title = L(w.Title), Message = L(w.Message) }),
             checks = g?.Checks.ToList().Select(c => new { check = L(c.Check), ok = c.Ok, detail = L(c.Detail) }),
             disabled = g?.Disabled.ToDictionary(kv => L(CompatibilityGuard.Label(kv.Key)), kv => L(kv.Value)),
             hss = L(HomeScreenSectionsIntegration.State),
             userPage = L(PluginPagesIntegration.State),
-            // assistant de mise en route : Home Screen Sections installé, activé, rangées Reco+ dans son tableau
+            // setup assistant: Home Screen Sections installed, on, Reco+ rows in its table
             hssSetup = HomeScreenSectionsIntegration.Setup(Plugin.Instance!.Configuration),
             seerrEnabled = Plugin.Instance!.Configuration.SeerrEnabled,
-            // codes pays valides (page : un code saisi inconnu est signalé sous son champ)
+            // valid country codes (page: an unknown code typed is reported under its field)
             countries = Regions.Countries,
             seerrOk = _seerr.Configured && _seerr.Last.Ok,
             secrets = new
@@ -645,36 +645,36 @@ public sealed class RecoController : ControllerBase
         });
     }
 
-    /// <summary>Genres de la bibliothèque (choix des genres exclus).</summary>
+    /// <summary>Library genres (choice of the excluded genres).</summary>
     [HttpGet("Genres")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Genres() => Ok(_reco.Genres());
 
-    /// <summary>Valeurs de la bibliothèque pour les filtres des sections personnalisées (bibliothèques, genres, pays…).</summary>
+    /// <summary>Library values for the filters of custom sections (libraries, genres, countries…).</summary>
     [HttpGet("Facets")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Facets() => Ok(_reco.Facets());
 
     /// <summary>
-    /// Sections par défaut (rangées d'avant 1.5.0, identifiants historiques), dans l'ordre : modèles de « Ajouter une
-    /// section » et contenu de « Remettre les sections par défaut ». Une seule source de vérité : <see cref="HomeSection.Presets"/>.
+    /// Default sections (rows from before 1.5.0, historical identifiers), in order: templates of « Add a section » and
+    /// content of « Reset the sections to default ». A single source of truth: <see cref="HomeSection.Presets"/>.
     /// </summary>
     [HttpGet("Sections/Presets")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult SectionPresets() => Ok(HomeSection.Presets());
 
-    /// <summary>Modèle vierge de « Ajouter une section » (<see cref="HomeSection.Blank"/>).</summary>
+    /// <summary>Blank template of « Add a section » (<see cref="HomeSection.Blank"/>).</summary>
     [HttpGet("Sections/Blank")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult SectionBlank() => Ok(HomeSection.Blank());
 
-    /// <summary>Aperçu des 20 premiers titres d'un compte.</summary>
+    /// <summary>Preview of an account's first 20 titles.</summary>
     [HttpGet("Preview")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Preview([FromQuery] Guid userId)
     {
         var r = _reco.For(userId);
-        // rangée d'accueil de chaque titre hors bibliothèque (son titre tel que configuré)
+        // home row of each title outside the library (its title as configured)
         var cfg = Plugin.Instance!.Configuration;
         string RowOf(ExternalRec e) => e.Row.Length == 0 ? " · " + Texts.T("in no row", Lang)
             : " · " + Texts.T("row “{0}”", Lang, HomeScreenSectionsIntegration.DisplayTitle(cfg, e.Row, r?.RowAnchors.GetValueOrDefault(e.Row), Lang));
@@ -685,16 +685,16 @@ public sealed class RecoController : ControllerBase
             extended = r?.Extended.Take(30).Select(e => $"{e.Name} ({e.Year}) — {Why(e)}{(cfg.AnyExternalRow() ? RowOf(e) : string.Empty)}"),
             rows = _reco.PreviewRows(userId, Lang),
             cards = _reco.PreviewCards(userId, Lang),
-            // ce que lisent les suggestions (bandeaux) et les recommandations de films pour ce compte
+            // what the suggestions (banners) and the movie recommendations read for this account
             feeds = _reco.PreviewFeeds(userId, Lang),
-            // rangées Reco+ que Home Screen Sections ne montre pas à ce compte (son propre choix, ou absentes du tableau)
+            // Reco+ rows Home Screen Sections does not show to this account (its own choice, or missing from the table)
             hiddenRows = HiddenRows(cfg, userId),
             sources = r?.Sources,
             computedAt = r?.ComputedAt,
         });
     }
 
-    /// <summary>Titres des rangées Reco+ déclarées que Home Screen Sections ne montre pas au compte ; vide sans HSS.</summary>
+    /// <summary>Titles of the declared Reco+ rows that Home Screen Sections does not show to the account; empty without HSS.</summary>
     private List<string> HiddenRows(Configuration.PluginConfiguration cfg, Guid userId)
     {
         if (!HomeScreenSectionsIntegration.Registered || HomeScreenSectionsIntegration.EnabledFor(HttpContext.RequestServices, userId) is not { } shown)
@@ -706,8 +706,8 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Journal en temps réel (onglet Journal, mode développeur) : entrées écrites depuis le curseur dans le journal de
-    /// Jellyfin, de Reco+ seulement ou toutes, secrets masqués.
+    /// Live log (Log tab, developer mode): entries written since the cursor in Jellyfin's log, Reco+'s only or all, secrets
+    /// masked.
     /// </summary>
     [HttpGet("Logs")]
     [Authorize(Policy = Policies.RequiresElevation)]
@@ -729,18 +729,18 @@ public sealed class RecoController : ControllerBase
         }
     }
 
-    /// <summary>Recalcul complet immédiat (en arrière-plan).</summary>
+    /// <summary>Full computation right away (in the background).</summary>
     [HttpPost("Recompute")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Recompute()
     {
-        RecoWorker.Instance?.ScheduleAll(TimeSpan.Zero);   // → tâche planifiée « Recalcul des recommandations »
+        RecoWorker.Instance?.ScheduleAll(TimeSpan.Zero);   // → scheduled task « Compute recommendations »
         return Accepted();
     }
 
     /// <summary>
-    /// Assistant de mise en route : ajoute les rangées Reco+ au tableau de Home Screen Sections (et l'active), comme le ferait
-    /// l'administrateur dans sa configuration. Les rangées déjà présentes ne bougent pas.
+    /// Setup assistant: adds the Reco+ rows to the Home Screen Sections table (and turns it on), as the administrator would in
+    /// its configuration. Rows already there do not move.
     /// </summary>
     [HttpPost("HomeSections/Setup")]
     [Authorize(Policy = Policies.RequiresElevation)]
@@ -749,7 +749,7 @@ public sealed class RecoController : ControllerBase
         try
         {
             int n = HomeScreenSectionsIntegration.AddRowsToAdminTable(Plugin.Instance!.Configuration);
-            HomeScreenSectionsIntegration.Instance?.EnableNewRows();   // aussi chez les comptes qui ont leur propre choix
+            HomeScreenSectionsIntegration.Instance?.EnableNewRows();   // also for the accounts that have their own choice
             return Ok(new { added = n, message = L(n > 0 ? Texts.Pack("{0} Reco+ rows added to Home Screen Sections", n) : "the Reco+ rows were already in Home Screen Sections") });
         }
         catch (Exception ex) when (ex is InvalidOperationException or TargetInvocationException or InvalidCastException or ArgumentException or MemberAccessException or MissingMethodException)
@@ -758,7 +758,7 @@ public sealed class RecoController : ControllerBase
         }
     }
 
-    /// <summary>Rejoue les vérifications de compatibilité.</summary>
+    /// <summary>Runs the compatibility checks again.</summary>
     [HttpPost("Checks")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Checks()
@@ -767,7 +767,7 @@ public sealed class RecoController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Définit ou efface un secret.</summary>
+    /// <summary>Sets or erases a secret.</summary>
     [HttpPost("Secret")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult Secret([FromBody] SecretBody body)
@@ -782,7 +782,7 @@ public sealed class RecoController : ControllerBase
             return BadRequest(Msg("value too long"));
         }
 
-        // clé de Seerr et jeton du webhook : liés à l'adresse pour laquelle ils sont saisis (jamais envoyés à une autre)
+        // Seerr key and webhook token: bound to the address they are typed for (never sent to another)
         var forUrl = string.IsNullOrWhiteSpace(body.For) ? null : body.For.Trim();
         string? bound = body.Name switch
         {
@@ -795,8 +795,8 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Teste Seerr avec les valeurs saisies sur la page (sans les enregistrer) : URL du formulaire, clé saisie ou, à
-    /// défaut, clé déjà enregistrée.
+    /// Tests Seerr with the values typed on the page (without saving them): the form's URL, the key typed or, lacking it,
+    /// the key already stored.
     /// </summary>
     [HttpPost("TestSeerr")]
     [Authorize(Policy = Policies.RequiresElevation)]
@@ -804,7 +804,7 @@ public sealed class RecoController : ControllerBase
     {
         var saved = Plugin.Instance!.Configuration.SeerrUrl;
         var url = string.IsNullOrWhiteSpace(body.Url) ? saved : body.Url.Trim();
-        // la clé enregistrée ne part que vers l'URL pour laquelle elle a été saisie : jamais vers une adresse saisie
+        // the stored key goes only to the URL it was typed for: never to an address typed
         var key = string.IsNullOrWhiteSpace(body.ApiKey) ? _secrets.GetFor(SecretStore.SeerrApiKey, url) : body.ApiKey.Trim();
         if (key is null && _secrets.Get(SecretStore.SeerrApiKey) is not null)
         {
@@ -839,12 +839,12 @@ public sealed class RecoController : ControllerBase
         }
     }
 
-    /// <summary>Envoie une notification de test avec les valeurs saisies (sans les enregistrer).</summary>
+    /// <summary>Sends a test notification with the values typed (without saving them).</summary>
     [HttpPost("TestWebhook")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public async Task<ActionResult> TestWebhook([FromBody] WebhookTestBody body)
     {
-        // le jeton enregistré ne part que vers l'URL enregistrée
+        // the stored token goes only to the stored URL
         if (string.IsNullOrWhiteSpace(body.Token) && !string.IsNullOrWhiteSpace(body.Url) && _secrets.Get(SecretStore.WebhookToken) is not null
             && _secrets.GetFor(SecretStore.WebhookToken, body.Url) is null)
         {
@@ -855,7 +855,7 @@ public sealed class RecoController : ControllerBase
         return Ok(new { ok = state == Notifier.Sent, message = L(state) });
     }
 
-    /// <summary>Lance le calibrage.</summary>
+    /// <summary>Starts calibration.</summary>
     [HttpPost("Calibration/Start")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult CalibrationStart()
@@ -870,8 +870,8 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Historique disponible pour le calibrage : nombre de cas et, pour chaque méthode, s'il suffit (avertissement de la
-    /// page de configuration). Lecture de l'historique seulement, rien n'est calculé.
+    /// History available for calibration: number of cases and, for each method, whether it is enough (warning of the
+    /// configuration page). Reads the history only, nothing is computed.
     /// </summary>
     [HttpGet("Calibration/Data")]
     [Authorize(Policy = Policies.RequiresElevation)]
@@ -890,8 +890,8 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Jeu de calibrage pseudonymisé (comptes u01, u02…), pour l'évaluer hors du serveur : exactement les données du
-    /// calibrage. Lecture seule ; Seerr n'est pas interrogé (dernier relevé et cache).
+    /// Pseudonymized calibration dataset (accounts u01, u02…), to evaluate it off the server: exactly the calibration's
+    /// data. Read-only; Seerr is not queried (last read and cache).
     /// </summary>
     [HttpGet("Calibration/Export")]
     [Authorize(Policy = Policies.RequiresElevation)]
@@ -906,8 +906,8 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Activité de l'accueil pseudonymisée (comptes u01, u02… dans un ordre sans rapport avec les noms), avec les réglages
-    /// de chaque section par empreinte, pour l'analyser hors du serveur.
+    /// Pseudonymized home activity (accounts u01, u02… in an order unrelated to the names), with each section's settings
+    /// by fingerprint, to analyse it off the server.
     /// </summary>
     [HttpGet("Activity/Export")]
     [Authorize(Policy = Policies.RequiresElevation)]
@@ -928,8 +928,8 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Efface des données gardées par compte (activité de l'accueil, titres montrés, registre des propositions) pour les
-    /// comptes donnés ou pour tous ; tout de suite sur disque. L'historique de Jellyfin n'est jamais touché.
+    /// Erases data kept per account (home activity, titles shown, ledger of offers) for the given accounts or for all; on
+    /// disk right away. Jellyfin's history is never touched.
     /// </summary>
     [HttpPost("Activity/Erase")]
     [MaxBody(UserBodyLimit)]
@@ -943,7 +943,7 @@ public sealed class RecoController : ControllerBase
             return BadRequest(Msg("nothing to erase"));
         }
 
-        // totaux sans compte (mode « totaux seulement ») : effacés seulement avec « tous les comptes »
+        // totals without an account (« totals only » mode): erased only with « every account »
         int n = 0;
         n += kinds.Contains("activity") ? (body.All ? _activity.ForgetAll() : _activity.ForgetUsers(users)) : 0;
         n += kinds.Contains("impressions") ? (body.All ? _impressions.ForgetAll() : _impressions.ForgetUsers(users)) : 0;
@@ -952,7 +952,7 @@ public sealed class RecoController : ControllerBase
         return Ok(new { erased = n, message = L(Texts.Pack("Erased: {0} data set(s).", n)) });
     }
 
-    /// <summary>Interrompt le calibrage.</summary>
+    /// <summary>Stops calibration.</summary>
     [HttpPost("Calibration/Cancel")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult CalibrationCancel()
@@ -961,7 +961,7 @@ public sealed class RecoController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Applique le réglage proposé (l'actuel est gardé pour revenir en arrière).</summary>
+    /// <summary>Applies the proposed setting (the current one is kept to go back).</summary>
     [HttpPost("Calibration/Apply")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult CalibrationApply()
@@ -979,7 +979,7 @@ public sealed class RecoController : ControllerBase
         return Ok(Msg("applied; “Recompute” for all accounts now, otherwise each one at its next activity"));
     }
 
-    /// <summary>Revient au réglage précédent.</summary>
+    /// <summary>Goes back to the previous setting.</summary>
     [HttpPost("Calibration/Rollback")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult CalibrationRollback()
@@ -995,7 +995,7 @@ public sealed class RecoController : ControllerBase
         return Ok(Msg("previous settings restored; “Recompute” for all accounts now"));
     }
 
-    /// <summary>Remet les réglages du moteur par défaut.</summary>
+    /// <summary>Resets the engine settings to default.</summary>
     [HttpPost("Engine/Reset")]
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult EngineReset()
