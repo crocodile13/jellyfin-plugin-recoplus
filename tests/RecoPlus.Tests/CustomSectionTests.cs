@@ -162,7 +162,7 @@ public class CustomSectionConfigTests
         c.HomeSections.Add(new HomeSection { Id = "Perso9", Title = "plus grand" });
         c.NextCustomId = 2;
         Assert.True(c.RepairSections());
-        Assert.Equal(HomeRows.PresetIds.Concat(new[] { "Perso1", "Perso2", "Perso9" }), c.HomeSections.Select(x => x.Id));
+        Assert.Equal(HomeSection.Presets().Select(x => x.Id).Concat(new[] { "Perso1", "Perso2", "Perso9" }), c.HomeSections.Select(x => x.Id));
         Assert.Equal("Anime", c.Section("Perso1")!.Title);
         Assert.Equal(10, c.NextCustomId);   // never reused
         Assert.False(c.RepairSections());
@@ -174,7 +174,8 @@ public class CustomSectionConfigTests
         Assert.DoesNotContain("<ShowPourToi", w.ToString(), StringComparison.Ordinal);
         using var r = new System.IO.StringReader(w.ToString());
         var back = (Jellyfin.Plugin.RecoPlus.Configuration.PluginConfiguration)xs.Deserialize(r)!;
-        Assert.Equal(c.HomeSections.Select(x => x.Id), back.Sections().Select(x => x.Id));
+        Assert.Equal(c.HomeSections.Select(x => x.Id), back.HomeSections.Select(x => x.Id));
+        Assert.Equal(c.Sections().Select(x => x.Id), back.Sections().Select(x => x.Id));   // the number of rows of an anchored section too
         Assert.Equal(new[] { "Animation" }, back.Section("Perso1")!.Genres);
         Assert.Equal(KindFilter.Split, back.KindOf("Perso1"));
         Assert.Equal(10, back.NextCustomId);
@@ -246,9 +247,10 @@ public class CustomSectionConfigTests
         dup.Id = "Perso" + c.NextCustomId++;
         c.HomeSections.Add(dup);
         Assert.True(c.Section(dup.Id)!.Anchored);
-        Assert.Equal(4, Jellyfin.Plugin.RecoPlus.Service.RecoService.FeedTargets(c, "ParceQue").Count);
-        // default sections: the rows from before, in their order
-        Assert.Equal(HomeRows.PresetIds, HomeSection.Presets().Select(x => x.Id));
+        Assert.Equal(6, Jellyfin.Plugin.RecoPlus.Service.RecoService.FeedTargets(c, "ParceQue").Count);   // the default one and its duplicate, three rows each
+        // default sections: the rows from before, in their order, one « Because » section of three rows since 1.8.0
+        Assert.Equal(new[] { "PourToi", "Tendances", "Populaires", "Meilleurs", "Sorties", "AVenir", "Nouveautes", "ParceQue1", "Suite" }, HomeSection.Presets().Select(x => x.Id));
+        Assert.Equal(3, HomeSection.Presets().Single(x => x.Anchored).AnchorRows);
  
     }
 

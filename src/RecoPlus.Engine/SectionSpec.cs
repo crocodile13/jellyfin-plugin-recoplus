@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RecoPlus.Engine;
+
+/// <summary>A section ready for an account's allocation (<see cref="HomeRows.Allocate"/>).</summary>
+public sealed class SectionSpec
+{
+    /// <summary>Base row identifier (« PourToi », « Perso1 »).</summary>
+    public required string Id { get; init; }
+
+    /// <summary>Where its titles come from.</summary>
+    public SectionSource Source { get; init; }
+
+    /// <summary>Films, series, both, or split.</summary>
+    public KindFilter Kind { get; init; } = KindFilter.Both;
+
+    /// <summary>Ranking: arrived requests and followed new items in front (the presented list as is).</summary>
+    public bool Pins { get; init; }
+
+    /// <summary>Titles of the list of the moment, already in the section's order for this account (source <see cref="SectionSource.List"/>).</summary>
+    public IReadOnlyList<string> List { get; init; } = Array.Empty<string>();
+
+    /// <summary>Arrived in the last this many days (source <see cref="SectionSource.New"/>).</summary>
+    public int NewDays { get; init; } = 30;
+
+    /// <summary>New titles: share of the top of the account's ranking where they must be (1 = all).</summary>
+    public double NewTopShare { get; init; } = 1;
+
+    /// <summary>Filters (library title); null = none.</summary>
+    public Func<string, bool>? Accept { get; init; }
+
+    /// <summary>Order of the titles.</summary>
+    public SectionOrderBy OrderBy { get; init; }
+
+    /// <summary>Strength of diversity in the section, relative to that of the common settings (1 = the same).</summary>
+    public double Diversity { get; init; } = 1;
+
+    /// <summary>Titles of the section (0 = the size of the rows).</summary>
+    public int Size { get; init; }
+
+    /// <summary>Minimum titles, otherwise an empty row (anchored: the next liked title).</summary>
+    public int MinTitles { get; init; }
+
+    /// <summary>Repeats: share of its best titles where a title already shown may come back (0 = never).</summary>
+    public double RepeatShare { get; init; }
+
+    /// <summary>Built around a title the account liked.</summary>
+    public bool Anchored { get; init; }
+
+    /// <summary>Anchored section: share of likeness to the liked title in the order.</summary>
+    public double SimilarityShare { get; init; } = 0.7;
+
+    /// <summary>Seed of the chance of the day (account and day).</summary>
+    public string Seed { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Ranking section with its own composition of the top of the list: its presented list (pinned titles first); null = the
+    /// account's, received by <see cref="HomeRows.Allocate"/>.
+    /// </summary>
+    public IReadOnlyList<string>? Presented { get; init; }
+
+    /// <summary>Same case: its order of the library titles (its presented list then the rest by score); null = the account's.</summary>
+    public IReadOnlyList<string>? Ordered { get; init; }
+}
