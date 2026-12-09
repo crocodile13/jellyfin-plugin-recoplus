@@ -20,7 +20,7 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Integration;
 
-/// <summary>Charge utile envoyée par Home Screen Sections (désérialisée par lui, par nom de propriété).</summary>
+/// <summary>Payload sent by Home Screen Sections (deserialised by it, by property name).</summary>
 public sealed class HssPayload
 {
     public Guid UserId { get; set; }
@@ -28,7 +28,7 @@ public sealed class HssPayload
     public string? AdditionalData { get; set; }
 }
 
-/// <summary>Contenu des rangées Reco+ (appelé par Home Screen Sections, instancié par son injecteur).</summary>
+/// <summary>Content of the Reco+ rows (called by Home Screen Sections, created by its injector).</summary>
 public sealed class HssSectionHandler
 {
     private readonly RecoService _reco;
@@ -44,7 +44,7 @@ public sealed class HssSectionHandler
         _dto = dto;
     }
 
-    /// <summary>« Pour toi » : épinglés puis liste classée, droits du compte appliqués.</summary>
+    /// <summary>« For you »: pins then the ranked list, the account's rights applied.</summary>
     private static readonly ItemFields[] CardFields = { ItemFields.PrimaryImageAspectRatio, ItemFields.MediaSourceCount };
 
     public QueryResult<BaseItemDto> GetResults(HssPayload payload) => Row(payload, HomeRows.PourToi);
@@ -58,18 +58,18 @@ public sealed class HssSectionHandler
     /// <summary>« Nouveautés pour toi ».</summary>
     public QueryResult<BaseItemDto> GetNew(HssPayload payload) => Row(payload, HomeRows.Nouveautes);
 
-    /// <summary>Première rangée « Parce que tu as aimé … ».</summary>
+    /// <summary>First « Because you liked … » row.</summary>
     public QueryResult<BaseItemDto> GetBecause1(HssPayload payload) => Row(payload, HomeRows.ParceQue + 1);
 
-    /// <summary>Deuxième rangée « Parce que tu as aimé … ».</summary>
+    /// <summary>Second « Because you liked … » row.</summary>
     public QueryResult<BaseItemDto> GetBecause2(HssPayload payload) => Row(payload, HomeRows.ParceQue + 2);
 
-    /// <summary>Troisième rangée « Parce que tu as aimé … ».</summary>
+    /// <summary>Third « Because you liked … » row.</summary>
     public QueryResult<BaseItemDto> GetBecause3(HssPayload payload) => Row(payload, HomeRows.ParceQue + 3);
 
     /// <summary>
-    /// Toute autre rangée (tendances, populaires, à venir, moitiés « films » et « séries » d'une rangée séparée) :
-    /// l'identifiant de la rangée arrive dans la donnée attachée à la section lors de sa déclaration.
+    /// Any other row (trending, popular, upcoming, « movies » and « series » halves of a split row): the row's identifier
+    /// comes in the data attached to the section when it was declared.
     /// </summary>
     public QueryResult<BaseItemDto> GetRow(HssPayload payload)
         => HomeScreenSectionsIntegration.IsRowId(payload.AdditionalData) ? Row(payload, payload.AdditionalData!) : new QueryResult<BaseItemDto>();
@@ -86,7 +86,7 @@ public sealed class HssSectionHandler
             var cfg = Plugin.Instance?.Configuration;
             if (cfg is null || !cfg.Enabled || !cfg.RowOn(row))
             {
-                return new QueryResult<BaseItemDto>();   // rangée coupée : vide, donc masquée par HSS
+                return new QueryResult<BaseItemDto>();   // row switched off: empty, hence hidden by HSS
             }
 
             var user = _users.GetUserById(payload.UserId);
@@ -100,9 +100,9 @@ public sealed class HssSectionHandler
             IEnumerable<string> src = r.Rows.GetValueOrDefault(row) ?? new List<string>();
             if (!r.Rows.ContainsKey(row) && cfg.Section(row) is { Source: SectionSource.Ranking, Pins: true, Anchored: false })
             {
-                // section à épinglés (« Pour toi ») pas calculée : cache d'une version précédente, ou rangée que le compte
-                // masquait dans HSS et vient de réafficher. Son classement sans les titres que ses autres rangées ont pris
-                // (aucun doublon), et un recalcul du compte pour la remettre en place
+                // section with pins (« For you ») not computed: cache of a previous version, or a row the account hid in HSS and
+                // just showed again. Its ranking without the titles its other rows took (no duplicate), and a recomputation of the
+                // account to put it back in place
                 var taken = r.Rows.Where(kv => kv.Key != row).SelectMany(kv => kv.Value).ToHashSet(StringComparer.Ordinal);
                 src = r.Pinned.Concat(r.Ranked).Where(id => !taken.Contains(id));
                 if (r.Rows.Count > 0)
@@ -124,7 +124,7 @@ public sealed class HssSectionHandler
                 IsVirtualItem = false,
             }).ToDictionary(i => i.Id);
             var items = ids.Where(allowed.ContainsKey).Select(x => allowed[x]).Take(size).ToList();
-            // champs utiles aux cartes seulement (comme les rangées de HSS) : pas d'acteurs, chapitres ni sources par titre
+            // fields the cards need only (like HSS's rows): no actors, chapters nor sources per title
             var dtos = _dto.GetBaseItemDtos(items, new DtoOptions { Fields = CardFields }, user);
             return new QueryResult<BaseItemDto>(0, dtos.Count, dtos);
         }
@@ -137,26 +137,26 @@ public sealed class HssSectionHandler
 }
 
 /// <summary>
-/// Déclare la rangée auprès de Home Screen Sections s'il est installé (par réflexion : aucune dépendance de
-/// compilation ; absent ou d'une forme inattendue → rien n'est déclaré, le reste du plugin fonctionne).
+/// Declares the row to Home Screen Sections if it is installed (by reflection: no compile-time dependency; missing or of
+/// an unexpected shape → nothing is declared, the rest of the plugin works).
 /// </summary>
 public sealed class HomeScreenSectionsIntegration : BackgroundService
 {
-    /// <summary>Identifiant de la rangée « Pour toi ».</summary>
+    /// <summary>Identifier of the « For you » row.</summary>
     public const string SectionId = "RecoPlusPourToi";
 
-    /// <summary>Préfixe des identifiants de section (l'identifiant de rangée suit).</summary>
+    /// <summary>Prefix of the section identifiers (the row identifier follows).</summary>
     public const string Prefix = "RecoPlus";
 
     /// <summary>
-    /// Les rangées Reco+ actives (identifiant, titre affiché, méthode), dans l'ordre des sections : elles figurent dans la
-    /// liste de Home Screen Sections, où l'on choisit lesquelles afficher, dans quel ordre et pour quels comptes. Une section
-    /// coupée dans Reco+ n'est pas déclarée (Home Screen Sections n'a pas de retrait : déjà déclarée, elle reste dans sa liste
-    /// jusqu'au redémarrage de Jellyfin, vide donc masquée) ; ses réglages dans HSS sont gardés pour son retour. Une liste du
-    /// moment n'existe qu'avec Seerr.
+    /// The active Reco+ rows (identifier, displayed title, method), in section order: they appear in Home Screen Sections'
+    /// list, where one chooses which to show, in which order and for which accounts. A section switched off in Reco+ is not
+    /// declared (Home Screen Sections has no removal: already declared, it stays in its list until Jellyfin restarts, empty
+    /// hence hidden); its settings in HSS are kept for its return.
+    /// A list of the moment exists only with Seerr.
     /// </summary>
     /// <param name="cfg">Configuration.</param>
-    /// <param name="lang">Langue des titres par défaut (« fr », « en ») ; null = celle du serveur (rangées déclarées à HSS).</param>
+    /// <param name="lang">Language of the default titles (« fr », « en »); null = the server's (rows declared to HSS).</param>
     public static List<(string Id, string Title, string Method, string Row)> Sections(Configuration.PluginConfiguration cfg, string? lang = null)
     {
         lang ??= I18n.Lang();
@@ -172,7 +172,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         return res;
     }
 
-    /// <summary>Méthode d'une rangée : celle de toujours pour les rangées d'origine (déclarations existantes), sinon GetRow.</summary>
+    /// <summary>Method of a row: the usual one for the original rows (existing declarations), otherwise GetRow.</summary>
     private static string MethodOf(string row) => row switch
     {
         HomeRows.PourToi => nameof(HssSectionHandler.GetResults),
@@ -185,13 +185,13 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         _ => nameof(HssSectionHandler.GetRow),
     };
 
-    /// <summary>Identifiant de rangée acceptable (lettres et chiffres).</summary>
+    /// <summary>Acceptable row identifier (letters and digits).</summary>
     public static bool IsRowId(string? s) => !string.IsNullOrEmpty(s) && s.Length <= 40 && s.All(char.IsAsciiLetterOrDigit);
 
     /// <summary>
-    /// Titre affiché d'une rangée : celui de sa section, avec « films » ou « séries » pour une moitié de section séparée
-    /// (sauf titre propre de la moitié) ; pour une section ancrée, le titre aimé (<paramref name="anchor"/>) à la place de
-    /// {titre}, ou la forme générique.
+    /// Displayed title of a row: its section's, with « movies » or « series » for a half of a split section (unless the
+    /// half has its own title); for an anchored section, the liked title (<paramref name="anchor"/>) in place of {title}, or
+    /// the generic form.
     /// </summary>
     public static string DisplayTitle(Configuration.PluginConfiguration cfg, string row, string? anchor, string lang)
     {
@@ -205,8 +205,8 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             return t;
         }
 
-        // moitié d'une section séparée : son propre titre s'il est saisi ; la suite du classement (« Films », « Series ») garde
-        // ses titres de toujours
+        // half of a split section: its own title if one is typed; the continuation of the ranking (« Films », « Series »)
+        // keeps its usual titles
         var own = half == KindFilter.Movies ? sec?.TitleMovies : sec?.TitleSeries;
         if (!string.IsNullOrWhiteSpace(own))
         {
@@ -235,8 +235,8 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         => string.IsNullOrWhiteSpace(stored) || string.Equals(stored.Trim(), Texts.T(defaultTitle, "fr"), StringComparison.Ordinal) ? Texts.T(defaultTitle, lang) : stored.Trim();
 
     /// <summary>
-    /// Titre par défaut d'une section (français) : celui de sa rangée d'avant pour une section préréglée ; sinon selon sa
-    /// source (liste du moment : son nom ; nouveautés ; ancrée : « Parce que tu as aimé {titre} ») ; « Ma sélection » sinon.
+    /// Default title of a section (English, its translation key): its former row's for a preset section; otherwise by its
+    /// source (list of the moment: its name; new arrivals; anchored: « Because you liked {title} »); « My selection ».
     /// </summary>
     public static string DefaultTitle(HomeSection sec) => sec.Id switch
     {
@@ -258,16 +258,16 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         },
     };
 
-    /// <summary>Titre d'une section (saisi, sinon par défaut dans la langue voulue), {titre} compris pour une section ancrée.</summary>
+    /// <summary>Title of a section (typed, otherwise the default in the wanted language), {title} included for an anchored section.</summary>
     public static string RowTitle(HomeSection sec, string lang) => Title(sec.Title, DefaultTitle(sec), lang);
 
-    /// <summary>Titre de la rangée à part du mode étendu (sans Home Screen Sections).</summary>
+    /// <summary>Title of the separate row of the extended mode (without Home Screen Sections).</summary>
     public static string ExtendedTitle(Configuration.PluginConfiguration cfg, string lang) => Title(cfg.ExtendedTitle, DefaultExtended, lang);
 
-    /// <summary>Repère du titre aimé dans le modèle des rangées « Parce que … » : {titre} ou {title}.</summary>
+    /// <summary>Marker of the liked title in the template of the « Because … » rows: {titre} or {title}.</summary>
     private static readonly string[] Anchors = { "{titre}", "{title}" };
 
-    /// <summary>Modèle « … {titre} … » rempli avec le titre aimé.</summary>
+    /// <summary>« … {title} … » template filled with the liked title.</summary>
     private static string WithAnchor(string t, string anchor)
     {
         foreach (var a in Anchors)
@@ -278,7 +278,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         return t;
     }
 
-    /// <summary>Modèle « … {titre} … » sans titre aimé : « Parce que tu as aimé… ».</summary>
+    /// <summary>« … {title} … » template without a liked title: « Because you liked… ».</summary>
     private static string WithoutAnchor(string t)
     {
         foreach (var a in Anchors)
@@ -286,7 +286,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             int i = t.IndexOf(a, StringComparison.OrdinalIgnoreCase);
             if (i >= 0)
             {
-                // « Parce que tu as aimé {titre} » → « Parce que tu as aimé… » (l'espace avant le repère disparaît)
+                // « Because you liked {title} » → « Because you liked… » (the space before the marker goes)
                 return (t[..i].TrimEnd() + "…" + t[(i + a.Length)..]).Trim();
             }
         }
@@ -295,9 +295,9 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     }
 
     /// <summary>
-    /// Rangées Reco+ que Home Screen Sections affiche à un compte (ses réglages, ou ceux par défaut de l'administrateur),
-    /// lues par réflexion ; null si HSS est absent ou d'une forme inattendue (on remplit alors toutes les rangées).
-    /// Sert à ne pas « réserver » des titres pour une rangée que le compte ne voit pas.
+    /// Reco+ rows Home Screen Sections shows to an account (its settings, or the administrator's default ones), read by
+    /// reflection; null if HSS is missing or of an unexpected shape (every row is then filled). Serves not to « reserve »
+    /// titles for a row the account does not see.
     /// </summary>
     public static HashSet<string>? EnabledFor(IServiceProvider sp, Guid user)
     {
@@ -338,17 +338,17 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     /// <summary>Instance en service (assistant de mise en route).</summary>
     public static HomeScreenSectionsIntegration? Instance { get; private set; }
 
-    /// <summary>Rangées de base déjà proposées à chaque compte qui a son propre choix de sections (voir <see cref="OfferedRows"/>).</summary>
+    /// <summary>Base rows already offered to each account that has its own choice of sections (see <see cref="OfferedRows"/>).</summary>
     private static string? OfferedPath => Plugin.Instance is null ? null : System.IO.Path.Join(Plugin.Instance.DataFolderPath, "rangees-proposees.json");
 
     private readonly object _offeredLock = new();
 
     /// <summary>
-    /// Rangées Reco+ actives du tableau de l'administrateur jamais proposées à un compte qui a enregistré son propre choix
-    /// de sections : cochées chez lui, une fois (sinon il ne les voit jamais, ticket #80). Seulement ces comptes : ceux qui
-    /// suivent le tableau les voient déjà. Rien si Home Screen Sections n'a pas la forme attendue.
+    /// Active Reco+ rows of the administrator's table never offered to an account that saved its own choice of sections:
+    /// ticked for it, once (otherwise it never sees them, issue #80). Only these accounts: those following the table already
+    /// see them. Nothing if Home Screen Sections does not have the expected shape.
     /// </summary>
-    /// <returns>Nombre de comptes mis à jour.</returns>
+    /// <returns>Number of accounts updated.</returns>
     public int EnableNewRows()
     {
         lock (_offeredLock)
@@ -383,7 +383,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                     return add.Count > 0;
                 });
 
-                // comptes disparus : oubliés
+                // accounts gone: forgotten
                 var users = _users.GetUsers().Select(u => u.Id.ToString("N")).ToHashSet(StringComparer.Ordinal);
                 dirty |= known.Keys.Where(x => !users.Contains(x)).ToList().Count(known.Remove) > 0;
                 if (dirty)
@@ -442,13 +442,13 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         }
     }
 
-    /// <summary>Assemblée de Home Screen Sections chargée dans Jellyfin, ou null.</summary>
+    /// <summary>Home Screen Sections assembly loaded in Jellyfin, or null.</summary>
     private static Assembly? HssAssembly()
         => AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.HomeScreenSections");
 
     /// <summary>
-    /// Gestionnaire des réglages d'accueil de chaque compte (HSS), lu par réflexion : lui, sa lecture et son écriture ; null
-    /// si HSS est absent ou n'a pas la forme attendue.
+    /// Manager of each account's home settings (HSS), read by reflection: itself, its reading and its writing; null if HSS is
+    /// missing or does not have the expected shape.
     /// </summary>
     private static (object Manager, MethodInfo Get, MethodInfo Update)? UserSettingsApi(Assembly? asm, IServiceProvider sp)
     {
@@ -460,13 +460,13 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     }
 
     /// <summary>
-    /// Fait expirer la liste des sections que HSS garde pour chaque compte (<c>UserSectionsDataCache</c>, une heure après la
-    /// dernière visite, prolongée à chaque visite) : sinon un compte qui a ouvert l'accueil avant que Reco+ ait déclaré ses
-    /// rangées (pendant un redémarrage, une mise à jour) ne les voit pas tant qu'il revient dans l'heure (1.7.0, constaté chez
-    /// le mainteneur). <c>ExpireAll</c> si HSS l'a (après 3.0.4), sinon ce qu'elle fait : chaque page marquée expirée, la
-    /// suivante reconstruite. Rien si HSS est absent ou d'une autre forme.
+    /// Expires the list of sections HSS keeps for each account (<c>UserSectionsDataCache</c>, one hour after the last visit,
+    /// extended at each visit): otherwise an account that opened the home screen before Reco+ declared its rows (during a
+    /// restart, an update) does not see them as long as it comes back within the hour (1.7.0, seen at the maintainer's).
+    /// <c>ExpireAll</c> if HSS has it (after 3.0.4), otherwise what it does: each page marked expired, the next one rebuilt.
+    /// Nothing if HSS is missing or of another shape.
     /// </summary>
-    /// <returns>Vrai si le cache a été trouvé et expiré.</returns>
+    /// <returns>True if the cache was found and expired.</returns>
     internal static bool ExpireHssCache(Assembly? asm, IServiceProvider sp)
     {
         try
@@ -503,11 +503,11 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     }
 
     /// <summary>
-    /// Modifie le choix des comptes qui ont enregistré le leur, et seulement eux : enregistrer un compte qui suit le
-    /// tableau de l'administrateur le figerait. <paramref name="edit"/> change la liste des sections cochées et dit si elle
-    /// a changé ; seuls ceux-là sont réenregistrés.
+    /// Changes the choice of the accounts that saved theirs, and only them: saving an account that follows the
+    /// administrator's table would freeze it. <paramref name="edit"/> changes the list of ticked sections and says whether it
+    /// changed; only those are saved again.
     /// </summary>
-    /// <returns>Nombre de comptes modifiés (0 sans HSS de la forme attendue).</returns>
+    /// <returns>Number of accounts changed (0 without HSS of the expected shape).</returns>
     private int EditSavedUsers(Assembly? asm, Func<Guid, List<string>, bool> edit)
     {
         if (UserSettingsApi(asm, _services) is not { } api)
@@ -530,7 +530,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         return changed;
     }
 
-    /// <summary>Écrit le tableau des sections de l'administrateur (HSS) et l'enregistre.</summary>
+    /// <summary>Writes the administrator's table of sections (HSS) and saves it.</summary>
     private static void SaveTable((object Inst, MethodInfo? Save, object Conf, PropertyInfo Table, Type Row, PropertyInfo Id, PropertyInfo? Enabled) a, List<object> items)
     {
         var arr = Array.CreateInstance(a.Row, items.Count);
@@ -553,7 +553,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         var file = System.IO.Path.Join(_paths.PluginConfigurationsPath, "Jellyfin.Plugin.HomeScreenSections", "ModularHomeSettings.json");
         try
         {
-            // fichier d'un autre plugin : borné en taille avant lecture, comme toute entrée venue d'ailleurs
+            // another plugin's file: size bounded before reading, like any input from elsewhere
             if (Data.JsonFile.ReadText(file, 16L * 1024 * 1024) is { } text)
             {
                 using var doc = JsonDocument.Parse(text);
@@ -574,14 +574,14 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         return res;
     }
 
-    /// <summary>État de Home Screen Sections pour l'assistant de mise en route : installé, activé, rangées Reco+ dans son tableau.</summary>
-    /// <param name="Present">Plugin installé (et de la forme attendue).</param>
-    /// <param name="Enabled">Activé dans sa configuration.</param>
-    /// <param name="InTable">Rangées Reco+ déclarées présentes dans le tableau de l'administrateur.</param>
-    /// <param name="Declared">Rangées Reco+ déclarées.</param>
+    /// <summary>State of Home Screen Sections for the setup assistant: installed, enabled, Reco+ rows in its table.</summary>
+    /// <param name="Present">Plugin installed (and of the expected shape).</param>
+    /// <param name="Enabled">Enabled in its configuration.</param>
+    /// <param name="InTable">Declared Reco+ rows present in the administrator's table.</param>
+    /// <param name="Declared">Declared Reco+ rows.</param>
     public sealed record SetupState(bool Present, bool Enabled, int InTable, int Declared);
 
-    /// <summary>Configuration de Home Screen Sections, lue par réflexion (vérifiée dans ses sources) ; null si absent ou d'une autre forme.</summary>
+    /// <summary>Configuration of Home Screen Sections, read by reflection (checked in its sources); null if missing or of another shape.</summary>
     private static (object Inst, MethodInfo? Save, object Conf, PropertyInfo Table, Type Row, PropertyInfo Id, PropertyInfo? Enabled)? AdminConfig()
     {
         var asm = HssAssembly();
@@ -597,7 +597,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         return (inst, pt!.GetMethod("SaveConfiguration", Type.EmptyTypes), conf, table, row, id, conf.GetType().GetProperty("Enabled"));
     }
 
-    /// <summary>État de Home Screen Sections pour les rangées Reco+ déclarées (<see cref="Sections"/>).</summary>
+    /// <summary>State of Home Screen Sections for the declared Reco+ rows (<see cref="Sections"/>).</summary>
     public static SetupState Setup(Configuration.PluginConfiguration cfg)
     {
         var declared = Sections(cfg).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
@@ -618,9 +618,9 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     }
 
     /// <summary>
-    /// Ce que ferait l'administrateur dans Home Screen Sections : l'activer et ajouter au tableau les rangées Reco+ qui n'y
-    /// sont pas (affichées, modifiables par chaque compte, à la suite des autres). Les rangées déjà présentes ne changent
-    /// pas. Renvoie le nombre de rangées ajoutées ; exception si Home Screen Sections est absent ou d'une autre forme.
+    /// What the administrator would do in Home Screen Sections: enable it and add to the table the Reco+ rows not in it
+    /// (shown, changeable by each account, after the others). The rows already there do not change. Returns the number of
+    /// rows added; an exception if Home Screen Sections is missing or of another shape.
     /// </summary>
     public static int AddRowsToAdminTable(Configuration.PluginConfiguration cfg)
     {
@@ -656,16 +656,16 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         return added;
     }
 
-    /// <summary>Section Reco+ d'un identifiant HSS (« RecoPlusPerso3Films » → « Perso3 », « RecoPlusFilms » → « Suite »), sinon null.</summary>
+    /// <summary>Reco+ section of an HSS identifier (« RecoPlusPerso3Films » → « Perso3 », « RecoPlusFilms » → « Suite »), otherwise null.</summary>
     private static string? SectionBaseOf(string sectionId)
         => sectionId.StartsWith(Prefix, StringComparison.Ordinal) && HomeRows.SectionOf(sectionId[Prefix.Length..]) is var b && HomeSection.IsId(b) ? b : null;
 
     /// <summary>
-    /// Sections et tableau de Home Screen Sections : une section nouvelle (ajoutée, dupliquée, recréée) y est ajoutée une
-    /// fois (affichée, modifiable par chaque compte, à la suite) ; retirée ensuite par l'administrateur, elle n'y est pas
-    /// remise. Une section supprimée dans Reco+ sort du tableau et du choix des comptes qui l'avaient. Les sections d'avant
-    /// 1.5.0 comptent comme déjà proposées (<see cref="Configuration.PluginConfiguration.MigrateSections"/>). Rien si HSS est
-    /// absent ou d'une autre forme.
+    /// Sections and the Home Screen Sections table: a new section (added, duplicated, recreated) is added to it once (shown,
+    /// changeable by each account, at the end); removed afterwards by the administrator, it is not put back. A section deleted
+    /// in Reco+ leaves the table and the choice of the accounts that had it. The sections from before 1.5.0 count as already
+    /// offered (<see cref="Configuration.PluginConfiguration.MigrateSections"/>). Nothing if HSS is missing or of another
+    /// shape.
     /// </summary>
     private void SyncSectionRows(Configuration.PluginConfiguration cfg)
     {
@@ -686,7 +686,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             if (changed)
             {
                 items.RemoveAll(gone.Contains);
-                // place laissée vide refermée : un écart après la première place vide tout l'accueil de HSS
+                // place left empty closed: a gap after the first place empties HSS's whole home screen
                 if (order is { CanWrite: true })
                 {
                     var places = OfferedRows.CloseGaps(items.Select(Place).ToList(), gone.Select(Place));
@@ -697,7 +697,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                 }
             }
 
-            // nouvelles sections : leurs rangées, une fois
+            // new sections: their rows, once
             var offered = (cfg.SectionsOffered ?? new List<string>()).ToHashSet(StringComparer.Ordinal);
             var have = items.Select(Id).ToHashSet(StringComparer.Ordinal);
             int next = items.Count == 0 || order is null ? 0 : items.Max(o => order.GetValue(o) is int i ? i : 0) + 1;
@@ -729,7 +729,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                 _log.LogInformation("Reco+: Home Screen Sections table updated for added or deleted sections");
             }
 
-            // proposées une fois : retenues (et oubliées une fois supprimées : recréées, elles comptent comme nouvelles)
+            // offered once: remembered (and forgotten once deleted: recreated, they count as new)
             var nowOffered = offered.Where(alive.Contains).Concat(declared.Select(x => HomeRows.SectionOf(x.Row))).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
             if (!nowOffered.SequenceEqual((cfg.SectionsOffered ?? new List<string>()).OrderBy(x => x, StringComparer.Ordinal)))
             {
@@ -737,7 +737,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                 Plugin.Instance?.SaveConfiguration();
             }
 
-            // comptes qui ont leur propre choix : une section supprimée en sort
+            // accounts that have their own choice: a deleted section leaves it
             RemoveFromUsers(id => SectionBaseOf(id) is { } b && !alive.Contains(b));
         }
         catch (Exception ex) when (ex is TargetInvocationException or TargetException or InvalidOperationException or InvalidCastException or ArgumentException or MissingMethodException or MemberAccessException)
@@ -746,18 +746,18 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         }
     }
 
-    /// <summary>Retire des sections du choix des comptes qui ont enregistré le leur (jamais ceux qui suivent le tableau).</summary>
+    /// <summary>Removes sections from the choice of the accounts that saved theirs (never those following the table).</summary>
     private void RemoveFromUsers(Func<string, bool> gone)
     {
         EditSavedUsers(HssAssembly(), (_, list) => list.RemoveAll(x => gone(x)) > 0);
     }
 
     /// <summary>
-    /// Tableau des sections de l'administrateur (Home Screen Sections) : une rangée séparée ou réunie y prend la place de
-    /// l'ancienne forme, avec ses réglages (ordre, affichage, droits). Sans cela, les comptes qui suivent le tableau par
-    /// défaut perdraient la rangée jusqu'au prochain enregistrement de la page de HSS.
+    /// Administrator's table of sections (Home Screen Sections): a row split or joined takes the place of the old form in
+    /// it, with its settings (order, display, rights). Without this, the accounts following the default table would lose the
+    /// row until the next save of HSS's page.
     /// </summary>
-    /// <returns>Le tableau a changé.</returns>
+    /// <returns>The table changed.</returns>
     private bool ReconcileAdminTable(Assembly asm, IReadOnlyList<string> bases, Configuration.PluginConfiguration cfg)
     {
         var pt = asm.GetType("Jellyfin.Plugin.HomeScreenSections.HomeScreenSectionsPlugin");
@@ -815,11 +815,11 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
     }
 
     /// <summary>
-    /// Rangées séparées ou réunies : l'accueil de chaque compte suit tout seul. Là où un compte affichait la rangée, il
-    /// affiche ses deux moitiés (films, séries) à la même place, et inversement ; une rangée que le compte n'affichait
-    /// pas reste absente. Rien n'est fait si Home Screen Sections n'a pas l'interface attendue.
+    /// Rows split or joined: each account's home screen follows by itself. Where an account showed the row, it shows its two
+    /// halves (movies, series) at the same place, and the other way round; a row the account did not show stays absent.
+    /// Nothing is done if Home Screen Sections does not have the expected interface.
     /// </summary>
-    /// <returns>Nombre de comptes mis à jour.</returns>
+    /// <returns>Number of accounts updated.</returns>
     private int ReconcileSplits(Assembly asm, Configuration.PluginConfiguration cfg)
     {
         try
@@ -829,14 +829,14 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                 return 0;
             }
 
-            // toutes les sections, listes du moment comprises (même Seerr coupé : l'accueil reste cohérent)
+            // every section, lists of the moment included (even with Seerr off: the home screen stays consistent)
             var bases = cfg.Sections().Select(c => c.Id).ToList();
             if (ReconcileAdminTable(asm, bases, cfg))
             {
                 _log.LogInformation("Reco+: Home Screen Sections table updated after a row was split or merged");
             }
 
-            // seulement les comptes qui ont leur propre choix : les enregistrer tous figerait ceux qui suivent le tableau
+            // only the accounts that have their own choice: saving them all would freeze those following the table
             int changed = EditSavedUsers(asm, (_, list) =>
             {
                 bool any = false;
@@ -862,10 +862,10 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         }
     }
 
-    /// <summary>État lisible.</summary>
-    public static string State { get; private set; } = "not attempted";   // emballé (Texts.Pack) : traduit à l'affichage
+    /// <summary>Readable state.</summary>
+    public static string State { get; private set; } = "not attempted";   // packed (Texts.Pack): translated on display
 
-    /// <summary>La rangée « Pour toi » est déclarée auprès de Home Screen Sections.</summary>
+    /// <summary>The « For you » row is declared to Home Screen Sections.</summary>
     public static bool Registered { get; private set; }
 
     /// <inheritdoc />
@@ -874,7 +874,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken).ConfigureAwait(false);
         Register();
 
-        // titres ou rangées modifiés : déclarés à nouveau (HSS remplace la déclaration de même identifiant), sans redémarrage
+        // titles or rows changed: declared again (HSS replaces the declaration of the same identifier), without a restart
         if (Plugin.Instance is { } p)
         {
             p.ConfigurationChanged += OnConfigChanged;
@@ -884,7 +884,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             }
             catch (OperationCanceledException)
             {
-                // arrêt de Jellyfin
+                // Jellyfin shutting down
             }
             finally
             {
@@ -941,7 +941,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             ReconcileSplits(asm, cfg);
             SyncSectionRows(cfg);
             EnableNewRows();
-            // sections déclarées ou changées : HSS reconstruit la liste de chaque compte à sa prochaine visite
+            // sections declared or changed: HSS rebuilds each account's list at its next visit
             ExpireHssCache(asm, _services);
             State = Texts.Pack("{0} rows declared ({1}) — to choose and order in the Home Screen Sections configuration", sections.Count, string.Join(" · ", sections.Select(x => x.Title).Distinct()));
             _notifier.Clear("off-" + Feature.HomeScreenSection);
