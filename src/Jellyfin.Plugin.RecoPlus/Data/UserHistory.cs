@@ -21,9 +21,7 @@ public sealed class UserHistory
         _store = store;
     }
 
-    private static double Unix(DateTime? d) => d is { } v && v != default
-        ? new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc)).ToUnixTimeMilliseconds() / 1000.0
-        : 0;
+    private static double Unix(DateTime? d) => d is { } v && v != default ? Core.Unix(v) : 0;
 
     /// <summary>The account's interactions with the snapshot's titles, from its user data rows.</summary>
     /// <param name="rows">Rows of this account (UserDataReader).</param>

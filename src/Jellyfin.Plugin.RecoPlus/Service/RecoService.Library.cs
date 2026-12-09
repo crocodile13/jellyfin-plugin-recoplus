@@ -154,7 +154,7 @@ public sealed partial class RecoService
                         h[id] = x = new Interaction { Title = id };
                     }
 
-                    x.Requested = x.Requested == 0 ? Unix(r.CreatedAt) : Math.Min(x.Requested, Unix(r.CreatedAt));
+                    x.Requested = x.Requested == 0 ? Core.Unix(r.CreatedAt) : Math.Min(x.Requested, Core.Unix(r.CreatedAt));
                 }
             }
 
@@ -190,7 +190,7 @@ public sealed partial class RecoService
                             h[id] = x = new Interaction { Title = id };
                         }
 
-                        double at = Unix(w.CreatedAt);
+                        double at = Core.Unix(w.CreatedAt);
                         x.Watchlisted = x.Watchlisted == 0 ? at : Math.Min(x.Watchlisted, at);
                     }
                 }
@@ -283,7 +283,7 @@ public sealed partial class RecoService
             Users = hist,
             Collections = colls,
             Reviews = reviews,
-            Now = Unix(DateTime.UtcNow),
+            Now = Core.Unix(DateTime.UtcNow),
             LocalHour = LocalHourFunc(cfg),
             HomeOrigins = HomeOriginsOf(users, cfg),
         };
