@@ -16,7 +16,7 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Integration;
 
-/// <summary>Parties du plugin qui touchent à Jellyfin, désactivables une à une.</summary>
+/// <summary>Parts of the plugin that touch Jellyfin, each can be turned off on its own.</summary>
 public enum Feature
 {
     /// <summary>/Movies/Recommendations.</summary>
@@ -28,17 +28,17 @@ public enum Feature
     /// <summary>« Plus comme ceci ».</summary>
     Similar,
 
-    /// <summary>Rangée Home Screen Sections.</summary>
+    /// <summary>Home Screen Sections row.</summary>
     HomeScreenSection,
 
-    /// <summary>Script client de l'accueil (titres des rangées, titres montrés, titres hors bibliothèque).</summary>
+    /// <summary>Home client script (row titles, titles shown, titles outside the library).</summary>
     ClientScript
 }
 
 /// <summary>
-/// Garde-fou de compatibilité : vérifie au démarrage que les points d'accroche de Jellyfin sont ceux attendus, coupe
-/// proprement une partie qui ne colle plus (Jellyfin reprend alors son comportement normal) et prévient.
-/// Coupe aussi une partie qui enchaîne les erreurs (5 en 10 min) jusqu'au prochain redémarrage.
+/// Compatibility safeguard: checks at startup that Jellyfin's hook points are the expected ones, cleanly turns off a part
+/// that no longer fits (Jellyfin then goes back to its normal behavior) and warns.
+/// Also turns off a part that keeps failing (5 errors in 10 min) until the next restart.
 /// </summary>
 public sealed class CompatibilityGuard : IHostedService
 {
@@ -56,8 +56,8 @@ public sealed class CompatibilityGuard : IHostedService
         _host = host;
         _log = log;
         Instance = this;
-        // configuration du serveur, lue à la demande : langue de l'interface (mode « langue de Jellyfin » sans client :
-        // notifications, journal d'activité, rangées HSS) et langue / pays des métadonnées (TMDb, classifications)
+        // server configuration, read on demand: interface language (« Jellyfin's language » mode without a client:
+        // notifications, activity log, HSS rows) and language / country of the metadata (TMDb, ratings)
         I18n.ServerConfig = () => (sp.GetService(typeof(MediaBrowser.Controller.Configuration.IServerConfigurationManager))
             as MediaBrowser.Controller.Configuration.IServerConfigurationManager)?.Configuration;
     }
@@ -65,19 +65,19 @@ public sealed class CompatibilityGuard : IHostedService
     /// <summary>Instance courante.</summary>
     public static CompatibilityGuard? Instance { get; private set; }
 
-    /// <summary>Le décorateur de ISimilarItemsManager a été posé à l'enregistrement des services.</summary>
+    /// <summary>The ISimilarItemsManager decorator was set at service registration.</summary>
     public static bool DecoratorInstalled { get; set; }
 
-    /// <summary>Raison de non-pose du décorateur (si échec).</summary>
+    /// <summary>Why the decorator was not set (on failure).</summary>
     public static string? DecoratorProblem { get; set; }
 
-    /// <summary>Résultats des vérifications, pour la page de configuration.</summary>
+    /// <summary>Results of the checks, for the configuration page.</summary>
     public List<(string Check, bool Ok, string Detail)> Checks { get; } = new();
 
-    /// <summary>Parties coupées et pourquoi.</summary>
+    /// <summary>Parts turned off and why.</summary>
     public IReadOnlyDictionary<Feature, string> Disabled => _disabled;
 
-    /// <summary>Vrai si la partie est active (plugin actif, interrupteur, non coupée).</summary>
+    /// <summary>True if the part is on (plugin on, switch, not turned off).</summary>
     public static bool Allowed(Feature f)
     {
         var c = Plugin.Instance?.Configuration;
@@ -91,13 +91,13 @@ public sealed class CompatibilityGuard : IHostedService
             Feature.MovieRecommendations => c.MovieRecsFeed() != Configuration.PluginConfiguration.JellyfinAnswers,
             Feature.Suggestions => c.SuggestionsFeed() != Configuration.PluginConfiguration.JellyfinAnswers,
             Feature.Similar => c.OverrideSimilar,
-            Feature.HomeScreenSection => true,          // les rangées affichées se choisissent dans Home Screen Sections
-            Feature.ClientScript => true,               // titres des rangées « Parce que … », affichages, mode étendu
+            Feature.HomeScreenSection => true,          // the rows shown are chosen in Home Screen Sections
+            Feature.ClientScript => true,               // titles of the « Because … » rows, showings, extended mode
             _ => false,
         };
     }
 
-    /// <summary>Coupe une partie et prévient.</summary>
+    /// <summary>Turns a part off and warns.</summary>
     public void Disable(Feature f, string reason)
     {
         if (_disabled.TryAdd(f, reason))
@@ -107,7 +107,7 @@ public sealed class CompatibilityGuard : IHostedService
         }
     }
 
-    /// <summary>Signale une erreur ; 5 en 10 minutes coupent la partie jusqu'au redémarrage.</summary>
+    /// <summary>Reports an error; 5 in 10 minutes turn the part off until restart.</summary>
     public void ReportError(Feature f, Exception ex)
     {
         _log.LogWarning(ex, "Reco+: error in {Feature} (falling back to Jellyfin)", f);
@@ -127,7 +127,7 @@ public sealed class CompatibilityGuard : IHostedService
         }
     }
 
-    /// <summary>Nom d'une partie (français : clé de traduction).</summary>
+    /// <summary>Name of a part (a translation key).</summary>
     public static string Label(Feature f) => f switch
     {
         Feature.MovieRecommendations => "Replacement of /Movies/Recommendations",
@@ -158,7 +158,7 @@ public sealed class CompatibilityGuard : IHostedService
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    /// <summary>Vérifie les points d'accroche (rejouable depuis la page de configuration).</summary>
+    /// <summary>Checks the hook points (can be run again from the configuration page).</summary>
     public void RunChecks()
     {
         Checks.Clear();
@@ -175,7 +175,7 @@ public sealed class CompatibilityGuard : IHostedService
             _notifier.Clear("version");
         }
 
-        // 1. décorateur de ISimilarItemsManager posé et effectivement utilisé
+        // 1. ISimilarItemsManager decorator set and actually used
         var resolved = _sp.GetService<ISimilarItemsManager>();
         bool deco = DecoratorInstalled && resolved is SimilarItemsManagerDecorator;
         Checks.Add(("Replacement of the recommendation manager", deco,
@@ -186,7 +186,7 @@ public sealed class CompatibilityGuard : IHostedService
             Disable(Feature.Similar, "Same cause as above.");
         }
 
-        // 2. contrôleur des suggestions : actions et paramètres attendus
+        // 2. suggestions controller: expected actions and parameters
         var actions = _sp.GetService<IActionDescriptorCollectionProvider>()?.ActionDescriptors.Items
             .OfType<ControllerActionDescriptor>()
             .Where(a => a.ControllerName == "Suggestions")
@@ -217,7 +217,7 @@ public sealed class CompatibilityGuard : IHostedService
             Disable(Feature.Suggestions, Texts.Pack("Jellyfin's suggestions controller has changed ({0}).", badText));
         }
 
-        // 3. lecture de l'historique directement dans la base de Jellyfin (table des données utilisateur)
+        // 3. reading the history directly from Jellyfin's database (user data table)
         string? dbProblem = null;
         try
         {
@@ -239,7 +239,7 @@ public sealed class CompatibilityGuard : IHostedService
             _notifier.Clear("database");
         }
 
-        // 4. dépendances facultatives
+        // 4. optional dependencies
         var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).Select(a => a.GetName()).ToList();
         string Opt(string name) => asm.FirstOrDefault(a => a.Name == name)?.Version?.ToString() ?? string.Empty;
         var hss = Opt("Jellyfin.Plugin.HomeScreenSections");
