@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace RecoPlus.Engine;
 
-/// <summary>Sortes de titres d'une rangée d'accueil.</summary>
+/// <summary>Kinds of titles of a home row.</summary>
 public enum KindFilter
 {
     /// <summary>Films et séries.</summary>
@@ -21,12 +21,12 @@ public enum KindFilter
 }
 
 /// <summary>
-/// Tendances TMDb du moment (listes « trending » de TMDb, lues via Seerr) : intensité de chaque titre, et ordre de la
-/// rangée « Tendances » d'un compte. Fonctions pures.
+/// TMDb trending of the moment (TMDb « trending » lists, read through Seerr): intensity of each title, and order of an
+/// account's « Trending » row. Pure functions.
 /// </summary>
 public static class Trending
 {
-    /// <summary>Le titre convient à la sorte demandée.</summary>
+    /// <summary>The title fits the requested kind.</summary>
     public static bool Allows(KindFilter k, TitleKind kind) => k switch
     {
         KindFilter.Movies => kind == TitleKind.Movie,
@@ -35,9 +35,9 @@ public static class Trending
     };
 
     /// <summary>
-    /// Intensité de chaque titre des listes de tendances (chaque liste dans l'ordre de TMDb) : 1 / √(1 + place), la place
-    /// comptée dans sa liste (films et séries ont chacun leur premier). Un titre présent dans deux listes garde la plus
-    /// forte. Décroissance continue : le 1er vaut 1, le 4e 0,5, le 25e 0,2.
+    /// Intensity of each title of the trending lists (each list in TMDb's order): 1 / √(1 + place), the place counted in its
+    /// list (films and series each have their first). A title present in two lists keeps the strongest. Continuous decay:
+    /// the 1st is worth 1, the 4th 0.5, the 25th 0.2.
     /// </summary>
     public static Dictionary<string, double> Scores(params IReadOnlyList<string>[] lists)
     {
@@ -65,26 +65,26 @@ public static class Trending
     }
 
     /// <summary>
-    /// Renouvellement du jour d'une liste du moment : la clé d'ordre d'un titre (place TMDb mêlée au goût, ≥ 0) passe en
-    /// logarithme et reçoit un tirage de Gumbel propre au titre et à la graine (compte, jour, rangée), multiplié par
-    /// <paramref name="rotation"/>. Revient à tirer chaque jour la liste titre par titre avec une probabilité proportionnelle
-    /// à clé^(1/rotation) : les premiers restent les plus fréquents, ceux du fond passent de temps en temps ; même jour,
-    /// même liste. 0 = la clé telle quelle (ordre fixe).
+    /// Daily renewal of a list of the moment: a title's order key (TMDb place blended with taste, ≥ 0) goes to logarithm and
+    /// gets a Gumbel draw specific to the title and the seed (account, day, row), multiplied by
+    /// <paramref name="rotation"/>. Amounts to drawing the list each day title by title with a probability proportional to
+    /// key^(1/rotation): the first stay the most frequent, those at the back come through now and then; same day, same
+    /// list. 0 = the key as is (fixed order).
     /// </summary>
     public static double Daily(double key, double rotation, string seed)
         => rotation > 0 && double.IsFinite(rotation) ? Math.Log(Math.Max(key, 1e-6)) + (Math.Min(rotation, 1.0) * Exploration.Gumbel(seed)) : key;
 
     /// <summary>
-    /// Ordre de la rangée « Tendances » pour un compte : mélange de la tendance et du goût du compte, tous deux ramenés à
-    /// 0..1 parmi les titres de la rangée. <paramref name="tasteShare"/> = 0 : l'ordre de TMDb ; 1 : le goût seul (parmi les
-    /// tendances). À égalité, la tendance la plus forte, puis l'identifiant (ordre stable).
+    /// Order of the « Trending » row for an account: a blend of trend and the account's taste, both brought to 0..1 among
+    /// the row's titles. <paramref name="tasteShare"/> = 0: TMDb's order; 1: taste only (among the trending titles). On a
+    /// tie, the strongest trend, then the identifier (stable order).
     /// </summary>
-    /// <param name="ids">Titres en tendance proposables au compte.</param>
-    /// <param name="trend">Intensité de chaque titre (<see cref="Scores"/>).</param>
-    /// <param name="taste">Score du compte pour chaque titre (absent = le plus bas).</param>
-    /// <param name="tasteShare">Part du goût, 0..1.</param>
-    /// <param name="rotation">Renouvellement du jour (<see cref="Daily"/>) ; 0 = ordre fixe.</param>
-    /// <param name="seed">Graine du tirage (compte, jour, rangée).</param>
+    /// <param name="ids">Trending titles that can be offered to the account.</param>
+    /// <param name="trend">Intensity of each title (<see cref="Scores"/>).</param>
+    /// <param name="taste">The account's score for each title (missing = the lowest).</param>
+    /// <param name="tasteShare">Share of taste, 0..1.</param>
+    /// <param name="rotation">Daily renewal (<see cref="Daily"/>); 0 = fixed order.</param>
+    /// <param name="seed">Seed of the draw (account, day, row).</param>
     public static List<string> Order(IEnumerable<string> ids, IReadOnlyDictionary<string, double> trend,
         IReadOnlyDictionary<string, double> taste, double tasteShare, double rotation = 0, string seed = "")
     {
@@ -101,22 +101,22 @@ public static class Trending
 }
 
 /// <summary>
-/// Accueil d'un compte (liste ordonnée des sections de Home Screen Sections) quand une rangée est séparée en deux
-/// (films, séries) ou réunie : la nouvelle forme prend la place de l'ancienne. Fonction pure.
+/// An account's home (ordered list of Home Screen Sections sections) when a row is split in two (films, series) or
+/// joined: the new form takes the old one's place. Pure function.
 /// </summary>
 public static class SplitLayout
 {
     /// <summary>
-    /// Met <paramref name="sections"/> en accord avec le réglage de <paramref name="baseRow"/> :
+    /// Brings <paramref name="sections"/> in line with the setting of <paramref name="baseRow"/>:
     /// <list type="bullet">
-    /// <item>le compte n'affiche aucune forme de la rangée : rien ne change (il ne l'a pas voulue) ;</item>
-    /// <item>il n'affiche que des formes à jour (par exemple une seule moitié) : rien ne change (choix du compte) ;</item>
-    /// <item>il affiche une forme périmée seule : remplacée, à sa place, par la forme actuelle (une rangée ou ses deux
-    /// moitiés) ;</item>
-    /// <item>il affiche les deux : les formes périmées sont retirées.</item>
+    /// <item>the account shows no form of the row: nothing changes (it did not want it);</item>
+    /// <item>it shows only current forms (for example a single half): nothing changes (the account's choice);</item>
+    /// <item>it shows an outdated form alone: replaced, at its place, by the current form (one row or its two
+    /// halves);</item>
+    /// <item>it shows both: the outdated forms are removed.</item>
     /// </list>
     /// </summary>
-    /// <returns>La liste a changé.</returns>
+    /// <returns>The list changed.</returns>
     public static bool Apply(List<string> sections, string prefix, string baseRow, KindFilter kind)
     {
         var all = HomeRows.Forms(baseRow).Select(x => prefix + x).ToHashSet(StringComparer.Ordinal);
@@ -140,12 +140,12 @@ public static class SplitLayout
     }
 
     /// <summary>
-    /// Même mise en accord pour un tableau de réglages par section (celui de l'administrateur dans Home Screen Sections) :
-    /// les formes périmées sont retirées ; chaque forme voulue absente est créée sur le modèle de la première forme
-    /// périmée (ordre, affichage, droits), à sa place. Rien à faire si aucune forme périmée n'y figure.
+    /// Same alignment for a table of settings per section (the administrator's in Home Screen Sections): outdated forms are
+    /// removed; each wanted form that is missing is created on the model of the first outdated form (order, display,
+    /// rights), at its place. Nothing to do if no outdated form is there.
     /// </summary>
-    /// <param name="ids">Identifiants des réglages, dans l'ordre du tableau.</param>
-    /// <returns>Identifiants à retirer ; identifiants à créer, avec celui dont copier les réglages.</returns>
+    /// <param name="ids">Identifiers of the settings, in table order.</param>
+    /// <returns>Identifiers to remove; identifiers to create, with the one to copy the settings from.</returns>
     public static (List<string> Remove, List<(string Id, string From)> Add) Replace(IReadOnlyList<string> ids, string prefix, string baseRow, KindFilter kind)
     {
         var all = HomeRows.Forms(baseRow).Select(x => prefix + x).ToHashSet(StringComparer.Ordinal);
@@ -161,23 +161,23 @@ public static class SplitLayout
 }
 
 /// <summary>
-/// Rangées Reco+ ajoutées au tableau de Home Screen Sections après qu'un compte a enregistré son propre choix de
-/// sections : HSS ne les lui a jamais proposées, elles ne sont pas cochées chez lui, il ne les voit jamais (ticket #80).
-/// Reco+ retient, par compte, les rangées déjà proposées (rangées de base : les moitiés d'une rangée séparée comptent
-/// comme elle) ; une rangée active du tableau jamais proposée à ce compte est cochée chez lui, une fois. Décochée
-/// ensuite, elle le reste. Fonction pure.
+/// Reco+ rows added to the Home Screen Sections table after an account saved its own choice of sections: HSS never
+/// offered them to it, they are not checked for it, it never sees them (issue #80).
+/// Reco+ remembers, per account, the rows already offered (base rows: the halves of a split row count as it); an active
+/// row of the table never offered to that account is checked for it, once. Unchecked afterwards, it stays so.
+/// Pure function.
 /// </summary>
 public static class OfferedRows
 {
     /// <summary>
-    /// Places (OrderIndex) du tableau de Home Screen Sections après le retrait d'entrées : une place que plus aucune entrée
-    /// n'occupe est refermée (les suivantes reculent d'un cran), les autres écarts du tableau restent tels quels. Home Screen
-    /// Sections 3.0 ne sert plus aucune section quand un écart suit la place 0 (vérifié dans ses sources : seul un écart
-    /// après une place supérieure à 0 est reconnu), et le retrait d'une section placée juste après la première en créait un.
+    /// Places (OrderIndex) of the Home Screen Sections table after entries are removed: a place no entry occupies any more
+    /// is closed (the following ones move back one step), the table's other gaps stay as they are. Home Screen Sections 3.0
+    /// serves no section any more when a gap follows place 0 (checked in its sources: only a gap after a place above 0 is
+    /// recognized), and removing a section placed right after the first created one.
     /// </summary>
-    /// <param name="remaining">Places des entrées gardées, dans l'ordre du tableau.</param>
-    /// <param name="removed">Places des entrées retirées.</param>
-    /// <returns>Nouvelles places des entrées gardées, dans le même ordre.</returns>
+    /// <param name="remaining">Places of the kept entries, in table order.</param>
+    /// <param name="removed">Places of the removed entries.</param>
+    /// <returns>New places of the kept entries, in the same order.</returns>
     public static int[] CloseGaps(IReadOnlyList<int> remaining, IEnumerable<int> removed)
     {
         var res = remaining.ToArray();
@@ -185,7 +185,7 @@ public static class OfferedRows
         {
             if (res.Contains(k))
             {
-                continue;   // place encore occupée par une autre entrée : rien à refermer
+                continue;   // place still taken by another entry: nothing to close
             }
 
             for (int i = 0; i < res.Length; i++)
@@ -200,17 +200,17 @@ public static class OfferedRows
         return res;
     }
 
-    /// <summary>Une rangée du tableau de l'administrateur : identifiant HSS, active, modifiable par chaque compte.</summary>
+    /// <summary>A row of the administrator's table: HSS identifier, active, editable by each account.</summary>
     public sealed record AdminRow(string Id, bool Enabled, bool AllowUserOverride);
 
     /// <summary>
-    /// Sections à cocher chez ce compte (dans l'ordre du tableau) et rangées de base désormais proposées.
+    /// Sections to check for this account (in table order) and base rows now offered.
     /// </summary>
-    /// <param name="enabled">Sections cochées par le compte (identifiants HSS).</param>
-    /// <param name="table">Tableau de l'administrateur.</param>
-    /// <param name="offered">Rangées de base déjà proposées à ce compte ; null = rien de retenu (première fois).</param>
-    /// <param name="prefix">Préfixe des sections Reco+ (« RecoPlus »).</param>
-    /// <param name="alive">Sections qui existent : une section supprimée est oubliée (recréée, elle compte comme nouvelle) ; null = toutes.</param>
+    /// <param name="enabled">Sections checked by the account (HSS identifiers).</param>
+    /// <param name="table">The administrator's table.</param>
+    /// <param name="offered">Base rows already offered to this account; null = nothing remembered (first time).</param>
+    /// <param name="prefix">Prefix of the Reco+ sections (« RecoPlus »).</param>
+    /// <param name="alive">Sections that exist: a deleted section is forgotten (created again, it counts as new); null = all.</param>
     public static (List<string> Add, HashSet<string> Offered) Apply(IReadOnlyCollection<string> enabled, IEnumerable<AdminRow> table,
         IReadOnlySet<string>? offered, string prefix, IReadOnlySet<string>? alive = null)
     {
@@ -226,7 +226,7 @@ public static class OfferedRows
             }
 
             var b = HomeRows.SectionOf(r.Id[prefix.Length..]);
-            // inactive au tableau : pas proposée ; imposée (sans choix des comptes) : HSS décide lui-même
+            // inactive in the table: not offered; imposed (no choice for the accounts): HSS decides by itself
             if (r.Enabled && r.AllowUserOverride && !on.Contains(r.Id) && !before.Contains(b))
             {
                 add.Add(r.Id);
