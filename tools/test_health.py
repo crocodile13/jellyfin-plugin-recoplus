@@ -41,6 +41,30 @@ class Ratchet(unittest.TestCase):
         out = health.baseline(now, base)
         self.assertEqual({"a.cs": 900, "c.cs": 650}, out["files"], "a.cs not raised; b.cs gone back within budget")
 
+    def test_merge_keeps_the_lower_budget_drops_removed_keeps_added(self):
+        base = {"files": {"a.cs": 900, "b.cs": 700, "c.cs": 650}, "functions": {}}
+        ours = {"files": {"a.cs": 880, "b.cs": 700, "d.cs": 610}, "functions": {"a.cs::F": 90}}   # c back within budget
+        theirs = {"files": {"a.cs": 870, "c.cs": 650}, "functions": {}}                          # b back within budget
+        self.assertEqual({"files": {"a.cs": 870, "d.cs": 610}, "functions": {"a.cs::F": 90}}, health.merged(base, ours, theirs))
+
+    def test_merge_driver_writes_the_result_over_ours(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            paths = []
+            for name, v in (("base", {"files": {"a.cs": 900}}), ("ours", {"files": {"a.cs": 880}}), ("theirs", {"files": {"a.cs": 860}})):
+                p = os.path.join(d, name)
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump(v, f)
+                paths.append(p)
+            self.assertEqual(0, health.main(["health.py", "merge", *paths]))
+            with open(paths[1], encoding="utf-8") as f:
+                self.assertEqual({"files": {"a.cs": 860}, "functions": {}}, json.load(f))
+
+    def test_merge_driver_declared_for_the_list(self):
+        with open(os.path.join(health.ROOT, ".gitattributes"), encoding="utf-8") as f:
+            self.assertIn(".github/health.json merge=health", f.read())
+
     def test_real_code_within_the_ratchet(self):
         self.assertEqual([], health.problems(health.current(), health.load()))
 
