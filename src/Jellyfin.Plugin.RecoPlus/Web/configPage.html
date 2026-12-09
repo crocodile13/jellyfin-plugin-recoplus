@@ -262,7 +262,7 @@
                 </div>
                 <div class="rp-box">
                     <h3>Effect of the recommendations</h3>
-                    <p class="mute">What accounts do with the library titles offered in their rows: started within 7 days of the first time they were offered, watched in full within 30 days. A title offered more recently is not counted yet. Nothing is asked of the accounts: the watch history is enough.</p>
+                    <p class="mute">What accounts do with the library titles offered in their rows: started within 7 days of the first time they were offered, watched in full within 30 days (a title offered more recently is not counted yet). Nothing is asked of the accounts: the watch history is enough.</p>
                     <div id="rpMeasure"></div>
                 </div>
                 <div class="rp-box" id="rpActivitySummaryBox">
@@ -320,7 +320,7 @@
                 <!-- HOME -->
                 <div class="rp-pane" data-pane="accueil">
                     <div class="rp-box" id="rpUsages"><h3>What Reco+ fills in Jellyfin</h3>
-                        <p>Each use reads a home section and keeps its filters and order; its own settings are below it. Jellyfin: as without the plugin. For every account that is not ignored.</p>
+                        <p>Each use reads a home section and keeps its filters and order (« Jellyfin »: as without the plugin); its own settings are below it. For every account that is not ignored.</p>
                         <div class="rp-usages">
                             <div class="rp-usage"><h4 class="rp-h4">Suggestions</h4><p class="rp-sub">Banners such as Media Bar Enhanced (“Personalized Recommendations” option), some apps. Library titles only: a banner cannot show a missing title.</p><div class="rp-grid" data-fields="u_sugg"></div><p class="rp-usage-why ko rp-hidden"></p></div>
                             <div class="rp-usage"><h4 class="rp-h4">Movie recommendations</h4><p class="rp-sub">The “Suggestions” tab of the movie library (web and apps), and Media Bar Enhanced with the same option. Library movies only.</p><div class="rp-grid" data-fields="u_recs"></div><p class="rp-usage-why ko rp-hidden"></p></div>
@@ -381,7 +381,7 @@
                 <div class="rp-pane" data-pane="seerr">
                     <div class="rp-box">
                         <h3>Connection to Seerr</h3>
-                        <p>Optional. Without Seerr (or if it can't be reached), everything else works. The key is stored separately (file with 600 permissions) and is never returned by the API.</p>
+                        <p>Optional: without Seerr (or if it can't be reached), everything else works. The key is stored separately (file with 600 permissions) and never returned by the API.</p>
                         <div class="rp-grid" data-fields="seerr"></div>
                         <div class="rp-field">
                             <div class="inputContainer">
@@ -428,7 +428,7 @@
                 <div class="rp-pane" data-pane="notif">
                     <div class="rp-box">
                         <h3>Alert when a part is disabled</h3>
-                        <p>Always: Jellyfin activity log and red banner on this page. In addition, if configured: webhook. URL and token are secrets (an ntfy topic is one), stored separately.</p>
+                        <p>Always: Jellyfin activity log and red banner on this page; in addition, if configured, a webhook. Its URL and token are secrets (an ntfy topic is one), stored separately.</p>
                         <div class="rp-grid" data-fields="notif"></div>
                         <div class="inputContainer">
                             <label class="inputLabel" for="rpHookUrl">URL — <span id="rpHookUrlState" class="mute">…</span></label>
@@ -498,7 +498,7 @@
             <div class="rp-pane rp-dev" data-pane="journal">
                 <div class="rp-box">
                     <h3>Live log</h3>
-                    <p class="mute">What Reco+ writes to the Jellyfin log, live (Information level and above, set by Jellyfin). Values that look like secrets (key, token, password) are masked. Refreshed every 2 seconds while the tab is open.</p>
+                    <p class="mute">What Reco+ writes to the Jellyfin log, live (Information level and above, set by Jellyfin), refreshed every 2 seconds while the tab is open. Values that look like secrets (key, token, password) are masked.</p>
                     <div class="rp-row">
                         <label class="checkboxContainer"><input type="checkbox" is="emby-checkbox" id="rpLogAll"><span>All of Jellyfin</span></label>
                         <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpLogLevel">Levels</label><select is="emby-select" id="rpLogLevel">

@@ -9,6 +9,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 
 | Rule | Check |
 |---|---|
+| Cut by concept: each module, class and function stands for a concept of the domain and owns its data; a cut that needs many parameters or a positional unpacking is in the wrong place. The size budget below is the safety net, never the goal. | review (a refactoring is explained by its design reason, not by its numbers) |
 | A code file holds at most 600 lines, a function at most 80. Today's offenders are listed and may only shrink. | **checked**: `tools/health.py check` (CI, and the git pre-commit hook refuses the commit); the hook says "split before adding" before an edit of an over-budget file |
 | One domain per file; a file that mixes domains is split, not extended. | **partly**: size budget; the settings page is one ES module per domain (`Web/configPage/`), the computation one file per domain (`Service/RecoService.*.cs`) |
 | No dead code, no ghost setting: what is removed leaves no caller, no translation, no test. | **partly**: unused translations fail CI (`tools/i18n.py`); unused names in the page modules and the jsdom tests fail CI (ESLint); linters for the rest: **not yet** (ESLint beyond them, ruff, .NET analyzers) |
@@ -80,7 +81,10 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 
 | Rule | Check |
 |---|---|
-| Jellyfin's components and theme first; our CSS is layout only. | review |
+| Jellyfin's components and theme first; our CSS is layout only. | **partly**: `tests/client/charter.test.mjs` (a colour in our CSS only as the fallback of a theme variable, both pages); the rest by review |
+| Jellyfin's legacy components behave like its current dashboard (MUI): focus shown from the keyboard only. | **partly**: browser check `browser.sticky_focus` (integration) for the buttons; the other components: review planned (U3) |
+| A box explains itself in two sentences at most (the paragraph under its title), in every language. | **checked**: `tests/client/charter.test.mjs` |
+| The accent colour is kept for the main action: one accent button per box at most. | **checked**: `tests/client/charter.test.mjs` (both pages) |
 | A setting without effect is greyed with its reason; an experimental one carries its badge. | **partly**: jsdom tests per rule; generated tests per dependency **not yet** |
 | Accessible names, AA contrast, everything by keyboard. | **partly**: integration runs axe-core (WCAG 2.1 A and AA) on every tab of the settings page, serious and critical violations fail, and keyboard journeys; **not yet**: the users page, moderate violations, axe pinned locally (loaded from a CDN, a failed load is only reported) |
 | No overlap, nothing wider than a phone screen. | **checked**: the gallery (sim branches) |
