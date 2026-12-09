@@ -10,9 +10,9 @@ using Xunit;
 namespace RecoPlus.Tests;
 
 /// <summary>
-/// Corrections des audits de code et de sécurité avant 1.4.0 : identifiants de section bornés, réparation au démarrage
-/// sans perte de valeur, titres vus il y a longtemps dans les listes, masquage du journal sans retour arrière coûteux,
-/// messages emballés robustes, comparaison d'adresses des secrets.
+/// Fixes from the code and security audits before 1.4.0: bounded section identifiers, repair at startup without losing
+/// a value, titles watched long ago in the lists, log masking without costly backtracking, robust packed messages,
+/// comparison of the secrets' addresses.
 /// </summary>
 public class AuditFixTests
 {
@@ -42,12 +42,12 @@ public class AuditFixTests
         };
         c.RepairSections();
         var kept = Assert.Single(c.HomeSections);
-        // enregistrée telle quelle : une valeur qu'une autre version connaît n'est jamais perdue
+        // stored as is: a value another version knows is never lost
         Assert.Equal(longTitle, kept.Title);
         Assert.Equal("UneListeFuture", kept.List);
         Assert.Equal(new[] { "Drame", "drame" }, kept.Genres);
         Assert.Equal(3, c.NextCustomId);
-        // bornée à la lecture seulement
+        // bounded only when read
         var read = Assert.Single(c.Sections());
         Assert.Equal(200, read.Title.Length);
         Assert.Equal(HomeRows.Tendances, read.List);
@@ -70,7 +70,7 @@ public class AuditFixTests
     {
         var (ctx, vec, cands, sc) = HomeRowsTests.Setup();
         var ordered = cands.OrderByDescending(x => sc[x]).ThenBy(x => x, StringComparer.Ordinal).ToList();
-        // « 101 » est vu (historique du compte) : plus candidat ; la liste du moment le met en tête
+        // « 101 » is watched (the account's history): no longer a candidate; the list of the moment puts it first
         var list = new List<string> { "101" }.Concat(ordered.Take(6)).ToList();
         LegacyRowOptions Opts() => new() { Size = 5, Shown = new HashSet<string> { HomeRows.Tendances }, Lists = { [HomeRows.Tendances] = list } };
         var without = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, Opts());
@@ -87,12 +87,12 @@ public class AuditFixTests
         Assert.Equal("token=***", LogTail.Redact("token=abc123"));
         Assert.Equal("X-Api-Key: ***", LogTail.Redact("X-Api-Key: s3cr3t"));
         Assert.Equal("Authorization: Bearer ***", LogTail.Redact("Authorization: Bearer abc"));
-        // « token » suivi d'une très longue suite d'espaces sans valeur : linéaire, pas de retour arrière quadratique
+        // « token » followed by a very long run of spaces without a value: linear, no quadratic backtracking
         var crafted = "token" + new string(' ', 200_000) + "x";
         var sw = Stopwatch.StartNew();
         LogTail.Redact(crafted);
         Assert.True(sw.ElapsedMilliseconds < 2000, $"{sw.ElapsedMilliseconds} ms");
-        // et un secret derrière beaucoup d'espaces reste masqué
+        // and a secret behind many spaces stays masked
         Assert.Equal("token" + new string(' ', 40) + "=" + new string(' ', 40) + "***", LogTail.Redact("token" + new string(' ', 40) + "=" + new string(' ', 40) + "s3cr3t"));
     }
 
@@ -107,7 +107,7 @@ public class AuditFixTests
     [Fact]
     public void ADataStringThatOnlyLooksLikeAPackedMessageIsKeptAsText()
     {
-        // un titre venu des métadonnées qui commence comme un message emballé, sans en être un
+        // a title from the metadata that starts like a packed message, without being one
         var weird = "\u0001[pas du JSON";
         var packed = Texts.Pack("Parce que tu as aimé {0}", weird);
         Assert.Contains("pas du JSON", Texts.Render(packed, "fr"), StringComparison.Ordinal);

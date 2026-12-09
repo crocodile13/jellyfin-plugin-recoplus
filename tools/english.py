@@ -33,7 +33,6 @@ PENDING = (
     "src/Jellyfin.Plugin.RecoPlus/Tasks/",
     "src/Jellyfin.Plugin.RecoPlus/Plugin",          # Plugin.cs, PluginServiceRegistrator.cs
     "src/Jellyfin.Plugin.RecoPlus/I18n.cs",
-    "tests/RecoPlus.Tests/",
     "tests/client/",
     "tests/integration/",
     "tools/",
