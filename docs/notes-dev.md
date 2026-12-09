@@ -205,8 +205,14 @@ removed in the same commit as the change.
   with the section's minimum votes sent to TMDb): `AddNewPresets` (`PresetsVersion`) adds it once, on for a new
   installation (no stored configuration: `Plugin.Migrate` looks at it before reading it), off otherwise (the home does
   not change) and removed from `SectionsOffered` (turned on, it enters HSS as a new section); deleted, it does not come
-  back. The sections converted from before 1.5.0 never have any (`MigrateSections` knows only `LegacyRows`). An added
-  section: « Perso<n> », `NextCustomId` never reused. « Because you liked … » is not a source: it is the anchoring
+  back. The sections converted from before 1.5.0 never have any (`MigrateSections` knows only `LegacyRows`). 1.8.0: an
+  anchored section gives `AnchorRows` rows (1 to 5): `HomeSection.Expanded` adds a copy per extra row right after it
+  (identifier `ParceQue1_2`…, `HomeSection.CopyId`), each taking the next liked title like separate anchored sections;
+  copies are never stored, `PluginConfiguration.Sections()` expands them, so HSS, the computation and the titles see
+  rows like the others. A new installation folds `ParceQue1`-`3` into `ParceQue1` with three rows (`FoldBecause`, fresh
+  only, `PresetsVersion` 2; the copies take the two others' place in `SectionsOffered`); an update keeps its three
+  sections. The home sections of the configuration live in `PluginConfiguration.Sections.cs`. An added section:
+  « Perso<n> », `NextCustomId` never reused. « Because you liked … » is not a source: it is the anchoring
   (`Anchored`), possible for any source (simple rule for a source other than the ranking: its pool filtered by likeness,
   order likeness × share + taste × rest; **to measure in phase 3**). A card setting specific to films or series
   (`…Movies`, `…Series`) is greyed in a section of a single kind (`kindOff`). Old settings (rows, `CustomSections`,
@@ -331,10 +337,14 @@ removed in the same commit as the change.
   top of the list, anchoring, years and rating, TMDb thresholds; a filter = its box, include and exclude side by side);
   each setting has its level (`SF[8]`) and its reason if without effect (`sfWhy`); at the bottom of an unfolded card,
   « More settings at advanced (n) or expert (m) level » and a link to show them (`levelHints`). « Edit several sections »
-  (`BULK`, `renderBulk`): a choice checkbox per card and shortcuts; the editor (`#rpBulkHost`, outside `#rpSections`)
-  builds its body with the same function as the cards (`secBody`) on a virtual section (common value, otherwise
-  « different values »); only what is touched is applied, on clicking « Apply »; tokens: added and removed, never
-  replaced (dotted: present in some); titles never edited together (`BULK_SKIP`); in choice mode, a card is only a
+  (`BULK`, `section-bulk.js`): a choice checkbox per card and one « Select all » checkbox (checked, mixed, empty); the
+  editor (`#rpBulkHost`, outside `#rpSections`) builds its body with the same function as the cards (`secBody`) on a
+  virtual section (`bulkModel`: common value, otherwise « different values »); each setting says « unchanged » or
+  « changed » (compared with the values shown first), « Apply » stays disabled until a change and applies only what
+  changed (`bulkApply`, a pure function of the model: tokens added and removed, never replaced; dotted: present in
+  some); the editor follows the model's changes (`secChanged` calls `__changed`: a token removed by a click fires no
+  DOM event); leaving the mode with changes not applied asks first; titles never edited together (`BULK_SKIP`); tests
+  in `configpage-bulk.test.mjs`. In choice mode, a card is only a
   checkbox named by its title, with its summary (`headChips`: « off » in place of the switch), without its tools (order,
   duplicate, delete, unfold), which come back at the end of the mode (the maintainer's request: « Choose » on each card
   overlapped the header). Settings of a section: table `SF` (same shape as `F`, level in place of the target). « Add a
