@@ -4,13 +4,13 @@ using System.Text.Json;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Lecture et écriture des fichiers JSON du plugin, au même endroit pour tous : écriture atomique (fichier temporaire puis
-/// renommage, jamais un fichier à moitié écrit) et lecture bornée en taille (un fichier démesuré ou modifié à la main
-/// n'épuise pas la mémoire). Les verrous restent à l'appelant, qui sait ce qu'il protège.
+/// Reading and writing of the plugin's JSON files, in the same place for all: atomic write (temporary file then rename,
+/// never a half-written file) and size-bounded read (an oversized or hand-edited file does not exhaust memory). Locks
+/// stay with the caller, who knows what it protects.
 /// </summary>
 internal static class JsonFile
 {
-    /// <summary>Écrit <paramref name="json"/> dans <paramref name="path"/> d'un seul coup (dossier créé au besoin).</summary>
+    /// <summary>Writes <paramref name="json"/> to <paramref name="path"/> in one go (folder created if needed).</summary>
     public static void Write(string path, string json)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -18,16 +18,16 @@ internal static class JsonFile
         File.Move(path + ".tmp", path, true);
     }
 
-    /// <summary>Sérialise <paramref name="value"/> puis l'écrit comme <see cref="Write(string, string)"/>.</summary>
+    /// <summary>Serializes <paramref name="value"/> then writes it like <see cref="Write(string, string)"/>.</summary>
     public static void Write<T>(string path, T value) => Write(path, JsonSerializer.Serialize(value));
 
     /// <summary>
-    /// Contenu d'un fichier JSON, ou défaut s'il manque, est vide ou dépasse <paramref name="maxBytes"/>. Les erreurs de
-    /// lecture et de format remontent à l'appelant, qui dit dans son journal ce qui était illisible.
+    /// Content of a JSON file, or the default if it is missing, empty or over <paramref name="maxBytes"/>. Read and format
+    /// errors go up to the caller, which says in its log what was unreadable.
     /// </summary>
     public static T? Read<T>(string path, long maxBytes) => ReadText(path, maxBytes) is { } text ? JsonSerializer.Deserialize<T>(text) : default;
 
-    /// <summary>Texte d'un fichier, ou null s'il manque, est vide ou dépasse <paramref name="maxBytes"/>.</summary>
+    /// <summary>Text of a file, or null if it is missing, empty or over <paramref name="maxBytes"/>.</summary>
     public static string? ReadText(string path, long maxBytes)
     {
         var fi = new FileInfo(path);

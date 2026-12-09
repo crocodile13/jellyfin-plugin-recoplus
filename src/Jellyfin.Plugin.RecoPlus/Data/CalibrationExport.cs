@@ -9,14 +9,14 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Export du jeu de calibrage, pour l'évaluer hors du serveur (format du banc d'essai : <c>prototype/</c> et tests).
-/// Pseudonymisé : les comptes deviennent u01, u02… (dans l'ordre de leur identifiant, sans nom, sans identifiant),
-/// aussi dans les avis du foyer. Restent : la bibliothèque (titres, genres, mots-clés, studios, personnes, notes, dates)
-/// et, par compte, ce qu'il a fait de chaque titre avec ses dates. Aucun secret, aucune adresse, aucun appareil.
+/// Export of the calibration dataset, to evaluate it off the server (test bench format: <c>prototype/</c> and tests).
+/// Pseudonymized: accounts become u01, u02… (in the order of their identifier, without name or identifier), also in the
+/// household reviews. What stays: the library (titles, genres, keywords, studios, people, ratings, dates) and, per
+/// account, what it did with each title, with its dates. No secret, no address, no device.
 /// </summary>
 public static class CalibrationExport
 {
-    /// <summary>Écrit le jeu de données en JSON.</summary>
+    /// <summary>Writes the dataset as JSON.</summary>
     public static void Write(Dataset ds, Stream output)
     {
         var alias = ds.Users.Keys.OrderBy(k => k, StringComparer.Ordinal)
@@ -27,7 +27,7 @@ public static class CalibrationExport
         w.WriteString("format", "reco-plus-calibration-1");
         w.WriteNumber("now", ds.Now);
         int utcHour = (int)(((ds.Now % 86400) + 86400) % 86400 / 3600);
-        w.WriteNumber("utc_offset_hours", ((ds.HourOf(ds.Now) - utcHour + 36) % 24) - 12);   // fuseau des heures de visionnage
+        w.WriteNumber("utc_offset_hours", ((ds.HourOf(ds.Now) - utcHour + 36) % 24) - 12);   // time zone of the viewing hours
 
         w.WriteStartArray("titles");
         foreach (var t in ds.Titles.Values.OrderBy(t => t.Id, StringComparer.Ordinal))
@@ -109,7 +109,7 @@ public static class CalibrationExport
 
         w.WriteEndObject();
 
-        // collections qui ne sont pas des sagas (titres de plusieurs univers)
+        // collections that are not sagas (titles from several universes)
         w.WriteStartArray("thematic");
         foreach (var id in ds.Thematic.Order(StringComparer.Ordinal))
         {

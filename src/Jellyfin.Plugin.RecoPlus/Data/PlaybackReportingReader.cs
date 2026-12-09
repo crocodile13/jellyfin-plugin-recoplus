@@ -11,8 +11,8 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Lecture facultative, en lecture seule, de la base du plugin Playback Reporting : date du premier lancement de
-/// chaque élément par chaque compte. Absente ou illisible : le plugin s'en passe (le calibrage est moins précis).
+/// Optional, read-only reading of the Playback Reporting plugin's database: date of the first start of each item by
+/// each account. Missing or unreadable: the plugin does without it (calibration is less precise).
 /// </summary>
 public sealed class PlaybackReportingReader
 {
@@ -25,7 +25,7 @@ public sealed class PlaybackReportingReader
         _log = log;
     }
 
-    /// <summary>Chemin utilisé (configuré ou détecté), null si introuvable.</summary>
+    /// <summary>Path used (configured or detected), null if not found.</summary>
     public string? ResolvePath()
     {
         var configured = Plugin.Instance?.Configuration.PlaybackReportingDbPath;
@@ -38,7 +38,7 @@ public sealed class PlaybackReportingReader
         return File.Exists(guess) ? guess : null;
     }
 
-    /// <summary>Premier lancement de chaque élément par chaque compte, avec le type et le nom de l'élément. Vide si indisponible.</summary>
+    /// <summary>First start of each item by each account, with the item's type and name. Empty if unavailable.</summary>
     public List<PlaybackStart> FirstStarts(out string status)
     {
         var res = new List<PlaybackStart>();

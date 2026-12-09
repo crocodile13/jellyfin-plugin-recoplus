@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
-/// <summary>Ce que Jellyfin sait d'un compte pour un élément (agrégé si plusieurs clés).</summary>
+/// <summary>What Jellyfin knows of an account for an item (aggregated if several keys).</summary>
 public sealed class UserDataRow
 {
     public Guid UserId { get; init; }
@@ -24,17 +24,17 @@ public sealed class UserDataRow
 
     public DateTime? LastPlayed { get; set; }
 
-    /// <summary>Note donnée dans Jellyfin (0-10), si un client en a enregistré une.</summary>
+    /// <summary>Rating given in Jellyfin (0-10), if a client recorded one.</summary>
     public double? Rating { get; set; }
 
-    /// <summary>Pouce Jellyfin (vrai = aime, faux = n'aime pas), si un client l'a enregistré.</summary>
+    /// <summary>Jellyfin thumb (true = likes, false = dislikes), if a client recorded it.</summary>
     public bool? Likes { get; set; }
 }
 
 /// <summary>
-/// Lit en UNE requête légère (projection, lecture seule) la table des données utilisateur de Jellyfin, pour tous les
-/// comptes. Remplace les requêtes « vus / en cours / favoris » par compte, dont la requête « favoris » fait exploser
-/// la mémoire de Jellyfin 12.2 (constaté : 7 Go).
+/// Reads in ONE light query (projection, read-only) Jellyfin's user data table, for every account. Replaces the
+/// per-account « watched / in progress / favorites » queries, whose « favorites » query blows up Jellyfin 12.2's
+/// memory (seen: 7 GB).
 /// </summary>
 public sealed class UserDataReader
 {
@@ -48,8 +48,8 @@ public sealed class UserDataReader
     }
 
     /// <summary>
-    /// Vérifie que la table des données utilisateur se lit comme attendu (une ligne au plus, mêmes colonnes que
-    /// <see cref="ReadAll"/>) : vérification de démarrage. Lève l'exception de la base si sa forme a changé.
+    /// Checks that the user data table reads as expected (one row at most, same columns as <see cref="ReadAll"/>): startup
+    /// check. Throws the database's exception if its shape changed.
     /// </summary>
     public void Probe()
     {
@@ -58,7 +58,7 @@ public sealed class UserDataReader
             .Take(1).ToList();
     }
 
-    /// <summary>Compte → (élément → données), uniquement les lignes avec une activité ou un favori.</summary>
+    /// <summary>Account → (item → data), only the rows with activity or a favorite.</summary>
     public Dictionary<Guid, Dictionary<Guid, UserDataRow>> ReadAll(Guid? onlyUser = null)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -84,7 +84,7 @@ public sealed class UserDataReader
                 per[r.ItemId] = row = new UserDataRow { UserId = r.UserId, ItemId = r.ItemId };
             }
 
-            // plusieurs clés pour un même élément : on agrège
+            // several keys for one item: aggregated
             row.Played |= r.Played;
             row.Favorite |= r.IsFavorite;
             row.PlayCount = Math.Max(row.PlayCount, r.PlayCount);

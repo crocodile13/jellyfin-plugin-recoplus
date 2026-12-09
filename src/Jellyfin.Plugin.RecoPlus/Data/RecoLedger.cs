@@ -7,20 +7,20 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
 /// <summary>
-/// Registre des propositions (<see cref="Measurement"/>) : pour chaque compte, les titres de la bibliothèque proposés dans
-/// ses rangées, avec la rangée et la place de la première proposition. Alimenté par chaque calcul, lu pour le bilan de
-/// l'état du moteur. Écrit sur disque en différé (atomique) ; rien n'y identifie un compte au-delà de sa clé Jellyfin.
+/// Ledger of the offers (<see cref="Measurement"/>): for each account, the library titles offered in its rows, with the
+/// row and place of the first offer. Fed by each computation, read for the engine status summary. Written to disk later
+/// (atomic); nothing in it identifies an account beyond its Jellyfin key.
 /// </summary>
 public sealed class RecoLedger : PerUserFile<Measurement.Entry>
 {
-    /// <summary>Registre des propositions, lu au premier usage.</summary>
-    /// <param name="path">Chemin du fichier (null tant que le plugin n'est pas prêt).</param>
+    /// <summary>Ledger of the offers, read on first use.</summary>
+    /// <param name="path">Path of the file (null while the plugin is not ready).</param>
     public RecoLedger(Func<string?> path, ILogger<RecoLedger> log)
-        : base(path, log, "recommendation ledger", TimeSpan.FromMinutes(5))   // journal du serveur, en anglais : i18n:skip
+        : base(path, log, "recommendation ledger", TimeSpan.FromMinutes(5))   // server log, in English: i18n:skip
     {
     }
 
-    /// <summary>Note les rangées calculées pour un compte (titres de la bibliothèque seulement).</summary>
+    /// <summary>Records the rows computed for an account (library titles only).</summary>
     public void Record(string userKey, IReadOnlyDictionary<string, List<string>> rows, Func<string, bool> keep, double now)
     {
         EnsureLoaded();
@@ -36,7 +36,7 @@ public sealed class RecoLedger : PerUserFile<Measurement.Entry>
         }
     }
 
-    /// <summary>Copie du registre de tous les comptes (pour le bilan, hors verrou).</summary>
+    /// <summary>Copy of every account's ledger (for the summary, outside the lock).</summary>
     public Dictionary<string, Dictionary<string, Measurement.Entry>> Snapshot()
     {
         EnsureLoaded();
