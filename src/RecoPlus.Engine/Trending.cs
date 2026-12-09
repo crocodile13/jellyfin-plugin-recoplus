@@ -7,16 +7,16 @@ namespace RecoPlus.Engine;
 /// <summary>Kinds of titles of a home row.</summary>
 public enum KindFilter
 {
-    /// <summary>Films et séries.</summary>
+    /// <summary>Films and series.</summary>
     Both,
 
     /// <summary>Films seulement.</summary>
     Movies,
 
-    /// <summary>Séries seulement.</summary>
+    /// <summary>Series only.</summary>
     Series,
 
-    /// <summary>Films et séries, en deux rangées séparées.</summary>
+    /// <summary>Films and series, in two separate rows.</summary>
     Split
 }
 

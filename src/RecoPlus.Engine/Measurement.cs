@@ -40,16 +40,16 @@ public static class Measurement
     /// <summary>An offer: row and place (1 = first) the first time, first and last time (Unix seconds).</summary>
     public sealed class Entry
     {
-        /// <summary>Rangée (« PourToi », « Films », « Series », « Nouveautes », « ParceQue »).</summary>
+        /// <summary>Row (« PourToi », « Films », « Series », « Nouveautes », « ParceQue »).</summary>
         public string Row { get; set; } = string.Empty;
 
         /// <summary>Place in the row (1 = first).</summary>
         public int Position { get; set; }
 
-        /// <summary>Première proposition.</summary>
+        /// <summary>First offer.</summary>
         public double First { get; set; }
 
-        /// <summary>Dernière proposition.</summary>
+        /// <summary>Last offer.</summary>
         public double Last { get; set; }
     }
 
@@ -84,7 +84,7 @@ public static class Measurement
         /// <summary>By range of places (« 1-5 », « 6-10 », « 11-20 », « 21+ »).</summary>
         public SortedDictionary<string, Counts> ByPosition { get; } = new(StringComparer.Ordinal);
 
-        /// <summary>Toutes rangées.</summary>
+        /// <summary>All rows.</summary>
         public Counts All { get; } = new();
 
         /// <summary>Titles started in the last 30 days (all accounts).</summary>
@@ -101,7 +101,7 @@ public static class Measurement
     }
 
     /// <summary>Row brought back to its type (« ParceQue2 » → « ParceQue », « TendancesFilms » → « Tendances »).</summary>
-    public static string RowKind(string row) => row is HomeRows.Films or HomeRows.Series ? row : HomeRows.KindOfRow(row);   // films et séries comptés à part
+    public static string RowKind(string row) => row is HomeRows.Films or HomeRows.Series ? row : HomeRows.KindOfRow(row);   // films and series counted apart
 
     /// <summary>Tranche de places.</summary>
     public static string Bucket(int position)

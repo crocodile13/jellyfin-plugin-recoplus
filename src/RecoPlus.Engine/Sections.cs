@@ -4,303 +4,303 @@ using System.Linq;
 
 namespace RecoPlus.Engine;
 
-/// <summary>D'où une section d'accueil tire ses titres (valeurs enregistrées : ne jamais renuméroter).</summary>
+/// <summary>Where a home section takes its titles from (stored values: never renumber).</summary>
 public enum SectionSource
 {
-    /// <summary>Le classement du compte (tous ses candidats, du plus au moins à son goût).</summary>
+    /// <summary>The account's ranking (all its candidates, from most to least to its taste).</summary>
     Ranking,
 
-    /// <summary>Les titres arrivés dans la bibliothèque depuis <see cref="HomeSection.NewDays"/> jours.</summary>
+    /// <summary>The titles that arrived in the library in the last <see cref="HomeSection.NewDays"/> days.</summary>
     New,
 
-    /// <summary>Une liste TMDb du moment (<see cref="HomeSection.List"/> : « Tendances », « Populaires », « Sorties », « AVenir »).</summary>
+    /// <summary>A TMDb list of the moment (<see cref="HomeSection.List"/>: « Tendances », « Populaires », « Sorties », « AVenir »).</summary>
     List,
 }
 
-/// <summary>Ordre des titres dans une section.</summary>
+/// <summary>Order of the titles in a section.</summary>
 public enum SectionOrderBy
 {
-    /// <summary>Goût du compte (liste du moment : l'ordre de la liste, mêlé au goût selon la part des goûts).</summary>
+    /// <summary>The account's taste (list of the moment: the list's order, blended with taste by the taste share).</summary>
     Taste,
 
-    /// <summary>Arrivés le plus récemment dans la bibliothèque d'abord.</summary>
+    /// <summary>Most recently arrived in the library first.</summary>
     Added,
 
-    /// <summary>Sortis le plus récemment d'abord.</summary>
+    /// <summary>Most recently released first.</summary>
     Released,
 
-    /// <summary>Mieux notés d'abord (note du public).</summary>
+    /// <summary>Best rated first (audience rating).</summary>
     Rating,
 
-    /// <summary>Hasard du jour (le même toute la journée, propre au compte et à la section).</summary>
+    /// <summary>Chance of the day (the same all day long, specific to the account and the section).</summary>
     Random,
 }
 
-/// <summary>Période d'une liste de tendances TMDb.</summary>
+/// <summary>Period of a TMDb trending list.</summary>
 public enum TrendWindow
 {
-    /// <summary>Tendances de la semaine (plus stables).</summary>
+    /// <summary>Trending of the week (steadier).</summary>
     Week,
 
-    /// <summary>Tendances du jour.</summary>
+    /// <summary>Trending of the day.</summary>
     Day
 }
 
-/// <summary>Classement d'une liste du moment avant les goûts du compte.</summary>
+/// <summary>Ranking of a list of the moment before the account's tastes.</summary>
 public enum ListRanking
 {
-    /// <summary>L'ordre de TMDb, filtré par les seuils de la section (défaut : comportement d'avant 1.7.0).</summary>
+    /// <summary>TMDb's order, filtered by the section's thresholds (default: behavior before 1.7.0).</summary>
     Tmdb,
 
     /// <summary>
-    /// Rangs relatifs dans la liste lue : public (popularité TMDb) et qualité (note fiable) mêlés selon la part de la note,
-    /// la meilleure part gardée (<see cref="ListRank"/>) ; aucun seuil fixe nécessaire.
+    /// Relative ranks in the list read: audience (TMDb popularity) and quality (reliable rating) blended by the rating share,
+    /// the best share kept (<see cref="ListRank"/>); no fixed threshold needed.
     /// </summary>
     Blend
 }
 
-/// <summary>Mélange des titres hors bibliothèque dans une section au contenu « mélange ».</summary>
+/// <summary>Mix of titles outside the library in a section with « mix » content.</summary>
 public enum MixMode
 {
-    /// <summary>Un titre hors bibliothèque toutes les N cartes.</summary>
+    /// <summary>One title outside the library every N cards.</summary>
     Interleave,
 
-    /// <summary>Libre : chacun à la place que lui donne le classement commun du moteur.</summary>
+    /// <summary>Free: each at the place the engine's common ranking gives it.</summary>
     Score
 }
 
 /// <summary>
-/// Section d'accueil (une rangée de Home Screen Sections, ou deux si elle est séparée en films et séries). Toutes les
-/// sections ont les mêmes réglages possibles : les rangées d'avant 1.5.0 (« Pour toi », listes du moment, Nouveautés,
-/// « Parce que tu as aimé … », suite du classement) ne sont que les sections créées par défaut (<see cref="Presets"/>),
-/// avec leurs identifiants historiques. Enregistrée dans la configuration (XML : classe publique, constructeur sans
-/// paramètre, listes modifiables) ; toute valeur est bornée à la lecture (<see cref="Sanitized"/>). Les valeurs par défaut
-/// d'une nouvelle section sont celles du modèle « classement du compte ».
+/// Home section (one Home Screen Sections row, or two if it is split into films and series). Every section has the same
+/// possible settings: the rows from before 1.5.0 (« For you », lists of the moment, New titles, « Because you liked … »,
+/// rest of the ranking) are only the sections created by default (<see cref="Presets"/>), with their historical
+/// identifiers. Stored in the configuration (XML: public class, parameterless constructor, modifiable lists); every value
+/// is bounded when read (<see cref="Sanitized"/>). The default values of a new section are those of the « account's
+/// ranking » template.
 /// </summary>
 public sealed class HomeSection
 {
-    /// <summary>Identifiant : une rangée préréglée (<see cref="HomeRows.PresetIds"/>) ou « Perso1 »… (jamais réutilisé).</summary>
+    /// <summary>Identifier: a preset row (<see cref="HomeRows.PresetIds"/>) or « Perso1 »… (never reused).</summary>
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>Section active (coupée : ni déclarée à Home Screen Sections, ni calculée ; ses réglages sont gardés).</summary>
+    /// <summary>Section on (off: neither declared to Home Screen Sections nor computed; its settings are kept).</summary>
     public bool Enabled { get; set; } = true;
 
     // ---- source
 
-    /// <summary>D'où viennent ses titres.</summary>
+    /// <summary>Where its titles come from.</summary>
     public SectionSource Source { get; set; }
 
-    /// <summary>Classement : demandes arrivées et nouveautés de ce que le compte suit en tête (« Pour toi »).</summary>
+    /// <summary>Ranking: arrived requests and new items of what the account follows in front (« For you »).</summary>
     public bool Pins { get; set; }
 
-    /// <summary>Liste du moment lue (source <see cref="SectionSource.List"/>).</summary>
+    /// <summary>List of the moment read (source <see cref="SectionSource.List"/>).</summary>
     public string List { get; set; } = HomeRows.Tendances;
 
-    /// <summary>Tendances : celles de la semaine ou du jour.</summary>
+    /// <summary>Trending: of the week or of the day.</summary>
     public TrendWindow Window { get; set; }
 
-    /// <summary>Liste du moment : titres lus par sorte (films, séries), dans l'ordre de TMDb.</summary>
+    /// <summary>List of the moment: titles read per kind (films, series), in TMDb's order.</summary>
     public int ListCount { get; set; } = 40;
 
-    /// <summary>Liste du moment : ordre de TMDb, ou rangs relatifs du public et de la note (<see cref="ListRanking"/>).</summary>
+    /// <summary>List of the moment: TMDb's order, or relative ranks of audience and rating (<see cref="ListRanking"/>).</summary>
     public ListRanking Ranking { get; set; }
 
-    /// <summary>Rangs relatifs : part de la note fiable face au public (popularité TMDb) dans le rang de liste.</summary>
+    /// <summary>Relative ranks: share of the reliable rating against the audience (TMDb popularity) in the list rank.</summary>
     public double QualityShare { get; set; } = 0.4;
 
-    /// <summary>Rangs relatifs : part de la liste lue gardée, les mieux classés d'abord.</summary>
+    /// <summary>Relative ranks: share of the list read that is kept, the best ranked first.</summary>
     public double KeepShare { get; set; } = 0.7;
 
-    /// <summary>Nouvelles sorties : sorties depuis ce nombre de jours (films : dans le pays du compte).</summary>
+    /// <summary>New releases: released in the last this many days (films: in the account's country).</summary>
     public int ReleasedDays { get; set; } = 60;
 
     /// <summary>
-    /// Liste du moment : une série dont la saison en cours a commencé depuis plus de ce nombre de jours recule dans la
-    /// liste (<see cref="Releases.SeasonFresh"/>, <see cref="Releases.Demote{T}"/>), sans en être retirée ; 0 = aucun recul.
+    /// List of the moment: a series whose current season started more than this many days ago moves back in the list
+    /// (<see cref="Releases.SeasonFresh"/>, <see cref="Releases.Demote{T}"/>), without being removed; 0 = no moving back.
     /// </summary>
     public int SeriesSeasonDays { get; set; }
 
     /// <summary>
-    /// Listes « de tous les temps » (les plus populaires, les mieux notées) : force de la correction de l'époque des votes
-    /// TMDb (<see cref="Eras"/>), 0 = votes bruts, 1 = chaque époque compte autant.
+    /// « All-time » lists (the most popular, the best rated): strength of the era correction of TMDb votes
+    /// (<see cref="Eras"/>), 0 = raw votes, 1 = each era counts as much.
     /// </summary>
     public double EraCorrection { get; set; }
 
-    /// <summary>Liste du moment : ses seuils TMDb (popularité, votes, note) valent aussi pour les titres de la bibliothèque.</summary>
+    /// <summary>List of the moment: its TMDb thresholds (popularity, votes, rating) also hold for library titles.</summary>
     public bool LibraryThresholds { get; set; }
 
-    /// <summary>Nouveautés : arrivées depuis ce nombre de jours.</summary>
+    /// <summary>New titles: arrived in the last this many days.</summary>
     public int NewDays { get; set; } = 30;
 
     /// <summary>
-    /// Nouveautés : seulement les arrivées qui figurent dans cette part du haut du classement du compte (100 = toutes ; la
-    /// rangée « Nouveautés » d'avant 1.5.0 : le premier quart, sans quoi tout ce qui arrive la remplit).
+    /// New titles: only the arrivals that are in this share of the top of the account's ranking (100 = all; the « New titles »
+    /// row before 1.5.0: the first quarter, otherwise everything that arrives fills it).
     /// </summary>
     public int NewTopPercent { get; set; } = 100;
 
-    /// <summary>Nouveautés hors bibliothèque : sorties depuis ce nombre de jours.</summary>
+    /// <summary>New titles outside the library: released in the last this many days.</summary>
     public int NewReleasedDays { get; set; } = 365;
 
     // ---- sortes
 
-    /// <summary>Films, séries, les deux, ou deux rangées séparées.</summary>
+    /// <summary>Films, series, both, or two separate rows.</summary>
     public KindFilter Kind { get; set; } = KindFilter.Both;
 
-    /// <summary>Titre de la rangée des films quand la section est séparée (vide : par défaut).</summary>
+    /// <summary>Title of the films row when the section is split (empty: default).</summary>
     public string TitleMovies { get; set; } = string.Empty;
 
-    /// <summary>Titre de la rangée des séries quand la section est séparée (vide : par défaut).</summary>
+    /// <summary>Title of the series row when the section is split (empty: default).</summary>
     public string TitleSeries { get; set; } = string.Empty;
 
-    // ---- filtres (tous les titres de la section)
+    // ---- filters (every title of the section)
 
-    /// <summary>Au moins un de ces genres (vide : tous).</summary>
+    /// <summary>At least one of these genres (empty: all).</summary>
     public List<string> Genres { get; set; } = new();
 
-    /// <summary>Aucun de ces genres.</summary>
+    /// <summary>None of these genres.</summary>
     public List<string> ExcludeGenres { get; set; } = new();
 
-    /// <summary>Au moins une de ces personnes (réalisation, distribution, scénario…).</summary>
+    /// <summary>At least one of these people (direction, cast, writing…).</summary>
     public List<string> People { get; set; } = new();
 
-    /// <summary>Au moins un de ces studios ou chaînes.</summary>
+    /// <summary>At least one of these studios or networks.</summary>
     public List<string> Studios { get; set; } = new();
 
-    /// <summary>Au moins une de ces étiquettes (Jellyfin) ou mots-clés (TMDb).</summary>
+    /// <summary>At least one of these tags (Jellyfin) or keywords (TMDb).</summary>
     public List<string> Tags { get; set; } = new();
 
-    /// <summary>Au moins un de ces pays de production.</summary>
+    /// <summary>At least one of these production countries.</summary>
     public List<string> Countries { get; set; } = new();
 
     /// <summary>Langue originale parmi celles-ci (codes : « fr », « ja »…).</summary>
     public List<string> Languages { get; set; } = new();
 
-    /// <summary>Dans une de ces bibliothèques Jellyfin (identifiants) ; un titre hors bibliothèque n'y est jamais.</summary>
+    /// <summary>In one of these Jellyfin libraries (identifiers); a title outside the library is never in one.</summary>
     public List<string> Libraries { get; set; } = new();
 
-    /// <summary>Aucune de ces personnes.</summary>
+    /// <summary>None of these people.</summary>
     public List<string> ExcludePeople { get; set; } = new();
 
-    /// <summary>Aucun de ces studios ou chaînes.</summary>
+    /// <summary>None of these studios or networks.</summary>
     public List<string> ExcludeStudios { get; set; } = new();
 
-    /// <summary>Aucune de ces étiquettes ou mots-clés.</summary>
+    /// <summary>None of these tags or keywords.</summary>
     public List<string> ExcludeTags { get; set; } = new();
 
-    /// <summary>Aucun de ces pays de production.</summary>
+    /// <summary>None of these production countries.</summary>
     public List<string> ExcludeCountries { get; set; } = new();
 
-    /// <summary>Langue originale autre que celles-ci (un titre de langue inconnue passe).</summary>
+    /// <summary>Original language other than these (a title of unknown language passes).</summary>
     public List<string> ExcludeLanguages { get; set; } = new();
 
-    /// <summary>Dans aucune de ces bibliothèques Jellyfin (un titre hors bibliothèque passe).</summary>
+    /// <summary>In none of these Jellyfin libraries (a title outside the library passes).</summary>
     public List<string> ExcludeLibraries { get; set; } = new();
 
-    /// <summary>Année minimale (0 = aucune).</summary>
+    /// <summary>Minimum year (0 = none).</summary>
     public int YearMin { get; set; }
 
-    /// <summary>Année maximale (0 = aucune).</summary>
+    /// <summary>Maximum year (0 = none).</summary>
     public int YearMax { get; set; }
 
-    /// <summary>Note du public minimale sur 10 (0 = aucune).</summary>
+    /// <summary>Minimum audience rating out of 10 (0 = none).</summary>
     public double MinRating { get; set; }
 
-    // ---- filtres des titres hors bibliothèque (liste du moment : aussi ceux de la bibliothèque si LibraryThresholds)
+    // ---- filters of titles outside the library (list of the moment: library titles too if LibraryThresholds)
 
-    /// <summary>Popularité TMDb minimale (liste du moment seulement : 0 = aucune).</summary>
+    /// <summary>Minimum TMDb popularity (list of the moment only: 0 = none).</summary>
     public double MinPopularity { get; set; }
 
-    /// <summary>Votes TMDb minimum d'un film (d'au moins un mois ; proportionnellement moins avant).</summary>
+    /// <summary>Minimum TMDb votes of a film (at least a month old; proportionally fewer before).</summary>
     public int MinVotesMovies { get; set; }
 
-    /// <summary>Votes TMDb minimum d'une série (TMDb en compte environ quatre fois moins que pour les films).</summary>
+    /// <summary>Minimum TMDb votes for a series (TMDb counts about four times fewer than for films).</summary>
     public int MinVotesSeries { get; set; }
 
-    /// <summary>Note TMDb fiable minimale (peu de votes : ramenée vers la moyenne ; 0 = aucune).</summary>
+    /// <summary>Minimum reliable TMDb rating (few votes: pulled toward the mean; 0 = none).</summary>
     public double MinTmdbRating { get; set; }
 
-    /// <summary>Goût minimal : quantile du classement de la bibliothèque du compte qu'un titre hors bibliothèque doit atteindre.</summary>
+    /// <summary>Minimum taste: quantile of the account's library ranking a title outside the library must reach.</summary>
     public double TasteFloor { get; set; }
 
     // ---- ordre
 
-    /// <summary>Ordre des titres.</summary>
+    /// <summary>Order of the titles.</summary>
     public SectionOrderBy OrderBy { get; set; }
 
-    /// <summary>Liste du moment : part du goût du compte face à l'ordre de TMDb (0 = ordre de TMDb, 1 = goût seul).</summary>
+    /// <summary>List of the moment: share of the account's taste against TMDb's order (0 = TMDb's order, 1 = taste only).</summary>
     public double TasteShare { get; set; } = 0.6;
 
-    /// <summary>Renouvellement du jour d'une liste du moment (0 = ordre fixe ; <see cref="Trending.Daily"/>).</summary>
+    /// <summary>Daily renewal of a list of the moment (0 = fixed order; <see cref="Trending.Daily"/>).</summary>
     public double Rotation { get; set; }
 
     /// <summary>
-    /// Force de la diversité dans la section, en pourcentage de celle des réglages communs (100 = la même, 0 = ordre pur des
-    /// goûts) ; seulement avec la diversité appliquée dans chaque section (<see cref="RowOptions.Diversify"/>).
+    /// Strength of diversity in the section, as a percentage of that of the common settings (100 = the same, 0 = pure taste
+    /// order); only with diversity applied in each section (<see cref="RowOptions.Diversify"/>).
     /// </summary>
     public int DiversityPercent { get; set; } = 100;
 
-    // ---- composition du haut de liste (source « classement du compte », dans l'ordre du classement)
+    // ---- composition of the top of the list (source « account's ranking », in ranking order)
 
-    /// <summary>Haut de liste concerné par le hasard et les minimums (0 = automatique : la taille de la section).</summary>
+    /// <summary>Top of the list subject to chance and minimums (0 = automatic: the section's size).</summary>
     public int TopWindow { get; set; }
 
-    /// <summary>Part du haut de liste tirée au hasard du jour parmi tout ce qui est proposable au compte (0-50 %).</summary>
+    /// <summary>Share of the top of the list drawn by the chance of the day among everything that can be offered (0-50 %).</summary>
     public double TopRandomPercent { get; set; }
 
-    /// <summary>Films au minimum dans le haut de liste.</summary>
+    /// <summary>Minimum films in the top of the list.</summary>
     public int TopMinMovies { get; set; }
 
-    /// <summary>Séries au minimum dans le haut de liste.</summary>
+    /// <summary>Minimum series in the top of the list.</summary>
     public int TopMinSeries { get; set; }
 
     /// <summary>
-    /// Ancrage : la section se construit autour d'un titre aimé du compte (« Parce que tu as aimé … ») ; les sections ancrées
-    /// prennent les titres aimés dans l'ordre de priorité, jamais le même ni deux d'une même saga.
+    /// Anchoring: the section is built around a title the account liked (« Because you liked … »); anchored sections take
+    /// the liked titles in priority order, never the same one nor two from the same saga.
     /// </summary>
     public bool Anchored { get; set; }
 
-    /// <summary>Section ancrée : part de la ressemblance au titre aimé dans l'ordre (le reste : le goût du compte).</summary>
+    /// <summary>Anchored section: share of likeness to the liked title in the order (the rest: the account's taste).</summary>
     public double SimilarityShare { get; set; } = 0.7;
 
-    // ---- titres hors bibliothèque
+    // ---- titles outside the library
 
-    /// <summary>Bibliothèque seule, hors bibliothèque seuls, ou les deux mélangés.</summary>
+    /// <summary>Library only, outside the library only, or both mixed.</summary>
     public RowSource Content { get; set; } = RowSource.Local;
 
-    /// <summary>Mélange : à intervalle fixe, ou libre (classement commun du moteur).</summary>
+    /// <summary>Mix: at a fixed interval, or free (the engine's common ranking).</summary>
     public MixMode MixMode { get; set; }
 
-    /// <summary>Mélange à intervalle fixe : un titre hors bibliothèque toutes les N cartes.</summary>
+    /// <summary>Fixed-interval mix: one title outside the library every N cards.</summary>
     public int MixEvery { get; set; } = 3;
 
-    /// <summary>Mélange libre : titres hors bibliothèque au minimum.</summary>
+    /// <summary>Free mix: minimum titles outside the library.</summary>
     public int MinFree { get; set; }
 
-    /// <summary>Mélange libre : titres hors bibliothèque au plus (0 = aucune limite).</summary>
+    /// <summary>Free mix: most titles outside the library (0 = no limit).</summary>
     public int MaxFree { get; set; }
 
-    /// <summary>Mélange libre : places découverte (les mieux notés qui n'ont pas trouvé de place).</summary>
+    /// <summary>Free mix: discovery places (the best rated that found no place).</summary>
     public int DiscoverySlots { get; set; }
 
     // ---- affichage
 
-    /// <summary>Titre affiché (vide : le titre par défaut, dans la langue du lecteur ; {titre} = le titre aimé d'une section ancrée).</summary>
+    /// <summary>Title shown (empty: the default title, in the reader's language; {titre} = the liked title of an anchored section).</summary>
     public string Title { get; set; } = string.Empty;
 
-    /// <summary>Titres de la section (0 = la taille par défaut des rangées).</summary>
+    /// <summary>Titles of the section (0 = the default size of the rows).</summary>
     public int Size { get; set; }
 
-    /// <summary>Titres au minimum : en dessous, la rangée reste vide, donc masquée (section ancrée : titre aimé suivant).</summary>
+    /// <summary>Minimum titles: below, the row stays empty, hence hidden (anchored section: the next liked title).</summary>
     public int MinTitles { get; set; }
 
-    /// <summary>Reprend un titre déjà montré plus haut s'il est parmi ce pourcentage de ses meilleurs titres (0 = jamais).</summary>
+    /// <summary>Shows again a title already shown higher up if it is among this percentage of its best titles (0 = never).</summary>
     public int RepeatPercent { get; set; }
 
-    /// <summary>Identifiant acceptable : une rangée préréglée, ou « Perso » suivi d'un nombre de 1 à 9 chiffres (toujours un <c>int</c>).</summary>
+    /// <summary>Acceptable identifier: a preset row, or « Perso » followed by a number of 1 to 9 digits (always an <c>int</c>).</summary>
     public static bool IsId(string? id)
         => id is not null && (Array.IndexOf(HomeRows.PresetIds, id) >= 0 || IsCustomId(id));
 
-    /// <summary>Identifiant d'une section ajoutée (« Perso12 »).</summary>
+    /// <summary>Identifier of an added section (« Perso12 »).</summary>
     public static bool IsCustomId(string? id)
         => id is { Length: > 5 and <= 14 } && id.StartsWith("Perso", StringComparison.Ordinal) && id[5..].All(char.IsAsciiDigit) && id[5] != '0';
 
@@ -312,7 +312,7 @@ public sealed class HomeSection
 
     private static double Unit(double v) => double.IsFinite(v) ? Math.Clamp(v, 0, 1) : 0;
 
-    /// <summary>Copie bornée (valeurs hors bornes ramenées, listes nettoyées, liste du moment inconnue → Tendances).</summary>
+    /// <summary>Bounded copy (out-of-bounds values brought back, lists cleaned, unknown list of the moment → Tendances).</summary>
     public HomeSection Sanitized() => new()
     {
         Id = Id,
@@ -379,7 +379,7 @@ public sealed class HomeSection
         DiversityPercent = Math.Clamp(DiversityPercent, 0, 300),
     };
 
-    /// <summary>Copie (listes comprises), pour un modèle ou une section dupliquée.</summary>
+    /// <summary>Copy (lists included), for a template or a duplicated section.</summary>
     public HomeSection Copy()
     {
         var c = (HomeSection)MemberwiseClone();
@@ -400,7 +400,7 @@ public sealed class HomeSection
         return c;
     }
 
-    /// <summary>Copie sans le filtre des bibliothèques (bibliothèques de Jellyfin illisibles : ce filtre-là est sans effet).</summary>
+    /// <summary>Copy without the libraries filter (Jellyfin libraries unreadable: that filter has no effect).</summary>
     public HomeSection WithoutLibraries()
     {
         var c = Sanitized();
@@ -410,17 +410,17 @@ public sealed class HomeSection
     }
 
     /// <summary>
-    /// La composition du haut de liste a un effet : source « classement du compte », ni ancrée ni rangée dans un autre ordre
-    /// (une section ancrée ou triée autrement réordonne tous ses titres : son haut de liste n'y change rien).
+    /// The composition of the top of the list has an effect: source « account's ranking », neither anchored nor sorted in
+    /// another order (an anchored section or one sorted otherwise reorders all its titles: its top of the list changes nothing).
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool ComposesTop => Source == SectionSource.Ranking && !Anchored && OrderBy == SectionOrderBy.Taste;
 
     /// <summary>
-    /// Composition du haut de liste de la section, bornée (<see cref="ListOptions.Sanitized"/>) ; haut de liste automatique =
-    /// la taille de la section. Sans les filtres de <see cref="ListOptions"/>, communs à toutes les sections.
+    /// Composition of the section's top of the list, bounded (<see cref="ListOptions.Sanitized"/>); automatic top of the
+    /// list = the section's size. Without the filters of <see cref="ListOptions"/>, common to every section.
     /// </summary>
-    /// <param name="rowSize">Taille par défaut des rangées (section de taille 0).</param>
+    /// <param name="rowSize">Default size of the rows (section of size 0).</param>
     public ListOptions Top(int rowSize)
     {
         int size = Math.Clamp(Size > 0 ? Size : rowSize, 5, 60);
@@ -433,11 +433,11 @@ public sealed class HomeSection
         }.Sanitized(size);
     }
 
-    /// <summary>Même composition du haut de liste (après bornes) : même liste présentée.</summary>
+    /// <summary>Same composition of the top of the list (after bounds): same presented list.</summary>
     public static bool SameTop(ListOptions a, ListOptions b)
         => a.Window == b.Window && a.RandomPercent.Equals(b.RandomPercent) && a.MinMovies == b.MinMovies && a.MinSeries == b.MinSeries;
 
-    /// <summary>La section a un filtre de contenu (genres, personnes… ; pas les seuils TMDb des titres hors bibliothèque).</summary>
+    /// <summary>The section has a content filter (genres, people…; not the TMDb thresholds of titles outside the library).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Filtered => Genres.Count + ExcludeGenres.Count + People.Count + Studios.Count + Tags.Count + Countries.Count + Languages.Count
         + Libraries.Count + ExcludePeople.Count + ExcludeStudios.Count + ExcludeTags.Count + ExcludeCountries.Count + ExcludeLanguages.Count
@@ -450,13 +450,13 @@ public sealed class HomeSection
         => wanted.Count == 0 || have.Any(h => wanted.Contains(h, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Le titre passe les filtres de contenu (section déjà bornée par <see cref="Sanitized"/>) ; <paramref name="libraries"/> =
-    /// ses bibliothèques Jellyfin (null : hors bibliothèque). Un filtre vide ne retient rien ; une valeur inconnue (année,
-    /// note) ne passe pas un filtre qui la demande.
+    /// The title passes the content filters (section already bounded by <see cref="Sanitized"/>); <paramref name="libraries"/>
+    /// = its Jellyfin libraries (null: outside the library). An empty filter holds nothing back; an unknown value (year,
+    /// rating) does not pass a filter that asks for it.
     /// </summary>
     public bool Accepts(Title t, IReadOnlyCollection<string>? libraries)
     {
-        // chaque filtre de liste : au moins une des valeurs à inclure (vide : tout), aucune des valeurs à exclure
+        // each list filter: at least one of the values to include (empty: all), none of the values to exclude
         if (!Any(Genres, t.Genres) || !None(ExcludeGenres, t.Genres))
         {
             return false;
@@ -498,16 +498,16 @@ public sealed class HomeSection
     }
 
     /// <summary>
-    /// Seuils TMDb d'un titre (votes selon l'âge et la sorte, note fiable) ; un titre sans votes connus ne passe pas un
-    /// minimum de votes. Un titre pas encore sorti n'entre que dans une section de la liste « À venir » (seuils dont il est
-    /// alors dispensé) : sans votes ni note, il passait les seuils de Tendances et des autres listes (une sortie de 2027 en
-    /// tête des tendances, 1.5.1). La popularité n'est connue que dans une liste du moment (lue avec elle).
+    /// A title's TMDb thresholds (votes by age and kind, reliable rating); a title without known votes does not pass a
+    /// minimum of votes. A title not released yet only enters a section of the « Upcoming » list (thresholds it is then
+    /// spared): without votes or rating, it passed the thresholds of Trending and the other lists (a 2027 release at the
+    /// top of trending, 1.5.1). Popularity is known only in a list of the moment (read with it).
     /// </summary>
-    /// <param name="series">Le titre est une série.</param>
-    /// <param name="votes">Votes TMDb.</param>
-    /// <param name="rating">Note TMDb (moyenne des votes).</param>
-    /// <param name="ageDays">Âge du titre en jours (null : inconnu, le minimum complet).</param>
-    /// <param name="confident">Note fiable à comparer : celle des sorties récentes (listes) ou celle de l'exploration.</param>
+    /// <param name="series">The title is a series.</param>
+    /// <param name="votes">TMDb votes.</param>
+    /// <param name="rating">TMDb rating (mean of the votes).</param>
+    /// <param name="ageDays">The title's age in days (null: unknown, the full minimum).</param>
+    /// <param name="confident">Reliable rating to compare: that of recent releases (lists) or that of the exploration.</param>
     public bool PassesTmdb(bool series, int? votes, double? rating, double? ageDays, Func<double, int, double> confident)
     {
         if (ageDays < 0 && !(Source == SectionSource.List && List == HomeRows.AVenir))
@@ -521,17 +521,17 @@ public sealed class HomeSection
             return false;
         }
 
-        // indulgence pour un titre neuf : pas dans une liste « de tous les temps », où un titre doit avoir fait ses preuves
+        // leniency for a new title: not in an « all-time » list, where a title must have proven itself
         bool allTime = Source == SectionSource.List && List is HomeRows.Populaires or HomeRows.Meilleurs;
         return MinTmdbRating <= 0 || confident(rating ?? 0, votes ?? 0) >= (allTime ? MinTmdbRating : Releases.MinRatingFor(MinTmdbRating, ageDays));
     }
 
-    /// <summary>Votes minimum d'une série tirés de ceux d'un film (règle d'avant 1.5.0, cachée : le quart, arrondi).</summary>
+    /// <summary>Minimum votes of a series drawn from those of a film (rule from before 1.5.0, hidden: a quarter, rounded).</summary>
     public static int SeriesVotes(int movieVotes) => (int)Math.Round(movieVotes * Releases.SeriesVoteShare);
 
     /// <summary>
-    /// Section par défaut d'un identifiant préréglé, avec les valeurs d'avant 1.5.0 ; un identifiant inconnu donne une
-    /// section du classement du compte.
+    /// Default section of a preset identifier, with the values from before 1.5.0; an unknown identifier gives a section of
+    /// the account's ranking.
     /// </summary>
     public static HomeSection Preset(string id)
     {
@@ -542,22 +542,22 @@ public sealed class HomeSection
                 s.Pins = true;
                 break;
             case HomeRows.Tendances:
-                // relevé TMDb du 3 décembre 2026 : la popularité trie bien mieux que les votes (9 titres du box-office
-                // sur 11 au lieu de 6, aucun titre sans public) ; les votes rejetaient les sorties de 1 à 3 mois
+                // TMDb survey of 3 December 2026: popularity sorts much better than votes (9 box-office titles out of 11 instead of
+                // 6, no title without an audience); votes rejected the releases from 1 to 3 months old
                 ListPreset(s, id, 0.6, 0.3, 25, 0, 6, 0.3);
-                // relevé du 6 décembre 2026 : la moitié des tendances séries sont des séries anciennes toujours consultées
-                // (Les Simpson, One Piece…), sur aucun classement réel : elles reculent derrière les saisons de moins de 60 jours
+                // survey of 6 December 2026: half the trending series are old series still viewed (The Simpsons, One Piece…), on
+                // no real chart: they move back behind the seasons less than 60 days old
                 s.SeriesSeasonDays = 60;
                 break;
-            // 80 par sorte (relevé du 6 décembre 2026 : les 40 premiers sont presque tous vus par un grand spectateur, et
-            // le classement s'arrête aux années 2008-2019 ; plus loin entrent les titres plus anciens et familiaux)
+            // 80 per kind (survey of 6 December 2026: the first 40 are almost all watched by a big viewer, and the ranking stops
+            // at the years 2008-2019; further on come older and family titles)
             case HomeRows.Populaires:
                 ListPreset(s, id, 0.6, 0.6, 0, 1000, 6.5, 0.3);
                 s.ListCount = 80;
-                s.EraCorrection = 0.5;   // à mi-chemin : les classiques entrent sans chasser les films récents
+                s.EraCorrection = 0.5;   // halfway: the classics come in without pushing out recent films
                 break;
-            // les mieux notés de tous les temps : très sélectifs (5 000 votes pour un film, le quart pour une série, note 8),
-            // renouvelés chaque jour dans ce réservoir, un peu orientés par les goûts ; films et séries ensemble
+            // the best rated of all time: very selective (5,000 votes for a film, a quarter for a series, rating 8), renewed
+            // each day in this pool, a little oriented by tastes; films and series together
             case HomeRows.Meilleurs:
                 ListPreset(s, id, 0.4, 0.5, 0, 5000, 8, 0.2);
                 s.EraCorrection = 0.5;
@@ -566,7 +566,7 @@ public sealed class HomeSection
                 ListPreset(s, id, 0.3, 0.3, 10, 100, 6.5, 0.1);
                 s.LibraryThresholds = true;
                 break;
-            // à venir : popularité 5 (à 10, seulement 12 films et 2 séries sur 400 à venir ; à 5 : 25 et 9, toujours les plus attendus)
+            // upcoming: popularity 5 (at 10, only 12 films and 2 series out of 400 upcoming; at 5: 25 and 9, still the most awaited)
             case HomeRows.AVenir:
                 ListPreset(s, id, 0.8, 0.3, 5, 0, 0, 0.5);
                 s.Content = RowSource.Seerr;
@@ -599,90 +599,90 @@ public sealed class HomeSection
     }
 
     /// <summary>
-    /// Modèle vierge de « Ajouter une section » : le classement du compte, sans épinglés, sans ancrage, sans filtre, avec
-    /// les valeurs par défaut de chaque réglage.
+    /// Blank template of « Add a section »: the account's ranking, without pinned titles, without anchoring, without a
+    /// filter, with the default value of each setting.
     /// </summary>
     public static HomeSection Blank() => Preset(string.Empty);
 
-    /// <summary>Sections créées par défaut (et par « Remettre les sections par défaut »), dans l'ordre de priorité.</summary>
+    /// <summary>Sections created by default (and by « Reset the sections to default »), in priority order.</summary>
     public static List<HomeSection> Presets() => HomeRows.PresetIds.Select(Preset).ToList();
 }
 
-/// <summary>Une section prête pour la répartition d'un compte (<see cref="HomeRows.Allocate"/>).</summary>
+/// <summary>A section ready for an account's allocation (<see cref="HomeRows.Allocate"/>).</summary>
 public sealed class SectionSpec
 {
-    /// <summary>Identifiant de rangée de base (« PourToi », « Perso1 »).</summary>
+    /// <summary>Base row identifier (« PourToi », « Perso1 »).</summary>
     public required string Id { get; init; }
 
-    /// <summary>D'où viennent ses titres.</summary>
+    /// <summary>Where its titles come from.</summary>
     public SectionSource Source { get; init; }
 
-    /// <summary>Films, séries, les deux, ou séparée.</summary>
+    /// <summary>Films, series, both, or split.</summary>
     public KindFilter Kind { get; init; } = KindFilter.Both;
 
-    /// <summary>Classement : demandes arrivées et nouveautés suivies en tête (la liste présentée telle quelle).</summary>
+    /// <summary>Ranking: arrived requests and followed new items in front (the presented list as is).</summary>
     public bool Pins { get; init; }
 
-    /// <summary>Titres de la liste du moment, déjà dans l'ordre de la section pour ce compte (source <see cref="SectionSource.List"/>).</summary>
+    /// <summary>Titles of the list of the moment, already in the section's order for this account (source <see cref="SectionSource.List"/>).</summary>
     public IReadOnlyList<string> List { get; init; } = Array.Empty<string>();
 
-    /// <summary>Arrivés depuis ce nombre de jours (source <see cref="SectionSource.New"/>).</summary>
+    /// <summary>Arrived in the last this many days (source <see cref="SectionSource.New"/>).</summary>
     public int NewDays { get; init; } = 30;
 
-    /// <summary>Nouveautés : part du haut du classement du compte où elles doivent figurer (1 = toutes).</summary>
+    /// <summary>New titles: share of the top of the account's ranking where they must be (1 = all).</summary>
     public double NewTopShare { get; init; } = 1;
 
-    /// <summary>Filtres (titre de la bibliothèque) ; null = aucun.</summary>
+    /// <summary>Filters (library title); null = none.</summary>
     public Func<string, bool>? Accept { get; init; }
 
-    /// <summary>Ordre des titres.</summary>
+    /// <summary>Order of the titles.</summary>
     public SectionOrderBy OrderBy { get; init; }
 
-    /// <summary>Force de la diversité dans la section, relative à celle des réglages communs (1 = la même).</summary>
+    /// <summary>Strength of diversity in the section, relative to that of the common settings (1 = the same).</summary>
     public double Diversity { get; init; } = 1;
 
-    /// <summary>Titres de la section (0 = la taille des rangées).</summary>
+    /// <summary>Titles of the section (0 = the size of the rows).</summary>
     public int Size { get; init; }
 
-    /// <summary>Titres au minimum, sinon rangée vide (ancrée : titre aimé suivant).</summary>
+    /// <summary>Minimum titles, otherwise an empty row (anchored: the next liked title).</summary>
     public int MinTitles { get; init; }
 
-    /// <summary>Reprises : part de ses meilleurs titres où un titre déjà montré peut revenir (0 = jamais).</summary>
+    /// <summary>Repeats: share of its best titles where a title already shown may come back (0 = never).</summary>
     public double RepeatShare { get; init; }
 
-    /// <summary>Construite autour d'un titre aimé du compte.</summary>
+    /// <summary>Built around a title the account liked.</summary>
     public bool Anchored { get; init; }
 
-    /// <summary>Section ancrée : part de la ressemblance au titre aimé dans l'ordre.</summary>
+    /// <summary>Anchored section: share of likeness to the liked title in the order.</summary>
     public double SimilarityShare { get; init; } = 0.7;
 
-    /// <summary>Graine du hasard du jour (compte et jour).</summary>
+    /// <summary>Seed of the chance of the day (account and day).</summary>
     public string Seed { get; init; } = string.Empty;
 
     /// <summary>
-    /// Section du classement avec sa propre composition du haut de liste : sa liste présentée (épinglés en tête) ; null = celle
-    /// du compte reçue par <see cref="HomeRows.Allocate"/>.
+    /// Ranking section with its own composition of the top of the list: its presented list (pinned titles first); null = the
+    /// account's, received by <see cref="HomeRows.Allocate"/>.
     /// </summary>
     public IReadOnlyList<string>? Presented { get; init; }
 
-    /// <summary>Même cas : son ordre des titres de la bibliothèque (sa liste présentée puis le reste par score) ; null = celui du compte.</summary>
+    /// <summary>Same case: its order of the library titles (its presented list then the rest by score); null = the account's.</summary>
     public IReadOnlyList<string>? Ordered { get; init; }
 }
 
-/// <summary>Ordre de priorité enregistré avant 1.5.0 (sections préréglées et personnalisées), lu une fois pour la migration.</summary>
+/// <summary>Priority order stored before 1.5.0 (preset and custom sections), read once for the migration.</summary>
 public static class SectionOrder
 {
-    /// <summary>Rangées de base réglables avant 1.5.0, dans l'ordre par défaut (« ParceQue » valait pour les trois).</summary>
+    /// <summary>Base rows adjustable before 1.5.0, in default order (« ParceQue » held for all three).</summary>
     public static readonly string[] LegacyRows = { HomeRows.PourToi, HomeRows.Tendances, HomeRows.Populaires, HomeRows.Sorties, HomeRows.AVenir, HomeRows.Nouveautes, HomeRows.ParceQue, HomeRows.Suite };
 
     /// <summary>
-    /// Ordre de répartition : celui enregistré, réparé. Un identifiant inconnu (section supprimée) est ignoré ; une rangée
-    /// préréglée absente reprend sa place par défaut, juste après celle qui la précède dans l'ordre par défaut ; une section
-    /// personnalisée absente va avant la suite du classement (la suite reste ce qui vient après tout le reste).
+    /// Allocation order: the one stored, repaired. An unknown identifier (deleted section) is ignored; a missing preset row
+    /// takes back its default place, right after the one before it in the default order; a missing custom section goes
+    /// before the rest of the ranking (the rest stays what comes after everything else).
     /// </summary>
-    /// <param name="saved">Ordre enregistré (vide ou null : l'ordre par défaut).</param>
-    /// <param name="presets">Rangées préréglées dans l'ordre par défaut (<see cref="LegacyRows"/>).</param>
-    /// <param name="customs">Sections personnalisées existantes, dans l'ordre de leur création.</param>
+    /// <param name="saved">Order stored (empty or null: the default order).</param>
+    /// <param name="presets">Preset rows in default order (<see cref="LegacyRows"/>).</param>
+    /// <param name="customs">Existing custom sections, in their creation order.</param>
     public static List<string> Effective(IEnumerable<string>? saved, IReadOnlyList<string> presets, IReadOnlyList<string> customs)
     {
         var known = new HashSet<string>(presets.Concat(customs), StringComparer.Ordinal);
@@ -694,7 +694,7 @@ public static class SectionOrder
                 continue;
             }
 
-            // après la dernière rangée préréglée qui la précède et qui est déjà placée ; sinon en tête
+            // after the last preset row that precedes it and is already placed; otherwise first
             int at = 0;
             for (int j = i - 1; j >= 0; j--)
             {

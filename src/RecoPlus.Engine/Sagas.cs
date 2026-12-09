@@ -95,7 +95,7 @@ public static class Sagas
             Label(c, "name:" + b);
         }
 
-        // 3) collections d'origine : cohérentes → saga ; mélangées → regroupement thématique
+        // 3) original collections: consistent → saga; mixed → thematic grouping
         var thematic = new HashSet<string>(StringComparer.Ordinal);
         var kept = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var (cid, items) in boxsets.OrderBy(kv => kv.Key, StringComparer.Ordinal))

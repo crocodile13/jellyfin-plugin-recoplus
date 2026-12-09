@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace RecoPlus.Engine;
 
-/// <summary>Vecteur creux normalisé (caractéristique → poids).</summary>
+/// <summary>Normalized sparse vector (feature → weight).</summary>
 public sealed class SparseVector
 {
     /// <summary>Sorted keys (ordinal) and aligned values, for a dot product by merging.</summary>
@@ -13,7 +13,7 @@ public sealed class SparseVector
     /// <summary>Values aligned on Keys.</summary>
     public double[] Values { get; }
 
-    /// <summary>Construit le vecteur.</summary>
+    /// <summary>Builds the vector.</summary>
     public SparseVector(IEnumerable<KeyValuePair<string, double>> entries)
     {
         var arr = entries.OrderBy(e => e.Key, StringComparer.Ordinal).ToArray();
@@ -109,7 +109,7 @@ public sealed class SparseVector
 /// <summary>The engine's elementary functions (strictly aligned on the Python prototype, engine.py).</summary>
 public static class Core
 {
-    /// <summary>Secondes par jour.</summary>
+    /// <summary>Seconds per day.</summary>
     public const double Day = 86400.0;
 
     /// <summary>
@@ -212,7 +212,7 @@ public static class Core
         {
             double age = Math.Max(0.0, (now - last) / Day);
             double w = p.Decay == DecayKind.Power ? 1.0 / (1.0 + (age / p.HalfLifeDays)) : Math.Pow(0.5, age / p.HalfLifeDays);
-            b *= x.Backfill ? p.RecencyFloor : Math.Max(p.RecencyFloor, w); // date inconnue : un goût ancien
+            b *= x.Backfill ? p.RecencyFloor : Math.Max(p.RecencyFloor, w); // unknown date: an old taste
         }
 
         return b;
@@ -224,7 +224,7 @@ public static class Core
     /// <summary>Bulk marking: at least this many titles « started » less than BulkGapSeconds apart.</summary>
     public const int BulkMinTitles = 4;
 
-    /// <summary>Écart maximal (secondes) entre deux titres d'un marquage en masse.</summary>
+    /// <summary>Largest gap (seconds) between two titles of a bulk marking.</summary>
     public const double BulkGapSeconds = 120;
 
     /// <summary>
@@ -330,7 +330,7 @@ public static class Core
         return age > p.RequestMaxDays ? 0.0 : weight * Math.Pow(0.5, age / p.RequestHalfLifeDays);
     }
 
-    /// <summary>Caractéristiques brutes d'un titre.</summary>
+    /// <summary>Raw features of a title.</summary>
     public static Dictionary<string, double> Tokens(Title t, EngineSettings p)
     {
         var f = new Dictionary<string, double>(StringComparer.Ordinal);

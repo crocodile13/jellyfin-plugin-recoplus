@@ -14,7 +14,7 @@ namespace RecoPlus.Engine;
 /// </summary>
 public static class NeuralNet
 {
-    /// <summary>Neurones cachés.</summary>
+    /// <summary>Hidden neurons.</summary>
     public const int Hidden = 8;
 
     /// <summary>Number of parameters: input weights (8 × 10), biases (8), output weights (8).</summary>
@@ -99,7 +99,7 @@ public static class NeuralNet
         return res;
     }
 
-    /// <summary>Objectif et gradient : Σ wᵢ (logΣ e^{τ(lin + r)} − τ(lin + r)_cible) + λ ‖θ‖².</summary>
+    /// <summary>Objective and gradient: Σ wᵢ (logΣ e^{τ(lin + r)} − τ(lin + r)_target) + λ ‖θ‖².</summary>
     private static double Eval(List<Data> data, double[] th, double tau, double lambda, double[] g)
     {
         const int K = ChoiceModel.K;
@@ -188,7 +188,7 @@ public static class NeuralNet
         double tau = Math.Exp(ChoiceModel.NewtonTau(raw, w, 0));
         double lambda = kappa * Math.Max(1e-9, data.Sum(c => c.Weight));
 
-        // départ : poids d'entrée petits et déterministes, sortie nulle (correction nulle)
+        // start: small, deterministic input weights, zero output (zero correction)
         var rng = new Random(20261020);
         for (int j = 0; j < Hidden * ChoiceModel.K; j++)
         {

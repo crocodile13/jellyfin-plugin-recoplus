@@ -14,7 +14,7 @@ public static class Cpu
         set => _threads = Math.Clamp(value, 0, 256);
     }
 
-    /// <summary>Fils effectivement utilisés.</summary>
+    /// <summary>Threads actually used.</summary>
     public static int Degree => _threads > 0 ? Math.Min(_threads, Math.Max(1, Environment.ProcessorCount)) : Auto;
 
     /// <summary>Automatic value on this machine.</summary>

@@ -32,7 +32,7 @@ public sealed class SimilarityIndex
         }
     }
 
-    /// <summary>Vecteurs indexés.</summary>
+    /// <summary>Indexed vectors.</summary>
     public IReadOnlyDictionary<string, SparseVector> Vectors => _vec;
 
     /// <summary>A title's column (-1 if it is not vectorized).</summary>
