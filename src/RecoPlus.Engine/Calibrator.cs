@@ -8,7 +8,7 @@ namespace RecoPlus.Engine;
 /// <summary>Un cas d'évaluation : un compte a adopté un nouveau titre à l'instant T0.</summary>
 public readonly record struct EvalEvent(string User, string Target, double T0);
 
-/// <summary>Résultat d'une évaluation.</summary>
+/// <summary>Result of an evaluation.</summary>
 public sealed class EvalResult
 {
     /// <summary>Nombre de cas.</summary>
@@ -17,70 +17,70 @@ public sealed class EvalResult
     /// <summary>Comptes concernés.</summary>
     public int Accounts { get; init; }
 
-    /// <summary>Part des cas où le titre adopté figurait dans les 10 premiers.</summary>
+    /// <summary>Share of the cases where the adopted title was among the first 10.</summary>
     public double Hit10 { get; init; }
 
     /// <summary>Idem, 20 premiers.</summary>
     public double Hit20 { get; init; }
 
-    /// <summary>Succès par cas (top 10), dans l'ordre des événements.</summary>
+    /// <summary>Success per case (top 10), in event order.</summary>
     public required bool[] PerEvent10 { get; init; }
 
-    /// <summary>Succès par cas (top 20).</summary>
+    /// <summary>Success per case (top 20).</summary>
     public required bool[] PerEvent20 { get; init; }
 
-    /// <summary>Gain de rang par cas, 1 / log2(1 + rang) (calibrage v2 ; vide sinon).</summary>
+    /// <summary>Rank gain per case, 1 / log2(1 + rank) (calibration v2; empty otherwise).</summary>
     public double[] PerEventGain { get; init; } = Array.Empty<double>();
 
-    /// <summary>Qualité de classement : gain moyen pondéré (calibrage v2).</summary>
+    /// <summary>Ranking quality: weighted mean gain (calibration v2).</summary>
     public double Gain { get; init; }
 }
 
-/// <summary>Une étape du calibrage, pour l'affichage.</summary>
+/// <summary>A calibration step, for display.</summary>
 public sealed record CalibrationStep(string Parameter, string Value, double Hit10, double Hit20, bool Kept);
 
-/// <summary>Résultat du calibrage.</summary>
-/// <summary>Jusqu'où une méthode peut s'éloigner du réglage actuel, selon la validation croisée.</summary>
+/// <summary>Calibration result.</summary>
+/// <summary>How far a method may move from the current setting, according to cross-validation.</summary>
 public enum CalibrationPrudence
 {
     /// <summary>Automatique : prudent.</summary>
     Auto,
 
-    /// <summary>L'étape la meilleure en validation croisée, même de peu.</summary>
+    /// <summary>The best step in cross-validation, even by a little.</summary>
     Best,
 
-    /// <summary>La plus courte à moins d'une erreur type de la meilleure (règle 1-SE).</summary>
+    /// <summary>The shortest within one standard error of the best (1-SE rule).</summary>
     Prudent,
 
-    /// <summary>La plus courte à moins de deux erreurs types de la meilleure.</summary>
+    /// <summary>The shortest within two standard errors of the best.</summary>
     VeryPrudent
 }
 
-/// <summary>Réglages du calibrage lui-même ; 0 (ou Auto) = valeur automatique.</summary>
+/// <summary>Settings of the calibration itself; 0 (or Auto) = automatic value.</summary>
 public sealed class CalibrationOptions
 {
-    /// <summary>Groupes de comptes de la validation croisée (2 à 10) ; 0 = auto (√comptes, voir <see cref="Calibrator.FoldCount(int)"/>).</summary>
+    /// <summary>Groups of accounts for cross-validation (2 to 10); 0 = auto (√accounts, see <see cref="Calibrator.FoldCount(int)"/>).</summary>
     public int Folds { get; set; }
 
-    /// <summary>Groupes pour la recherche par curseurs et le réseau (longs) ; 0 = auto (√(2 × groupes), voir <see cref="Calibrator.SlowFoldCount"/>).</summary>
+    /// <summary>Groups for the slider search and the network (long); 0 = auto (√(2 × groups), see <see cref="Calibrator.SlowFoldCount"/>).</summary>
     public int SlowFolds { get; set; }
 
-    /// <summary>Groupes pour choisir la régularisation à l'intérieur de chaque groupe ; 0 = auto (2).</summary>
+    /// <summary>Groups to choose the regularization inside each group; 0 = auto (2).</summary>
     public int InnerFolds { get; set; }
 
-    /// <summary>Choix de l'étape du chemin.</summary>
+    /// <summary>Choice of the step of the path.</summary>
     public CalibrationPrudence Prudence { get; set; }
 
-    /// <summary>Passes de la recherche par curseurs ; 0 = auto (2).</summary>
+    /// <summary>Passes of the slider search; 0 = auto (2).</summary>
     public int Passes { get; set; }
 
-    /// <summary>Affinages (section dorée) par réglage ; 0 = auto (4).</summary>
+    /// <summary>Refinements (golden section) per setting; 0 = auto (4).</summary>
     public int Refine { get; set; }
 
-    /// <summary>Gain minimal en validation croisée pour recommander (%) ; 0 = auto (1 %).</summary>
+    /// <summary>Minimum gain in cross-validation to recommend (%); 0 = auto (1 %).</summary>
     public double MinGainPercent { get; set; }
 
-    /// <summary>Groupes effectifs pour ces cas.</summary>
+    /// <summary>Effective groups for these cases.</summary>
     public int FoldsFor(IReadOnlyList<Calibrator.Case> cases)
     {
         int accounts = cases.Select(c => c.Ev.User).Distinct(StringComparer.Ordinal).Count();
@@ -88,17 +88,17 @@ public sealed class CalibrationOptions
         return Math.Clamp(k, 2, Math.Max(2, Math.Min(10, accounts)));
     }
 
-    /// <summary>Groupes effectifs des méthodes longues.</summary>
+    /// <summary>Effective groups of the long methods.</summary>
     public int SlowFoldsFor(IReadOnlyList<Calibrator.Case> cases)
     {
         int k = FoldsFor(cases);
         return SlowFolds >= 2 ? Math.Min(SlowFolds, k) : Calibrator.SlowFoldCount(k);
     }
 
-    /// <summary>Groupes effectifs du choix de régularisation imbriqué.</summary>
+    /// <summary>Effective groups of the nested regularization choice.</summary>
     public int InnerFoldsEff => InnerFolds >= 2 ? Math.Min(InnerFolds, 10) : 2;
 
-    /// <summary>Erreurs types tolérées sous la meilleure étape.</summary>
+    /// <summary>Standard errors tolerated under the best step.</summary>
     public double SeMultiplier => Prudence switch { CalibrationPrudence.Best => 0, CalibrationPrudence.VeryPrudent => 2, _ => 1 };
 
     /// <summary>Passes effectives.</summary>
@@ -113,47 +113,47 @@ public sealed class CalibrationOptions
 
 public sealed class CalibrationReport
 {
-    /// <summary>Groupes de comptes de la validation croisée (effectifs).</summary>
+    /// <summary>Groups of accounts for cross-validation (effective).</summary>
     public int Folds { get; init; }
 
     /// <summary>Gain minimal pour recommander (part).</summary>
     public double MinGain { get; init; } = Calibrator.MinPracticalGain;
 
-    /// <summary>Score du réglage actuel.</summary>
+    /// <summary>Score of the current setting.</summary>
     public required EvalResult Current { get; init; }
 
-    /// <summary>Score du réglage proposé.</summary>
+    /// <summary>Score of the proposed setting.</summary>
     public required EvalResult Proposed { get; init; }
 
     /// <summary>Réglage proposé.</summary>
     public required EngineSettings ProposedSettings { get; init; }
 
-    /// <summary>Intervalle de confiance à 95 % de l'écart top 10 (proposé − actuel), bootstrap par compte.</summary>
+    /// <summary>95 % confidence interval of the top-10 gap (proposed − current), bootstrap by account.</summary>
     public (double Low, double High) DeltaCi { get; init; }
 
     /// <summary>Étapes essayées.</summary>
     public required List<CalibrationStep> Steps { get; init; }
 
-    /// <summary>Vrai si le gain est assez sûr pour être recommandé.</summary>
+    /// <summary>True if the gain is sure enough to be recommended.</summary>
     public bool Recommended { get; init; }
 
     /// <summary>Explication, emballée (<see cref="Texts.Pack"/>) : voir <see cref="VerdictIn"/>.</summary>
     public required string Verdict { get; init; }
 
-    /// <summary>Verdict rendu dans une langue (« fr », « en »).</summary>
+    /// <summary>Verdict rendered in a language (« fr », « en »).</summary>
     public string VerdictIn(string lang) => Texts.Render(Verdict, lang);
 
-    /// <summary>Écart de qualité en validation croisée par comptes (proposé appris sans le compte − actuel).</summary>
+    /// <summary>Quality gap in cross-validation over accounts (proposed learned without the account − current).</summary>
     public double CvDelta { get; init; }
 
     /// <summary>Méthode retenue.</summary>
     public CalibrationMethod Method { get; init; }
 
-    /// <summary>Résultat de chaque méthode essayée.</summary>
+    /// <summary>Result of each method tried.</summary>
     public List<MethodResult> Methods { get; init; } = new();
 }
 
-/// <summary>Résultat d'une méthode de calibrage.</summary>
+/// <summary>Result of a calibration method.</summary>
 public sealed class MethodResult
 {
     /// <summary>Méthode.</summary>
@@ -162,37 +162,37 @@ public sealed class MethodResult
     /// <summary>Nom affiché.</summary>
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>Réglage proposé (appris sur tout l'historique).</summary>
+    /// <summary>Proposed setting (learned on the whole history).</summary>
     public required EngineSettings Settings { get; init; }
 
-    /// <summary>Score du réglage proposé sur tout l'historique.</summary>
+    /// <summary>Score of the proposed setting on the whole history.</summary>
     public required EvalResult Result { get; init; }
 
     /// <summary>Changements proposés.</summary>
     public List<CalibrationStep> Steps { get; init; } = new();
 
-    /// <summary>Écart en validation croisée par comptes.</summary>
+    /// <summary>Gap in cross-validation over accounts.</summary>
     public double CvDelta { get; init; }
 
-    /// <summary>IC95 de cet écart.</summary>
+    /// <summary>CI95 of that gap.</summary>
     public (double Low, double High) Ci { get; init; }
 
-    /// <summary>Historique suffisant, limite ou insuffisant pour cette méthode.</summary>
+    /// <summary>History sufficient, borderline or insufficient for this method.</summary>
     public string Sufficiency { get; init; } = string.Empty;
 
-    /// <summary>Gain sûr, généralisable et d'au moins <see cref="Calibrator.MinPracticalGain"/>.</summary>
+    /// <summary>Sure, generalizable gain of at least <see cref="Calibrator.MinPracticalGain"/>.</summary>
     public bool Recommended { get; set; }
 
-    /// <summary>La méthode n'a rien changé au réglage actuel.</summary>
+    /// <summary>The method changed nothing in the current setting.</summary>
     public bool NoChange { get; set; }
 
-    /// <summary>Chemin de la méthode : écart de qualité avec l'actuel, sur tout l'historique, à chaque étape (0 = actuel).</summary>
+    /// <summary>The method's path: quality gap with the current one, on the whole history, at each step (0 = current).</summary>
     public double[] FitPath { get; init; } = Array.Empty<double>();
 
-    /// <summary>Même chose en validation croisée : appris sans chaque groupe de comptes, mesuré sur lui.</summary>
+    /// <summary>Same in cross-validation: learned without each group of accounts, measured on it.</summary>
     public double[] CvPath { get; init; } = Array.Empty<double>();
 
-    /// <summary>Gain de chaque cas, hors échantillon, à chaque étape du chemin (0 = actuel) : sert au choix honnête.</summary>
+    /// <summary>Gain of each case, out of sample, at each step of the path (0 = current): serves the honest choice.</summary>
     internal double[][] Oof { get; init; } = Array.Empty<double[]>();
 
     /// <summary>Étape retenue (règle 1-SE ; 0 = garder l'actuel).</summary>
@@ -200,29 +200,29 @@ public sealed class MethodResult
 }
 
 /// <summary>
-/// Évaluation temporelle et calibrage manuel : chaque fois qu'un compte a commencé un nouveau titre,
-/// le titre figurait-il dans les recommandations calculées juste avant, avec seulement ce qui était connu alors ?
+/// Temporal evaluation and manual calibration: each time an account started a new title, was the title in the
+/// recommendations computed just before, with only what was known then?
 /// </summary>
 public static class Calibrator
 {
-    /// <summary>Gain minimal (relatif, en validation croisée) pour recommander un réglage : en dessous, rien de visible.</summary>
+    /// <summary>Minimum gain (relative, in cross-validation) to recommend a setting: below it, nothing visible.</summary>
     public const double MinPracticalGain = 0.01;
 
-    /// <summary>Titres adoptés avant le premier cas évalué.</summary>
+    /// <summary>Titles adopted before the first case evaluated.</summary>
     public const int MinTrain = 4;
 
-    /// <summary>En dessous de ce nombre de cas, aucun réglage n'est proposé.</summary>
+    /// <summary>Below this number of cases, no setting is proposed.</summary>
     public const int MinEvents = 50;
 
     private static bool Adopted(Interaction x, TitleKind k) => k == TitleKind.Movie ? x.Played : x.Episodes >= 3;
 
     /// <summary>
-    /// Titre déjà voulu avant d'être commencé (demandé ou en liste de suivi) : le compte l'avait trouvé seul ; en vrai, il
-    /// n'est pas proposé (déjà connu) mais placé en tête à son arrivée. Ce n'est pas un choix de classement : pas un cas.
+    /// Title already wanted before being started (requested or on the watchlist): the account had found it alone; in
+    /// reality it is not offered (already known) but placed in front when it arrives. Not a ranking choice: not a case.
     /// </summary>
     private static bool WantedBefore(Interaction x) => (x.Requested > 0 && x.Requested < x.Start) || (x.Watchlisted > 0 && x.Watchlisted < x.Start);
 
-    /// <summary>Cas d'évaluation (ordre stable : comptes puis dates).</summary>
+    /// <summary>Evaluation cases (stable order: accounts then dates).</summary>
     public static List<EvalEvent> Events(Dataset ds)
     {
         var ev = new List<EvalEvent>();
@@ -243,10 +243,10 @@ public static class Calibrator
     }
 
     /// <summary>
-    /// Historique connu juste avant <paramref name="now"/>, sans rien de postérieur : un titre commencé avant mais
-    /// continué après est vu tel qu'il était (en cours : dernière activité ramenée à <paramref name="now"/>, film pas
-    /// encore fini) ; une demande ou une liste de suivi compte dès sa date, même sans visionnage ; plus tard, elle
-    /// n'existe pas encore. (Favoris et notes n'ont pas de date : gardés tels quels pour un titre déjà commencé.)
+    /// History known just before <paramref name="now"/>, with nothing later: a title started before but continued after is
+    /// seen as it was (in progress: last activity brought back to <paramref name="now"/>, film not finished yet); a
+    /// request or a watchlist entry counts from its date, even without viewing; later, it does not exist yet. (Favorites
+    /// and ratings have no date: kept as they are for a title already started.)
     /// </summary>
     public static Dictionary<string, Dictionary<string, Interaction>> Snapshot(Dataset ds, double now)
     {
@@ -266,14 +266,14 @@ public static class Calibrator
                 bool ongoing = started && !x.Backfill && x.Last > now;
                 if (started && !ongoing && (x.Requested == 0 || asked) && (x.Watchlisted == 0 || listed))
                 {
-                    m[k] = x; // rien de postérieur : tel quel
+                    m[k] = x; // nothing later: as is
                     continue;
                 }
 
                 var c = x.Copy();
                 if (!started)
                 {
-                    // seulement voulu à cette date : rien du visionnage ni de l'avis qui viendront
+                    // only wanted at that date: nothing of the viewing nor the opinion to come
                     (c.Start, c.Last, c.Completion, c.Played, c.Episodes, c.Plays, c.Rewatch, c.Hours) = (0, 0, 0, false, 0, 0, 0, 0);
                     (c.Favorite, c.FavSeasons, c.FavEpisodes, c.Rating, c.Hidden) = (false, 0, 0, null, false);
                 }
@@ -282,7 +282,7 @@ public static class Calibrator
                     c.Last = now;
                     if (ds.Titles.TryGetValue(k, out var t) && t.Kind == TitleKind.Movie)
                     {
-                        (c.Played, c.Completion, c.Rewatch) = (false, 0, 0); // film en cours à cette date
+                        (c.Played, c.Completion, c.Rewatch) = (false, 0, 0); // film in progress at that date
                     }
                 }
 
@@ -330,13 +330,13 @@ public static class Calibrator
         };
     }
 
-    /// <summary>Intervalle de confiance à 95 % de l'écart (a − b) sur le top 10, bootstrap en tirant des comptes.</summary>
+    /// <summary>95 % confidence interval of the gap (a − b) on the top 10, bootstrap drawing accounts.</summary>
     public static (double Low, double High) BootstrapCi(IReadOnlyList<EvalEvent> ev, bool[] a, bool[] b, int rounds = 2000, int seed = 0)
         => BootstrapByAccount(ev.Count, i => ev[i].User, _ => 1.0, i => (a[i] ? 1 : 0) - (b[i] ? 1 : 0), rounds, seed);
 
     /// <summary>
-    /// IC95 d'une moyenne pondérée par bootstrap en tirant des comptes (avec remise, autant que de comptes) : les cas d'un
-    /// même compte ne sont pas indépendants. Déterministe pour une graine donnée.
+    /// CI95 of a weighted mean by bootstrap drawing accounts (with replacement, as many as accounts): the cases of one
+    /// account are not independent. Deterministic for a given seed.
     /// </summary>
     private static (double Low, double High) BootstrapByAccount(int n, Func<int, string> userOf, Func<int, double> weight, Func<int, double> value, int rounds, int seed)
     {
@@ -370,23 +370,23 @@ public static class Calibrator
 
     // ------------------------------------------------------------------ calibrage (v2)
 
-    /// <summary>Titres déjà adoptés pour qu'un cas compte (son poids croît ensuite avec cet historique).</summary>
+    /// <summary>Titles already adopted for a case to count (its weight then grows with that history).</summary>
     public const int MinPrior = 2;
 
-    /// <summary>Un cas du calibrage : l'événement, le nombre de titres adoptés avant lui, son poids.</summary>
+    /// <summary>A calibration case: the event, the number of titles adopted before it, its weight.</summary>
     public readonly record struct Case(EvalEvent Ev, int Prior, double Weight, bool Adopted = true);
 
-    /// <summary>Poids d'un cas « commencé sans être adopté » (film arrêté, série à 1 ou 2 épisodes) : un clic, pas un choix confirmé.</summary>
+    /// <summary>Weight of a case « started without being adopted » (film stopped, series at 1 or 2 episodes): a click, not a confirmed choice.</summary>
     public const double StartedWeight = 0.5;
 
     private static bool Started(Interaction x, TitleKind k) => k == TitleKind.Movie ? x.Played || x.Completion >= 0.05 : x.Episodes >= 1;
 
     /// <summary>
-    /// Cas du calibrage : chaque titre commencé (date connue, hors marquage en masse) alors que le compte avait déjà
-    /// adopté au moins <see cref="MinPrior"/> titres (ceux de date inconnue comptent comme connus depuis toujours).
-    /// Poids = confiance dans l'historique (n / (n + 3) : un compte qui démarre compte moins) × équilibre entre comptes
-    /// (1 / √cas du compte : un gros spectateur ne décide pas seul) × <see cref="StartedWeight"/> pour un titre commencé
-    /// mais pas adopté. Poids ramenés à une moyenne de 1.
+    /// Calibration cases: each title started (known date, not bulk marking) when the account had already adopted at least
+    /// <see cref="MinPrior"/> titles (those with an unknown date count as known forever).
+    /// Weight = trust in the history (n / (n + 3): an account starting out counts less) × balance between accounts
+    /// (1 / √cases of the account: a heavy viewer does not decide alone) × <see cref="StartedWeight"/> for a title started
+    /// but not adopted. Weights brought to a mean of 1.
     /// </summary>
     public static List<Case> Cases(Dataset ds)
     {
@@ -418,16 +418,16 @@ public static class Calibrator
     }
 
     /// <summary>
-    /// Contexte de chaque cas (historique à cette date, signaux, « vus ensemble », candidats), gardé tant que les réglages
-    /// qui le changent ne bougent pas : la recherche essaie surtout des poids du score, qui n'y touchent pas. Une seule
-    /// version gardée à la fois, et au plus <see cref="Budget"/> entrées en tout (signaux, « vus ensemble », candidats) :
-    /// au-delà, le contexte d'un cas est recalculé à chaque fois au lieu d'être gardé (plus lent, mêmes résultats). Sans
-    /// ce plafond, un serveur avec un gros historique gardait des dizaines de Go (un contexte complet par cas).
+    /// Context of each case (history at that date, signals, « watched together », candidates), kept as long as the settings
+    /// that change it do not move: the search mostly tries score weights, which do not touch it. Only one version kept at
+    /// a time, and at most <see cref="Budget"/> entries in all (signals, « watched together », candidates): beyond, a
+    /// case's context is computed again each time instead of being kept (slower, same results). Without this cap, a server
+    /// with a big history kept tens of GB (one full context per case).
     /// </summary>
     public sealed class ContextCache
     {
-        // réglages qui ne servent qu'au score ou au classement (jamais aux signaux ni aux « vus ensemble ») : ignorés dans
-        // la clé ; en oublier un ne fait que manquer le cache
+        // settings that only serve the score or the ranking (never the signals nor « watched together »): ignored in the
+        // key; forgetting one only misses the cache
         private static readonly System.Reflection.PropertyInfo[] ScoreOnly = new[]
         {
             nameof(EngineSettings.WCentroid), nameof(EngineSettings.WMaxSim), nameof(EngineSettings.WCollab), nameof(EngineSettings.WNegative),
@@ -446,13 +446,13 @@ public static class Calibrator
         private System.Collections.Concurrent.ConcurrentDictionary<EvalEvent, (Context Ctx, List<string> Cands)> _m = new();
         private long _cost;
 
-        /// <summary>Entrées gardées au plus (de l'ordre de 50 octets chacune : quelques centaines de Mo).</summary>
+        /// <summary>Most entries kept (about 50 bytes each: a few hundred MB).</summary>
         public long Budget { get; init; } = 6_000_000;
 
         /// <summary>Entrées actuellement gardées (tests).</summary>
         public long Cost => Interlocked.Read(ref _cost);
 
-        /// <summary>Entrées que garderait un contexte (signaux, « vus ensemble », candidats).</summary>
+        /// <summary>Entries a context would keep (signals, « watched together », candidates).</summary>
         public static long CostOf(Context ctx, List<string> cands)
             => ctx.Cooc.Values.Sum(r => (long)r.Count + 1) + ctx.Sig.Values.Sum(r => (long)r.Count) + cands.Count;
 
@@ -490,7 +490,7 @@ public static class Calibrator
             long cost = CostOf(made.Item1, made.Item2);
             lock (_lock)
             {
-                // gardé seulement dans le budget, et seulement si la version n'a pas changé entre-temps
+                // kept only within the budget, and only if the version did not change meanwhile
                 if (ReferenceEquals(m, _m) && _cost + cost <= Budget && m.TryAdd(e, made))
                 {
                     _cost += cost;
@@ -502,9 +502,9 @@ public static class Calibrator
     }
 
     /// <summary>
-    /// Évalue un réglage sur des cas, avec une mesure fine : le RANG du titre adopté parmi tous les candidats (liste
-    /// finale pour les 20 premiers, score au-delà), gain = 1 / log2(1 + rang). Bien plus de puissance statistique
-    /// qu'un simple « dans le top 10 ou non ».
+    /// Evaluates a setting on cases, with a fine measure: the RANK of the adopted title among all the candidates (final
+    /// list for the first 20, score beyond), gain = 1 / log2(1 + rank). Far more statistical power than a simple « in the
+    /// top 10 or not ».
     /// </summary>
     public static EvalResult EvaluateRanks(Dataset ds, SimilarityIndex sim, IReadOnlyList<Case> cases, EngineSettings s, CancellationToken ct = default,
         ContextCache? contexts = null)
@@ -514,7 +514,7 @@ public static class Calibrator
         var h10 = new bool[cases.Count];
         var h20 = new bool[cases.Count];
         var gain = new double[cases.Count];
-        // cas indépendants : en parallèle (réglage « Threads », par défaut la moitié des cœurs)
+        // independent cases: in parallel (setting « Threads », half the cores by default)
         var po = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Cpu.Degree, CancellationToken = ct };
         System.Threading.Tasks.Parallel.For(0, cases.Count, po, i =>
         {
@@ -570,14 +570,14 @@ public static class Calibrator
         };
     }
 
-    /// <summary>Candidats d'un cas : titres de la bibliothèque pas encore commencés et déjà arrivés à T0.</summary>
+    /// <summary>A case's candidates: library titles not started yet and already arrived at T0.</summary>
     public static List<string> Candidates(Dataset ds, IReadOnlyDictionary<string, Interaction> seen, double t0)
         => ds.Titles.Values.Where(t => !t.External && !seen.ContainsKey(t.Id) && (t.Added ?? 0) <= t0).Select(t => t.Id).ToList();
 
-    /// <summary>Deux moitiés par COMPTE (alternées par nombre de cas) : un gain doit tenir sur des personnes différentes.</summary>
+    /// <summary>Two halves by ACCOUNT (alternated by number of cases): a gain must hold on different people.</summary>
     public static Dictionary<string, int> Folds(IReadOnlyList<Case> cases) => Folds(cases, 2);
 
-    /// <summary>Groupes de comptes pour la validation croisée (attribués à tour de rôle, des comptes les plus actifs aux moins actifs).</summary>
+    /// <summary>Groups of accounts for cross-validation (assigned in turn, from the most active accounts to the least).</summary>
     public static Dictionary<string, int> Folds(IReadOnlyList<Case> cases, int k)
     {
         var users = cases.GroupBy(c => c.Ev.User).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key).ToList();
@@ -585,9 +585,9 @@ public static class Calibrator
     }
 
     /// <summary>
-    /// Nombre de groupes de comptes de la validation croisée, fonction continue du nombre de comptes n : k = √n arrondi
-    /// (autant de groupes que de comptes par groupe : chaque apprentissage voit 1 − 1/√n des comptes, et chaque mesure
-    /// porte sur √n comptes), entre 2 et 10, jamais plus que n. 4 comptes → 2, 9 → 3, 16 → 4, 25 → 5, 100 → 10.
+    /// Number of groups of accounts for cross-validation, a continuous function of the number of accounts n: k = √n rounded
+    /// (as many groups as accounts per group: each learning sees 1 − 1/√n of the accounts, and each measure covers √n
+    /// accounts), between 2 and 10, never more than n. 4 accounts → 2, 9 → 3, 16 → 4, 25 → 5, 100 → 10.
     /// </summary>
     public static int FoldCount(IReadOnlyList<Case> cases)
         => FoldCount(cases.Select(c => c.Ev.User).Distinct(StringComparer.Ordinal).Count());
@@ -597,15 +597,15 @@ public static class Calibrator
         => Math.Clamp((int)Math.Round(Math.Sqrt(Math.Max(0, accounts)), MidpointRounding.AwayFromZero), 2, Math.Max(2, Math.Min(10, accounts)));
 
     /// <summary>
-    /// Groupes des méthodes longues (recherche par curseurs, réseau : tout l'apprentissage refait par groupe), fonction
-    /// continue des groupes k de la validation croisée : √(2k) arrondi, entre 2 et k. k = 2 → 2, 5 → 3, 10 → 4.
+    /// Groups of the long methods (slider search, network: all learning redone per group), a continuous function of the
+    /// cross-validation groups k: √(2k) rounded, between 2 and k. k = 2 → 2, 5 → 3, 10 → 4.
     /// </summary>
     public static int SlowFoldCount(int folds)
         => Math.Clamp((int)Math.Round(Math.Sqrt(2.0 * Math.Max(2, folds)), MidpointRounding.AwayFromZero), 2, Math.Max(2, folds));
 
     /// <summary>
-    /// Choisit une valeur par validation croisée par comptes : pour chaque valeur, apprise sans un groupe et mesurée sur
-    /// lui (gain moyen pondéré). À égalité ou sans assez de cas, la dernière de la liste (la plus prudente).
+    /// Chooses a value by cross-validation over accounts: for each value, learned without a group and measured on it
+    /// (weighted mean gain). On a tie or without enough cases, the last of the list (the most cautious).
     /// </summary>
     public static T SelectByCv<T>(IReadOnlyList<Case> cases, IReadOnlyList<T> values, Func<List<Case>, List<Case>, T, double> trainTest, int folds = 0)
     {
@@ -640,15 +640,15 @@ public static class Calibrator
         return best;
     }
 
-    /// <summary>Un paramètre continu exploré : bornes sûres, échelle (log pour les poids multiplicatifs), zéro essayé ou non.</summary>
-    /// <param name="When">Facultatif : le réglage n'a d'effet que si cette condition est vraie (sinon il n'est pas exploré).</param>
+    /// <summary>A continuous parameter explored: safe bounds, scale (log for multiplicative weights), zero tried or not.</summary>
+    /// <param name="When">Optional: the setting has an effect only if this condition is true (otherwise it is not explored).</param>
     public sealed record Knob(string Name, Func<EngineSettings, double> Get, Action<EngineSettings, double> Set, double Lo, double Hi, bool Log, bool Integer, bool TryZero,
         Func<EngineSettings, bool>? When = null);
 
     /// <summary>Un choix discret exploré.</summary>
     public sealed record Choice(string Name, object[] Values, Func<EngineSettings, object> Get, Action<EngineSettings, object> Set);
 
-    /// <summary>Paramètres continus explorés (bornés ; le garde-fou n'est pas réglable, la nouveauté est plafonnée).</summary>
+    /// <summary>Continuous parameters explored (bounded; the safeguard cannot be tuned, novelty is capped).</summary>
     public static IReadOnlyList<Knob> Knobs { get; } = new List<Knob>
     {
         new("Half-life (days)", s => s.HalfLifeDays, (s, v) => s.HalfLifeDays = v, 20, 730, true, false, false),
@@ -696,14 +696,14 @@ public static class Calibrator
         new("Diversity", new object[] { DiversityMode.Fixed, DiversityMode.Personalized, DiversityMode.Calibrated }, s => s.Diversity, (s, v) => s.Diversity = (DiversityMode)v),
     };
 
-    /// <summary>Clé des vecteurs : seuls ces réglages changent le contenu des vecteurs.</summary>
+    /// <summary>Key of the vectors: only these settings change the vectors' content.</summary>
     private static string VecKey(EngineSettings s) => string.Join('|', s.Weighting, s.Bm25K1, s.Bm25B, s.FeatGenre, s.FeatTag, s.FeatStudio, s.FeatActor,
         s.FeatDirector, s.FeatWriter, s.FeatCreator, s.FeatDecade, s.FeatKind, s.FeatLanguage, s.FeatCountry, s.Actors, s.StudiosKept);
 
     /// <summary>
-    /// Index des produits scalaires par jeu de vecteurs, en nombre borné : chaque valeur essayée d'un réglage de contenu
-    /// donne d'autres vecteurs, et garder tous les index fait exploser la mémoire. On garde celui des réglages actuels
-    /// (toujours resservi) et les quelques derniers utilisés ; un index écarté est simplement recalculé s'il revient.
+    /// Index of dot products per set of vectors, in bounded number: each value tried of a content setting gives other
+    /// vectors, and keeping every index blows up memory. The one of the current settings is kept (always served again) and
+    /// the few last used; an index dropped is simply computed again if it comes back.
     /// </summary>
     public sealed class SimCache
     {
@@ -740,7 +740,7 @@ public static class Calibrator
         }
     }
 
-    /// <summary>Optimiseur : recherche par coordonnées, grille puis section dorée par paramètre, garde-fou des deux moitiés.</summary>
+    /// <summary>Optimizer: coordinate search, grid then golden section per parameter, safeguard of the two halves.</summary>
     private sealed class Search
     {
         private const double Eps = 1e-4;
@@ -771,7 +771,7 @@ public static class Calibrator
 
         public List<CalibrationStep> Steps { get; } = new();
 
-        /// <summary>Réglage après chaque changement gardé, dans l'ordre (le chemin de la recherche).</summary>
+        /// <summary>Setting after each change kept, in order (the search's path).</summary>
         public List<EngineSettings> Path { get; } = new();
 
         public EvalResult Eval(EngineSettings s)
@@ -853,7 +853,7 @@ public static class Calibrator
             return (best, bestRes);
         }
 
-        // grille de 5 points (+ valeur actuelle, + 0 si permis), puis section dorée autour du meilleur point
+        // grid of 5 points (+ current value, + 0 if allowed), then golden section around the best point
         private (EngineSettings, EvalResult, bool) Tune(Knob k, EngineSettings best, EvalResult bestRes, int refine)
         {
             double To(double v) => k.Log ? Math.Log(v) : v;
@@ -895,7 +895,7 @@ public static class Calibrator
                 At(0);
             }
 
-            // section dorée entre les voisins du meilleur point de la grille (hors 0)
+            // golden section between the neighbours of the grid's best point (excluding 0)
             var pos = tried.Where(kv => kv.Key > 0).OrderBy(kv => kv.Key).ToList();
             int bi = pos.Select((kv, i) => (kv.Value.Gain, i)).OrderByDescending(x => x.Gain).First().i;
             double lo = To(pos[Math.Max(0, bi - 1)].Key), hi = To(pos[Math.Min(pos.Count - 1, bi + 1)].Key);
@@ -930,10 +930,10 @@ public static class Calibrator
         }
     }
 
-    /// <summary>Historique nécessaire à une méthode : niveau (« suffisant », « limite », « insuffisant ») et explication.</summary>
+    /// <summary>History a method needs: level (« sufficient », « borderline », « insufficient ») and explanation.</summary>
     public static (string Level, string Message) Sufficiency(CalibrationMethod m, int cases)
     {
-        // règle usuelle : 10 à 20 cas par paramètre réglé
+        // usual rule: 10 to 20 cases per tuned parameter
         (int Params, int Good, int Min) need = m switch
         {
             CalibrationMethod.ChoiceModel => (ChoiceModel.Weights.Count, ChoiceModel.Weights.Count * 10, ChoiceModel.Weights.Count * 5),
@@ -952,10 +952,10 @@ public static class Calibrator
     }
 
     /// <summary>
-    /// Calibrage : chaque méthode retenue propose un réglage appris sur tout l'historique, puis est jugée en validation
-    /// croisée par comptes (apprise sans un groupe de comptes, mesurée sur lui, pour chaque groupe). En automatique, on garde la méthode
-    /// qui se généralise le mieux. Un réglage n'est recommandé que si ce gain hors échantillon est sûr (IC95 &gt; 0).
-    /// Rien n'est appliqué ici.
+    /// Calibration: each method kept proposes a setting learned on the whole history, then is judged in cross-validation
+    /// over accounts (learned without a group of accounts, measured on it, for each group). In automatic mode, the method
+    /// that generalizes best is kept. A setting is recommended only if this out-of-sample gain is sure (CI95 &gt; 0).
+    /// Nothing is applied here.
     /// </summary>
     public static CalibrationReport Calibrate(Dataset ds, EngineSettings current, IProgress<double>? progress = null, CancellationToken ct = default,
         int passes = 0, int refine = 0, CalibrationMethod method = CalibrationMethod.Auto, CalibrationOptions? options = null)
@@ -971,11 +971,11 @@ public static class Calibrator
         bool choice = method is CalibrationMethod.Auto or CalibrationMethod.ChoiceModel;
         bool neural = method is CalibrationMethod.Auto or CalibrationMethod.Neural;
         int kf = opt.FoldsFor(cases), kc = opt.SlowFoldsFor(cases), ki = opt.InnerFoldsEff;
-        // avancement : nombre d'évaluations prévues (la recherche s'arrête souvent avant sa deuxième passe : estimation haute)
+        // progress: number of evaluations planned (the search often stops before its second pass: high estimate)
         int perRun = (Choices.Sum(c => c.Values.Length) + (Knobs.Count * (7 + refine * 2))) * passes;
         int perChoice = (ChoiceModel.Kappas.Count * kf) + 1 + (kf * ((ChoiceModel.Kappas.Count * ki) + 4));
         int perNeural = (NeuralNet.Kappas.Count * kc) + 1 + (kc * ((NeuralNet.Kappas.Count * ki) + 4));
-        // une évaluation = 1 ; un apprentissage du modèle de choix ≈ 10 ; un entraînement du réseau ≈ 50 (durées mesurées)
+        // one evaluation = 1; one choice-model learning ≈ 10; one network training ≈ 50 (measured durations)
         const double ChoiceUnit = 10, NeuralUnit = 50;
         double budget = (coord ? perRun * (1 + kc) : 0) + (choice ? perChoice * ChoiceUnit : 0) + (neural ? perNeural * NeuralUnit : 0) + 1, done = 0;
         void Report(double units)
@@ -1008,11 +1008,11 @@ public static class Calibrator
         var baseG = cur.PerEventGain;
         var results = new List<MethodResult>();
 
-        // Une méthode = un chemin de réglages de plus en plus éloignés de l'actuel (recherche : chaque changement gardé ;
-        // modèles appris : un quart, la moitié, tout le chemin vers le réglage appris). La validation croisée par comptes
-        // (k groupes) mesure chaque étape du chemin appris sans le groupe, sur ce groupe ; on retient la plus courte
-        // étape dont le gain est à moins d'une erreur type du meilleur (règle « 1-SE » : sans preuve nette, on bouge
-        // moins), 0 = rester à l'actuel. Le réglage proposé est cette étape du chemin appris sur tout l'historique.
+        // A method = a path of settings further and further from the current one (search: each change kept; learned models:
+        // a quarter, half, the whole way to the learned setting). Cross-validation over accounts (k groups) measures each step
+        // of the path learned without the group, on that group; the shortest step whose gain is within one standard error of
+        // the best is kept (« 1-SE » rule: without clear proof, move less), 0 = stay at the current one. The proposed setting
+        // is that step of the path learned on the whole history.
         MethodResult Judge(CalibrationMethod m, string name, IReadOnlyList<EngineSettings> fullPath, Func<int, List<CalibrationStep>> stepsUpTo,
             Func<List<Case>, IReadOnlyList<EngineSettings>> learnPath, int k)
         {
@@ -1032,7 +1032,7 @@ public static class Calibrator
                 var test = new Search(ds, testIdx.Select(i => cases[i]).ToList(), sims, Tick, ct, contexts);
                 for (int step = 1; step <= n && path.Count > 0; step++)
                 {
-                    var r = test.Eval(path[Math.Min(step, path.Count) - 1]);   // mémorisé : une étape absente coûte rien
+                    var r = test.Eval(path[Math.Min(step, path.Count) - 1]);   // memoized: a missing step costs nothing
                     for (int t = 0; t < testIdx.Count; t++)
                     {
                         oof[step][testIdx[t]] = r.PerEventGain[t];
@@ -1050,7 +1050,7 @@ public static class Calibrator
             var fit = new double[n + 1];
             for (int step = 1; step <= n; step++)
             {
-                fit[step] = full.Eval(fullPath[step - 1]).Gain - cur.Gain;   // déjà mesuré pendant la recherche : mémorisé
+                fit[step] = full.Eval(fullPath[step - 1]).Gain - cur.Gain;   // already measured during the search: memoized
             }
 
             return new MethodResult
@@ -1070,7 +1070,7 @@ public static class Calibrator
             };
         }
 
-        // chemin d'un modèle appris : un quart, la moitié, puis tout le chemin de l'actuel vers le réglage appris
+        // path of a learned model: a quarter, half, then the whole way from the current setting to the learned one
         static IReadOnlyList<EngineSettings> Shrunk(Func<double, EngineSettings> at) => new[] { at(0.25), at(0.5), at(1.0) };
 
         if (coord)
@@ -1084,12 +1084,12 @@ public static class Calibrator
                     var sr = new Search(ds, train, sims, Tick, ct, contexts);
                     sr.Run(current, passes, refine);
                     return sr.Path;
-                }, kc));   // une recherche complète par groupe : 3 groupes au plus (durée)
+                }, kc));   // a full search per group: 3 groups at most (duration)
         }
 
         if (choice || neural)
         {
-            // un seul jeu de vecteurs : modèle de choix et réseau n'apprennent que le score, pas le contenu
+            // a single set of vectors: choice model and network learn only the score, not the content
             var vk = VecKey(current);
             var sim = sims.Get(vk, () => Core.BuildVectors(ds.Titles, current));
 
@@ -1132,7 +1132,7 @@ public static class Calibrator
                     {
                         var w = NeuralNet.Train(ds, sim, train, current, NeuralNet.SelectKappa(ds, sim, train, current, TickNeural, ct, cache, folds: ki), ct, cache: cache);
                         return Shrunk(a => Scaled(w, a));
-                    }, kc));   // entraînement long : 3 groupes au plus
+                    }, kc));   // long training: 3 groups at most
             }
         }
 
@@ -1144,13 +1144,13 @@ public static class Calibrator
                             && r.CvDelta / Math.Max(cur.Gain, 1e-9) >= minGain;
         }
 
-        // la méthode retenue : recommandée d'abord, puis meilleure généralisation (validation croisée)
+        // the method kept: recommended first, then best generalization (cross-validation)
         var pick = results.OrderByDescending(r => r.Recommended).ThenByDescending(r => r.CvDelta).First();
 
-        // Le pas de chaque chemin et la méthode sont choisis sur les mesures hors échantillon elles-mêmes : le gain du
-        // gagnant est donc un peu flatteur (le meilleur de plusieurs tirages bruités). Gain honnête de toute la procédure :
-        // pour chaque groupe de comptes, le même choix refait sans lui, jugé sur lui (sans rien réapprendre). C'est ce gain-là
-        // qui est annoncé et qui doit être sûr pour recommander.
+        // The step of each path and the method are chosen on the out-of-sample measures themselves: the winner's gain is
+        // thus a little flattering (the best of several noisy draws). Honest gain of the whole procedure: for each group of
+        // accounts, the same choice redone without it, judged on it (without learning anything again). That gain is the one
+        // announced, and it must be sure to recommend.
         var honest = HonestSelection(cases, baseG, results.Select(r => r.Oof).ToList(), kf, opt.SeMultiplier);
         if (pick.Recommended && !(honest.Delta > 0 && honest.Ci.Low > 0 && honest.Delta / Math.Max(cur.Gain, 1e-9) >= minGain))
         {
@@ -1159,7 +1159,7 @@ public static class Calibrator
         string Pct(double x) => (x * 100).ToString("+0.0;-0.0", System.Globalization.CultureInfo.InvariantCulture) + " %";
         double rel(double x) => x / Math.Max(cur.Gain, 1e-9);
         bool improved = pick.Result.Gain > cur.Gain + 1e-9;
-        // textes emballés (Texts.Pack) : traduits à l'affichage, dans la langue de celui qui lit
+        // packed texts (Texts.Pack): translated when shown, in the reader's language
         string lead = results.Count > 1 ? Texts.Pack("{0} (the best of {1} methods): ", Texts.Translatable(pick.Name), results.Count) : string.Empty;
         bool sureButTiny = !pick.Recommended && improved && honest.Delta > 0 && honest.Ci.Low > 0;
         string verdict = pick.NoChange || !improved
@@ -1187,10 +1187,10 @@ public static class Calibrator
     }
 
     /// <summary>
-    /// Gain honnête d'une procédure de choix (pas du chemin selon la règle 1-SE, puis meilleure méthode) appliquée à des
-    /// mesures hors échantillon : pour chaque groupe de comptes, le choix est refait sur les autres groupes et jugé sur
-    /// celui-ci. <paramref name="paths"/> : pour chaque méthode, le gain de chaque cas à chaque étape (0 = actuel).
-    /// Renvoie l'écart pondéré à l'actuel et son IC95 (bootstrap par compte).
+    /// Honest gain of a choice procedure (step of the path by the 1-SE rule, then best method) applied to out-of-sample
+    /// measures: for each group of accounts, the choice is redone on the other groups and judged on this one.
+    /// <paramref name="paths"/>: for each method, the gain of each case at each step (0 = current).
+    /// Returns the weighted gap to the current setting and its CI95 (bootstrap by account).
     /// </summary>
     public static (double Delta, (double Low, double High) Ci) HonestSelection(IReadOnlyList<Case> cases, double[] baseG, IReadOnlyList<double[][]> paths, int k, double seMultiplier)
     {
@@ -1249,7 +1249,7 @@ public static class Calibrator
         return sw > 0 ? s / sw : 0;
     }
 
-    /// <summary>IC95 de l'écart pondéré moyen (a − b), bootstrap en tirant des comptes.</summary>
+    /// <summary>CI95 of the mean weighted gap (a − b), bootstrap drawing accounts.</summary>
     public static (double Low, double High) BootstrapDelta(IReadOnlyList<Case> cases, double[] a, double[] b, int rounds = 2000, int seed = 0)
         => BootstrapByAccount(cases.Count, i => cases[i].Ev.User, i => cases[i].Weight, i => a[i] - b[i], rounds, seed);
 }
