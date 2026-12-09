@@ -5,7 +5,7 @@ import math
 import random
 from collections import Counter, defaultdict
 
-from data import DAY, Dataset, Interaction
+from data import DAY, Dataset, Interaction, mark_backfill  # noqa: F401  (part of the engine API: golden.py)
 
 # ---------------------------------------------------------------- signaux
 DEFAULTS = dict(
@@ -21,46 +21,6 @@ DEFAULTS = dict(
 )
 
 DEFAULT_EPISODE_HOURS = 0.75     # assumed length of an episode of unknown length
-BULK_MIN_TITLES, BULK_GAP = 4, 120.0
-
-
-def mark_backfill(h: dict) -> int:
-    """Unknown date: watched without any date, or marked "watched" in bulk (≥ 4 titles less than 2 min apart)."""
-    n = 0
-    xs = list(h.values())
-    for x in xs:
-        if (x.played or x.episodes > 0) and not x.start and not x.last and not x.backfill:
-            x.backfill = True
-            n += 1
-    seen = sorted((x for x in xs if (x.played or x.episodes > 0) and x.start), key=lambda x: (x.start, x.title))
-    i = 0
-    while i < len(seen):
-        j = i
-        while j + 1 < len(seen) and seen[j + 1].start - seen[j].start <= BULK_GAP:
-            j += 1
-        if j - i + 1 >= BULK_MIN_TITLES:
-            for k in range(i, j + 1):
-                if not seen[k].backfill:
-                    seen[k].backfill = True
-                    n += 1
-        i = j + 1
-    # cluster of end dates ("mark as watched" on started titles): the known start, otherwise unknown date
-    ends = sorted((x for x in xs if (x.played or x.episodes > 0) and x.last and not x.backfill), key=lambda x: (x.last, x.title))
-    i = 0
-    while i < len(ends):
-        j = i
-        while j + 1 < len(ends) and ends[j + 1].last - ends[j].last <= BULK_GAP:
-            j += 1
-        if j - i + 1 >= BULK_MIN_TITLES:
-            for k in range(i, j + 1):
-                x = ends[k]
-                if x.start and x.start < x.last - BULK_GAP:
-                    x.last = x.start
-                else:
-                    x.backfill = True
-                    n += 1
-        i = j + 1
-    return n
 
 
 def auto_half_life(hist: dict, floor=30.0, default=90.0, min_gaps=20) -> float:
