@@ -947,10 +947,8 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             _notifier.Clear("off-" + Feature.HomeScreenSection);
             _log.LogInformation("Reco+: {N} rows registered with Home Screen Sections", sections.Count);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)   // startup and every save: another plugin's failure turns the rows off
         {
-            // runs at startup and on every configuration save, through another plugin's types: whatever that plugin
-            // throws turns the rows off with the reason, never the server or the save (out of memory is not caught)
             State = Texts.Pack("failed: {0}", (ex.InnerException ?? ex).Message);
             CompatibilityGuard.Instance?.Disable(Feature.HomeScreenSection, Texts.Pack("Home Screen Sections doesn't have the expected interface ({0}).", (ex.InnerException ?? ex).Message));
         }
