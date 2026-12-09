@@ -158,8 +158,7 @@ public sealed partial class RecoService
         Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, IReadOnlyList<string> localLanguages, CancellationToken ct)
     {
         var res = new Dictionary<string, TmdbList>(StringComparer.Ordinal);
-        var memo = new Dictionary<string, (TmdbList List, int Raw)>(StringComparer.Ordinal);
-        int read = 0, inLib = 0;
+        var lr = new ListRead(cl, lib, titles, colls, localLanguages, ct);
         var counts = new Dictionary<string, int[]>(StringComparer.Ordinal);
         var sections = cfg.Sections();
         // section coupée : sa liste n'est pas lue, sauf celle qu'un usage lit (même coupée sur l'accueil)
@@ -179,7 +178,7 @@ public sealed partial class RecoService
         {
             // une section réelle (pas la lecture par défaut des tendances pour la popularité)
             bool real = sections.Contains(hs);
-            var (tl, raw) = await ReadList(hs, real && cfg.ExtendedEnabled && hs.Content != RowSource.Local).ConfigureAwait(false);
+            var (tl, raw) = await ReadList(lr, hs, real && cfg.ExtendedEnabled && hs.Content != RowSource.Local).ConfigureAwait(false);
             if (real)
             {
                 res[hs.Id] = tl;
@@ -192,202 +191,261 @@ public sealed partial class RecoService
             }
         }
 
-        async Task<(TmdbList, int)> ReadList(HomeSection hs, bool external)
-        {
-            // à venir : pas encore sortis, donc ni votes ni note (relevé : 0 vote pour tous) ; l'attente (popularité) et le goût font le tri
-            bool upcoming = hs.List == HomeRows.AVenir, releases = hs.List == HomeRows.Sorties;
-            var th = hs.Copy();
-            if (upcoming)
-            {
-                (th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating) = (0, 0, 0);
-            }
-
-            string key = string.Join('|', hs.List, hs.Window, hs.ListCount, hs.Rotation.ToString("R", CultureInfo.InvariantCulture), releases ? hs.ReleasedDays : 0,
-                th.MinPopularity.ToString("R", CultureInfo.InvariantCulture), th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating.ToString("R", CultureInfo.InvariantCulture),
-                th.LibraryThresholds, external, hs.SeriesSeasonDays, hs.EraCorrection.ToString("R", CultureInfo.InvariantCulture), releases ? string.Join(',', localLanguages) : string.Empty, hs.Ranking, hs.QualityShare.ToString("R", CultureInfo.InvariantCulture), hs.KeepShare.ToString("R", CultureInfo.InvariantCulture));
-            if (memo.TryGetValue(key, out var done))
-            {
-                return done;
-            }
-
-            int count = hs.ListCount, raw = 0;
-            var perKind = new List<IReadOnlyList<string>>();
-            var dates = new Dictionary<string, string?>(StringComparer.Ordinal);   // nouvelles sorties : date principale par clé TMDb
-            foreach (var type in new[] { "movie", "tv" })
-            {
-                var (list, query) = hs.List switch
-                {
-                    HomeRows.Tendances => ("trending", "mediaType=" + type + "&timeWindow=" + (hs.Window == TrendWindow.Day ? "day" : "week")),
-                    // les plus populaires de tous les temps : les plus votés sur TMDb (la popularité du moment doublait les tendances)
-                    HomeRows.Populaires => (type == "movie" ? "movies" : "tv", "sortBy=vote_count.desc"),
-                    // les mieux notés de tous les temps : triés par note, avec le minimum de votes de la section envoyé à TMDb
-                    // (sinon la note de titres à trois votes) ; 50 au moins, même réglé à 0
-                    HomeRows.Meilleurs => (type == "movie" ? "movies" : "tv", "sortBy=vote_average.desc&voteCountGte="
-                        + Math.Max(50, type == "movie" ? th.MinVotesMovies : th.MinVotesSeries).ToString(CultureInfo.InvariantCulture)),
-                    HomeRows.Sorties => (type == "movie" ? "movies" : "tv", ReleasesQuery(type, hs.ReleasedDays, DateTime.UtcNow.Date)),
-                    _ => (type == "movie" ? "movies/upcoming" : "tv/upcoming", string.Empty),
-                };
-                // à venir : la liste de TMDb n'est pas triée par intérêt ; on en lit trois fois plus et on garde les plus
-                // attendues (popularité TMDb). Tendances et populaires sont déjà dans l'ordre de TMDb.
-                // nouvelles sorties : une partie des films lus n'est pas encore sortie dans le pays du compte, on en lit plus
-                // renouvellement du jour : un réservoir plus large où tirer (jusqu'à 3 fois plus à 1)
-                int want = upcoming || releases ? Math.Min(3 * count, UpcomingMaxRead) : (int)Math.Round(count * (1 + (2 * hs.Rotation)));
-                // seulement les titres qui comptent (popularité, votes selon l'âge et la sorte, note fiable) ; les écartés ne
-                // prennent pas de place : on lit au plus deux fois plus de pages pour garder le nombre voulu. Les titres de la
-                // bibliothèque passent, sauf si les seuils valent aussi pour eux (nouvelles sorties : c'est ce qui fait la rangée)
-                double nowUnix = Unix(DateTime.UtcNow);
-                // correction de l'époque (réglage de la section, listes « de tous les temps ») : votes rapportés à ceux des
-                // titres de la même époque, références lues sur TMDb (une page par tranche, en cache)
-                bool era = hs.EraCorrection > 0 && hs.List is HomeRows.Populaires or HomeRows.Meilleurs;
-                var refs = era ? await EraReferences(cl, list, type, ct).ConfigureAwait(false) : new List<Eras.Reference>();
-                double FactorOf(SeerrResult r) => Eras.Factor(refs, YearOf(r.Date), hs.EraCorrection);
-                int VotesOf(SeerrResult r) => era ? Eras.Adjusted(r.VoteCount, FactorOf(r)) : r.VoteCount;
-                bool Counts(SeerrResult r) => (!th.LibraryThresholds && lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
-                    || (r.Popularity >= th.MinPopularity && th.PassesTmdb(r.MediaType == "tv", VotesOf(r), r.Vote, Releases.AgeDays(r.Date, nowUnix), Releases.ConfidentRating));
-                // une lecture : les titres qui comptent, jusqu'à `need`, en lisant au plus deux fois plus de pages
-                async Task<List<SeerrResult>> Read(string q, int need, string? original = null)
-                {
-                    var res = new List<SeerrResult>();
-                    for (int p = 1; p <= 2 * ((need + 19) / 20) && res.Count < need; p++)
-                    {
-                        var items = await _seerr.ListAsync(cl, list, q, type, p, ct, original).ConfigureAwait(false);
-                        if (items.Count == 0)
-                        {
-                            break;
-                        }
-
-                        raw += items.Count;
-                        res.AddRange(items.Where(r => r.MediaType == type && !r.Adult && Counts(r)));
-                    }
-
-                    return res;
-                }
-
-                List<SeerrResult> found;
-                if (era && hs.List == HomeRows.Meilleurs)
-                {
-                    // les mieux notés, époque par époque : le minimum de votes de chacune abaissé de son facteur, puis toutes
-                    // ensemble par note
-                    int min = type == "movie" ? th.MinVotesMovies : th.MinVotesSeries;
-                    found = new List<SeerrResult>();
-                    foreach (var w in Eras.Windows)
-                    {
-                        double f = Eras.Factor(refs, (int)Math.Round(Eras.MidYear(w, DateTime.UtcNow.Year)), hs.EraCorrection);
-                        found.AddRange(await Read("sortBy=vote_average.desc&voteCountGte=" + Math.Max(50, (int)Math.Round(min * f)).ToString(CultureInfo.InvariantCulture)
-                            + "&" + EraRange(type, w), (want + 2) / 3).ConfigureAwait(false));
-                    }
-
-                    found = found.DistinctBy(r => r.TmdbId).OrderByDescending(r => r.Vote).ThenByDescending(VotesOf).ToList();
-                }
-                else
-                {
-                    found = await Read(query, want).ConfigureAwait(false);
-                    if (era)
-                    {
-                        // les plus populaires : la liste générale et les plus votés de chaque époque, par votes corrigés
-                        foreach (var w in Eras.Windows)
-                        {
-                            found.AddRange(await Read(query + "&" + EraRange(type, w), 40).ConfigureAwait(false));
-                        }
-
-                        found = found.DistinctBy(r => r.TmdbId).OrderByDescending(VotesOf).ThenByDescending(r => r.VoteCount).Take(want).ToList();
-                    }
-                }
-                // lectures en plus, fusionnées à raison d'un titre de chacune pour deux de la liste générale (fusion équilibrée
-                // de l'exploration) : les plus populaires de tous les temps, l'animation et le familial (même tri ; relevé du
-                // 6 décembre 2026 : ni La Reine des neiges, ni Le Roi lion, ni Toy Story parmi les 40 plus votés) ; les
-                // nouvelles sorties, celles dans la langue des pays des comptes (le cinéma de chaque pays)
-                var extra = new List<(string Name, List<SeerrResult> Items)>();
-                if (hs.List == HomeRows.Populaires)
-                {
-                    extra.Add(("family", await Read(query + "&genre=" + (type == "movie" ? "16|10751" : "16|10762|10751"), (want + 1) / 2).ConfigureAwait(false)));
-                }
-                else if (releases)
-                {
-                    foreach (var l in localLanguages)
-                    {
-                        extra.Add(("l:" + l, await Read(query, (want + 1) / 2, l).ConfigureAwait(false)));
-                    }
-                }
-
-                if (extra.Count > 0)
-                {
-                    static string K(SeerrResult r) => r.MediaType + ":" + r.TmdbId;
-                    var byKey = found.Concat(extra.SelectMany(e => e.Items)).GroupBy(K).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-                    found = Exploration.Merge(new[] { new Exploration.Source("all", found.Select(K).ToList(), 2) }
-                        .Concat(extra.Select(e => new Exploration.Source(e.Name, e.Items.Select(K).ToList(), 1))).ToList(), want + (extra.Count * want / 2))
-                        .Select(m => byKey[m.Key]).ToList();
-                }
-
-                // séries sans saison récente (réglage de la section) : elles reculent, sans être retirées ; début de la saison
-                // en cours lu dans la fiche (en cache) ; fiche illisible : pas de recul
-                if (type == "tv" && hs.SeriesSeasonDays > 0 && found.Count > 0)
-                {
-                    var seasons = await Task.WhenAll(found.Select(r => _seerr.DetailsAsync(cl, "tv", r.TmdbId, ct))).ConfigureAwait(false);
-                    var stale = found.Where((r, i) => seasons[i] is { } d && !Releases.SeasonFresh(d.SeasonStart, nowUnix, hs.SeriesSeasonDays))
-                        .Select(r => r.TmdbId).ToHashSet();
-                    found = Releases.Demote(found, r => stale.Contains(r.TmdbId));
-                }
-
-                // rangs relatifs (réglage de la section) : public et note mêlés, la meilleure part gardée ; à venir n'a ni note
-                // ni votes : la popularité seule (l'attente) le classe dans les deux cas
-                var ranked = upcoming ? found.Select((r, i) => (r, i)).OrderByDescending(x => x.r.Popularity).ThenBy(x => x.i).Select(x => x.r)
-                    : hs.Ranking == ListRanking.Blend
-                        ? ListRank.Order(found.Select(r => new ListRank.Item(r.Popularity, r.Vote, r.VoteCount)).ToList(), hs.QualityShare, hs.KeepShare, Releases.ConfidentRating).Select(i => found[i])
-                        : found;
-                int keep = releases ? want : upcoming ? count : want;
-                if (releases)
-                {
-                    foreach (var f in found)
-                    {
-                        dates.TryAdd(f.MediaType + ":" + f.TmdbId, f.Date);
-                    }
-                }
-
-                // nouvelles sorties : tout ce qui a été lu reste, le tri par pays (NewIn) ne vient qu'ensuite, compte par compte
-                perKind.Add(ranked.Select(r => r.MediaType + ":" + r.TmdbId).Distinct(StringComparer.Ordinal).Take(keep)
-                    .Select(k => lib.ByTmdb.TryGetValue(k, out var lid) ? lid : "tmdb:" + k).ToList());
-            }
-
-            var score = Trending.Scores(perKind.ToArray());
-            var ids = score.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).ToList();
-            read += ids.Count;
-            inLib += ids.Count(id => !id.StartsWith("tmdb:", StringComparison.Ordinal));
-
-            // titres hors bibliothèque : fiches (en cache) seulement si la section en reçoit
-            var externalIds = new List<string>();
-            if (external)
-            {
-                var ext = ids.Where(id => id.StartsWith("tmdb:", StringComparison.Ordinal)).ToList();
-                var details = await Task.WhenAll(ext.Select(id =>
-                {
-                    return Exploration.TryTmdbKey(id, out var type, out var tid)
-                        ? _seerr.DetailsAsync(cl, type, tid, ct)
-                        : Task.FromResult<SeerrDetails?>(null);
-                })).ConfigureAwait(false);
-                for (int i = 0; i < ext.Count; i++)
-                {
-                    if (details[i] is { } d)
-                    {
-                        if (!titles.ContainsKey(ext[i]))
-                        {
-                            titles[ext[i]] = ExternalTitle(d, ext[i], colls);
-                        }
-
-                        externalIds.Add(ext[i]);
-                    }
-                }
-            }
-
-            var tl = new TmdbList(ids, score, externalIds) { Released = releases ? await ReleaseDates(cl, ids, lib, dates, ct).ConfigureAwait(false) : null };
-            memo[key] = (tl, raw);
-            return (tl, raw);
-        }
-
         _seerr.SaveCache();
-        Status.TmdbLists = Texts.Pack("{0} titles read (trending, popular, new releases, upcoming), {1} in the library", read, inLib);
+        Status.TmdbLists = Texts.Pack("{0} titles read (trending, popular, new releases, upcoming), {1} in the library", lr.Read, lr.InLib);
         Status.TmdbListCounts = counts;
         return (res, trendList?.Score ?? new Dictionary<string, double>(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// One read of the TMDb lists for a computation: what every list read shares, the lists already read (sections reading
+    /// the same list with the same settings share one read) and the counts for the status.
+    /// </summary>
+    private sealed class ListRead(SeerrClient cl, LibrarySnapshot lib, Dictionary<string, Title> titles, Dictionary<string, List<string>> colls,
+        IReadOnlyList<string> localLanguages, CancellationToken ct)
+    {
+        public SeerrClient Cl { get; } = cl;
+
+        public LibrarySnapshot Lib { get; } = lib;
+
+        public Dictionary<string, Title> Titles { get; } = titles;
+
+        public Dictionary<string, List<string>> Colls { get; } = colls;
+
+        public IReadOnlyList<string> LocalLanguages { get; } = localLanguages;
+
+        public CancellationToken Ct { get; } = ct;
+
+        public Dictionary<string, (TmdbList List, int Raw)> Memo { get; } = new(StringComparer.Ordinal);
+
+        public int Read { get; set; }
+
+        public int InLib { get; set; }
+    }
+
+    /// <summary>A list of the moment read for a section (shared with every section reading it with the same settings).</summary>
+    private async Task<(TmdbList, int)> ReadList(ListRead lr, HomeSection hs, bool external)
+    {
+        var (cl, lib, titles, colls, localLanguages, ct) = (lr.Cl, lr.Lib, lr.Titles, lr.Colls, lr.LocalLanguages, lr.Ct);
+        // à venir : pas encore sortis, donc ni votes ni note (relevé : 0 vote pour tous) ; l'attente (popularité) et le goût font le tri
+        bool upcoming = hs.List == HomeRows.AVenir, releases = hs.List == HomeRows.Sorties;
+        var th = hs.Copy();
+        if (upcoming)
+        {
+            (th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating) = (0, 0, 0);
+        }
+
+        string key = string.Join('|', hs.List, hs.Window, hs.ListCount, hs.Rotation.ToString("R", CultureInfo.InvariantCulture), releases ? hs.ReleasedDays : 0,
+            th.MinPopularity.ToString("R", CultureInfo.InvariantCulture), th.MinVotesMovies, th.MinVotesSeries, th.MinTmdbRating.ToString("R", CultureInfo.InvariantCulture),
+            th.LibraryThresholds, external, hs.SeriesSeasonDays, hs.EraCorrection.ToString("R", CultureInfo.InvariantCulture), releases ? string.Join(',', localLanguages) : string.Empty, hs.Ranking, hs.QualityShare.ToString("R", CultureInfo.InvariantCulture), hs.KeepShare.ToString("R", CultureInfo.InvariantCulture));
+        if (lr.Memo.TryGetValue(key, out var done))
+        {
+            return done;
+        }
+
+        int count = hs.ListCount, raw = 0;
+        var perKind = new List<IReadOnlyList<string>>();
+        var dates = new Dictionary<string, string?>(StringComparer.Ordinal);   // nouvelles sorties : date principale par clé TMDb
+        foreach (var type in new[] { "movie", "tv" })
+        {
+            var (kindIds, kindRaw) = await ReadKind(lr, hs, th, type, upcoming, releases, count, dates).ConfigureAwait(false);
+            raw += kindRaw;
+            perKind.Add(kindIds);
+        }
+
+        var score = Trending.Scores(perKind.ToArray());
+        var ids = score.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).ToList();
+        lr.Read += ids.Count;
+        lr.InLib += ids.Count(id => !id.StartsWith("tmdb:", StringComparison.Ordinal));
+
+        // titres hors bibliothèque : fiches (en cache) seulement si la section en reçoit
+        var externalIds = new List<string>();
+        if (external)
+        {
+            var ext = ids.Where(id => id.StartsWith("tmdb:", StringComparison.Ordinal)).ToList();
+            var details = await Task.WhenAll(ext.Select(id =>
+            {
+                return Exploration.TryTmdbKey(id, out var type, out var tid)
+                    ? _seerr.DetailsAsync(cl, type, tid, ct)
+                    : Task.FromResult<SeerrDetails?>(null);
+            })).ConfigureAwait(false);
+            for (int i = 0; i < ext.Count; i++)
+            {
+                if (details[i] is { } d)
+                {
+                    if (!titles.ContainsKey(ext[i]))
+                    {
+                        titles[ext[i]] = ExternalTitle(d, ext[i], colls);
+                    }
+
+                    externalIds.Add(ext[i]);
+                }
+            }
+        }
+
+        var tl = new TmdbList(ids, score, externalIds) { Released = releases ? await ReleaseDates(cl, ids, lib, dates, ct).ConfigureAwait(false) : null };
+        lr.Memo[key] = (tl, raw);
+        return (tl, raw);
+    }
+
+    /// <summary>One kind (films or series) of a list of the moment: read with its thresholds, merged with its extra reads, ranked, kept.</summary>
+    private async Task<(List<string> Ids, int Raw)> ReadKind(ListRead lr, HomeSection hs, HomeSection th, string type, bool upcoming, bool releases,
+        int count, Dictionary<string, string?> dates)
+    {
+        var (cl, lib, localLanguages, ct) = (lr.Cl, lr.Lib, lr.LocalLanguages, lr.Ct);
+        int raw = 0;
+        var (list, query) = ListQuery(hs, th, type);
+        // à venir : la liste de TMDb n'est pas triée par intérêt ; on en lit trois fois plus et on garde les plus
+        // attendues (popularité TMDb). Tendances et populaires sont déjà dans l'ordre de TMDb.
+        // nouvelles sorties : une partie des films lus n'est pas encore sortie dans le pays du compte, on en lit plus
+        // renouvellement du jour : un réservoir plus large où tirer (jusqu'à 3 fois plus à 1)
+        int want = upcoming || releases ? Math.Min(3 * count, UpcomingMaxRead) : (int)Math.Round(count * (1 + (2 * hs.Rotation)));
+        // seulement les titres qui comptent (popularité, votes selon l'âge et la sorte, note fiable) ; les écartés ne
+        // prennent pas de place : on lit au plus deux fois plus de pages pour garder le nombre voulu. Les titres de la
+        // bibliothèque passent, sauf si les seuils valent aussi pour eux (nouvelles sorties : c'est ce qui fait la rangée)
+        double nowUnix = Unix(DateTime.UtcNow);
+        // correction de l'époque (réglage de la section, listes « de tous les temps ») : votes rapportés à ceux des
+        // titres de la même époque, références lues sur TMDb (une page par tranche, en cache)
+        bool era = hs.EraCorrection > 0 && hs.List is HomeRows.Populaires or HomeRows.Meilleurs;
+        var refs = era ? await EraReferences(cl, list, type, ct).ConfigureAwait(false) : new List<Eras.Reference>();
+        double FactorOf(SeerrResult r) => Eras.Factor(refs, YearOf(r.Date), hs.EraCorrection);
+        int VotesOf(SeerrResult r) => era ? Eras.Adjusted(r.VoteCount, FactorOf(r)) : r.VoteCount;
+        bool Counts(SeerrResult r) => (!th.LibraryThresholds && lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
+            || (r.Popularity >= th.MinPopularity && th.PassesTmdb(r.MediaType == "tv", VotesOf(r), r.Vote, Releases.AgeDays(r.Date, nowUnix), Releases.ConfidentRating));
+        // une lecture : les titres qui comptent, jusqu'à `need`, en lisant au plus deux fois plus de pages
+        async Task<List<SeerrResult>> Read(string q, int need, string? original = null)
+        {
+            var res = new List<SeerrResult>();
+            for (int p = 1; p <= 2 * ((need + 19) / 20) && res.Count < need; p++)
+            {
+                var items = await _seerr.ListAsync(cl, list, q, type, p, ct, original).ConfigureAwait(false);
+                if (items.Count == 0)
+                {
+                    break;
+                }
+
+                raw += items.Count;
+                res.AddRange(items.Where(r => r.MediaType == type && !r.Adult && Counts(r)));
+            }
+
+            return res;
+        }
+
+        List<SeerrResult> found;
+        if (era && hs.List == HomeRows.Meilleurs)
+        {
+            // les mieux notés, époque par époque : le minimum de votes de chacune abaissé de son facteur, puis toutes
+            // ensemble par note
+            int min = type == "movie" ? th.MinVotesMovies : th.MinVotesSeries;
+            found = new List<SeerrResult>();
+            foreach (var w in Eras.Windows)
+            {
+                double f = Eras.Factor(refs, (int)Math.Round(Eras.MidYear(w, DateTime.UtcNow.Year)), hs.EraCorrection);
+                found.AddRange(await Read("sortBy=vote_average.desc&voteCountGte=" + Math.Max(50, (int)Math.Round(min * f)).ToString(CultureInfo.InvariantCulture)
+                    + "&" + EraRange(type, w), (want + 2) / 3).ConfigureAwait(false));
+            }
+
+            found = found.DistinctBy(r => r.TmdbId).OrderByDescending(r => r.Vote).ThenByDescending(VotesOf).ToList();
+        }
+        else
+        {
+            found = await Read(query, want).ConfigureAwait(false);
+            if (era)
+            {
+                // les plus populaires : la liste générale et les plus votés de chaque époque, par votes corrigés
+                foreach (var w in Eras.Windows)
+                {
+                    found.AddRange(await Read(query + "&" + EraRange(type, w), 40).ConfigureAwait(false));
+                }
+
+                found = found.DistinctBy(r => r.TmdbId).OrderByDescending(VotesOf).ThenByDescending(r => r.VoteCount).Take(want).ToList();
+            }
+        }
+
+        found = await WithExtras(hs, type, query, want, releases, localLanguages, found, Read).ConfigureAwait(false);
+        return (await RankKind(lr, hs, type, upcoming, releases, count, want, nowUnix, found, dates).ConfigureAwait(false), raw);
+    }
+
+    /// <summary>The Seerr list a section reads for a kind, and its query.</summary>
+    private static (string List, string Query) ListQuery(HomeSection hs, HomeSection th, string type) => hs.List switch
+    {
+        HomeRows.Tendances => ("trending", "mediaType=" + type + "&timeWindow=" + (hs.Window == TrendWindow.Day ? "day" : "week")),
+        // les plus populaires de tous les temps : les plus votés sur TMDb (la popularité du moment doublait les tendances)
+        HomeRows.Populaires => (type == "movie" ? "movies" : "tv", "sortBy=vote_count.desc"),
+        // les mieux notés de tous les temps : triés par note, avec le minimum de votes de la section envoyé à TMDb
+        // (sinon la note de titres à trois votes) ; 50 au moins, même réglé à 0
+        HomeRows.Meilleurs => (type == "movie" ? "movies" : "tv", "sortBy=vote_average.desc&voteCountGte="
+            + Math.Max(50, type == "movie" ? th.MinVotesMovies : th.MinVotesSeries).ToString(CultureInfo.InvariantCulture)),
+        HomeRows.Sorties => (type == "movie" ? "movies" : "tv", ReleasesQuery(type, hs.ReleasedDays, DateTime.UtcNow.Date)),
+        _ => (type == "movie" ? "movies/upcoming" : "tv/upcoming", string.Empty),
+    };
+
+    /// <summary>A kind's extra reads (all-time family titles, releases in the accounts' languages), merged at one title each for two of the main read.</summary>
+    private static async Task<List<SeerrResult>> WithExtras(HomeSection hs, string type, string query, int want, bool releases,
+        IReadOnlyList<string> localLanguages, List<SeerrResult> found, Func<string, int, string?, Task<List<SeerrResult>>> read)
+    {
+        // lectures en plus, fusionnées à raison d'un titre de chacune pour deux de la liste générale (fusion équilibrée
+        // de l'exploration) : les plus populaires de tous les temps, l'animation et le familial (même tri ; relevé du
+        // 6 décembre 2026 : ni La Reine des neiges, ni Le Roi lion, ni Toy Story parmi les 40 plus votés) ; les
+        // nouvelles sorties, celles dans la langue des pays des comptes (le cinéma de chaque pays)
+        var extra = new List<(string Name, List<SeerrResult> Items)>();
+        if (hs.List == HomeRows.Populaires)
+        {
+            extra.Add(("family", await read(query + "&genre=" + (type == "movie" ? "16|10751" : "16|10762|10751"), (want + 1) / 2, null).ConfigureAwait(false)));
+        }
+        else if (releases)
+        {
+            foreach (var l in localLanguages)
+            {
+                extra.Add(("l:" + l, await read(query, (want + 1) / 2, l).ConfigureAwait(false)));
+            }
+        }
+
+        if (extra.Count > 0)
+        {
+            static string K(SeerrResult r) => r.MediaType + ":" + r.TmdbId;
+            var byKey = found.Concat(extra.SelectMany(e => e.Items)).GroupBy(K).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            found = Exploration.Merge(new[] { new Exploration.Source("all", found.Select(K).ToList(), 2) }
+                .Concat(extra.Select(e => new Exploration.Source(e.Name, e.Items.Select(K).ToList(), 1))).ToList(), want + (extra.Count * want / 2))
+                .Select(m => byKey[m.Key]).ToList();
+        }
+
+        return found;
+    }
+
+    /// <summary>A kind's titles in the section's order: stale series moved back, relative ranks if set, kept up to the size.</summary>
+    private async Task<List<string>> RankKind(ListRead lr, HomeSection hs, string type, bool upcoming, bool releases, int count, int want, double nowUnix,
+        List<SeerrResult> found, Dictionary<string, string?> dates)
+    {
+        var (cl, lib, ct) = (lr.Cl, lr.Lib, lr.Ct);
+        // séries sans saison récente (réglage de la section) : elles reculent, sans être retirées ; début de la saison
+        // en cours lu dans la fiche (en cache) ; fiche illisible : pas de recul
+        if (type == "tv" && hs.SeriesSeasonDays > 0 && found.Count > 0)
+        {
+            var seasons = await Task.WhenAll(found.Select(r => _seerr.DetailsAsync(cl, "tv", r.TmdbId, ct))).ConfigureAwait(false);
+            var stale = found.Where((r, i) => seasons[i] is { } d && !Releases.SeasonFresh(d.SeasonStart, nowUnix, hs.SeriesSeasonDays))
+                .Select(r => r.TmdbId).ToHashSet();
+            found = Releases.Demote(found, r => stale.Contains(r.TmdbId));
+        }
+
+        // rangs relatifs (réglage de la section) : public et note mêlés, la meilleure part gardée ; à venir n'a ni note
+        // ni votes : la popularité seule (l'attente) le classe dans les deux cas
+        var ranked = upcoming ? found.Select((r, i) => (r, i)).OrderByDescending(x => x.r.Popularity).ThenBy(x => x.i).Select(x => x.r)
+            : hs.Ranking == ListRanking.Blend
+                ? ListRank.Order(found.Select(r => new ListRank.Item(r.Popularity, r.Vote, r.VoteCount)).ToList(), hs.QualityShare, hs.KeepShare, Releases.ConfidentRating).Select(i => found[i])
+                : found;
+        int keep = releases ? want : upcoming ? count : want;
+        if (releases)
+        {
+            foreach (var f in found)
+            {
+                dates.TryAdd(f.MediaType + ":" + f.TmdbId, f.Date);
+            }
+        }
+
+        // nouvelles sorties : tout ce qui a été lu reste, le tri par pays (NewIn) ne vient qu'ensuite, compte par compte
+        return ranked.Select(r => r.MediaType + ":" + r.TmdbId).Distinct(StringComparer.Ordinal).Take(keep)
+            .Select(k => lib.ByTmdb.TryGetValue(k, out var lid) ? lid : "tmdb:" + k).ToList();
     }
 
     /// <summary>
