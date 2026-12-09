@@ -10,15 +10,15 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.RecoPlus.Integration;
 
 /// <summary>
-/// Ajoute la balise du script client (titres des rangées « Parce que … », affichages, titres hors bibliothèque) à
-/// index.html au moment de la requête, sans écrire dans le dossier web (même méthode que Jellyfin Enhanced). Inactif
-/// plugin coupé. Toute erreur : la page d'origine est servie telle quelle.
+/// Adds the client script tag (titles of the « Because … » rows, showings, titles outside the library) to index.html at
+/// request time, without writing to the web folder (same method as Jellyfin Enhanced). Inactive when the plugin is off.
+/// Any error: the original page is served as is.
 /// </summary>
 public sealed class ScriptInjection : IStartupFilter
 {
     private const string Marker = "RecoPlus/client.js";
 
-    // version dans l'URL : un cache devant Jellyfin (ou celui du navigateur) ne peut pas garder l'ancien script après une mise à jour
+    // version in the URL: a cache in front of Jellyfin (or the browser's) cannot keep the old script after an update
     private static readonly string Version = Uri.EscapeDataString(typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "0");
     private readonly ILogger<ScriptInjection> _log;
 
@@ -91,8 +91,8 @@ public sealed class ScriptInjection : IStartupFilter
         ctx.Response.Headers.Remove("ETag");
         ctx.Response.Headers.Remove("Last-Modified");
         ctx.Response.Headers.Remove("Accept-Ranges");
-        // sans ETag ni date, un navigateur pouvait garder l'ancienne page (donc l'ancien script) après une mise à jour,
-        // jusqu'à ce qu'on vide son cache (ticket #50) : la page réécrite est revérifiée à chaque chargement
+        // without an ETag or a date, a browser could keep the old page (hence the old script) after an update, until its
+        // cache was cleared (issue #50): the rewritten page is checked again at each load
         ctx.Response.Headers["Cache-Control"] = "no-cache";
         await original.WriteAsync(bytes).ConfigureAwait(false);
     }

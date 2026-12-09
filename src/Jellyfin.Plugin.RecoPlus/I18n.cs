@@ -4,29 +4,29 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus;
 
-/// <summary>Langue de l'interface du plugin.</summary>
+/// <summary>Language of the plugin's interface.</summary>
 public enum UiLanguage
 {
-    /// <summary>Celle de Jellyfin : la langue de l'interface de celui qui lit, sinon celle du serveur.</summary>
+    /// <summary>Jellyfin's: the reader's interface language, otherwise the server's.</summary>
     System,
 
-    /// <summary>Français.</summary>
+    /// <summary>French.</summary>
     French,
 
     /// <summary>Anglais.</summary>
     English,
 
-    /// <summary>Allemand (ajouté à la fin : les valeurs enregistrées des autres ne changent pas).</summary>
+    /// <summary>German (added at the end: the stored values of the others do not change).</summary>
     German,
 
     /// <summary>Espagnol.</summary>
     Spanish
 }
 
-/// <summary>Choix de la langue des textes (voir <see cref="Texts"/>) : réglage du plugin, sinon langue de Jellyfin.</summary>
+/// <summary>Choice of the texts' language (see <see cref="Texts"/>): the plugin's setting, otherwise Jellyfin's language.</summary>
 public static class I18n
 {
-    /// <summary>Configuration du serveur Jellyfin, lue à la demande (null avant le démarrage et dans les tests).</summary>
+    /// <summary>Jellyfin server configuration, read on demand (null before startup and in tests).</summary>
     public static Func<ServerConfiguration?>? ServerConfig { get; set; }
 
     private static ServerConfiguration? Server()
@@ -37,13 +37,13 @@ public static class I18n
         }
         catch (InvalidOperationException)
         {
-            return null;   // configuration du serveur pas encore prête
+            return null;   // server configuration not ready yet
         }
     }
 
     /// <summary>
-    /// « fr », « en », « de » ou « es » : la langue imposée par le réglage du plugin, sinon celle du client qui demande
-    /// (langue de l'interface Jellyfin, du navigateur), sinon celle de l'interface du serveur ; l'anglais pour une autre.
+    /// « fr », « en », « de » or « es »: the language imposed by the plugin's setting, otherwise the requesting client's
+    /// (Jellyfin interface language, browser), otherwise the server's interface language; English for any other.
     /// </summary>
     public static string Lang(string? client = null)
         => (Plugin.Instance?.Configuration.Language ?? UiLanguage.System) switch
@@ -55,7 +55,7 @@ public static class I18n
             _ => Texts.Normalize(!string.IsNullOrWhiteSpace(client) ? client : Server()?.UICulture),
         };
 
-    /// <summary>Langue (ex. « fr ») et pays (ex. « FR ») préférés des métadonnées du serveur ; null si inconnus.</summary>
+    /// <summary>Preferred language (e.g. « fr ») and country (e.g. « FR ») of the server's metadata; null if unknown.</summary>
     public static (string? Language, string? Country) Metadata()
     {
         var c = Server();
@@ -63,6 +63,6 @@ public static class I18n
         return (Clean(c?.PreferredMetadataLanguage), Clean(c?.MetadataCountryCode));
     }
 
-    /// <summary>Texte (emballé ou non) dans la langue de <paramref name="lang"/>.</summary>
+    /// <summary>Text (packed or not) in the language of <paramref name="lang"/>.</summary>
     public static string R(string? packed, string lang) => Texts.Render(packed, lang);
 }
