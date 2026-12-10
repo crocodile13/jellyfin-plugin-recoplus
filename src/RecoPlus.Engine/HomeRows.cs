@@ -225,7 +225,7 @@ public static class HomeRows
         IReadOnlyList<string> ordered, IReadOnlyDictionary<string, double> sc, RowOptions o, Func<string, string?, IReadOnlyList<string>, int>? fit = null)
     {
         var T = ctx.Ds.Titles;
-        int size = Math.Clamp(o.Size, 5, 60);
+        int size = HomeSection.BoundRowSize(o.Size);
         var used = new HashSet<string>(StringComparer.Ordinal);
         var rows = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var anchors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -238,7 +238,7 @@ public static class HomeRows
         IReadOnlyCollection<string> above = Array.Empty<string>();
         IReadOnlyCollection<string> forbid = Array.Empty<string>();   // never repeated in the current row
 
-        int RowSize(SectionSpec s) => s.Size > 0 ? Math.Clamp(s.Size, 5, 60) : size;
+        int RowSize(SectionSpec s) => s.RowSize(size);
         int Strong(SectionSpec s) => maxRows > 1 ? (int)Math.Round(RowSize(s) * Math.Clamp(s.RepeatShare, 0.0, 1.0), MidpointRounding.AwayFromZero) : 0;
 
         List<string> Take(IEnumerable<string> src, int n, int visible, int strong, HashSet<string> repeats)
@@ -434,7 +434,7 @@ public static class HomeRows
             {
                 var all = src.ToList();
                 var free = all.Where(id => !used.Contains(id) && !forbid.Contains(id)).ToList();
-                int n = Math.Clamp((s.Size > 0 ? s.Size : o.Size) * 2, 10, 120);
+                int n = 2 * s.RowSize(o.Size);
                 var head = free.Count == 0 ? new List<string>() : o.Diversify(free, s.Diversity, Math.Min(n, free.Count));
                 var inHead = new HashSet<string>(head, StringComparer.Ordinal);
                 diverse[(s.Id, k)] = res = head.Concat(all.Where(id => !inHead.Contains(id))).ToList();

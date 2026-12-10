@@ -48,7 +48,7 @@ public sealed partial class RecoService
                 continue;
             }
 
-            int size = hs.Size > 0 ? Math.Clamp(hs.Size, 5, 60) : Math.Clamp(cfg.RowSize, 5, 60);
+            int size = hs.RowSize(cfg.RowSize);
             string reason = RowReason(hs) ?? string.Empty;
             var items = new List<(string, ExternalRec)>();
             var noBecause = new Dictionary<string, string>();

@@ -508,7 +508,7 @@ public sealed partial class PluginConfiguration
             var top = (Lists ?? new ListOptions()).Sanitized(RowSize);
             foreach (var s in sections.Where(x => x.Source == SectionSource.Ranking))
             {
-                int size = Math.Clamp(s.Size > 0 ? s.Size : RowSize, 5, 60);
+                int size = s.RowSize(RowSize);
                 (s.TopWindow, s.TopRandomPercent, s.TopMinMovies, s.TopMinSeries) = (top.Window == size ? 0 : top.Window, top.RandomPercent, top.MinMovies, top.MinSeries);
             }
 

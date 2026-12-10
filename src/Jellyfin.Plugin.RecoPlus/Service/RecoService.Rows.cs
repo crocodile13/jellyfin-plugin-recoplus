@@ -68,7 +68,7 @@ public sealed partial class RecoService
     /// </summary>
     internal static RowOptions RowOptionsOf(Configuration.PluginConfiguration cfg, HashSet<string>? shown, bool switches = true) => new()
     {
-        Size = Math.Clamp(cfg.RowSize, 5, 60),
+        Size = HomeSection.BoundRowSize(cfg.RowSize),
         RepeatMax = Math.Clamp(cfg.RowRepeatMax, 1, 10),
         Shown = shown,
         // section off in Reco+: neither computed nor holding titles

@@ -294,7 +294,7 @@ public sealed class RecoController : ControllerBase
             // with HSS: composition of each row that gets titles outside the library (« » = a library card)
             layouts = on && hss ? (r?.Layouts ?? new Dictionary<string, List<string>>()).Where(kv => cfg.SourceOf(kv.Key) != RowSource.Local)
                 .ToDictionary(kv => HomeScreenSectionsIntegration.Prefix + kv.Key, kv => kv.Value, StringComparer.Ordinal) : new Dictionary<string, List<string>>(),
-            rowSize = Math.Clamp(cfg.RowSize, 5, 60),
+            rowSize = HomeSection.BoundRowSize(cfg.RowSize),
             // own size of each composed row (a custom section can have its own)
             rowSizes = on && hss ? (r?.Layouts ?? new Dictionary<string, List<string>>()).Keys.Where(k => cfg.SourceOf(k) != RowSource.Local)
                 .ToDictionary(k => HomeScreenSectionsIntegration.Prefix + k, cfg.RowSizeOf, StringComparer.Ordinal) : new Dictionary<string, int>(),

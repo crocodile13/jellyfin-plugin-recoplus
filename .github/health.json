@@ -9,10 +9,9 @@
   "src/RecoPlus.Engine/Calibrator.cs": 1256,
   "src/RecoPlus.Engine/HomeRows.cs": 853,
   "src/RecoPlus.Engine/Recommender.cs": 1055,
-  "src/RecoPlus.Engine/Sections.cs": 649,
   "tests/client/client.test.mjs": 603,
   "tests/client/configpage.test.mjs": 1724,
-  "tests/integration/sim.py": 3141
+  "tests/integration/sim.py": 3137
  },
  "functions": {
   "prototype/data.py::load": 102,
