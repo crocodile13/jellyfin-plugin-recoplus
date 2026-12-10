@@ -191,7 +191,7 @@ public sealed partial class RecoService
                         }
 
                         double at = Core.Unix(w.CreatedAt);
-                        x.Watchlisted = x.Watchlisted == 0 ? at : Math.Min(x.Watchlisted, at);
+                        x.Watchlisted = x.Watchlisted > 0 ? Math.Min(x.Watchlisted, at) : at;   // the first date; 0 = none yet
                     }
                 }
             }
