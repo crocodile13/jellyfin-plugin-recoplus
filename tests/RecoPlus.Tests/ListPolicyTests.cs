@@ -38,7 +38,7 @@ public class ListPolicyTests
         Assert.Equal(a, b);
         Assert.False(a.SequenceEqual(c), "un autre jour, un autre tirage");
         Assert.False(a.SequenceEqual(d), "un autre compte, un autre tirage");
-        Assert.Equal(5, a.Take(20).Count(id => !ranked.Take(20).Contains(id))); // 25 % de 20
+        Assert.Equal(5, a.Take(20).Count(id => !ranked.Take(20).Contains(id))); // 25 % of 20
         Assert.Equal(a.Count, a.Distinct().Count());
         Assert.Equal(ranked.Count + a.Count(id => !ranked.Contains(id)), a.Count); // nothing removed, only additions
         // the titles moved stay right after the top of the list, in taste order

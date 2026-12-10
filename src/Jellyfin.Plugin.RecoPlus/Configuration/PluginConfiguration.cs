@@ -22,7 +22,7 @@ public enum ArrivedPlace
 /// <summary>Type of the notification webhook.</summary>
 public enum WebhookKind
 {
-    /// <summary>Aucun.</summary>
+    /// <summary>No webhook.</summary>
     None,
 
     /// <summary>ntfy (plain text, Title/Priority headers).</summary>

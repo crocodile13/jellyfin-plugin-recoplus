@@ -6,7 +6,7 @@ namespace RecoPlus.Engine;
 /// <summary>Film or series (episodes are aggregated by series).</summary>
 public enum TitleKind
 {
-    /// <summary>Film.</summary>
+    /// <summary>A film.</summary>
     Movie,
 
     /// <summary>Series.</summary>
