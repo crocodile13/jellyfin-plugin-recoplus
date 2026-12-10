@@ -137,7 +137,7 @@ public class TextsTests
 
     // ------------------------------------------------------------------ dictionnaire
 
-    private static string Root()
+    internal static string Root()
     {
         var env = Environment.GetEnvironmentVariable("RECOPLUS_ROOT");
         if (!string.IsNullOrEmpty(env))
