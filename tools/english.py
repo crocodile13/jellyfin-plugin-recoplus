@@ -30,7 +30,7 @@ PENDING = (
 # words of French that English does not use (« on », « plus », « a » are left out: English has them too)
 FRENCH_WORDS = frozenset("le la les des une est sont pour dans qui que sans avec sur pas aux au du de cette chaque puis où "
                          "être ne ni très aussi déjà selon lorsque quand comme mais donc par sa son ses leur ou il elle "
-                         "nous vous ces cet et".split())
+                         "nous vous ces cet et ancien ancienne aucun aucune".split())
 # English function words: a comment with none of them and an accented word reads as French (« Série. », « Nom affiché. »)
 ENGLISH_WORDS = frozenset("the a an of to and or is are in on at for with from by as it its this that be not no".split())
 QUOTED = re.compile(r"«[^»]*»|“[^”]*”|\"[^\"\n]*\"|`[^`\n]*`")
@@ -39,14 +39,16 @@ ACCENT = re.compile(r"[àâçéèêëîïôûùüÿœÀÂÇÉÈÊËÎÏÔÛÙÜ�
 
 def french(text: str) -> bool:
     """A comment reads as French (quoted text left out): two French function words, one with an accented letter, an
-    accented word without any English function word (a short comment: « Série. »), or, from three words on, a French
-    function word without any English one (« pas encore sorti », « remontage de films existants »)."""
-    t = re.sub(r"\bet al\b", " ", QUOTED.sub(" ", text))
+    accented word without any English function word (a short comment: « Série. »), a comment of one or two words all
+    French (« Ancien. »), or, from three words on, a French function word without any English one (« pas encore
+    sorti », « remontage de films existants »). XML documentation tags are not words."""
+    t = re.sub(r"\bet al\b", " ", QUOTED.sub(" ", re.sub(r"<[^<>]*>", " ", text)))
     tokens = re.findall(r"[a-zàâçéèêëîïôûùüÿœ]+", t.lower())
     words = {w for w in tokens if w in FRENCH_WORDS}
     accented = bool(ACCENT.search(t))
     english = any(w in ENGLISH_WORDS for w in tokens)
-    return len(words) >= 2 or (len(words) >= 1 and accented) or (accented and not english) or (len(tokens) >= 3 and words and not english)
+    return (len(words) >= 2 or (len(words) >= 1 and accented) or (accented and not english)
+            or (0 < len(tokens) <= 2 and len(words) == len(tokens)) or (len(tokens) >= 3 and words and not english))
 
 
 def hash_comments(src: str, python: bool) -> list[tuple[int, str]]:

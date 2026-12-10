@@ -28,6 +28,11 @@ class French(unittest.TestCase):
         self.assertFalse(english.french("// the café is open: a loanword in an English sentence"))
         self.assertFalse(english.french("/// (1 + age / half-life)^-1 (Larrain, Parra et al., RecSys 2015)"))
         self.assertFalse(english.french("// Seconds per day."))
+        # missed before: one French word without accent (72 « Ancien. » were left in the code)
+        self.assertTrue(english.french("/// <summary>Ancien.</summary>"))
+        self.assertTrue(english.french("/// <summary>Aucun.</summary>"))
+        self.assertFalse(english.french("/// <summary>Series.</summary>"))
+        self.assertFalse(english.french("/// <summary>No webhook.</summary>"))
 
     def test_french_without_accent_from_three_words(self):
         # missed before: one French function word and no accent (43 such comments were left in the code)

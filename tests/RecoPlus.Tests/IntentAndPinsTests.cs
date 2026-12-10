@@ -365,7 +365,7 @@ public class IntentAndPinsTests
         var rows = new[]
         {
             new PlaybackStart(u, movie, "Movie", "Alien", 1000, 1500),
-            new PlaybackStart(u, oldMovie, "Movie", "Alien", 200, 3000),      // ancien fichier, relu plus tard
+            new PlaybackStart(u, oldMovie, "Movie", "Alien", 200, 3000),      // old file, read later
             new PlaybackStart(u, Guid.NewGuid(), "Movie", "Inconnu", 10, 20),
         };
         Assert.Equal(200, HistoryMath.MapPlaybackStarts(rows, known.Contains, movies, series, out _)[(u, movie)]);

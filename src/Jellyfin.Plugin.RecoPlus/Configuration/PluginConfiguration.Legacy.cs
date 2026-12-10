@@ -21,124 +21,124 @@ public sealed partial class PluginConfiguration
     /// <summary>Old: repeats between rows, share of the best titles (%).</summary>
     public int? RowRepeatPercent { get; set; }
 
-    /// <summary>Old: titles of the preset rows.</summary>
+    /// <summary>Old: title of the films half of the « rest of the ranking » row, now its section's <see cref="HomeSection.TitleMovies"/>.</summary>
     public string? RowMoviesTitle { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the series half of the « rest of the ranking » row, now its section's <see cref="HomeSection.TitleSeries"/>.</summary>
     public string? RowSeriesTitle { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the « rest of the ranking » row, now its section's <see cref="HomeSection.Title"/>.</summary>
     public string? RowSuiteTitle { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the « Recently added » row, now its section's <see cref="HomeSection.Title"/>.</summary>
     public string? RowNewTitle { get; set; }
 
     /// <summary>Old: new titles arrived in the last (days).</summary>
     public int? RowNewDays { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the « Because you liked » row, now its section's <see cref="HomeSection.Title"/>.</summary>
     public string? RowBecauseTitle { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the « Trending » row, now its section's <see cref="HomeSection.Title"/>.</summary>
     public string? RowTrendingTitle { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the « Most popular » row, now its section's <see cref="HomeSection.Title"/>.</summary>
     public string? RowPopularTitle { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the « New releases » row, now its section's <see cref="HomeSection.Title"/>.</summary>
     public string? RowReleasesTitle { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the « Upcoming » row, now its section's <see cref="HomeSection.Title"/>.</summary>
     public string? RowUpcomingTitle { get; set; }
 
-    /// <summary>Old kinds of each preset row.</summary>
+    /// <summary>Old: kind of the « For you » row, now its section's <see cref="HomeSection.Kind"/>.</summary>
     public KindFilter? KindPourToi { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: kind of the « Trending » row, now its section's <see cref="HomeSection.Kind"/>.</summary>
     public KindFilter? KindTendances { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: kind of the « Most popular » row, now its section's <see cref="HomeSection.Kind"/>.</summary>
     public KindFilter? KindPopulaires { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: kind of the « New releases » row, now its section's <see cref="HomeSection.Kind"/>.</summary>
     public KindFilter? KindSorties { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: kind of the « Upcoming » row, now its section's <see cref="HomeSection.Kind"/>.</summary>
     public KindFilter? KindAVenir { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: kind of the « Recently added » row, now its section's <see cref="HomeSection.Kind"/>.</summary>
     public KindFilter? KindNouveautes { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: kind of the « Because you liked » row, now its section's <see cref="HomeSection.Kind"/>.</summary>
     public KindFilter? KindParceQue { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: kind of the « rest of the ranking » row, now its section's <see cref="HomeSection.Kind"/>.</summary>
     public KindFilter? KindSuite { get; set; }
 
-    /// <summary>Old titles of the halves of a split preset row.</summary>
+    /// <summary>Old: title of the films half of the « For you » row, now its section's <see cref="HomeSection.TitleMovies"/>.</summary>
     public string? TitlePourToiFilms { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the series half of the « For you » row, now its section's <see cref="HomeSection.TitleSeries"/>.</summary>
     public string? TitlePourToiSeries { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the films half of the « Trending » row, now its section's <see cref="HomeSection.TitleMovies"/>.</summary>
     public string? TitleTendancesFilms { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the series half of the « Trending » row, now its section's <see cref="HomeSection.TitleSeries"/>.</summary>
     public string? TitleTendancesSeries { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the films half of the « Most popular » row, now its section's <see cref="HomeSection.TitleMovies"/>.</summary>
     public string? TitlePopulairesFilms { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the series half of the « Most popular » row, now its section's <see cref="HomeSection.TitleSeries"/>.</summary>
     public string? TitlePopulairesSeries { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the films half of the « New releases » row, now its section's <see cref="HomeSection.TitleMovies"/>.</summary>
     public string? TitleSortiesFilms { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the series half of the « New releases » row, now its section's <see cref="HomeSection.TitleSeries"/>.</summary>
     public string? TitleSortiesSeries { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the films half of the « Upcoming » row, now its section's <see cref="HomeSection.TitleMovies"/>.</summary>
     public string? TitleAVenirFilms { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the series half of the « Upcoming » row, now its section's <see cref="HomeSection.TitleSeries"/>.</summary>
     public string? TitleAVenirSeries { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the films half of the « Recently added » row, now its section's <see cref="HomeSection.TitleMovies"/>.</summary>
     public string? TitleNouveautesFilms { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the series half of the « Recently added » row, now its section's <see cref="HomeSection.TitleSeries"/>.</summary>
     public string? TitleNouveautesSeries { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the films half of the « Because you liked » row, now its section's <see cref="HomeSection.TitleMovies"/>.</summary>
     public string? TitleParceQueFilms { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: title of the series half of the « Because you liked » row, now its section's <see cref="HomeSection.TitleSeries"/>.</summary>
     public string? TitleParceQueSeries { get; set; }
 
-    /// <summary>Old switches of the preset rows.</summary>
+    /// <summary>Old: the « Trending » row shown, now its section's <see cref="HomeSection.Enabled"/>.</summary>
     public bool? ShowTendances { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: the « For you » row shown, now its section's <see cref="HomeSection.Enabled"/>.</summary>
     public bool? ShowPourToi { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: the « Most popular » row shown, now its section's <see cref="HomeSection.Enabled"/>.</summary>
     public bool? ShowPopulaires { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: the « New releases » row shown, now its section's <see cref="HomeSection.Enabled"/>.</summary>
     public bool? ShowSorties { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: the « Upcoming » row shown, now its section's <see cref="HomeSection.Enabled"/>.</summary>
     public bool? ShowAVenir { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: the « Recently added » row shown, now its section's <see cref="HomeSection.Enabled"/>.</summary>
     public bool? ShowNouveautes { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: the « Because you liked » row shown, now its section's <see cref="HomeSection.Enabled"/>.</summary>
     public bool? ShowParceQue { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: the « rest of the ranking » row shown, now its section's <see cref="HomeSection.Enabled"/>.</summary>
     public bool? ShowSuite { get; set; }
 
     /// <summary>Old custom sections (1.4.0), « CustomSection » elements of the XML.</summary>
@@ -151,130 +151,130 @@ public sealed partial class PluginConfiguration
     /// <summary>Old custom sections already added to the Home Screen Sections table (1.4.0).</summary>
     public List<string>? CustomsOffered { get; set; }
 
-    /// <summary>Old settings of the lists of the moment.</summary>
+    /// <summary>Old: time window of the « Trending » list, now its section's <see cref="HomeSection.Window"/>.</summary>
     public TrendWindow? TrendingWindow { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: number of titles of the « Trending » list, now its section's <see cref="HomeSection.ListCount"/>.</summary>
     public int? TrendingCount { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: share of taste of the « Trending » list, now its section's <see cref="HomeSection.TasteShare"/>.</summary>
     public double? TrendingTaste { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: number of titles of the « Most popular » list, now its section's <see cref="HomeSection.ListCount"/>.</summary>
     public int? PopularCount { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: share of taste of the « Most popular » list, now its section's <see cref="HomeSection.TasteShare"/>.</summary>
     public double? PopularTaste { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: number of titles of the « New releases » list, now its section's <see cref="HomeSection.ListCount"/>.</summary>
     public int? ReleasesCount { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: share of taste of the « New releases » list, now its section's <see cref="HomeSection.TasteShare"/>.</summary>
     public double? ReleasesTaste { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: release window (days) of the « New releases » list, now its section's <see cref="HomeSection.ReleasedDays"/>.</summary>
     public int? ReleasesDays { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: number of titles of the « Upcoming » list, now its section's <see cref="HomeSection.ListCount"/>.</summary>
     public int? UpcomingCount { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: share of taste of the « Upcoming » list, now its section's <see cref="HomeSection.TasteShare"/>.</summary>
     public double? UpcomingTaste { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: daily rotation of the « Trending » list, now its section's <see cref="HomeSection.Rotation"/>.</summary>
     public double? TrendingRotation { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: daily rotation of the « Most popular » list, now its section's <see cref="HomeSection.Rotation"/>.</summary>
     public double? PopularRotation { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: daily rotation of the « New releases » list, now its section's <see cref="HomeSection.Rotation"/>.</summary>
     public double? ReleasesRotation { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: daily rotation of the « Upcoming » list, now its section's <see cref="HomeSection.Rotation"/>.</summary>
     public double? UpcomingRotation { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum popularity of the « Trending » list, now its section's <see cref="HomeSection.MinPopularity"/>.</summary>
     public double? TrendingMinPopularity { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum votes of the « Trending » list, now its section's <see cref="HomeSection.MinVotesMovies"/>.</summary>
     public int? TrendingMinVotes { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum TMDb rating of the « Trending » list, now its section's <see cref="HomeSection.MinTmdbRating"/>.</summary>
     public double? TrendingMinRating { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: taste floor of the « Trending » list, now its section's <see cref="HomeSection.TasteFloor"/>.</summary>
     public double? TrendingTasteFloor { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum popularity of the « Most popular » list, now its section's <see cref="HomeSection.MinPopularity"/>.</summary>
     public double? PopularMinPopularity { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum votes of the « Most popular » list, now its section's <see cref="HomeSection.MinVotesMovies"/>.</summary>
     public int? PopularMinVotes { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum TMDb rating of the « Most popular » list, now its section's <see cref="HomeSection.MinTmdbRating"/>.</summary>
     public double? PopularMinRating { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: taste floor of the « Most popular » list, now its section's <see cref="HomeSection.TasteFloor"/>.</summary>
     public double? PopularTasteFloor { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum popularity of the « New releases » list, now its section's <see cref="HomeSection.MinPopularity"/>.</summary>
     public double? ReleasesMinPopularity { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum votes of the « New releases » list, now its section's <see cref="HomeSection.MinVotesMovies"/>.</summary>
     public int? ReleasesMinVotes { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum TMDb rating of the « New releases » list, now its section's <see cref="HomeSection.MinTmdbRating"/>.</summary>
     public double? ReleasesMinRating { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: taste floor of the « New releases » list, now its section's <see cref="HomeSection.TasteFloor"/>.</summary>
     public double? ReleasesTasteFloor { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: minimum popularity of the « Upcoming » list, now its section's <see cref="HomeSection.MinPopularity"/>.</summary>
     public double? UpcomingMinPopularity { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: taste floor of the « Upcoming » list, now its section's <see cref="HomeSection.TasteFloor"/>.</summary>
     public double? UpcomingTasteFloor { get; set; }
 
-    /// <summary>Old contents of the preset rows.</summary>
+    /// <summary>Old: content of the « For you » row, now its section's <see cref="HomeSection.Content"/>.</summary>
     public RowSource? SourcePourToi { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: content of the « Recently added » row, now its section's <see cref="HomeSection.Content"/>.</summary>
     public RowSource? SourceNouveautes { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: content of the « Because you liked » row, now its section's <see cref="HomeSection.Content"/>.</summary>
     public RowSource? SourceParceQue { get; set; }
 
     /// <summary>Old: content of the rest of the ranking.</summary>
     public RowSource? SourceFilms { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: content of the « Trending » row, now its section's <see cref="HomeSection.Content"/>.</summary>
     public RowSource? SourceTendances { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: content of the « Most popular » row, now its section's <see cref="HomeSection.Content"/>.</summary>
     public RowSource? SourcePopulaires { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: content of the « New releases » row, now its section's <see cref="HomeSection.Content"/>.</summary>
     public RowSource? SourceSorties { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: content of the « Upcoming » row, now its section's <see cref="HomeSection.Content"/>.</summary>
     public RowSource? SourceAVenir { get; set; }
 
     /// <summary>Old: new titles outside the library released in the last (days).</summary>
     public int? RowNewReleasedDays { get; set; }
 
-    /// <summary>Old mix settings, common to every row.</summary>
+    /// <summary>Old: mix setting common to every row, now each section's <see cref="HomeSection.MixMode"/>.</summary>
     public MixMode? ExtendedMixMode { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: mix setting common to every row, now each section's <see cref="HomeSection.MixEvery"/>.</summary>
     public int? ExtendedMixEvery { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: mix setting common to every row, now each section's <see cref="HomeSection.MinFree"/>.</summary>
     public int? ExtendedMinFree { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: mix setting common to every row, now each section's <see cref="HomeSection.MaxFree"/>.</summary>
     public int? ExtendedMaxFree { get; set; }
 
-    /// <summary>Ancien.</summary>
+    /// <summary>Old: mix setting common to every row, now each section's <see cref="HomeSection.DiscoverySlots"/>.</summary>
     public int? ExtendedDiscoverySlots { get; set; }
 
     /// <summary>Old: where an arrived request goes in front (now a setting of the home screen and of each use).</summary>

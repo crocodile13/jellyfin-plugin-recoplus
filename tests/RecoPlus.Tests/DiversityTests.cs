@@ -189,7 +189,7 @@ public class DiversityTests
         Assert.Equal(free.WFresh, ChoiceModel.Learn(ds, sim, cases, start, 1e-4).WFresh); // deterministic
 
         Assert.True(NeuralNet.IsZero(null) && NeuralNet.IsZero(new double[NeuralNet.Size]));
-        Assert.Null(NeuralNet.With(start, new double[NeuralNet.Size]).Neural);              // correction nulle : aucune
+        Assert.Null(NeuralNet.With(start, new double[NeuralNet.Size]).Neural);              // zero correction: none
         var rep = Calibrator.Calibrate(ds, start, method: CalibrationMethod.ChoiceModel);
         Assert.False(rep.Recommended);   // too few synthetic cases
         Assert.Equal(CalibrationMethod.ChoiceModel, rep.Method);
