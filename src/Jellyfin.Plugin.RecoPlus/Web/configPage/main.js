@@ -64,7 +64,7 @@ function wireActivity() {
     var all = $('#rpEraseAll');
     all.addEventListener('change', function () { $('#rpEraseAccounts').disabled = all.checked; });
     $('#rpErase').addEventListener('click', function () {
-        var kinds = [['rpEraseActivity', 'activity'], ['rpEraseImpressions', 'impressions'], ['rpEraseLedger', 'ledger']]
+        var kinds = [['rpEraseActivity', 'activity'], ['rpEraseImpressions', 'impressions'], ['rpEraseLedger', 'ledger'], ['rpEraseHistory', 'history']]
             .filter(function (x) { return $('#' + x[0]).checked; }).map(function (x) { return x[1]; });
         var ids = accounts.__get(), st = $('#rpActivityState');
         if (!kinds.length || (!all.checked && !ids.length)) { st.textContent = t('Choose accounts and at least one kind of data.'); return; }

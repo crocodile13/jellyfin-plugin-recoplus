@@ -30,6 +30,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         services.AddHttpClient(Notifier.HttpName).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
         services.AddSingleton<SecretStore>();
         services.AddSingleton<HistoryStore>();
+        services.AddSingleton<AccountData>();
         services.AddSingleton<PlaybackReportingReader>();
         services.AddSingleton<LibraryIndex>();
         services.AddSingleton<UserHistory>();

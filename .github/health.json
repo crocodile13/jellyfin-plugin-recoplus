@@ -1,7 +1,7 @@
 {
  "files": {
   "prototype/engine.py": 653,
-  "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs": 1010,
+  "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs": 1009,
   "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs": 684,
   "src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs": 957,
   "src/Jellyfin.Plugin.RecoPlus/Seerr/SeerrService.cs": 637,

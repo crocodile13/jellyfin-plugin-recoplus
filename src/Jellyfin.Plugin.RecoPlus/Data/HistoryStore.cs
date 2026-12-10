@@ -53,6 +53,36 @@ public sealed class HistoryStore : IDisposable
         return _first.TryGetValue(Key(user, title), out var v) ? v : 0;
     }
 
+    /// <summary>Forgets the accounts not in <paramref name="users"/> (deleted accounts), on disk right away. Returns the entries removed.</summary>
+    public int Retain(IReadOnlySet<string> users) => Remove(key => !users.Contains(UserOf(key)));
+
+    /// <summary>Forgets these accounts (erasure asked by the administrator), on disk right away. Returns the entries removed.</summary>
+    public int ForgetUsers(IEnumerable<string> userKeys)
+    {
+        var set = userKeys.ToHashSet(StringComparer.Ordinal);
+        return Remove(key => set.Contains(UserOf(key)));
+    }
+
+    /// <summary>Forgets every account, on disk right away. Returns the entries removed.</summary>
+    public int ForgetAll() => Remove(_ => true);
+
+    // the account of a key « user|title »
+    private static string UserOf(string key) => key.IndexOf('|', StringComparison.Ordinal) is var i and > 0 ? key[..i] : key;
+
+    // forgetting a personal datum is written right away, not at the next timer
+    private int Remove(Func<string, bool> drop)
+    {
+        EnsureLoaded();
+        int n = _first.Keys.Where(drop).ToList().Count(k => _first.TryRemove(k, out _));
+        if (n > 0)
+        {
+            Interlocked.Exchange(ref _dirty, 1);
+            Flush();
+        }
+
+        return n;
+    }
+
     /// <summary>Writes to disk if needed (atomic).</summary>
     public void Flush()
     {

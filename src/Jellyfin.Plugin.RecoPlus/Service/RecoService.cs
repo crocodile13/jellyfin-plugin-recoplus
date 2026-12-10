@@ -42,6 +42,7 @@ public sealed partial class RecoService : IDisposable
     private readonly IUserManager _users;
 
     private readonly ILocalizationManager _loc;
+    private readonly AccountData _accountData;
 
     private readonly ILogger<RecoService> _log;
 
@@ -96,8 +97,9 @@ public sealed partial class RecoService : IDisposable
 
     public RecoService(LibraryIndex index, UserHistory history, UserDataReader userData, PlaybackReportingReader pr, SeerrService seerr,
         JellyfinEnhancedReader je, ImpressionStore impressions, RecoLedger ledger, IUserManager users, ILocalizationManager loc, ILogger<RecoService> log, IServiceProvider services,
-        Notifier notifier, UserPrefsStore prefs, ActivityStore activity)
+        Notifier notifier, UserPrefsStore prefs, ActivityStore activity, AccountData accountData)
     {
+        _accountData = accountData;
         _prefs = prefs;
         _activity = activity;
         _services = services;
