@@ -75,6 +75,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 | Rule | Check |
 |---|---|
 | Secrets in their own store, bound to the address they were typed for, never shown (last 4 characters at most). | review; CodeQL |
+| What Reco+ keeps per account is forgotten with the account and erasable, on disk right away. | **checked**: `AccountData` lists every per-account store; `web.test.mjs` checks the page offers exactly its kinds |
 | Nothing personal or private in anything published. | **checked**: `tools/privacy.py` (CI), git pre-commit hook |
 
 ## Interface
