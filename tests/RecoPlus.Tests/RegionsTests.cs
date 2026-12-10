@@ -125,22 +125,13 @@ public class RegionsTests
         Assert.Equal(6.8, Releases.ConfidentRating(0, 0));
     }
 
-    [Fact]
-    public void AnAccountFlippingItsSettingsDoesNotRewriteTheFileEachTime()
+    // a preferences file in a temporary folder, removed afterwards
+    private static void WithPrefsFile(Action<string> test)
     {
         var dir = Path.Join(Path.GetTempPath(), "recoplus-prefs-" + Guid.NewGuid().ToString("N"));
-        var path = Path.Join(dir, "preferences.json");
         try
         {
-            var u = Guid.NewGuid().ToString("N");
-            var store = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance) { SaveInterval = TimeSpan.FromHours(1) };
-            Assert.True(store.Set(u, null, false, canRegion: false, canExtended: true));    // written at once (no write before)
-            Assert.Contains("false", File.ReadAllText(path));
-            store.Set(u, null, null, canRegion: false, canExtended: true);                  // effective now, written later
-            Assert.Null(store.For(u).Extended);
-            Assert.Contains("false", File.ReadAllText(path));
-            store.Dispose();                                                                // shutdown: what is pending is written
-            Assert.Null(new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance).For(u).Extended);
+            test(Path.Join(dir, "preferences.json"));
         }
         finally
         {
@@ -152,11 +143,26 @@ public class RegionsTests
     }
 
     [Fact]
+    public void AnAccountFlippingItsSettingsDoesNotRewriteTheFileEachTime()
+    {
+        WithPrefsFile(path =>
+        {
+            var u = Guid.NewGuid().ToString("N");
+            var store = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance) { SaveInterval = TimeSpan.FromHours(1) };
+            Assert.True(store.Set(u, null, false, canRegion: false, canExtended: true));    // written at once (no write before)
+            Assert.Contains("false", File.ReadAllText(path));
+            store.Set(u, null, null, canRegion: false, canExtended: true);                  // effective now, written later
+            Assert.Null(store.For(u).Extended);
+            Assert.Contains("false", File.ReadAllText(path));
+            store.Dispose();                                                                // shutdown: what is pending is written
+            Assert.Null(new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance).For(u).Extended);
+        });
+    }
+
+    [Fact]
     public void UserPreferencesKeepOnlyWhatIsValidAndOpen()
     {
-        var dir = Path.Join(Path.GetTempPath(), "recoplus-prefs-" + Guid.NewGuid().ToString("N"));
-        var path = Path.Join(dir, "preferences.json");
-        try
+        WithPrefsFile(path =>
         {
             var u = Guid.NewGuid().ToString("N");
             var store = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance);
@@ -193,14 +199,7 @@ public class RegionsTests
             Assert.Null(read.Region);
             Assert.Null(read.BrowserZone);
             Assert.Equal(new[] { "fr" }, read.BrowserLanguages);
-        }
-        finally
-        {
-            if (Directory.Exists(dir))
-            {
-                Directory.Delete(dir, true);
-            }
-        }
+        });
     }
 }
 
