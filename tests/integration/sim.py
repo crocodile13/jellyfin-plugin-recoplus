@@ -2700,7 +2700,7 @@ def server_log_check() -> dict:
     dont la pile passe par lui) sont des problèmes, même quand elles ne cassent rien ailleurs ; celles des autres
     composants sont comptées par message. Les pannes provoquées par le test (Seerr malveillant, écriture impossible,
     fichiers abîmés) écrivent des avertissements, pas des erreurs."""
-    import subprocess
+    import itertools, subprocess
     logs = subprocess.run(["docker", "logs", "jf"], capture_output=True, text=True)
     lines = (logs.stdout + logs.stderr).splitlines()
     ours, others = [], {}
@@ -2708,7 +2708,7 @@ def server_log_check() -> dict:
         m = re.match(r"\[[\d:. -]+\] \[(ERR|FTL)\] \[\d+\] ([\w.]+): (.*)", line)
         if not m:
             continue
-        stack = " ".join(lines[i + 1:i + 30])   # la pile suit la ligne
+        stack = " ".join(itertools.takewhile(lambda x: not x.startswith("["), lines[i + 1:i + 30]))   # its stack: up to the next entry
         if m.group(2).startswith("Jellyfin.Plugin.RecoPlus") or "Jellyfin.Plugin.RecoPlus" in stack or "RecoPlus.Engine" in stack:
             ours.append(line[:300])
         else:
