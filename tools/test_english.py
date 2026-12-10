@@ -1,4 +1,4 @@
-"""Tests of tools/english.py: what reads as French, where comments are found, and the real code clean outside PENDING."""
+"""Tests of tools/english.py: what reads as French, where comments are found, and the real code clean."""
 from __future__ import annotations
 
 import os
@@ -54,21 +54,18 @@ class French(unittest.TestCase):
         i18n_scan.scan_html("<!-- haut --><style>/* style */</style><script>// script\n</script>", comments=found)
         self.assertEqual(["<!-- haut -->", "/* style */", "// script"], [c.value for c in found])
 
-    def test_pending_files_are_skipped_and_others_checked(self):
+    def test_every_file_is_checked_tests_included(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / ".github" / "workflows").mkdir(parents=True)
             (root / ".github" / "workflows" / "x.yml").write_text("# vérifie que la page est servie\n", encoding="utf-8")
-            # a folder still pending (the last ones to switch): skipped
-            pending = root / english.PENDING[-1]
-            pending.mkdir(parents=True)
-            (pending / "y.py").write_text("# encore en français pour le moment\n", encoding="utf-8")
+            (root / "tests" / "integration").mkdir(parents=True)
+            (root / "tests" / "integration" / "y.py").write_text("# encore en français pour le moment\n", encoding="utf-8")
             bad = english.check(root)
-            self.assertEqual(1, len(bad), bad)
-            self.assertTrue(bad[0].startswith(".github/workflows/x.yml:1:"))
+            self.assertEqual([".github/workflows/x.yml", "tests/integration/y.py"], sorted(b.split(":")[0] for b in bad))
 
-    def test_real_code_is_english_outside_pending(self):
+    def test_real_code_is_english(self):
         self.assertEqual([], english.check())
 
 

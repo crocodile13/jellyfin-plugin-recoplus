@@ -63,7 +63,7 @@ git config core.hooksPath .githooks                            # once per clone:
 git config merge.health.driver "python3 tools/health.py merge %O %A %B"   # once per clone: size budgets merged by git (.gitattributes)
 python3 tools/changelog.py collect                             # « Changelog: » lines of the PRs merged since the release
 python3 -W error tools/test_hooks.py                           # hooks: blocking rules and reminders per domain
-python3 tools/english.py check                                 # comments in English (outside PENDING, still being switched)
+python3 tools/english.py check                                 # every comment in English
 python3 tools/health.py check                                  # sizes: 600 lines per file, 80 per function, a list that only shrinks
 ```
 
@@ -133,9 +133,8 @@ diagnostics before and after. The real build is CI's.
 
 - **English by default for everything** (the maintainer's decision, 2026-12-08): code, comments and XML docs (full
   sentences), test names, documentation, files, commits, PRs, release notes, logs, catalogue. French is a translation
-  (interface, README.fr, French wiki). Every new text follows this rule; what is still in French (comments of
-  `tests/integration/`) switches for 1.8.0 without a visible change. Interface: English, French,
-  German, Spanish.
+  (interface, README.fr, French wiki). Every comment of the code is in English (checked by
+  `tools/english.py`). Interface: English, French, German, Spanish.
 - **Translation**: the English text is the key of `french.json`, `german.json`, `spanish.json` (engine); a new text is
   translated into the three (test), with the same parameters. Two texts English writes alike and French does not
   (agreement): a context after « | » (`on|feminine`), removed on display in English. A French key of 1.7 still found

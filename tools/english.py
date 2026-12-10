@@ -1,11 +1,10 @@
 """English by default (CLAUDE.md): the comments of the code are written in English; French is a translation (README.fr,
 the French wiki, french.json), not the language of the code.
 
-`check` lists the comments that read as French, in every file of the code except those under PENDING: the parts not
-switched yet (1.8.0, one pull request per domain). Each switch removes its entry; the list then goes away. Quoted text
-(« … », "…", `…`) is left out before judging, so an English comment may quote a French text of the interface.
+`check` lists the comments that read as French, in every file of the code. Quoted text (« … », "…", `…`) is left out
+before judging, so an English comment may quote a French text of the interface.
 
-Exit code 1 when a comment outside PENDING reads as French (checked in CI).
+Exit code 1 when a comment reads as French (checked in CI).
 """
 from __future__ import annotations
 
@@ -22,10 +21,6 @@ import web
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("src/**/*.cs", "src/**/*.js", "src/**/*.html", "tests/**/*.cs", "tests/**/*.mjs", "tests/**/*.py", "tests/**/*.sh",
          "tools/**/*.py", "prototype/**/*.py", ".github/workflows/*.yml", "build.sh")
-# parts still commented in French, switched one domain at a time; a path here is a prefix
-PENDING = (
-    "tests/integration/",
-)
 # words of French that English does not use (« on », « plus », « a » are left out: English has them too)
 FRENCH_WORDS = frozenset("le la les des une est sont pour dans qui que sans avec sur pas aux au du de cette chaque puis où "
                          "être ne ni très aussi déjà selon lorsque quand comme mais donc par sa son ses leur ou il elle "
@@ -87,8 +82,6 @@ def check(root: Path = ROOT) -> list[str]:
     bad = []
     for p in files:
         rel = str(p.relative_to(root))
-        if rel.startswith(PENDING):
-            continue
         for line, text in comments(p):
             if french(text):
                 bad.append(f"{rel}:{line}: {' '.join(text.split())[:100]}")
@@ -102,7 +95,7 @@ def main(argv: list[str]) -> int:
     bad = check()
     for b in bad:
         print(f"::error::comment in French (the code is commented in English): {b}")
-    print("every comment outside PENDING is in English" if not bad else f"{len(bad)} comment(s) in French")
+    print("every comment is in English" if not bad else f"{len(bad)} comment(s) in French")
     return 1 if bad else 0
 
 
