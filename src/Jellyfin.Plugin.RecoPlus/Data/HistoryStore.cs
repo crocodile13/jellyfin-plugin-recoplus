@@ -156,7 +156,7 @@ public sealed class HistoryStore : IDisposable
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
-                _log.LogWarning(ex, "Reco+: unreadable first-play history, starting from scratch");
+                _log.LogWarning(ex, "Reco+: unreadable first-play history, kept as .unreadable, starting from scratch");
             }
 
             _loaded = true;

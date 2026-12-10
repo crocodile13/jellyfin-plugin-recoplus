@@ -260,7 +260,7 @@ public sealed class SeerrService
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
-                _log.LogWarning("Reco+: unreadable Seerr details cache, starting from scratch");
+                _log.LogWarning("Reco+: unreadable Seerr details cache, kept as .unreadable, starting from scratch");
             }
 
             // TMDb lists: kept between two starts (otherwise the whole exploration is read again after a restart)
@@ -288,7 +288,7 @@ public sealed class SeerrService
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or NotSupportedException)
             {
-                _log.LogWarning("Reco+: unreadable Seerr lists cache ({Type}), starting from scratch", ex.GetType().Name);
+                _log.LogWarning("Reco+: unreadable Seerr lists cache ({Type}), kept as .unreadable, starting from scratch", ex.GetType().Name);
             }
 
             _loaded = true;

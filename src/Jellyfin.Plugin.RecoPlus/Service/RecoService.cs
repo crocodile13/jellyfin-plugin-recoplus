@@ -252,7 +252,7 @@ public sealed partial class RecoService : IDisposable
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
-                _log.LogWarning("Reco+: unreadable disk cache ({Type}), it will be recomputed", ex.GetType().Name);
+                _log.LogWarning("Reco+: unreadable disk cache ({Type}), kept as .unreadable, it will be recomputed", ex.GetType().Name);
             }
 
             _loaded = true;

@@ -282,7 +282,7 @@ public sealed partial class UserPrefsStore
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
-                _log.LogWarning("Reco+: unreadable user preferences file ({Type}), starting from scratch", ex.GetType().Name);
+                _log.LogWarning("Reco+: unreadable user preferences file ({Type}), kept as .unreadable, starting from scratch", ex.GetType().Name);
             }
         }
     }
