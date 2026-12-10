@@ -57,8 +57,9 @@ COMMON = """Règles communes à tout le code (docs/code-charter.md : chaque règ
 - Performance : rien de refait quand rien n'a changé (minuterie, observateur, rafraîchissement : comparer avant de
   reconstruire ; une page ouverte a occupé un cœur entier en 1.7.0), mémoire bornée partout, rien de coûteux dans une
   boucle par compte ou par titre, appels Jellyfin et HSS avant la boucle parallèle.
-- Code propre et actuel : noms qui disent l'effet, fonctions courtes, commentaires en français qui disent le pourquoi,
-  pas de marqueur ou de cache sans clé de contenu (un repère fixe a fait disparaître une rangée), TreatWarningsAsErrors.
+- Code propre et actuel : noms qui disent l'effet, fonctions courtes, commentaires en anglais (phrases complètes) qui
+  disent le pourquoi, pas de marqueur ou de cache sans clé de contenu (un repère fixe a fait disparaître une rangée),
+  TreatWarningsAsErrors.
 - Sécurité : toute entrée est hostile (requête, Seerr, TMDb, métadonnées, autres plugins) : bornes de taille avant
   lecture, délais, types vérifiés, regex bornées, jamais de HTML inséré (textContent), secrets jamais en clair.
 - Comportement standard dans tout le projet : mêmes composants, même vocabulaire, mêmes messages d'erreur, même façon
@@ -96,8 +97,8 @@ DOMAINS = [
 - Rien au démarrage ne lève d'exception sur une donnée enregistrée (TryParse, bornes cohérentes avec le type).
 - Valeurs bornées côté serveur (Sanitized) ; pas de réglage sans lecteur dans le calcul (fantôme) ; un réglage retiré est
   migré puis supprimé de la page, des aides, des raisons, des traductions, des tests et du wiki."""),
-    ("traductions", re.compile(r"^src/RecoPlus\.Engine/(english|german|spanish)\.json$"), """Traductions :
-- Le texte français est la clé ; anglais, allemand, espagnol ensemble, mêmes paramètres ; vouvoiement sur la page,
+    ("traductions", re.compile(r"^src/RecoPlus\.Engine/(french|german|spanish)\.json$"), """Traductions :
+- Le texte anglais est la clé ; français, allemand, espagnol ensemble, mêmes paramètres ; vouvoiement sur la page,
   tutoiement dans les rangées ; une donnée (titre, genre) ne se traduit jamais ; une clé retirée l'est des trois fichiers."""),
     ("versions", re.compile(r"^(CHANGELOG\.md|meta\.json|src/Jellyfin\.Plugin\.RecoPlus/Jellyfin\.Plugin\.RecoPlus\.csproj|compat\.json)$"), """Versions et notes de version :
 - Correctif (1.x.y+1) : seulement des défauts corrigés, publié tout de suite s'ils gênent ; mineure : fonction ou changement
@@ -108,7 +109,7 @@ DOMAINS = [
     ("workflows", re.compile(r"^\.github/"), """Workflows et dépôt :
 - Jamais de ${{ … }} collé dans un script run: (passer par env:) ; une valeur lue d'un fichier vérifiée avant usage ;
   actions épinglées par SHA ; permissions minimales ; aucun secret dans un journal.
-- Nommage des PR, étiquettes (.github/labels.yml) et modèles : changer ensemble pr_check.py, CONTRIBUTING, le modèle."""),
+- Nommage des PR, étiquettes (.github/labels.json) et modèles : changer ensemble pr_check.py, CONTRIBUTING, le modèle."""),
     ("intégration", re.compile(r"^tests/integration/"), """Tests d'intégration :
 - Faire ce que fait un utilisateur (quitter et revenir, défiler jusqu'au bout, clavier, téléphone) ; chaque nombre du
   rapport a sa borne ; une erreur relevée est jugée (connue et attribuée, sinon un problème) ; un test qui ne peut pas

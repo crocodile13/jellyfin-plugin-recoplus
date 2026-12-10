@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from unittest import TestCase, main, mock
 
@@ -238,6 +239,19 @@ class Reminders(TestCase):
                   "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs", "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs"):
             with self.subTest(f):
                 self.assertTrue(any(p.match(f) for _, p, _ in hooks.DOMAINS))
+
+    def test_translations_reminder_follows_the_dictionaries(self):
+        # the English text is the key since 1.8.0: french.json is a dictionary, english.json does not exist
+        domain = lambda f: [name for name, p, _ in hooks.DOMAINS if p.match(f)]
+        self.assertIn("traductions", domain("src/RecoPlus.Engine/french.json"))
+        self.assertFalse((hooks.ROOT / "src/RecoPlus.Engine/english.json").exists())
+
+    def test_files_named_by_the_reminders_exist(self):
+        # a reminder pointing to a renamed file (labels.yml for labels.json) sends the assistant nowhere
+        texts = hooks.COMMON + "".join(t for _, _, t in hooks.DOMAINS)
+        named = set(re.findall(r"(?<![\w/.-])((?:\.github|tools|docs|tests|src)/[\w./-]+\.(?:py|json|md|yml|cs|mjs|js|html))", texts))
+        self.assertTrue(named)
+        self.assertEqual([], sorted(f for f in named if not (hooks.ROOT / f).exists()))
 
     def test_changed_files_keeps_the_first_path_whole(self):
         # « git status --porcelain » trimmed lost the first character of the first path (« github/… »: no reminder)
