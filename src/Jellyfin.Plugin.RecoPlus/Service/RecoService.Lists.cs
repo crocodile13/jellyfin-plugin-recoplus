@@ -24,9 +24,9 @@ public sealed partial class RecoService
     /// arrived meanwhile, allowed by its parental control and the lists' filters. Extended mode only (cards and Request
     /// button).
     /// </summary>
-    private static Dictionary<string, ListPool> ListPools(Run run, Account a, Func<string, bool> nextPart)
+    private static Dictionary<string, ListPool> ListPools(Run run, Account a)
     {
-        var (u, region, h, hidden, rowOpts) = (a.U, a.Region, a.H, a.Hid, a.RowOpts);
+        var (u, region, h, hidden, rowOpts, nextPart) = (a.U, a.Region, a.H, a.Hid, a.RowOpts, a.NextPart);
         var (lists, secs, titles, lib, seerr) = (run.Lists, run.Sections, run.Titles, run.Library, run.Seerr);
         var (cfg, lo) = (run.Cfg, run.ListOptions);
         var res = new Dictionary<string, ListPool>(StringComparer.Ordinal);
@@ -38,7 +38,7 @@ public sealed partial class RecoService
         double now = run.Now;
         var policy = PolicyOf(u);
         var country = cfg.ClassificationCountry();
-        var wished = seerr.Wished(u.Id.ToString("N"));
+        var wished = a.Wished;
         int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);   // short films dismissed, as for the exploration
         foreach (var (id, tl) in lists)
         {
