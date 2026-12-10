@@ -126,6 +126,32 @@ public class RegionsTests
     }
 
     [Fact]
+    public void AnAccountFlippingItsSettingsDoesNotRewriteTheFileEachTime()
+    {
+        var dir = Path.Join(Path.GetTempPath(), "recoplus-prefs-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Join(dir, "preferences.json");
+        try
+        {
+            var u = Guid.NewGuid().ToString("N");
+            var store = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance) { SaveInterval = TimeSpan.FromHours(1) };
+            Assert.True(store.Set(u, null, false, canRegion: false, canExtended: true));    // written at once (no write before)
+            Assert.Contains("false", File.ReadAllText(path));
+            store.Set(u, null, null, canRegion: false, canExtended: true);                  // effective now, written later
+            Assert.Null(store.For(u).Extended);
+            Assert.Contains("false", File.ReadAllText(path));
+            store.Dispose();                                                                // shutdown: what is pending is written
+            Assert.Null(new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance).For(u).Extended);
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+    }
+
+    [Fact]
     public void UserPreferencesKeepOnlyWhatIsValidAndOpen()
     {
         var dir = Path.Join(Path.GetTempPath(), "recoplus-prefs-" + Guid.NewGuid().ToString("N"));
@@ -141,7 +167,7 @@ public class RegionsTests
             Assert.Equal(new[] { "fr-FR", "en", "de", "es" }, p.BrowserLanguages);
 
             // an unknown time zone is not kept (store without an interval between two reports)
-            var quick = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance) { ReportInterval = TimeSpan.Zero };
+            var quick = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance) { ReportInterval = TimeSpan.Zero, SaveInterval = TimeSpan.Zero };
             Assert.False(quick.Report(u, "Mars/Olympus", null));
             Assert.Equal("Europe/Paris", quick.For(u).BrowserZone);   // a browser that says nothing useful does not erase the known clue
             Assert.True(quick.Report(u, "Europe/Brussels", null));

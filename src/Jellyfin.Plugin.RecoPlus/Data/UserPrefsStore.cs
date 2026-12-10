@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Microsoft.Extensions.Logging;
 using RecoPlus.Engine;
 
@@ -15,7 +16,7 @@ namespace Jellyfin.Plugin.RecoPlus.Data;
 /// checked (shape, length, number); vanished accounts are forgotten. Written to disk at each change (atomic): changes
 /// are rare, a report identical to the previous one writes nothing.
 /// </summary>
-public sealed partial class UserPrefsStore
+public sealed partial class UserPrefsStore : IDisposable
 {
     /// <summary>Browser languages kept (the first ones, by order of preference).</summary>
     public const int MaxLanguages = 4;
@@ -27,6 +28,12 @@ public sealed partial class UserPrefsStore
     private readonly Dictionary<string, Prefs> _byUser = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTime> _lastReport = new(StringComparer.Ordinal);   // in memory only
     private bool _loaded;
+
+    // writes gathered: a change takes effect at once in memory, the file is written at most once per SaveInterval (an
+    // account flipping its settings in a loop rewrote every account's file each time); forgetting an account is written
+    // right away; a failed write is tried again
+    private DateTime _lastSave = DateTime.MinValue;
+    private Timer? _later;
 
     /// <summary>Store of the accounts' preferences, read on first use.</summary>
     /// <param name="path">Path of the file (null while the plugin is not ready).</param>
@@ -86,6 +93,9 @@ public sealed partial class UserPrefsStore
 
     /// <summary>Reports of one account: at most one written per this interval (a looping client does not wear the disk).</summary>
     public TimeSpan ReportInterval { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>Shortest time between two writes of the file (changes in between are written together at its end).</summary>
+    public TimeSpan SaveInterval { get; init; } = TimeSpan.FromMinutes(1);
 
     /// <summary>Clues reported by the signed-in account's browser. Returns true if they changed (and were kept).</summary>
     public bool Report(string userKey, string? zone, IEnumerable<string?>? languages, string? ui = null)
@@ -176,7 +186,7 @@ public sealed partial class UserPrefsStore
 
         if (gone.Count > 0)
         {
-            Save();
+            Save();   // forgotten personal data: written right away
         }
 
         return gone.Count;
@@ -206,10 +216,41 @@ public sealed partial class UserPrefsStore
 
         if (changed)
         {
-            Save();
+            SaveSoon();
         }
 
         return changed;
+    }
+
+    // written now if the last write is old enough, otherwise once at the end of the interval
+    private void SaveSoon()
+    {
+        lock (_saveLock)
+        {
+            var wait = _lastSave + SaveInterval - DateTime.UtcNow;
+            if (wait > TimeSpan.Zero)
+            {
+                _later ??= new Timer(_ => Save(), null, wait, Timeout.InfiniteTimeSpan);
+                return;
+            }
+        }
+
+        Save();
+    }
+
+    /// <summary>Writes what is pending (shutdown).</summary>
+    public void Dispose()
+    {
+        bool pending;
+        lock (_saveLock)
+        {
+            pending = _later is not null;
+        }
+
+        if (pending)
+        {
+            Save();
+        }
     }
 
     private void Save()
@@ -222,6 +263,9 @@ public sealed partial class UserPrefsStore
 
         lock (_saveLock)
         {
+            _later?.Dispose();
+            _later = null;
+            _lastSave = DateTime.UtcNow;
             string json;
             lock (_lock)
             {
@@ -234,7 +278,8 @@ public sealed partial class UserPrefsStore
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _log.LogWarning(ex, "Reco+: could not write the user preferences");
+                _log.LogWarning(ex, "Reco+: could not write the user preferences, tried again later");
+                _later = new Timer(_ => Save(), null, SaveInterval, Timeout.InfiniteTimeSpan);
             }
         }
     }
