@@ -49,14 +49,13 @@ public sealed partial class RecoService
     internal static TimeZoneInfo Zone(Configuration.PluginConfiguration cfg)
     {
         var id = cfg.TimeZone?.Trim() ?? string.Empty;
-        var cached = _zone;
-        if (cached is not null && cached.Value.Id == id)
+        if (_zone is { } cached && cached.Id == id)
         {
-            return cached.Value.Zone;
+            return cached.Zone;
         }
 
         var z = FindZone(cfg);
-        _zone = (id, z);
+        _zone = new ZoneCache(id, z);
         return z;
     }
 

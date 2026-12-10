@@ -372,6 +372,9 @@ public sealed partial class RecoService
         /// <summary>Time of the computation (Unix seconds).</summary>
         public required double Now { get; init; }
 
+        /// <summary>The same time as a date: every seed and date of an account's computation comes from it, never from the clock.</summary>
+        public DateTime At => DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(Now * 1000)).UtcDateTime;
+
         /// <summary>The engine's dataset.</summary>
         public required Dataset Dataset { get; init; }
 
