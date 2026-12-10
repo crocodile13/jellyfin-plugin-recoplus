@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -11,6 +12,18 @@ public sealed class AccountData(ActivityStore activity, ImpressionStore impressi
 {
     /// <summary>The kinds the administrator can erase (the account's preferences go with the account only).</summary>
     public static readonly string[] Kinds = { "activity", "impressions", "ledger", "history" };
+
+    // each erasable kind and its store, in the order of Kinds (tested)
+    private readonly (string Kind, Func<int> ForgetAll, Func<IEnumerable<string>, int> ForgetUsers, Func<bool> Flush)[] _erasable =
+    {
+        ("activity", activity.ForgetAll, activity.ForgetUsers, activity.Flush),
+        ("impressions", impressions.ForgetAll, impressions.ForgetUsers, impressions.Flush),
+        ("ledger", ledger.ForgetAll, ledger.ForgetUsers, ledger.Flush),
+        ("history", firstStarts.ForgetAll, firstStarts.ForgetUsers, firstStarts.Flush),
+    };
+
+    /// <summary>The kinds erased, in order (one per store).</summary>
+    internal IEnumerable<string> ErasableKinds => _erasable.Select(e => e.Kind);
 
     /// <summary>Forgets the accounts that no longer exist (only those of <paramref name="existing"/> stay), on disk right away.</summary>
     public void Retain(IReadOnlySet<string> existing)
@@ -40,14 +53,10 @@ public sealed class AccountData(ActivityStore activity, ImpressionStore impressi
     /// </summary>
     public (int Erased, bool Written) Erase(IReadOnlySet<string> kinds, IReadOnlyCollection<string>? users)
     {
-        int n = 0;
-        n += kinds.Contains("activity") ? (users is null ? activity.ForgetAll() : activity.ForgetUsers(users)) : 0;
-        n += kinds.Contains("impressions") ? (users is null ? impressions.ForgetAll() : impressions.ForgetUsers(users)) : 0;
-        n += kinds.Contains("ledger") ? (users is null ? ledger.ForgetAll() : ledger.ForgetUsers(users)) : 0;
-        n += kinds.Contains("history") ? (users is null ? firstStarts.ForgetAll() : firstStarts.ForgetUsers(users)) : 0;
-        // each store wrote when it forgot; asking again tells whether it is on disk (nothing pending) or still refused
-        bool written = (!kinds.Contains("activity") || activity.Flush()) & (!kinds.Contains("impressions") || impressions.Flush())
-                       & (!kinds.Contains("ledger") || ledger.Flush()) & (!kinds.Contains("history") || firstStarts.Flush());
-        return (n, written);
+        var chosen = _erasable.Where(e => kinds.Contains(e.Kind)).ToList();
+        int n = chosen.Sum(e => users is null ? e.ForgetAll() : e.ForgetUsers(users));
+        // each store wrote when it forgot; asking again tells whether it is on disk (every store asked, even after a refusal)
+        var onDisk = chosen.Select(e => e.Flush()).ToList();
+        return (n, onDisk.All(x => x));
     }
 }
