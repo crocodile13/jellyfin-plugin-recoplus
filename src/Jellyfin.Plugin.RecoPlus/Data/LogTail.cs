@@ -96,9 +96,8 @@ public static partial class LogTail
             (head, msg, keep) = (null, null, false);
         }
 
-        foreach (var raw in lines)
+        foreach (var line in lines.Select(l => l.TrimEnd('\r')))
         {
-            var line = raw.TrimEnd('\r');
             var m = HeadOf(line);
             if (m.Success)
             {
