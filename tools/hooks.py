@@ -5,7 +5,8 @@ acting, not only afterwards on GitHub. Each comes from a real mistake or a rule 
   issue, manifest.json modified…) and injects, before the first change of a domain in the session, the reminder of its
   rules (common to all the code, then specific to the domain).
 - `post` (PostToolUse): after a shell command that modified files, the reminder of the domains touched (a command does
-  not say beforehand what it modifies); after `gh pr create` / `gh pr edit`, the PR read back as GitHub sees it.
+  not say beforehand what it modifies); after `gh pr create` / `gh pr edit`, the PR read back as GitHub sees it; after
+  `gh pr merge`, main's open code scanning alerts.
 - `session` (SessionStart): what is done at the start of each session; the reminders already given are forgotten (also
   after a context summary: that is where the rules fade).
 
@@ -507,6 +508,16 @@ def external_read(cmd: str) -> bool:
                           r"|gh\s+api\b[^|;&]*\b(issues|pulls|comments|discussions|contents)\b|curl\b|wget\b)", c))
 
 
+def main_alerts() -> list[str]:
+    """Open code scanning alerts of main: a PR's own alerts can be empty while CodeQL raises new ones on main once merged
+    (20 appeared that way on 2026-12-09); said after each merge, to be fixed in the code."""
+    alerts = gh_json("api", f"repos/{REPO}/code-scanning/alerts?ref=refs/heads/main&state=open&per_page=100")
+    if not isinstance(alerts, list) or not alerts:
+        return []
+    where = sorted({f"{(a.get('rule') or {}).get('id')} {((a.get('most_recent_instance') or {}).get('location') or {}).get('path')}" for a in alerts})
+    return [f"{len(alerts)} alerte(s) de sécurité ouverte(s) sur main, à corriger dans le code : " + " ; ".join(where[:8])]
+
+
 def post(data: dict) -> None:
     if data.get("tool_name") in ("WebFetch", "WebSearch"):
         reply("PostToolUse", context=UNTRUSTED)
@@ -531,6 +542,11 @@ def post(data: dict) -> None:
                 bad = [f"PR illisible pour la relecture ({e})"]
             if bad:
                 parts.append(f"PR #{m.group(1)} à corriger tout de suite : " + " ; ".join(bad))
+    if re.search(AT + r"gh\s+pr\s+merge\b", code_of(cmd)):
+        try:
+            parts.extend(main_alerts())
+        except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
+            parts.append(f"alertes de main illisibles après la fusion ({e}) : les relever à la main")
     if external_read(cmd):
         parts.append(UNTRUSTED)
     state["files"] = now

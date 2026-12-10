@@ -230,6 +230,15 @@ class Reminders(TestCase):
             with self.subTest(f):
                 self.assertTrue(any(p.match(f) for _, p, _ in hooks.DOMAINS))
 
+    def test_main_alerts_are_said_after_a_merge(self):
+        alerts = [{"rule": {"id": "cs/equality-on-floats"}, "most_recent_instance": {"location": {"path": "src/A.cs"}}}] * 3
+        with mock.patch.object(hooks, "gh_json", return_value=alerts):
+            said = " ".join(hooks.main_alerts())
+        self.assertIn("3 alerte(s)", said)
+        self.assertIn("cs/equality-on-floats src/A.cs", said)
+        with mock.patch.object(hooks, "gh_json", return_value=[]):
+            self.assertEqual([], hooks.main_alerts())
+
     def test_translations_reminder_follows_the_dictionaries(self):
         # the English text is the key since 1.8.0: french.json is a dictionary, english.json does not exist
         domain = lambda f: [name for name, p, _ in hooks.DOMAINS if p.match(f)]
