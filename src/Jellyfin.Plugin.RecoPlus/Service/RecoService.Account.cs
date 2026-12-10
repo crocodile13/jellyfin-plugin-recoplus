@@ -482,7 +482,6 @@ public sealed partial class RecoService
     private static void PlaceListsOnly(Run run, Account a)
     {
         var (cfg, titles) = (run.Cfg, run.Titles);
-        var lists = run.Lists;
         var key = a.Key;
         var r = a.R;
         var nextPart = a.NextPart;
