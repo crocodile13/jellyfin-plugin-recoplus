@@ -1,12 +1,12 @@
-"""Bibliothèque et comptes simulés du test d'intégration (données fictives : aucun historique réel).
+"""Library and simulated accounts of the integration test (fictional data: no real history).
 
-Les titres sont de vrais films et séries, pour que Jellyfin trouve leurs métadonnées sur TMDb (genres, mots-clés,
-studios, personnes, collections) : c'est sur elles que le moteur travaille. Les fichiers vidéo sont factices.
+The titles are real films and series, so that Jellyfin finds their metadata on TMDb (genres, keywords, studios, people,
+collections): the engine works on them. The video files are fake.
 """
 
-# (titre, année) — noms tels que Jellyfin les reconnaît (« Titre (Année) »)
+# (title, year) — names as Jellyfin recognizes them (« Title (Year) »)
 MOVIES = [
-    # Ghibli et animation japonaise
+    # Ghibli and Japanese animation
     ("Spirited Away", 2001), ("My Neighbor Totoro", 1988), ("Princess Mononoke", 1997), ("Howl's Moving Castle", 2004),
     ("Kiki's Delivery Service", 1989), ("Castle in the Sky", 1986), ("Nausicaä of the Valley of the Wind", 1984),
     ("Ponyo", 2008), ("The Wind Rises", 2013), ("Your Name.", 2016), ("A Silent Voice", 2016), ("Akira", 1988),
@@ -15,7 +15,7 @@ MOVIES = [
     ("Toy Story", 1995), ("Toy Story 2", 1999), ("Toy Story 3", 2010), ("Toy Story 4", 2019), ("Finding Nemo", 2003),
     ("Finding Dory", 2016), ("Monsters, Inc.", 2001), ("Up", 2009), ("Inside Out", 2015), ("Coco", 2017),
     ("Frozen", 2013), ("Frozen II", 2019), ("Moana", 2016), ("Zootopia", 2016), ("Ratatouille", 2007), ("WALL·E", 2008),
-    # Marvel / super-héros
+    # Marvel / superheroes
     ("Iron Man", 2008), ("Iron Man 2", 2010), ("Iron Man 3", 2013), ("The Avengers", 2012),
     ("Avengers: Age of Ultron", 2015), ("Avengers: Infinity War", 2018), ("Avengers: Endgame", 2019), ("Thor", 2011),
     ("Thor: Ragnarok", 2017), ("Captain America: The First Avenger", 2011), ("Guardians of the Galaxy", 2014),
@@ -41,17 +41,17 @@ MOVIES = [
     ("Harry Potter and the Prisoner of Azkaban", 2004), ("Harry Potter and the Goblet of Fire", 2005),
     ("The Lord of the Rings: The Fellowship of the Ring", 2001), ("The Lord of the Rings: The Two Towers", 2002),
     ("The Lord of the Rings: The Return of the King", 2003),
-    # comédies françaises
+    # French comedies
     ("The Intouchables", 2011), ("Welcome to the Sticks", 2008), ("Le Dîner de cons", 1998), ("Les Visiteurs", 1993),
     ("Amélie", 2001), ("OSS 117: Cairo, Nest of Spies", 2006), ("Serial (Bad) Weddings", 2014),
-    # comédies romantiques
+    # romantic comedies
     ("Notting Hill", 1999), ("Love Actually", 2003), ("Crazy, Stupid, Love.", 2011), ("La La Land", 2016),
     ("Pride & Prejudice", 2005), ("About Time", 2013),
     # documentaires
     ("Free Solo", 2018), ("My Octopus Teacher", 2020), ("March of the Penguins", 2005), ("Jiro Dreams of Sushi", 2011),
 ]
 
-# (titre, année, saisons, épisodes par saison)
+# (title, year, seasons, episodes per season)
 SERIES = [
     ("Attack on Titan", 2013, 2, 6), ("Fullmetal Alchemist: Brotherhood", 2009, 1, 8), ("Death Note", 2006, 1, 8),
     ("Cowboy Bebop", 1998, 1, 8), ("Breaking Bad", 2008, 2, 6), ("The Sopranos", 1999, 1, 6), ("The Wire", 2002, 1, 6),
@@ -61,17 +61,17 @@ SERIES = [
     ("Dark", 2017, 1, 6), ("Narcos", 2015, 1, 6), ("Kaamelott", 2005, 1, 8),
 ]
 
-# Comptes simulés : ce que chacun a regardé (jours écoulés depuis), aimé, laissé tomber. « attendu » décrit, pour le
-# rapport, ce qu'un humain s'attendrait à voir en tête : la pertinence se juge à la lecture, pas par une règle.
-#   watched : [(titre, jours)]            film vu ou série (tous les épisodes disponibles) vue
-#   episodes : [(série, n, jours)]        n premiers épisodes vus
-#   abandoned : [(film, part, jours)]     film arrêté à cette part, jamais repris
-#   favorites : [titre]
-#   dislikes : [titre]                    pouce vers le bas
-#   hidden : [titre]                      masqué partout (Jellyfin Enhanced, configuration complète seulement)
-#   reviews : [(titre, étoiles)]          avis noté 1-5 (Jellyfin Enhanced, configuration complète seulement)
-#   requests / watchlist : [(titre, année, "movie"|"tv")]   hors bibliothèque, faits dans Seerr (configuration écosystème)
-#   arrive : (titre, année)               une demande de ce compte qui arrive ensuite dans la bibliothèque
+# Simulated accounts: what each one watched (days elapsed since), liked, dropped. « attendu » describes, for the
+# report, what a human would expect to see on top: relevance is judged by reading, not by a rule.
+#   watched: [(title, days)]              film watched or series (all available episodes) watched
+#   episodes: [(series, n, days)]         first n episodes watched
+#   abandoned: [(film, share, days)]      film stopped at that share, never resumed
+#   favorites: [title]
+#   dislikes: [title]                     thumbs down
+#   hidden: [title]                       hidden everywhere (Jellyfin Enhanced, full configuration only)
+#   reviews: [(title, stars)]             review rated 1-5 (Jellyfin Enhanced, full configuration only)
+#   requests / watchlist: [(title, year, "movie"|"tv")]   outside the library, made in Seerr (ecosystem configuration)
+#   arrive: (title, year)                 a request of this account that then arrives in the library
 PERSONAS = {
     "anime": {
         "attendu": "Ghibli et animation japonaise (films et séries d'anime) en tête ; pas de super-héros ni d'horreur",
@@ -135,7 +135,7 @@ PERSONAS = {
 }
 
 
-# Banc réaliste (SIM_BENCH=1) : bibliothèque de tous les univers et une trentaine de comptes générés (bench.py)
+# Realistic bench (SIM_BENCH=1): a library of every universe and about thirty generated accounts (bench.py)
 import os as _os
 
 if _os.environ.get("SIM_BENCH"):

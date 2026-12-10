@@ -1,10 +1,10 @@
-"""Galerie visuelle : chaque onglet de la page de configuration dans plusieurs combinaisons (langue, thème, largeur,
-niveau), toutes les cartes de section dépliées, le mode « modifier plusieurs sections », et l'accueil jusqu'en bas ;
-chaque page découpée en tuiles lisibles (une page entière réduite en une image ne laisse plus rien voir). Contrôles
-automatiques en plus du regard : éléments qui se chevauchent, texte coupé ou qui déborde, page plus large que l'écran.
+"""Visual gallery: each tab of the settings page in several combinations (language, theme, width, level), every
+section card unfolded, the « edit several sections » mode, and the home screen to the bottom; each page cut into
+readable tiles (a whole page reduced to one image shows nothing any more). Automatic checks besides the eye:
+overlapping elements, text cut or overflowing, a page wider than the screen.
 
-Rangée dans `sim-out/galerie/<combinaison>/` (artifact du run) ; lancée par `SIM_GALLERY` (branches sim-*, à la main),
-parcourue en entier avant chaque publication (CLAUDE.md, Tests).
+Stored in `sim-out/galerie/<combination>/` (the run's artifact); run by `SIM_GALLERY` (sim-* branches, by hand),
+looked through in full before each release (CLAUDE.md, Tests).
 """
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ from shots import TABS
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
-TILE = 1600   # hauteur d'une tuile (pixels de la page)
+TILE = 1600   # height of a tile (page pixels)
 
-# chevauchements et débordements : contrôles visibles seulement, nommés par leur texte (jamais une donnée réelle : comptes
-# et bibliothèque du test)
+# overlaps and overflows: visible controls only, named by their text (never real data: the test's accounts and
+# library)
 LAYOUT_JS = """() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
@@ -68,7 +68,7 @@ LAYOUT_JS = """() => {
 
 
 def tiles(page, folder: Path, name: str) -> int:
-    """La page entière en tuiles de TILE pixels de haut ; renvoie leur nombre."""
+    """The whole page in tiles TILE pixels high; returns their number."""
     height = page.evaluate("() => document.documentElement.scrollHeight")
     width = page.viewport_size["width"]
     n = 0
@@ -80,8 +80,8 @@ def tiles(page, folder: Path, name: str) -> int:
 
 
 def config(url: str, server_id: str, admin: tuple, folder: Path, viewport: dict, mobile: bool, level: str, extras: bool) -> dict:
-    """Chaque onglet au niveau donné (cartes de section toutes dépliées) ; `extras` : mode « modifier plusieurs
-    sections ». Renvoie, par onglet, le nombre de tuiles et les anomalies de mise en page."""
+    """Each tab at the given level (section cards all unfolded); `extras`: « edit several sections » mode. Returns, per
+    tab, the number of tiles and the layout anomalies."""
     from playwright.sync_api import sync_playwright
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -97,7 +97,7 @@ def config(url: str, server_id: str, admin: tuple, folder: Path, viewport: dict,
         page.dispatch_event("#rpLevel", "change")
         for i, (tab, label) in enumerate(TABS, 1):
             if not page.is_visible(f'.rp-tab[data-tab="{tab}"]'):
-                report[label] = {"caché à ce niveau": True}   # onglet d'un niveau plus élevé (Moteur, Calibrage au niveau basique)
+                report[label] = {"caché à ce niveau": True}   # tab of a higher level (Engine, Calibration at the basic level)
                 continue
             page.click(f'.rp-tab[data-tab="{tab}"]')
             time.sleep(1.5)
@@ -110,7 +110,7 @@ def config(url: str, server_id: str, admin: tuple, folder: Path, viewport: dict,
                     page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
                     time.sleep(3)
                 except Exception:
-                    pass   # aperçu indisponible (aucun compte prêt) : la capture le montre
+                    pass   # preview unavailable (no account ready): the screenshot shows it
             report[label] = {"tuiles": tiles(page, folder, f"{i:02d}-{label}"), **page.evaluate(LAYOUT_JS)}
         if extras:
             page.click('.rp-tab[data-tab="accueil"]')
@@ -126,7 +126,7 @@ def config(url: str, server_id: str, admin: tuple, folder: Path, viewport: dict,
 
 
 def home(url: str, server_id: str, user: tuple, folder: Path, viewport: dict, mobile: bool) -> dict:
-    """L'accueil d'un compte chargé jusqu'en bas (toutes les pages de Home Screen Sections), en tuiles."""
+    """An account's home screen loaded to the bottom (every page of Home Screen Sections), in tiles."""
     from playwright.sync_api import sync_playwright
 
     folder.mkdir(parents=True, exist_ok=True)

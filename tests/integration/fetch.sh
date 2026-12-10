@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Plugins tiers et images du test d'intégration. Sur les PR et les pushs : les versions verrouillées de versions.json (une
-# nouvelle version d'un autre projet ne casse pas une PR sans rapport) ; le lundi et à la main (LATEST=1) : les dernières,
-# et le résumé du run dit quels verrous sont dépassés. Chaque téléchargement réessaie, espacé (une 502 de GitHub faisait
-# échouer un run entier, 2026-12-07).
-# Usage : fetch.sh release <dépôt> <motif du fichier> <dossier>   (PLUGIN_DIR = dossier des plugins de Jellyfin)
-#         fetch.sh image <nom>                                     (affiche nom:version, à passer à docker)
-#         fetch.sh pull <image>
+# Third-party plugins and images of the integration test. On PRs and pushes: the locked versions of versions.json (a
+# new version of another project does not break an unrelated PR); on Mondays and by hand (LATEST=1): the latest ones,
+# and the run's summary says which locks are outdated. Each download retries, spaced out (a 502 from GitHub failed a
+# whole run, 2026-12-07).
+# Usage: fetch.sh release <repository> <file pattern> <folder>   (PLUGIN_DIR = Jellyfin's plugins folder)
+#        fetch.sh image <name>                                  (prints name:version, to pass to docker)
+#        fetch.sh pull <image>
 set -euo pipefail
 LOCK="$(dirname "$0")/versions.json"
 
@@ -19,7 +19,7 @@ retry() {
   done
 }
 
-# version verrouillée (sorte : plugins ou images), vide avec LATEST=1 ; absente du verrou : erreur
+# locked version (kind: plugins or images), empty with LATEST=1; missing from the lock: error
 locked() {
   python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]][sys.argv[3]])' "$LOCK" "$1" "$2"
 }
@@ -37,7 +37,7 @@ release() {
   fi
   mkdir -p dl "$PLUGIN_DIR/$3"
   retry gh release download ${tag:+"$tag"} -R "$1" -p "$2" -D dl --clobber
-  # shellcheck disable=SC2086 # motif voulu (nom du fichier avec sa version)
+  # shellcheck disable=SC2086 # pattern wanted (file name with its version)
   unzip -q -o dl/$2 -d "$PLUGIN_DIR/$3"
 }
 

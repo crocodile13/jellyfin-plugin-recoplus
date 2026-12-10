@@ -1,9 +1,9 @@
-"""Captures pour le README et le wiki : accueil d'un compte et chaque onglet de la page de configuration, en anglais et
-en français, sur le serveur du test d'intégration (bibliothèque de vrais titres, comptes simulés, vrai Seerr).
+"""Screenshots for the README and the wiki: an account's home screen and each tab of the settings page, in English and
+in French, on the integration test's server (a library of real titles, simulated accounts, a real Seerr).
 
-Les comptes et leurs historiques sont simulés (noms génériques), le serveur est jetable : rien de réel ni de privé
-n'apparaît, les affiches restent nettes. Les sessions s'ouvrent par jeton
-injecté (jamais écrit sur disque).
+The accounts and their histories are simulated (generic names), the server is throwaway: nothing real or private
+appears, the posters stay sharp. The sessions open with an injected token
+(never written to disk).
 """
 from __future__ import annotations
 
@@ -21,16 +21,16 @@ def _context(p, url, server_id, user_id, token, locale):
 
 
 def _open(page, url, path, name, password, ready, out, tag):
-    """Ouvre une page (connexion si besoin, `browser.open_page`) ; en échec, une capture de ce qui bloque."""
+    """Opens a page (signing in if needed, `browser.open_page`); on failure, a screenshot of what blocks."""
     try:
         browser.open_page(page, url, path, name, password, ready)
     except Exception:
-        page.screenshot(path=str(out / f"echec-{tag}.jpg"), quality=70)   # pour voir ce qui bloque
+        page.screenshot(path=str(out / f"echec-{tag}.jpg"), quality=70)   # to see what blocks
         raise
 
 
-# cartes visibles dont l'image, sur la capture de la vue (PNG en base64), est un aplat : écart-type de la luminosité sous 4
-# (une affiche dépasse largement 20 ; un fond de carte sans image vaut 0). Renvoie leurs titres.
+# visible cards whose image, on the view's screenshot (base64 PNG), is flat: brightness standard deviation under 4
+# (a poster is well over 20; a card background without an image is 0). Returns their titles.
 FLAT_CARDS = """async (png) => {
   const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode();
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
@@ -52,24 +52,24 @@ FLAT_CARDS = """async (png) => {
 
 
 def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out, log=print) -> list:
-    """admin / account = (identifiant, jeton, nom, mot de passe). Écrit les captures dans `out` ; renvoie leurs noms."""
+    """admin / account = (identifier, token, name, password). Writes the screenshots in `out`; returns their names."""
     from playwright.sync_api import sync_playwright
 
     locale = "fr-FR" if lang == "fr" else "en-US"
     made = []
     with sync_playwright() as p:
-        # accueil du compte : sections composées, cartes hors bibliothèque comprises
+        # the account's home screen: sections composed, cards outside the library included
         b, ctx = _context(p, url, server_id, account[0], account[1], locale)
         page = ctx.new_page()
         _open(page, url, "home", account[2], account[3], browser.HOME_READY, out, f"home-{lang}")
         browser._stable(page)
-        time.sleep(4)                                            # affiches chargées
-        # cartes sans aucune image (Jellyfin n'a pas encore téléchargé les images de la bibliothèque : `defaultCardBackground`,
-        # sans `data-src`, donc invisibles pour le contrôle des affiches floues ; constaté sur les captures de 1.1.2 et 1.1.3,
-        # cases grises) : on recharge l'accueil tant qu'il en reste, puis on abandonne (l'ancienne capture reste en place)
-        # chaque image de carte visible des rangées doit se charger vraiment : image de fond (cartes de Jellyfin et de Home
-        # Screen Sections), `data-src` (chargement paresseux) ou balise img (cartes de Jellyfin Enhanced) ; sans aucune
-        # adresse, ou adresse en échec (image pas encore téléchargée par Jellyfin), la carte est grise
+        time.sleep(4)                                            # posters loaded
+        # cards without any image (Jellyfin has not downloaded the library's images yet: `defaultCardBackground`, without
+        # `data-src`, hence invisible to the blurred poster check; seen on the screenshots of 1.1.2 and 1.1.3, grey boxes):
+        # the home screen is reloaded while some remain, then we give up (the old screenshot stays in place)
+        # each visible card image of the rows must really load: background image (Jellyfin's and Home Screen Sections'
+        # cards), `data-src` (lazy loading) or an img tag (Jellyfin Enhanced's cards); without any address, or a failing
+        # address (image not downloaded by Jellyfin yet), the card is grey
         blank = """() => new Promise(done => {
           const vis = e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight && r.width > 40; };
           const cards = [...document.querySelectorAll('.verticalSection .card')].filter(vis);
@@ -109,9 +109,9 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             page.screenshot(path=str(out / f"echec-home-{lang}.jpg"), type="jpeg", quality=70)
             b.close()
             raise RuntimeError(f"home-{lang}: cards without image")
-        # cadrée à partir de la première rangée remplie (au-dessus : l'en-tête et l'emplacement vide d'un bandeau), sur
-        # la largeur de l'écran (les rangées débordent) ; JPEG : surtout des affiches, peu de texte fin
-        # après l'agrandissement : la zone vide au-dessus des rangées prend une hauteur proportionnelle à la fenêtre
+        # framed from the first filled row (above: the header and the empty place of a banner), over the width of the
+        # screen (the rows overflow); JPEG: mostly posters, little fine text
+        # after enlarging: the empty area above the rows takes a height proportional to the window
         page.set_viewport_size({"width": 1440, "height": 2000})
         time.sleep(3)
         top = page.evaluate("""() => {
@@ -119,12 +119,12 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             .find(x => x.offsetParent !== null && x.querySelector('.card'));
           return s ? s.getBoundingClientRect().top + window.scrollY : 0;
         }""")
-        # Jellyfin montre un aperçu flou (blurhash) tant qu'une affiche n'est pas chargée, et son chargeur paresseux ne
-        # se déclenche pas dans ce navigateur sans écran (constaté : 23 affiches jamais demandées en 60 s). La capture les
-        # charge donc elle-même, comme le chargeur : image téléchargée, posée en fond, aperçu flou masqué. Les rangées
-        # peuvent être redessinées après coup (constaté en français : 23/23 chargées puis capture floue) : on recommence
-        # jusqu'à ce qu'aucune carte visible des rangées n'attende encore son image (`data-src` ; `lazy-hidden` seul ne dit
-        # rien : 15 éléments hors affiches la gardent), et on vérifie juste avant la capture.
+        # Jellyfin shows a blurred preview (blurhash) until a poster is loaded, and its lazy loader does not fire in this
+        # browser without a screen (seen: 23 posters never asked in 60 s). The screenshot therefore loads them itself, as the
+        # loader does: image downloaded, set as background, blurred preview hidden. The rows can be redrawn afterwards (seen
+        # in French: 23/23 loaded then a blurred screenshot): we start again until no visible card of the rows still waits for
+        # its image (`data-src`; `lazy-hidden` alone says nothing: 15 elements outside posters keep it), and check right
+        # before the screenshot.
         load = """() => new Promise(done => {
           const cards = [...document.querySelectorAll('[data-src]')]
             .filter(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight && r.width > 0; });
@@ -149,8 +149,8 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             && getComputedStyle(e).display !== 'none'; };
           return [...document.querySelectorAll('.verticalSection [data-src], .verticalSection .blurhash-canvas')].filter(vis).length;
         }"""
-        # le fondu de Jellyfin laisse l'aperçu flou par-dessus l'affiche déjà posée pendant un moment (constaté : capture
-        # floue avec toutes les images en place) : sans animation, aperçus flous masqués, affiches visibles d'emblée
+        # Jellyfin's fade leaves the blurred preview over the poster already set for a while (seen: a blurred screenshot with
+        # every image in place): without animation, blurred previews hidden, posters visible at once
         page.add_style_tag(content="*, *::before, *::after { transition: none !important; animation: none !important; } "
                                    ".blurhash-canvas { display: none !important; } .lazy-hidden { opacity: 1 !important; }")
         left = -1
@@ -163,14 +163,14 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             if left == 0:
                 break
         if left != 0:
-            # pas d'image floue : l'ancienne capture reste en place
+            # no blurred image: the old screenshot stays in place
             log(f"accueil ({lang}) : {left} affiche(s) encore floue(s), capture abandonnée")
             page.screenshot(path=str(out / f"echec-home-{lang}.jpg"), type="jpeg", quality=70)
             b.close()
             raise RuntimeError(f"home-{lang}: posters still blurred")
-        # dernière vérification, sur ce qui sera vraiment dans l'image : chaque carte visible montre une image (fond posé
-        # ou balise img chargée). Les vérifications précédentes ne voient que les adresses : la capture de 1.3.0 avait
-        # toutes ses cartes de bibliothèque grises (aperçu flou masqué, image jamais posée) avec 19/19 « chargées »
+        # last check, on what will really be in the image: each visible card shows an image (background set or img tag
+        # loaded). The previous checks only see addresses: the screenshot of 1.3.0 had all its library cards grey (blurred
+        # preview hidden, image never set) with 19/19 « loaded »
         shown = """() => {
           const vis = e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight && r.width > 40; };
           const out = [];
@@ -195,9 +195,9 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             page.screenshot(path=str(out / f"echec-home-{lang}.jpg"), type="jpeg", quality=70)
             b.close()
             raise RuntimeError(f"home-{lang}: cards still grey")
-        # contrôle sur les pixels : la page peut dire qu'une image est posée alors que rien n'est peint (capture de 1.5.0 :
-        # cartes de la bibliothèque d'un gris uni, écart-type 0, avec toutes les vérifications ci-dessus vertes). La vue est
-        # recopiée dans un canevas et chaque carte visible doit montrer autre chose qu'un aplat
+        # check on the pixels: the page can say an image is set while nothing is painted (screenshot of 1.5.0: library cards
+        # in plain grey, standard deviation 0, with all the checks above green). The view is copied into a canvas and each
+        # visible card must show something other than a flat area
         flat = []
         for attempt in range(4):
             png = base64.b64encode(page.screenshot()).decode()
@@ -217,22 +217,22 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
         made.append(name)
         b.close()
 
-        # page de configuration, niveau avancé, chaque onglet
+        # settings page, advanced level, each tab
         b, ctx = _context(p, url, server_id, admin[0], admin[1], locale)
         page = ctx.new_page()
         _open(page, url, "configurationpage?name=RecoPlus", admin[2], admin[3], "#RecoPlusConfigPage .rp-tab", out, f"config-{lang}")
         time.sleep(3)
-        # la barre de Jellyfin recouvrirait le haut de la page dans une capture d'élément
+        # Jellyfin's bar would cover the top of the page in an element screenshot
         page.add_style_tag(content=".skinHeader { display: none !important; } .mainAnimatedPage { padding-top: 0 !important; }")
         page.select_option("#rpLevel", "2")
         page.dispatch_event("#rpLevel", "change")
-        # le menu du niveau a les couleurs des autres menus de la page (thème de Jellyfin), liste ouverte comprise
+        # the level menu has the colours of the page's other menus (Jellyfin's theme), open list included
         colors = page.evaluate("""() => {
           const c = (s) => { const e = document.querySelector(s); if (!e) return null; const st = getComputedStyle(e); return [st.color, st.backgroundColor]; };
           return { level: c('#rpLevel'), levelOption: c('#rpLevel option'), other: c('#rpCalMethod'), otherOption: c('#rpCalMethod option') };
         }""")
         log(f"couleurs des menus ({lang}) : {colors}")
-        # variables du thème de Jellyfin lues par la page (accent, fond des bulles) : vides = repli de Reco+
+        # variables of Jellyfin's theme read by the page (accent, bubbles' background): empty = Reco+'s fallback
         theme = page.evaluate("""() => { const r = getComputedStyle(document.documentElement);
           return ['--jf-palette-primary-main', '--jf-palette-background-paper', '--jf-palette-text-primary'].map((v) => v + '=' + (r.getPropertyValue(v).trim() || '∅')); }""")
         log(f"variables du thème ({lang}) : {theme}")
@@ -242,23 +242,23 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             page.click(f'.rp-tab[data-tab="{tab}"]')
             time.sleep(1.5)
             if tab == "accueil":
-                # cartes repliées par défaut : la première dépliée, pour montrer les réglages d'une section
+                # cards folded by default: the first unfolded, to show a section's settings
                 try:
                     if page.get_attribute("#rpSections .rp-section .rp-toggle >> nth=0", "aria-expanded") != "true":
                         page.click("#rpSections .rp-section .rp-toggle >> nth=0")
                         time.sleep(0.5)
                 except Exception:
-                    pass   # carte introuvable : la capture montre les cartes repliées
+                    pass   # card not found: the screenshot shows the folded cards
             if tab == "apercu":
                 try:
                     page.select_option("#rpPreviewUser", label=account[2])
                 except Exception:
-                    pass   # compte absent de la liste : aperçu du compte proposé par défaut
+                    pass   # account missing from the list: preview of the account offered by default
                 page.click("#rpPreviewBtn")
                 page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
                 time.sleep(4)
-                # page parcourue jusqu'en bas : chaque affiche chargée et chaque rangée dessinée avant la capture de la page
-                # entière (sim-shots-170 : rien de peint sous le premier écran)
+                # page scrolled to the bottom: each poster loaded and each row drawn before the full-page screenshot (sim-shots-170:
+                # nothing painted below the first screen)
                 height = page.evaluate("document.documentElement.scrollHeight")
                 for y in range(0, height + 900, 800):
                     page.evaluate(f"window.scrollTo(0, {y})")
@@ -266,7 +266,7 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
                 page.evaluate("() => Promise.all([...document.querySelectorAll('#rpPreviewCards img')].map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 10000); })))")
                 time.sleep(1)
             name = f"config-{label}-{lang}.png"
-            # page entière découpée à la position de la page Reco+ : la barre fixe de Jellyfin reste au-dessus, hors cadre
+            # full page cropped at the Reco+ page's position: Jellyfin's fixed bar stays above, out of the frame
             page.evaluate("window.scrollTo(0, 0)")
             box = page.evaluate("""() => {
               const e = document.querySelector('#RecoPlusConfigPage .content-primary') || document.querySelector('#RecoPlusConfigPage');

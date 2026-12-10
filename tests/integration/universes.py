@@ -1,6 +1,6 @@
-"""Univers du banc réaliste : de vrais titres (métadonnées TMDb figées), rangés par grands goûts. Les comptes générés
-(bench.py) piochent dans ces univers selon leur profil ; un même titre peut appartenir à plusieurs univers.
-(titre, année, sorte) — sorte : "m" film, "s" série. Aucune donnée réelle de visionnage.
+"""Universes of the realistic bench: real titles (frozen TMDb metadata), sorted by broad tastes. The generated accounts
+(bench.py) draw from these universes by their profile; one title can belong to several universes.
+(title, year, kind) — kind: "m" film, "s" series. No real viewing data.
 """
 
 U = {
@@ -129,7 +129,7 @@ U = {
 
 
 def titles():
-    """Tous les titres (sans doublon) : films et séries."""
+    """Every title (no duplicate): films and series."""
     seen, movies, series = set(), [], []
     for items in U.values():
         for t, y, k in items:

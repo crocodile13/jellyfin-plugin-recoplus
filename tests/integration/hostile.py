@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Seerr malveillant du test d'intégration (conteneur « hostile » sur le réseau du test) : relaie chaque requête au vrai
-Seerr (UPSTREAM), puis abîme la réponse selon le mode choisi par le test (POST /__mode?m=…) :
+"""Malicious Seerr of the integration test (« hostile » container on the test's network): relays each request to the
+real Seerr (UPSTREAM), then damages the answer by the mode the test chose (POST /__mode?m=…):
 
-- html   : du HTML et des scripts dans chaque texte, des adresses javascript: et des chemins hors TMDb pour les images ;
-- types  : des types faux (texte à la place d'un nombre ou d'un objet, objet à la place d'une liste), nombres absurdes ;
-- big    : listes gonflées (chaque élément répété), textes immenses ;
-- huge   : réponse de plus de 20 Mo ;
-- broken : JSON tronqué ;
-- slow   : réponse après 40 s ;
-- error  : erreur 500 ;
-- off    : relais fidèle.
+- html   : HTML and scripts in every text, javascript: addresses and paths outside TMDb for the images;
+- types  : wrong types (text instead of a number or an object, object instead of a list), absurd numbers;
+- big    : inflated lists (each item repeated), huge texts;
+- huge   : an answer over 20 MB;
+- broken : truncated JSON;
+- slow   : an answer after 40 s;
+- error  : error 500;
+- off    : faithful relay.
 
-Rien n'est écrit sur disque ; l'en-tête de la clé d'API passe tel quel au vrai Seerr (réseau du test seulement).
+Nothing is written to disk; the API key header goes as it is to the real Seerr (the test's network only).
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 UPSTREAM = os.environ.get("UPSTREAM", "http://seerr:5055").rstrip("/")
-# seuls les chemins de l'API Seerr sont relayés, vers l'hôte fixe ci-dessus (jamais une adresse tirée de la requête)
+# only the paths of Seerr's API are relayed, to the fixed host above (never an address taken from the request)
 API_PATH = re.compile(r"^/api/v1/[A-Za-z0-9/_.,:+%=&?-]{0,500}$")
 MODE = {"m": "off"}
 XSS = '<img src=x onerror="window.__rpxss=1"><script>window.__rpxss=1</script>'

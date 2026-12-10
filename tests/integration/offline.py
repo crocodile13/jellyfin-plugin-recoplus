@@ -1,11 +1,11 @@
-"""Banc hors ligne : le moteur de référence (prototype Python) sur les fiches figées du banc (nfo/) et ses comptes.
+"""Offline bench: the reference engine (Python prototype) on the bench's frozen pages (nfo/) and its accounts.
 
-Approximation du vrai calcul (pas de Seerr, pas de rangées) pour mesurer vite une idée sur le contenu ou le score :
-pour chaque compte, les titres mis de côté (holdout) sont-ils retrouvés dans son classement ? Rien n'est lu du réseau.
+An approximation of the real computation (no Seerr, no rows) to measure an idea on the content or the score quickly:
+for each account, are the titles set aside (holdout) found again in its ranking? Nothing is read from the network.
 
-    python offline.py            mesure avec les réglages par défaut
-    import offline; offline.run(extra=…)   extra(title_id) → {caractéristique: poids} ajouté au contenu de chaque titre
-    offline.run(w={"origin": 0}, home={"anime": ["l:ja", "c:japan"]})   réglages du score, origines du pays des comptes
+    python offline.py            measure with the default settings
+    import offline; offline.run(extra=…)   extra(title_id) → {feature: weight} added to each title's content
+    offline.run(w={"origin": 0}, home={"anime": ["l:ja", "c:japan"]})   score settings, the accounts' home origins
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ NOW = 1_790_000_000.0
 
 
 def load():
-    """Titres des fiches figées : identifiant = nom du fichier ; aussi l'identifiant TMDb de chacun."""
+    """Titles of the frozen pages: identifier = file name; also each one's TMDb identifier."""
     titles, byname, tmdb = {}, {}, {}
     for f in sorted(glob.glob(str(HERE / "nfo" / "*.nfo"))):
         r = ET.parse(f).getroot()
@@ -58,7 +58,7 @@ def find(t):
 
 
 def history(p):
-    """Historique d'un compte du banc, comme le test d'intégration le joue sur le vrai serveur."""
+    """A bench account's history, as the integration test plays it on the real server."""
     h = {}
 
     def it(t, **kw):
@@ -96,7 +96,7 @@ def history(p):
 
 
 def run(extra=None, w=None, home=None):
-    """hit@10, hit@20, MRR des titres mis de côté, et part du top 10 dans les univers du compte ; par compte aussi."""
+    """hit@10, hit@20, MRR of the titles set aside, and the share of the top 10 in the account's universes; per account too."""
     personas = dict(catalog.PERSONAS)
     universe = bench.universe_of()
     base = EN.tokens
