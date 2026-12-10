@@ -52,7 +52,7 @@ public sealed partial class RecoService
         public int Pages { get; set; } = 1;
 
             public bool Skip(SeerrResult r, string k)
-                => r.Adult || r.MediaStatus is 2 or 3 or 4 or 5 or 6 || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
+                => r.Adult || SeerrMedia.Handled(r.MediaStatus) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
                    || HistoryRules.Known(seen, "tmdb:" + k, proposeMarked)
                    || (r.VoteCount > 0 && r.VoteCount < minVotesAll);   // few votes known from the list already: no need to ask for its details
 
@@ -431,7 +431,7 @@ public sealed partial class RecoService
         {
             var (k, source) = merged[i];
             var d = details[i];
-            if (d is null || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ParentalAllowed(_loc.GetRatingScore, policy, d, country)
+            if (d is null || SeerrMedia.Handled(d.MediaStatus) || !ParentalAllowed(_loc.GetRatingScore, policy, d, country)
                 || (d.VoteCount ?? 0) < minVotesAll
                 || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime)   // short film (unknown duration: kept)
                 || Exploration.IsReEdit(d.KeywordRefs.Select(x => x.Name))     // a re-edit of existing films

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Plugin.RecoPlus.Seerr;
 using RecoPlus.Engine;
 using HomeSection = RecoPlus.Engine.HomeSection;
 
@@ -464,7 +465,7 @@ public sealed partial class RecoService
                 var k = e.MediaType + ":" + e.TmdbId;
                 var d = run.Details(e.MediaType, e.TmdbId);
                 return !HistoryRules.Known(h, "tmdb:" + k, cfg.ProposeMarked) && !lib.ByTmdb.ContainsKey(k) && !seerr.Requested.Contains(k) && !wished.Contains(k) && hid?.Contains(k) != true
-                       && (d is null || (d.MediaStatus is not (2 or 3 or 4 or 5 or 6) && ParentalAllowed(run.Rating, policy, d, country)));
+                       && (d is null || (!SeerrMedia.Handled(d.MediaStatus) && ParentalAllowed(run.Rating, policy, d, country)));
             }).Select(e => e.Copy()).ToList();   // copies: the previous list is still served during the computation
             r.Sources = prevRecs.Sources;
             r.ExtendedAt = prevRecs.ExtendedAt;
