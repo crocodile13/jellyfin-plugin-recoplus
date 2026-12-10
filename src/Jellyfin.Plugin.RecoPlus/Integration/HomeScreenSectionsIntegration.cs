@@ -128,7 +128,7 @@ public sealed class HssSectionHandler
             var dtos = _dto.GetBaseItemDtos(items, new DtoOptions { Fields = CardFields }, user);
             return new QueryResult<BaseItemDto>(0, dtos.Count, dtos);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (Faults.Contained(ex))
         {
             CompatibilityGuard.Instance?.ReportError(Feature.HomeScreenSection, ex);
             return new QueryResult<BaseItemDto>();
@@ -947,7 +947,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             _notifier.Clear("off-" + Feature.HomeScreenSection);
             _log.LogInformation("Reco+: {N} rows registered with Home Screen Sections", sections.Count);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)   // startup and every save: another plugin's failure turns the rows off
+        catch (Exception ex) when (Faults.Contained(ex))   // startup and every save: another plugin's failure turns the rows off
         {
             State = Texts.Pack("failed: {0}", (ex.InnerException ?? ex).Message);
             CompatibilityGuard.Instance?.Disable(Feature.HomeScreenSection, Texts.Pack("Home Screen Sections doesn't have the expected interface ({0}).", (ex.InnerException ?? ex).Message));

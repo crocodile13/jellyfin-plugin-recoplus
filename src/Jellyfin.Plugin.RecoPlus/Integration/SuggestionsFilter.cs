@@ -61,7 +61,7 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
                     return;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (Faults.Contained(ex))
             {
                 CompatibilityGuard.Instance?.ReportError(Feature.Suggestions, ex);
             }

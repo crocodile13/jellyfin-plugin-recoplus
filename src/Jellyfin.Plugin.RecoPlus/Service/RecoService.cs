@@ -147,7 +147,7 @@ public sealed partial class RecoService : IDisposable
                         var lib = _index.Get();
                         (_library, _vectors) = (lib, Core.BuildVectors(lib.Titles, Settings));
                     }
-                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    catch (Exception ex) when (Faults.Contained(ex))
                     {
                         _log.LogWarning("Reco+: content vectors unavailable ({Msg})", ex.Message);
                     }
@@ -347,7 +347,7 @@ public sealed partial class RecoService : IDisposable
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (Faults.Contained(ex))
         {
             Status.LastError = $"{DateTime.UtcNow:u} {ex.GetType().Name}: {ex.Message}";
             _log.LogError(ex, "Reco+: computation failed (previous lists are still served)");

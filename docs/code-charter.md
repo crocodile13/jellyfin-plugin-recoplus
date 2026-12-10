@@ -45,7 +45,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 | The engine is deterministic (same inputs, same lists) and the Python prototype computes the same (1e-9). | **checked**: `golden.py` and the C# parity tests (CI) |
 | Every behavior has a test; every defect found has a test that fails without its fix. | review (the fix is shown failing before it is committed) |
 | A test acts as a user (type, scroll, leave and come back, phone); a test that cannot prove its claim says so. | **partly**: browser journeys and the gallery in integration |
-| Two linked conditions: test one, say which. Errors filtered (`catch … when`), never swallowed wholesale. | review; .NET analyzers: **not yet** |
+| Two linked conditions: test one, say which. Errors filtered (`catch … when`), never swallowed wholesale; a boundary that contains any fault of the plugin says so (`Faults.Contained`). | errors: **checked** (`CatchRulesTests`: a catch of every exception filters or throws again); linked conditions: review |
 
 ## Performance
 

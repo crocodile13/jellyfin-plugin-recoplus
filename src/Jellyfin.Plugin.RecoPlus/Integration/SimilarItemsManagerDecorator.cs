@@ -61,7 +61,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
                     return mine;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (Faults.Contained(ex))
             {
                 CompatibilityGuard.Instance?.ReportError(Feature.Similar, ex);
             }
@@ -150,7 +150,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
                     return mine;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (Faults.Contained(ex))
             {
                 CompatibilityGuard.Instance?.ReportError(Feature.MovieRecommendations, ex);
             }
