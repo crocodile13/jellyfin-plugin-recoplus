@@ -159,15 +159,15 @@ class Bash(TestCase):
         with mock.patch.object(hooks, "rebased_problems", return_value=[]), mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]):
             self.assertEqual([], hooks.merge_problems("146"))
 
-    def test_merge_problems_reads_author_checks_and_alerts(self):
+    def test_merge_problems_read_checks_and_alerts(self):
         answers = {
-            ("pr", "view"): {"author": {"login": "tekac"}},
+            ("pr", "view"): {"author": {"login": "crocodile13"}},
             ("pr", "checks"): [{"name": "eco", "bucket": "pending"}, {"name": "ci", "bucket": "fail"}, {"name": "x", "bucket": "pass"}],
             ("api",): [{"number": 1}],
         }
         with mock.patch.object(hooks, "rebased_problems", return_value=[]), mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]] if a[:2] in answers else answers[a[:1]]):
             bad = " ".join(hooks.merge_problems("123"))
-        for why in ("extérieur", "en cours : eco", "échec : ci", "alerte"):
+        for why in ("en cours : eco", "échec : ci", "alerte"):
             self.assertIn(why, bad)
 
 
@@ -191,6 +191,16 @@ class MergeResult(TestCase):
         self.assertEqual(1, len(bad))
         self.assertIn("broken", bad[0])
         self.assertIn("build.sh:2", bad[0])
+
+    def test_an_outside_pull_request_never_runs_here(self):
+        # its branch's tools/ would run in the rebased check: refused before, nothing of it executed
+        answers = {("pr", "view"): {"author": {"login": "someone-else"}}}
+        with mock.patch.object(hooks, "gh_json", side_effect=lambda *a: answers[a[:2]]), \
+                mock.patch.object(hooks, "rebased_problems") as rebased, mock.patch.object(hooks, "check_tree") as check:
+            bad = hooks.merge_problems("12")
+        self.assertIn("extérieur", " ".join(bad))
+        rebased.assert_not_called()
+        check.assert_not_called()
 
     def test_merge_problems_include_the_rebased_result(self):
         answers = {("pr", "view"): {"author": {"login": "crocodile13"}}, ("pr", "checks"): [], ("api",): []}

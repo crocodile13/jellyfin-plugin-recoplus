@@ -257,7 +257,8 @@ def merge_problems(n: str) -> list[str]:
     bad = []
     pr = gh_json("pr", "view", n, "-R", REPO, "--json", "author,state,mergeable")
     if (pr.get("author") or {}).get("login") not in OWNERS:
-        bad.append(f"PR #{n} d'un contributeur extérieur : seul le mainteneur la valide et la fusionne")
+        # refused here, and nothing of its branch runs on this machine (the fast checks below would run its tools/)
+        return [f"PR #{n} d'un contributeur extérieur : seul le mainteneur la valide et la fusionne (son code ne s'exécute jamais ici)"]
     # each check as of its latest run: a rerun after a fix replaces the old failure, which GitHub still lists beside it
     latest: dict[str, dict] = {}
     for c in gh_json("pr", "checks", n, "-R", REPO, "--json", "name,bucket,startedAt"):
