@@ -21,6 +21,7 @@ public class AccountDataTests
             using var ledger = new RecoLedger(() => null, NullLogger<RecoLedger>.Instance);
             using var history = new HistoryStore(NullLogger<HistoryStore>.Instance);
             var data = new AccountData(activity, impressions, ledger, history, new UserPrefsStore(() => null, NullLogger<UserPrefsStore>.Instance));
+            Assert.Equal(AccountData.Kinds, data.ErasableKinds);   // the page offers what the server erases, one store each
             const double Now = 1_800_000_000;
             impressions.Record("u", new[] { "0123456789abcdef0123456789abcdef" }, null, Now);
             var kinds = new HashSet<string> { "impressions" };
