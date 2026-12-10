@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { repoText, track, ROOT, wait } from './harness.mjs';
 
 const HTML = repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage.html');
-// bloc <script> de la page et page sans code, lus par l'analyseur HTML de jsdom (qui n'exécute rien par défaut), jamais par
-// une expression régulière sur du HTML
+// <script> block of the page and page without code, read by jsdom's HTML parser (which runs nothing by default), never by
+// a regular expression on HTML
 const PAGE_SCRIPT = new JSDOM(HTML).window.document.querySelector('script').textContent;
 // the page script is generated (tools/web.py) from ES modules: what the code says (the settings definitions, a literal)
 // is read from those sources; what the page does is tested by running the generated page
@@ -37,10 +37,10 @@ const users = [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'alice', ready: t
 const status = { version: '1.0.3.0', engine: { UsersWithRecs: 1 }, alerts: [], checks: [], disabled: {}, hss: 'ok', secrets: { seerrApiKey: 'non défini', webhookUrl: 'non défini', webhookToken: 'non défini' }, calibration: {}, canRollback: false, users };
 
 async function open(cfg, extra) {
-    // extra.__url : page avec une adresse, donc un stockage local (sans adresse, jsdom n'en donne pas : la page s'en passe)
+    // extra.__url: a page with an address, hence local storage (without an address jsdom gives none: the page does without)
     const dom = new JSDOM(HTML, { runScripts: 'outside-only', pretendToBeVisual: true, ...(extra && extra.__url ? { url: extra.__url } : {}) });
     const w = track(dom.window);
-    // extra.__storage : stockage local déjà rempli (une page rechargée dans le même navigateur)
+    // extra.__storage: local storage already filled (a page reloaded in the same browser)
     Object.entries((extra && extra.__storage) || {}).forEach(([k, v]) => w.localStorage.setItem(k, v));
     const saved = [], calls = [];
     const store = JSON.parse(JSON.stringify(cfg));
@@ -59,12 +59,12 @@ async function open(cfg, extra) {
     };
     w.confirm = () => true;
     // extra.__noUi: ui.js is not there and its loading fails (server unreachable)
-    if (!(extra && extra.__noUi)) { w.eval(UI_SCRIPT); }   // ui.js, que la page charge d'abord (palette, champ à jetons)
+    if (!(extra && extra.__noUi)) { w.eval(UI_SCRIPT); }   // ui.js, which the page loads first (palette, token field)
     w.eval(PAGE_SCRIPT);
     const page = w.document.querySelector('#RecoPlusConfigPage');
     page.dispatchEvent(new w.Event('pageshow'));
     if (extra && extra.__noUi) { w.document.querySelector('script[src$="ui.js"]').dispatchEvent(new w.Event('error')); }
-    await page.__rpReady;           // langue chargée, page construite
+    await page.__rpReady;           // language loaded, page built
     return { w, d: w.document, saved, calls };
 }
 
@@ -74,8 +74,8 @@ function fieldsOf(html) {
         .map((m) => ({ key: m[1], label: m[2], type: m[3], tip: m[4], group: m[5], target: m[6] }));
 }
 
-// sections par défaut, comme le serveur les envoie (HomeSection.Presets, RecoPlus/Sections/Presets) : une section du
-// classement avec ses valeurs par défaut, puis ce que chaque section préréglée change
+// default sections, as the server sends them (HomeSection.Presets, RecoPlus/Sections/Presets): a ranking section with
+// its default values, then what each preset section changes
 const BASE = {
     Id: '', Enabled: true, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
     NewTopPercent: 100, DiversityPercent: 100, SeriesSeasonDays: 0, EraCorrection: 0, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
@@ -107,7 +107,7 @@ const chipTexts = (d, id) => [...d.querySelectorAll('#rpSections .rp-section[dat
 const toggleOf = (d, id) => d.querySelector('#rpSections .rp-section[data-id="' + id + '"] .rp-toggle');
 const bodyOf = (d, id) => d.getElementById('rp_s_' + id + '_body');
 const setv = (d, e, v, ev = 'change') => { e.value = v; e.dispatchEvent(new d.defaultView.Event(ev, { bubbles: true })); };
-// champs à jetons : valeurs affichées, retrait par ×, frappe caractère par caractère puis Entrée
+// token fields: values shown, removal by ×, typing character by character then Enter
 const chipsOf = (d, id) => [...d.getElementById(id + '_chips').querySelectorAll('.rp-chip > span')].map((x) => x.textContent);
 function removeChip(d, id, label) {
     const b = [...d.getElementById(id + '_chips').querySelectorAll('.rp-chip-x')].find((x) => x.closest('.rp-chip').querySelector('span').textContent === label);

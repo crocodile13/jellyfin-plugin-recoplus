@@ -134,7 +134,7 @@ diagnostics before and after. The real build is CI's.
 - **English by default for everything** (the maintainer's decision, 2026-12-08): code, comments and XML docs (full
   sentences), test names, documentation, files, commits, PRs, release notes, logs, catalogue. French is a translation
   (interface, README.fr, French wiki). Every new text follows this rule; what is still in French (comments of
-  `tests/client/` and `tests/integration/`) switches for 1.8.0 without a visible change. Interface: English, French,
+  `tests/integration/`) switches for 1.8.0 without a visible change. Interface: English, French,
   German, Spanish.
 - **Translation**: the English text is the key of `french.json`, `german.json`, `spanish.json` (engine); a new text is
   translated into the three (test), with the same parameters. Two texts English writes alike and French does not

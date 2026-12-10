@@ -1,4 +1,4 @@
-// Tests de la page de configuration dans un DOM simulé : node tests/client/configpage.test.mjs (jsdom requis).
+// Tests of the settings page in a simulated DOM: node tests/client/configpage.test.mjs (jsdom required).
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
@@ -42,12 +42,12 @@ await test('chaque groupe de champs a sa place dans la page, et les onglets rég
     assert.equal(bar.style.display, '');
     d.querySelector('[data-tab="apercu"]').click();
     assert.equal(bar.style.display, 'none');
-    // onglet Listes dissous : ses réglages sont dans l'onglet Accueil (communs) ou dans les sections
+    // Lists tab dissolved: its settings are in the Home tab (common) or in the sections
     assert.ok(!d.querySelector('[data-tab="listes"]') && !d.querySelector('[data-pane="listes"]'), 'plus d\'onglet Listes');
     void w;
 });
 
-// niveau d'affichage d'un réglage : le plus haut des data-level qui l'entourent (1 = essentiel)
+// display level of a setting: the highest of the data-level around it (1 = essential)
 const levelOf = (e) => { let l = 1; for (let x = e; x; x = x.parentElement) { l = Math.max(l, +(x.getAttribute && x.getAttribute('data-level') || 1)); } return l; };
 
 await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque réglage fin à son niveau, à côté de ce qu\'il règle', async () => {
@@ -56,13 +56,13 @@ await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque r
     assert.equal(levelOf(sec(d, 'PourToi', 'TopRandomPercent')), 2);
     assert.equal(levelOf(d.getElementById('rp_e_Bm25K1')), 3);
     assert.equal(levelOf(d.getElementById('rp_e_GateTop')), 3);
-    // réglage fin dans la boîte de ce qu'il règle
+    // a fine setting in the box of what it sets
     const box = (id) => d.getElementById(id).closest('.rp-box');
     const card0 = (e) => e.closest('.rp-section');
     assert.equal(card0(sec(d, 'PourToi', 'TopWindow')), card0(sec(d, 'PourToi', 'TopRandomPercent')), 'taille du haut de liste avec sa composition');
     assert.equal(box('rp_e_SagaMax'), box('rp_e_Saga'), 'regroupement thématique avec la règle de saga');
     assert.equal(levelOf(sec(d, 'PourToi', 'TopWindow')), 3);
-    // filtres communs : essentiels, en tête des réglages communs ; diversité et sagas : avancées, au même endroit
+    // common filters: essential, at the top of the common settings; diversity and sagas: advanced, at the same place
     for (const id of ['rp_l_MinCommunityRating', 'rp_l_MinYear', 'rp_c_ProposeMarked', 'rp_l_ExcludedGenres', 'rp_l_ExcludedTags']) {
         assert.ok(d.getElementById(id).closest('.rp-common'), id);
         assert.equal(levelOf(d.getElementById(id)), 1, id);
@@ -73,22 +73,22 @@ await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque r
     assert.equal(levelOf(d.getElementById('rp_c_ExtendedGemMinVotes')), 3);
     const card = (id) => d.getElementById(id).closest('.rp-section');
     assert.equal(card('rp_s_Tendances_MinVotesMovies'), card('rp_s_Tendances_ListCount'), 'réglages d\'une liste du moment dans la carte de sa section');
-    // chaque boîte a un titre
+    // each box has a title
     for (const b of d.querySelectorAll('#rpForm .rp-box')) { assert.ok(b.querySelector('h3'), 'boîte sans titre : ' + b.innerHTML.slice(0, 80)); }
 });
 
 await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages de liste', async () => {
     const { d, w, saved } = await open(cfg);
     await wait(50);
-    // comptes ignorés : un champ à jetons ; le compte enregistré (identifiant avec tirets) s'affiche sous son nom
+    // ignored accounts: a token field; the stored account (identifier with dashes) is shown by its name
     assert.deepEqual(chipsOf(d, 'rp_c_ExcludedUsers'), ['bob']);
-    // « Western » n'est plus dans la bibliothèque mais reste exclu, et se retire ; un genre connu s'affiche sous son nom
+    // « Western » is no longer in the library but stays excluded, and can be removed; a known genre is shown by its name
     assert.deepEqual(chipsOf(d, 'rp_l_ExcludedGenres'), ['Documentaire', 'Western']);
-    typeToken(d, 'rp_c_ExcludedUsers', 'ali', null);   // en cours de frappe : rien d'ajouté
+    typeToken(d, 'rp_c_ExcludedUsers', 'ali', null);   // while typing: nothing added
     assert.deepEqual(chipsOf(d, 'rp_c_ExcludedUsers'), ['bob']);
-    typeToken(d, 'rp_c_ExcludedUsers', 'ce');           // « alice » complet + Entrée : retenu par son identifiant
+    typeToken(d, 'rp_c_ExcludedUsers', 'ce');           // « alice » complete + Enter: kept by its identifier
     removeChip(d, 'rp_l_ExcludedGenres', 'Western');
-    // curseur déplacé comme par l'utilisateur (un curseur émet toujours « input »)
+    // slider moved as by the user (a slider always sends « input »)
     const rnd = sec(d, 'PourToi', 'TopRandomPercent'); rnd.value = '10'; rnd.dispatchEvent(new w.Event('input', { bubbles: true }));
     setv(d, sec(d, 'PourToi', 'TopMinSeries'), '4', 'input');
     d.getElementById('rp_l_MinCommunityRating').value = '6.5';
@@ -109,8 +109,8 @@ await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages d
 });
 
 await test('facteurs : toujours dans un conteneur à leur largeur, jamais dans une grille de trois colonnes', async () => {
-    // une grille de trois colonnes est plus étroite que la ligne d'un facteur (case, curseur, valeur, aide) : son « ? »
-    // débordait sur la cellule voisine (galerie du 7 décembre 2026, détection du pays et garde-fou)
+    // a three-column grid is narrower than a factor's line (box, slider, value, help): its « ? » spilled onto the next
+    // cell (gallery of December 7, 2026, country detection and safeguard)
     const { d } = await open(cfg);
     const rows = [...d.querySelectorAll('.rp-factor')];
     assert.ok(rows.length > 30, 'facteurs construits');
@@ -162,7 +162,7 @@ await test('valeur hors curseur (calibrage) : affichée en entier et jamais modi
     assert.equal(saved[0].Engine.WCollab, 1.0, 'pas de troncature à ×3 ni d\'arrondi au pas du curseur');
     assert.equal(saved[0].Engine.FeatLanguage, 0.75);
     assert.equal(saved[0].Engine.WRelease, 0);
-    // activée par l'utilisateur : valeur de référence × force
+    // switched on by the user: reference value × strength
     const on = d.getElementById('rp_e_WRelease_on');
     on.checked = true; on.dispatchEvent(new d.defaultView.Event('change'));
     d.getElementById('rpForm').dispatchEvent(new d.defaultView.Event('submit', { cancelable: true }));
@@ -223,7 +223,7 @@ await test('calibrage : méthode enregistrée au changement, avertissement si l\
 const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }, { id: 'lib2', name: 'Anime' }], genres: ['Animation', 'Drame'], countries: ['Japan', 'France'], languages: ['ja', 'fr'], studios: ['Studio Ghibli'], tags: ['witch'] } };
 
 
-// ---- sections de l'accueil (1.5.0) : toutes les rangées sont des sections ordinaires, une carte chacune
+// ---- home sections (1.5.0): every row is an ordinary section, one card each
 const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
 await test('sections par défaut : celles du serveur (identifiants historiques, dans l\'ordre), mêmes réglages que la page connaît', async () => {
     const homeRows = repoText('src/RecoPlus.Engine/HomeRows.cs');
@@ -231,7 +231,7 @@ await test('sections par défaut : celles du serveur (identifiants historiques, 
     assert.deepEqual(PRESETS.map((x) => x.Id), ['PourToi', 'Tendances', 'Populaires', 'Meilleurs', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue1', 'ParceQue2', 'ParceQue3', 'Suite']);
     const props = csProps('src/RecoPlus.Engine/Sections.cs');
     for (const p of PRESETS) { for (const k of Object.keys(p)) { assert.ok(props.has(k), 'réglage inconnu du serveur : ' + k); } }
-    // chaque réglage d'une carte existe côté serveur
+    // each setting of a card exists on the server
     const sf = [...SRC.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/^\s*\['(\w+)',/gm)].map((m) => m[1]);
     assert.ok(sf.length > 35);
     assert.deepEqual(sf.filter((k) => !props.has(k)), []);
@@ -244,19 +244,19 @@ await test('onglet Accueil : ce que Reco+ remplit, réglages communs, puis une c
     const boxes = [...pane.querySelectorAll(':scope > .rp-box')].map((b) => b.querySelector('h3').textContent);
     assert.deepEqual(boxes, ['Ce que Reco+ remplit dans Jellyfin', 'Réglages communs à toutes les sections', 'Sections de l\'accueil']);
     assert.deepEqual(cardIds(d), PRESETS.map((x) => x.Id));
-    // chaque usage a sa carte et ses réglages sous lui ; « Plus comme ceci » ne lit aucune section
+    // each use has its card and its settings under it; « More like this » reads no section
     const usage = (id) => d.getElementById(id).closest('.rp-usage');
     assert.equal(usage('rp_c_SuggestionsArrivedFirst'), usage('rp_c_SuggestionsSection'));
     assert.equal(usage('rp_c_MovieRecsArrivedFirst'), usage('rp_c_MovieRecsSection'));
     assert.equal(usage('rp_c_SimilarPersonalization'), usage('rp_c_OverrideSimilar'));
     assert.ok(!d.querySelector('[data-pane="general"] #rp_c_SuggestionsSection'), 'plus dans l\'onglet Général');
-    // plus de boîtes à part pour les listes du moment, le mélange ou l'ordre de priorité : tout est dans les cartes
+    // no more separate boxes for the lists of the moment, the mix or the priority order: everything is in the cards
     for (const gone of ['rpOrder', 'rpMixBox', 'rpCustoms', 'rp_c_TrendingCount', 'rp_c_ShowPourToi', 'rp_c_ExtendedMixMode', 'rp_c_RowRepeatPercent', 'rp_c_RequestArrivedWhere']) {
         assert.ok(!d.getElementById(gone), 'retiré : ' + gone);
     }
     assert.ok(!d.querySelector('[data-pane="listes"]'), 'épinglés, filtres, diversité : avec les réglages communs des sections');
     assert.ok(d.getElementById('rp_c_NewEpisodesPinned').closest('.rp-common'));
-    // la même forme pour chaque section : les mêmes groupes, quelle que soit sa source
+    // the same form for every section: the same groups, whatever its source
     for (const card of d.querySelectorAll('#rpSections .rp-section')) {
         assert.deepEqual([...card.querySelectorAll('fieldset.rp-sgroup > legend')].map((h) => h.textContent), ['Source', 'Forme', 'Affichage', 'Ordre et ancrage', 'Filtres (vides : aucun)', 'Titres hors bibliothèque'], card.getAttribute('data-id'));
     }
@@ -332,7 +332,7 @@ await test('mêmes réglages possibles pour toute section ; ceux de la source so
     assert.ok(has('Tendances', 'Window') && has('Tendances', 'ListCount') && !has('Tendances', 'ReleasedDays') && !has('Tendances', 'Pins'));
     assert.ok(has('Sorties', 'ReleasedDays') && !has('Sorties', 'Window'));
     assert.ok(has('Nouveautes', 'NewDays') && has('Nouveautes', 'NewTopPercent'));
-    // une source changée : ses réglages propres apparaissent sous elle, les autres sont gardés
+    // a source changed: its own settings appear under it, the others are kept
     setv(d, sec(d, 'Suite', 'Source'), 'List');
     assert.ok(has('Suite', 'Window') && !has('Suite', 'Pins'));
     setv(d, sec(d, 'Suite', 'List'), 'Sorties');
@@ -343,10 +343,10 @@ await test('mêmes réglages possibles pour toute section ; ceux de la source so
             assert.ok(has(id, k), id + ' : ' + k);
         }
     }
-    // part des goûts et renouvellement : n'existent que pour une liste du moment, sous la source (jamais grisés ailleurs)
+    // share of taste and renewal: exist only for a list of the moment, under the source (never greyed elsewhere)
     assert.ok(has('Tendances', 'TasteShare') && has('Tendances', 'Rotation') && !has('PourToi', 'TasteShare') && !has('Nouveautes', 'Rotation'));
     assert.equal(sec(d, 'Tendances', 'TasteShare').closest('.rp-grid'), sec(d, 'Tendances', 'ListCount').closest('.rp-grid'), 'avec les réglages de la liste');
-    // séparée : titre de chaque moitié, juste sous le choix
+    // split: the title of each half, right under the choice
     assert.ok(!has('Tendances', 'TitleMovies'));
     setv(d, sec(d, 'Tendances', 'Kind'), 'Split');
     assert.equal(sec(d, 'Tendances', 'TitleMovies').placeholder, 'Tendances : films');
@@ -379,7 +379,7 @@ await test('usages : une section, sinon leurs valeurs propres ou Jellyfin ; une 
     assert.deepEqual(values(recs), ['ParceQue', 'Ancrees', ...PRESETS.map((x) => x.Id), 'Jellyfin']);
     assert.equal(sugg.value, 'Suite');
     assert.equal(recs.value, 'ParceQue', 'défaut : les catégories, comme avant');
-    // les options portent le titre de la section, qui suit la saisie
+    // the options carry the section's title, which follows what is typed
     const ti = sec(d, 'Suite', 'Title'); setv(d, ti, 'La suite', 'input');
     assert.equal([...sugg.options].find((o) => o.value === 'Suite').textContent, 'La suite');
     [...d.querySelectorAll('#rpSections .rp-section[data-id="Suite"] .rp-section-head button.raised')].at(-1).click();
@@ -389,19 +389,19 @@ await test('usages : une section, sinon leurs valeurs propres ou Jellyfin ; une 
     assert.match(why.textContent, /n'existe plus : Jellyfin répond/);
     await submit(d);
     assert.equal(saved.at(-1).SuggestionsSection, 'Jellyfin');
-    // valeur enregistrée qui vise une section déjà supprimée : la liste le montre, la valeur est gardée (même après une
-    // reconstruction des listes), Jellyfin répond, c'est dit ; enregistrer sans rien toucher ne la change pas
+    // stored value pointing to an already deleted section: the list shows it, the value is kept (even after the lists are
+    // rebuilt), Jellyfin answers, and it is said; saving without touching anything does not change it
     const again = await open({ ...cfg, MovieRecsSection: 'Perso9' });
     await wait(50);
     const mr = again.d.getElementById('rp_c_MovieRecsSection');
     assert.equal(mr.value, 'Perso9');
     assert.equal(mr.selectedOptions[0].textContent, '(section supprimée)');
     assert.ok(!mr.closest('.rp-usage').querySelector('.rp-usage-why').classList.contains('rp-hidden'));
-    setv(again.d, sec(again.d, 'Suite', 'Title'), 'Renommée', 'input');   // reconstruit les listes des usages
+    setv(again.d, sec(again.d, 'Suite', 'Title'), 'Renommée', 'input');   // rebuilds the uses' lists
     assert.equal(mr.value, 'Perso9');
     await submit(again.d);
     assert.equal(again.saved.at(-1).MovieRecsSection, 'Perso9');
-    // un autre choix fait disparaître l'option
+    // another choice makes the option disappear
     mr.value = 'ParceQue'; mr.dispatchEvent(new again.w.Event('change', { bubbles: true }));
     setv(again.d, sec(again.d, 'Suite', 'Title'), 'Renommée 2', 'input');
     assert.ok(![...mr.options].some((o) => o.value === 'Perso9'));
@@ -425,7 +425,7 @@ await test('cartes : réglages sans effet grisés avec la raison (Seerr, contenu
     setv(d, sec(d, 'PourToi', 'Content'), 'Local');
     assert.match(why('PourToi', 'MixMode'), /contenu autre que « mélange »/);
     assert.match(why('PourToi', 'TasteFloor'), /bibliothèque seule/);
-    // à venir : pas de votes ni de note à exiger ; nouvelles sorties : seuils aussi pour la bibliothèque
+    // upcoming: no votes nor rating to require; new releases: thresholds for the library too
     assert.match(why('AVenir', 'MinVotesMovies'), /pas encore de votes/);
     assert.equal(why('Sorties', 'MinVotesSeries'), '');
     assert.equal(sec(d, 'Sorties', 'MinVotesSeries').value, '25', 'votes des séries visibles (le quart d\'avant)');
@@ -494,20 +494,20 @@ await test('réglages sans effet : grisés, désactivés, avec la raison (une fo
     assert.ok(off('rp_c_SuggestionsArrivedFirst') && off('rp_c_HomeArrivedFirst'), 'demandes arrivées : Seerr');
     assert.ok(off('rp_e_RequestWeight'), 'demandes Seerr sans Seerr');
     assert.ok(!off('rp_c_SeerrUrl'), 'la connexion reste réglable');
-    // facteur coupé : son réglage fin est grisé, avec le nom du facteur
+    // factor off: its fine setting is greyed, with the factor's name
     assert.match(why('rp_e_ShortTermTitles'), /« Goût du moment » coupé/);
     const fo = d.getElementById('rp_e_WShortTerm_on'); fo.checked = true; fo.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.ok(!off('rp_e_ShortTermTitles') && !d.getElementById('rp_e_ShortTermTitles').disabled);
-    // Seerr activé : tout se rallume
+    // Seerr on: everything comes back on
     const se = d.getElementById('rp_c_SeerrEnabled'); se.checked = true; se.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     const cwhy = (id, k) => d.getElementById('rp_s_' + id + '_' + k).closest('.rp-field').querySelector('.rp-why')?.textContent || '';
     assert.equal(cwhy('Suite', 'Content'), '');
-    // mode étendu coupé : contenu = bibliothèque seule, mais les sections de listes restent (titres de la bibliothèque)
+    // extended mode off: content = library only, but the list sections stay (library titles)
     const ee = d.getElementById('rp_c_ExtendedEnabled'); ee.checked = false; ee.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.equal(cwhy('Tendances', 'Content'), 'Sans effet : mode étendu coupé (onglet Mode étendu) : bibliothèque seule.');
     assert.ok(!d.getElementById('rp_s_Tendances_Kind').disabled && !d.getElementById('rp_s_Tendances_ListCount').disabled);
     ee.checked = true; ee.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    // plugin coupé : tout est grisé sauf l'interrupteur
+    // plugin off: everything is greyed except the switch
     const en = d.getElementById('rp_c_Enabled'); en.checked = false; en.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.ok(!off('rp_c_Enabled') && off('rp_c_ListSize') && off('rp_e_HalfLifeDays'));
     en.checked = true; en.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
@@ -551,7 +551,7 @@ await test('réglages du calibrage : 0 = automatique, enregistrés aussitôt (eu
     const m = d.getElementById('rpCalMethod'); m.value = 'Coordinate'; m.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     await wait(30);
     assert.ok(!off('rp_c_CalibrationPasses') && off('rp_c_CalibrationInnerFolds'));
-    d.getElementById('rp_c_ListSize').value = '999';                // modifié sans enregistrer : ne doit pas partir
+    d.getElementById('rp_c_ListSize').value = '999';                // changed without saving: must not leave
     const f = d.getElementById('rp_c_CalibrationFolds'); f.value = '4'; f.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     await wait(50);
     const last = saved.at(-1);
@@ -645,7 +645,7 @@ await test('aperçu visuel : rangées dans l\'ordre, affiches, hors bibliothèqu
     assert.equal(d.getElementById('rpPreviewHidden').hidden, true);
     d.getElementById('rpPreviewBtn').click();
     await wait(50);
-    // rangées que HSS ne montre pas à ce compte : dites, avec où les cocher (ticket #80)
+    // rows that HSS does not show to this account: said, with where to tick them (issue #80)
     const hid = d.getElementById('rpPreviewHidden');
     assert.equal(hid.hidden, false);
     assert.match(hid.textContent, /Tendances, Populaires.*Modular Home/);
@@ -671,7 +671,7 @@ await test('mode développeur : Journal et détail par source cachés par défau
     const shown = (sel) => w.getComputedStyle(d.querySelector(sel)).display !== 'none';
     assert.ok(!page.classList.contains('rp-devmode'));
     assert.ok(d.querySelector('.rp-tab[data-tab="journal"]').classList.contains('rp-dev'));
-    // outils de développement : export et réglages statistiques du calibrage ; la langue est un réglage de base
+    // development tools: export and statistical settings of the calibration; the language is a basic setting
     assert.ok(d.getElementById('rpCalExport').closest('.rp-dev'), 'export du jeu de calibrage : développeur');
     assert.equal(d.querySelector('[data-fields="calib"]').closest('[data-level]').getAttribute('data-level'), '3', 'réglages statistiques du calibrage : expert (des réglages, pas un outil)');
     assert.ok(!d.getElementById('rpCalStart').closest('.rp-dev') && !d.getElementById('rpCalMethod').closest('.rp-dev'), 'lancer et choisir la méthode : avancé');
@@ -703,8 +703,8 @@ await test('journal : entrées ajoutées en texte brut, curseur suivi, filtre de
     ];
     const { d, w } = await open(cfg, { '/RecoPlus/Logs': (o) => { calls.push(o.url); return o.url.includes('cursor=') ? chunks[1] : chunks[0]; } });
     await wait(50);
-    // ici, ce sont les clics qui interrogent le journal : la minuterie de la page (toutes les 2 s) tomberait entre deux
-    // clics si la machine est lente et ajouterait un morceau de journal (test instable)
+    // here the clicks query the log: the page's timer (every 2 s) would fall between two clicks on a slow machine and add a
+    // piece of log (unstable test)
     for (let i = 1; i < 1000; i++) { w.clearInterval(i); }
     const dev = d.getElementById('rpDev'); dev.checked = true; dev.dispatchEvent(new w.Event('change', { bubbles: true }));
     d.querySelector('.rp-tab[data-tab="journal"]').click();
@@ -763,7 +763,7 @@ await test('calibrage : écarts en %, méthode sans changement signalée, applic
 });
 
 await test('charte CSS : aucune couleur en dur hors des variables --rp-* et des replis du thème, tout est préfixé', async () => {
-    // feuille de la page et feuille commune de ui.js (palette, champ à jetons), préfixée par l'une ou l'autre page
+    // the page's stylesheet and ui.js's shared one (palette, token field), prefixed by one page or the other
     const css = (new JSDOM(HTML).window.document.querySelector('style').textContent + '\n' + new JSDOM('', { runScripts: 'outside-only' }).window.eval(UI_SCRIPT + ';window.RecoPlusUi.css'))
         .replace(/\/\*[\s\S]*?\*\//g, '');
     const COLOR = /#[0-9a-fA-F]{3,8}\b|rgba?\(|\b(white|black)\b/;
@@ -772,7 +772,7 @@ await test('charte CSS : aucune couleur en dur hors des variables --rp-* et des 
         rule[1].split(',').map((x) => x.trim()).filter(Boolean).forEach((sel) => { if (!/^#RecoPlus(ConfigPage|UserPage)\b/.test(sel) && !sel.startsWith('@')) { bad.push('sélecteur non préfixé : ' + sel); } });
         for (const decl of rule[2].split(';')) {
             const [prop, ...rest] = decl.split(':');
-            const value = rest.join(':').replace(/var\(--[\w-]+,\s*[^)]*\)/g, 'var()');   // repli d'une variable du thème : permis
+            const value = rest.join(':').replace(/var\(--[\w-]+,\s*[^)]*\)/g, 'var()');   // fallback of a theme variable: allowed
             if (COLOR.test(value) && !prop.trim().startsWith('--rp-') && !/white-space/.test(prop)) { bad.push(rule[1].trim().slice(0, 60) + ' → ' + decl.trim()); }
         }
     }
@@ -781,7 +781,7 @@ await test('charte CSS : aucune couleur en dur hors des variables --rp-* et des 
 });
 
 await test('le choix de niveau est un menu de Jellyfin comme les autres (couleurs du thème, liste ouverte comprise)', async () => {
-    // menu nu : options blanc sur blanc (1.1.1), puis couleurs du système qui détonnaient dans le thème sombre (1.1.2)
+    // bare menu: options white on white (1.1.1), then system colours that clashed with the dark theme (1.1.2)
     const { d } = await open(cfg);
     const sel = d.getElementById('rpLevel');
     assert.equal(sel.getAttribute('is'), 'emby-select');
@@ -798,14 +798,14 @@ await test('pays des comptes : code inconnu signalé sans griser le champ ; sans
     assert.match(note().textContent, /UK/);
     assert.equal(region.disabled, false, 'à corriger : pas grisé');
     removeChip(d, 'rp_c_Region', 'UK');
-    typeToken(d, 'rp_c_Region', 'gb');   // code tapé en minuscules : le pays connu
+    typeToken(d, 'rp_c_Region', 'gb');   // a code typed in lowercase: the known country
     assert.equal(chipsOf(d, 'rp_c_Region').length, 1);
     assert.match(chipsOf(d, 'rp_c_Region')[0], /\(GB\)$/);
     assert.ok(note().classList.contains('rp-hidden'));
-    // pays fixé pour tous : le pays de repli ne sert plus
+    // country set for all: the fallback country is no longer used
     assert.ok(d.getElementById('rp_c_RegionFallback').closest('.rp-field').classList.contains('rp-off'));
     const seerr = d.getElementById('rp_c_SeerrEnabled'); seerr.checked = false; seerr.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    // sans Seerr, le pays sert encore à l'origine des titres (facteur actif) : réglable ; facteur coupé aussi : grisé
+    // without Seerr the country still serves the titles' origin (factor on): settable; factor off too: greyed
     assert.equal(region.disabled, false, 'origine des titres : le pays sert encore');
     const origin = d.getElementById('rp_e_WOrigin_on'); origin.checked = false; origin.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.match(region.closest('.rp-field').querySelector('.rp-why').textContent, /Origine du titre/);
@@ -814,15 +814,15 @@ await test('pays des comptes : code inconnu signalé sans griser le champ ; sans
 await test('pays : plusieurs pays en jetons, un seul pays en liste déroulante ; la notation reçue gardée tant qu\'on n\'y touche pas', async () => {
     const { d, saved } = await open({ ...cfg, Region: 'FR, be', RegionFallback: 'gb', RatingCountry: 'XX' }, { '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
     await wait(50);
-    // les codes reçus deviennent des jetons nommés ; « international » est proposé
+    // the codes received become named tokens; « international » is offered
     assert.equal(chipsOf(d, 'rp_c_Region').length, 2);
-    // vide, le champ dit ce que cela veut dire
+    // empty, the field says what that means
     const empty = await open({ ...cfg, Region: '' }, { '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
     await wait(50);
     assert.equal(empty.d.getElementById('rp_c_Region').placeholder, 'détecté pour chaque compte');
     assert.equal(d.getElementById('rp_c_Region').placeholder, 'Rechercher ou saisir…', 'avec des pays : de quoi en ajouter');
     assert.ok([...d.querySelectorAll('#rp_c_Region_dl option')].some((o) => /^international/.test(o.value)));
-    // un seul pays : liste déroulante, la valeur par défaut d'abord, puis les pays par nom ; une valeur inconnue enregistrée reste
+    // a single country: drop-down list, the default first, then the countries by name; an unknown stored value stays
     const fb = d.getElementById('rp_c_RegionFallback');
     assert.equal(fb.tagName, 'SELECT');
     assert.equal(fb.options[0].value, '');
@@ -831,7 +831,7 @@ await test('pays : plusieurs pays en jetons, un seul pays en liste déroulante ;
     const rc = d.getElementById('rp_c_RatingCountry');
     assert.equal(rc.value, 'XX', 'valeur inconnue gardée');
     assert.match(rc.closest('.rp-field').querySelector('.rp-badcode').textContent, /XX/);
-    // enregistrer sans rien toucher ne change rien
+    // saving without touching anything changes nothing
     await submit(d);
     assert.equal(saved[0].Region, 'FR, be');
     assert.equal(saved[0].RegionFallback, 'gb', 'montré « GB », enregistré tel quel');
@@ -856,8 +856,8 @@ await test('état : la tuile des rangées d\'accueil dit leur nombre, la liste e
 });
 
 
-// textes français de la page : nœuds texte et attributs du HTML, champs F, littéraux t('…') / tf('…'), tables de libellés
-// réglages d'une section (tableau SF du script) : clé, libellé, type, aide, groupe, niveau, défaut affiché
+// French texts of the page: text nodes and HTML attributes, F fields, t('…') / tf('…') literals, label tables
+// settings of a section (the script's SF table): key, label, type, help, group, level, default shown
 function sectionFields() {
     const src = SRC.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1];
     return [...src.matchAll(/^\s*\['(\w+)',\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)+)',\s*'((?:[^'\\]|\\.)*)',\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*'(\w+)',\s*'(\d)',\s*'((?:[^'\\]|\\.)*)'/gm)]
@@ -879,9 +879,9 @@ function pageTexts() {
     for (const m of js.matchAll(/\bt[f]?\(\s*[^()']*\?\s*'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'/g)) { add(unq(m[1]), true); add(unq(m[2]), true); }
     for (const m of js.matchAll(/\[[\d.]+, '((?:[^'\\]|\\.)*)'\]/g)) add(unq(m[1]));
     for (const m of js.match(/var SOURCE_NAMES = \{([^}]*)\}/)[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)) add(unq(m[1]));
-    // réglages des sections (tableau SF) : libellé, aide, options, défaut affiché
+    // section settings (SF table): label, help, options, default shown
     for (const f of sectionFields()) { add(unq(f.label)); add(unq(f.tip)); add(unq(f.def)); if (f.type.startsWith('enum:')) unq(f.type).slice(5).split(',').forEach((o) => add(o.split('=')[1])); }
-    // nom commun des deux champs à jetons d'un filtre de liste (dernière colonne du tableau SF)
+    // shared name of the two token fields of a list filter (last column of the SF table)
     for (const m of js.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/'tokens',[^\n]*, '', '((?:[^'\\]|\\.)*)'\],?$/gm)) add(unq(m[1]));
     return keys;
 }
@@ -914,7 +914,7 @@ await test('langue : chaque texte de la page a sa traduction française, alleman
         const ph = (x) => [...new Set((x.match(/\{[\w:]+\}/g) || []).map((p) => (p === '{titre}' ? '{title}' : p)))].sort().join();
         assert.equal(ph(FR[k]), ph(k), 'paramètres : ' + k);
     }
-    // tout littéral français du script (hors commentaires, champs F et classes CSS) passe par le dictionnaire
+    // every French literal of the script (outside comments, F fields and CSS classes) goes through the dictionary
     const js = SRC.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^'\n]*$/gm, '');
     const body = js.replace(/var F = \[[\s\S]*?\n\s*\];/, '').replace(/var SF = \[[\s\S]*?\n\s*\];/, '')
         // class lists and selectors are recognised by their place in the code, not by a prefix
@@ -922,7 +922,7 @@ await test('langue : chaque texte de la page a sa traduction française, alleman
     const stray = [...body.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"))
         .filter((x) => /[a-zà-ÿ]{2,}[ '’][a-zà-ÿ«»]|[à-ÿ]/i.test(x) && !FR[x] && !/^(rp-|use strict|Playback Reporting)/.test(x));
     assert.deepEqual(stray, [], 'textes du script hors dictionnaire');
-    // une option de liste sans libellé (virgule dans un libellé) donnerait « undefined »
+    // a list option without a label (a comma in a label) would give « undefined »
     assert.equal(sectionFields().length, SRC.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].split('\n').filter((l) => /^\s*\['/.test(l)).length, 'chaque réglage de section lu');
     for (const f of [...fieldsOf(SRC), ...sectionFields()].filter((x) => x.type.startsWith('enum:'))) {
         for (const o of f.type.slice(5).split(',')) { assert.equal(o.split('=').length, 2, f.key + ' : option mal formée « ' + o + ' »'); }
@@ -976,7 +976,7 @@ await test('liens du projet en tête de page : documentation dans la langue de l
 });
 
 await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du serveur demandés en anglais', async () => {
-    // textes d'état : rendus par le serveur dans la langue demandée
+    // status texts: rendered by the server in the language asked
     const st = { ...status, secrets: { seerrApiKey: 'not set', webhookUrl: 'not set', webhookToken: 'not set' } };
     const { d, calls } = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} }, '/RecoPlus/Status': st });
     await wait(50);
@@ -994,7 +994,7 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
     assert.equal(d.getElementById('rp_s_PourToi_Genres').title, EN['Rechercher ou saisir, Entrée pour ajouter']);
     assert.equal(d.getElementById('rp_e_Mmr').closest('.rp-factor').querySelector('.rp-mult').textContent, '×1.00 · normal');
     assert.deepEqual([...d.getElementById('rp_c_Language').options].map((o) => o.textContent), ["Jellyfin's", 'French', 'English', 'Deutsch', 'Español']);
-    // plus aucun texte de la page resté en français
+    // no text of the page left in French
     const fr = [];
     const walker = d.createTreeWalker(ui, d.defaultView.NodeFilter.SHOW_TEXT, { acceptNode: (x) => (x.parentNode.nodeName === 'SCRIPT' || x.parentNode.nodeName === 'STYLE' ? 2 : 1) });
     let n; while ((n = walker.nextNode())) { const k = n.nodeValue.trim(); if (k && EN[k] && EN[k] !== k) fr.push(k); }
@@ -1002,7 +1002,7 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
     assert.deepEqual(fr, []);
     const left = (ui.textContent.match(/.{0,60}(Sans effet|Par défaut :|Valeur évaluée).{0,60}/g) || []);
     assert.deepEqual(left, [], 'texte composé resté en français');
-    // chaque appel à l'API porte la langue de la page
+    // every API call carries the page's language
     assert.ok(calls.filter((u) => !u.startsWith('/RecoPlus/I18n')).every((u) => /[?&]lang=en(&|$)/.test(u)), calls.join(' '));
 });
 
@@ -1042,7 +1042,7 @@ await test('état : effet des recommandations (taux par rangée et par place, pa
     assert.deepEqual(rows[0], ['Groupe', 'Commencés sous 7 j', 'Finis sous 30 j']);
     assert.deepEqual(rows[1], ['Toutes rangées', '15,0 % (40)', '20,0 % (10)']);
     assert.deepEqual(rows.slice(2).map((r) => r[0]), ['Pour toi', 'Parce que tu as aimé …', 'section supprimée (Perso9)', 'Places 1-5', 'Places 21+']);
-    assert.equal(rows[3][2], '—');                                     // pas encore de recul à 30 j
+    assert.equal(rows[3][2], '—');                                     // no 30-day hindsight yet
     assert.match(d.getElementById('rpMeasure').textContent, /: 8, dont 3 proposées peu avant \(37,5 %\)\. Recul : 35,5 j/);
 
     const en = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} }, '/RecoPlus/Status': st });
@@ -1092,8 +1092,8 @@ await test('audace des découvertes : le curseur règle les filtres de l\'explor
 });
 
 await test('enregistrer : un champ réactivé ou écrit par le calibrage ne bloque jamais (ticket #44)', async () => {
-    // configuration telle que le serveur l'envoie : nouveautés hors bibliothèque à 365 j, mode étendu coupé ; puis des
-    // valeurs du moteur écrites par la recherche par curseurs (hors du pas des champs)
+    // configuration as the server sends it: new titles outside the library at 365 d, extended mode off; then engine values
+    // written by the slider search (off the fields' step)
     const base = { ...cfg, ExtendedEnabled: false, Engine: { ...cfg.Engine, HalfLifeDays: 54.04, GateTop: 32, RecencyFloor: 0.137 } };
     const { d, saved } = await open(base);
     await wait(50);
@@ -1101,7 +1101,7 @@ await test('enregistrer : un champ réactivé ou écrit par le calibrage ne bloq
     box.checked = true;
     box.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.equal(d.getElementById('rp_s_Nouveautes_NewReleasedDays').disabled, false);
-    d.getElementById('rpForm').requestSubmit();                       // vraie soumission : validation du navigateur comprise
+    d.getElementById('rpForm').requestSubmit();                       // a real submission: the browser's validation included
     await wait(50);
     assert.equal(saved.length, 1, 'la configuration doit être enregistrée');
     assert.equal(saved[0].ExtendedEnabled, true);
@@ -1133,24 +1133,24 @@ await test('charte : une forme par sorte de réglage (part = curseur, nombre = c
     const users3 = [{ id: 'c'.repeat(32), name: 'Zoé', ready: true }, { id: 'a'.repeat(32), name: 'alice', ready: true }, { id: 'b'.repeat(32), name: 'Émile', ready: true }];
     const { d } = await open({ ...cfg, ExcludedUsers: [] }, { '/RecoPlus/Status': { ...status, users: users3 } });
     await wait(80);
-    // une part ou un dosage borné entre 0 et 1 n'est jamais un champ numérique
+    // a share or a dosage bounded between 0 and 1 is never a numeric field
     const numbers = [...d.querySelectorAll('#RecoPlusConfigPage input[type=number]')];
     const bounded = numbers.filter((i) => i.min !== '' && i.max !== '' && +i.min >= 0 && +i.max <= 1);
     assert.deepEqual(bounded.map((i) => i.id), [], 'part en champ numérique');
-    // chaque curseur d'une part affiche sa valeur, en pourcentage
+    // each slider of a share shows its value, as a percentage
     const sliders = [...d.querySelectorAll('.rp-slider input[type=range]')].filter((r) => d.getElementById(r.id + '_val'));
     assert.ok(sliders.length >= 20, 'parts en curseurs : ' + sliders.length);
     sliders.forEach((r) => assert.match(d.getElementById(r.id + '_val').textContent, /^\d+ %$/, r.id));
-    // chaque liste déroulante a un libellé visible (la flèche de Jellyfin se place sous lui), jamais un libellé caché
+    // each drop-down list has a visible label (Jellyfin's arrow sits under it), never a hidden label
     [...d.querySelectorAll('#RecoPlusConfigPage select')].forEach((sel) => {
         const lab = d.querySelector('label[for="' + sel.id + '"]') || sel.closest('label');
         assert.ok(lab && !lab.closest('.rp-vh') && !lab.classList.contains('rp-vh') && lab.textContent.trim(), 'libellé visible : ' + sel.id);
     });
     assert.equal(d.querySelectorAll('.rp-vh').length, 0, 'aucun libellé caché');
-    // comptes : propositions par ordre alphabétique (sans tenir compte de la casse ni des accents)
+    // accounts: suggestions in alphabetical order (ignoring case and accents)
     assert.deepEqual([...d.querySelectorAll('#rp_c_ExcludedUsers_dl option')].map((o) => o.value), ['alice', 'Émile', 'Zoé']);
     assert.deepEqual([...d.querySelectorAll('#rpPreviewUser option')].map((o) => o.textContent), ['alice', 'Émile', 'Zoé']);
-    // mode développeur : une case de la boîte Diagnostic, en bas de l'onglet État, pas dans la barre des onglets
+    // developer mode: a checkbox of the Diagnosis box, at the bottom of the State tab, not in the tab bar
     assert.ok(d.getElementById('rpDev').closest('.rp-pane[data-pane="etat"] .rp-diag'));
     assert.ok(!d.getElementById('rpDev').closest('.rp-tabs'));
 });
@@ -1165,7 +1165,7 @@ await test('charte : les réglages fins d\'un facteur sont sous lui et se grisen
     assert.equal(d.getElementById('rp_e_Shrink').disabled, true, 'facteur coupé : ses réglages grisés');
     assert.match(d.getElementById('rp_e_Shrink').closest('.rp-field').textContent, /Vus ensemble/);
     on.checked = true; on.dispatchEvent(new w.Event('change', { bubbles: true }));
-    // 0,137 n'est pas sur le pas du curseur (0,05) : affichée arrondie, enregistrée telle quelle
+    // 0.137 is not on the slider's step (0.05): shown rounded, stored as it is
     assert.equal(d.getElementById('rp_e_RecencyFloor_val').textContent, '14 %');
     d.getElementById('rpForm').requestSubmit();
     await wait(50);
@@ -1177,7 +1177,7 @@ await test('niveaux : essentiel par défaut, avancé et expert dévoilent leurs 
     const { d, w, saved } = await open({ ...cfg, Engine: { ...cfg.Engine, GateTop: 77 } });
     await wait(50);
     const page = d.getElementById('RecoPlusConfigPage');
-    // visible au niveau courant : aucun ancêtre d'un niveau supérieur
+    // visible at the current level: no ancestor of a higher level
     const shown = (e) => {
         const cur = +(['1', '2', '3'].find((n) => page.classList.contains('rp-lvl-' + n)) || 1);
         for (let n = e; n && n !== page; n = n.parentElement) { if (+(n.getAttribute('data-level') || 0) > cur) { return false; } }
@@ -1239,7 +1239,7 @@ await test('plugins manquants : un avertissement en grand en tête de chaque ong
     assert.ok(!d.getElementById('rpAlerts').closest('.rp-pane'), 'hors des onglets : visible de chacun');
     const hss = [...d.querySelectorAll('#rpSteps li')].find((li) => /Home Screen Sections/.test(li.textContent));
     assert.equal(hss.querySelector('b').textContent, '⚠', 'HSS absent : un point à regarder, plus une simple information');
-    // rangée à part coupée (nouvelle installation) : son titre est grisé avec la raison, et se rallume avec elle
+    // separate row off (new installation): its title is greyed with the reason, and comes back on with it
     const title = d.getElementById('rp_c_ExtendedTitle').closest('.rp-field');
     assert.ok(title.classList.contains('rp-off'));
     assert.match(title.querySelector('.rp-why').textContent, /rangée à part coupée/);
@@ -1269,14 +1269,14 @@ await test('après Enregistrer : recalculer et voir l\'aperçu, qui s\'affiche �
     assert.ok(!d.getElementById('rpPreviewWait').classList.contains('rp-hidden'), 'calcul en cours annoncé');
     assert.equal(previews.length, 0);
     running = false; last = '2026-01-02T00:00:00Z';
-    await wait(5600);   // le prochain état (toutes les 5 s) voit la fin du calcul
+    await wait(5600);   // the next status (every 5 s) sees the end of the computation
     assert.ok(d.getElementById('rpPreviewWait').classList.contains('rp-hidden'));
     assert.equal(previews.length, 1, 'aperçu affiché une fois le calcul fini');
 });
 
 await test('état relu toutes les 5 s : les champs à jetons ne sont pas refaits quand rien n\'a changé', async () => {
-    // une page ouverte et inactive occupait un cœur entier sur une vraie bibliothèque (chaque relecture refaisait la liste de
-    // propositions de chaque filtre de chaque section)
+    // an open idle page took a whole core on a real library (each reread rebuilt the suggestion list of every filter of
+    // every section)
     const { d } = await open(cfg, { ...FACETS, '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
     await wait(100);
     let calls = 0;
@@ -1296,14 +1296,14 @@ await test('phone: no grid column wider than its container, section card header 
     assert.match(phone, /\.rp-section-title \{ flex: 1 1 100%; order: -1; \}/);
 });
 
-// ---- champs à jetons (plusieurs valeurs libres ou proposées) : un seul composant pour chaque filtre de liste
+// ---- token fields (several free or suggested values): one component for every list filter
 await test('jetons : frappe caractère par caractère puis Entrée, propositions, retrait par clic et Retour arrière, valeur inconnue gardée', async () => {
     const { d, w, saved } = await open(cfg, FACETS);
     await wait(50);
     const id = 'rp_s_PourToi_Genres';
     const opts = () => [...d.querySelectorAll('#' + id + '_dl option')].map((x) => x.value);
     assert.deepEqual(opts(), ['Animation', 'Drame'], 'propositions : les genres de la bibliothèque');
-    // rien n'est ajouté pendant la frappe, même quand le texte égale une proposition
+    // nothing is added while typing, even when the text equals a suggestion
     typeToken(d, id, 'Dram', null);
     assert.deepEqual(chipsOf(d, id), []);
     d.getElementById(id).value = '';
@@ -1315,28 +1315,28 @@ await test('jetons : frappe caractère par caractère puis Entrée, propositions
     assert.deepEqual(chipsOf(d, id), ['Drame'], 'doublon ignoré (casse comprise)');
     typeToken(d, id, 'Policier nordique');
     assert.deepEqual(chipsOf(d, id), ['Drame', 'Policier nordique'], 'valeur inconnue gardée telle quelle, ordre de saisie');
-    // Retour arrière dans le champ vide : le dernier jeton part
+    // Backspace in the empty field: the last token goes
     d.getElementById(id).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
     assert.deepEqual(chipsOf(d, id), ['Drame']);
-    // × : retiré, le focus revient au champ ; bouton nommé
+    // ×: removed, the focus comes back to the field; a named button
     const x = d.querySelector('#' + id + '_chips .rp-chip-x');
     assert.equal(x.getAttribute('aria-label'), 'Retirer Drame');
     removeChip(d, id, 'Drame');
     assert.deepEqual(chipsOf(d, id), []);
     assert.equal(d.activeElement, d.getElementById(id));
-    // proposition choisie dans la liste du navigateur : ajoutée tout de suite
+    // suggestion chosen in the browser's list: added at once
     const inp = d.getElementById(id);
     inp.value = 'Animation';
     inp.dispatchEvent(new w.InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }));
     assert.deepEqual(chipsOf(d, id), ['Animation']);
-    // texte laissé en quittant le champ : ajouté (rien de perdu à l'enregistrement)
+    // text left when leaving the field: added (nothing lost on save)
     typeToken(d, 'rp_s_PourToi_ExcludeTags', 'witch', null);
     d.getElementById('rp_s_PourToi_ExcludeTags').dispatchEvent(new w.Event('change', { bubbles: true }));
     assert.deepEqual(chipsOf(d, 'rp_s_PourToi_ExcludeTags'), ['witch']);
-    // bibliothèque : choisie par son nom, enregistrée par son identifiant
+    // library: chosen by its name, stored by its identifier
     typeToken(d, 'rp_s_PourToi_Libraries', 'anime');
     assert.deepEqual(chipsOf(d, 'rp_s_PourToi_Libraries'), ['Anime']);
-    // exclus partout : genres et étiquettes, deux champs séparés
+    // excluded everywhere: genres and tags, two separate fields
     typeToken(d, 'rp_l_ExcludedTags', 'zombie');
     assert.deepEqual(chipsOf(d, 'rp_l_ExcludedTags'), ['zombie']);
     assert.deepEqual(chipsOf(d, 'rp_l_ExcludedGenres'), ['Documentaire', 'Western']);
@@ -1346,7 +1346,7 @@ await test('jetons : frappe caractère par caractère puis Entrée, propositions
     const pt = saved[0].HomeSections.find((s) => s.Id === 'PourToi');
     assert.deepEqual([pt.Genres, pt.ExcludeTags, pt.Libraries], [['Animation'], ['witch'], ['lib2']]);
     assert.deepEqual([saved[0].Lists.ExcludedGenres, saved[0].Lists.ExcludedTags], [['documentaire', 'Western'], ['zombie']]);
-    // relue : les mêmes jetons
+    // read back: the same tokens
     const again = await open(saved[0], FACETS);
     await wait(50);
     assert.deepEqual(chipsOf(again.d, id), ['Animation']);
@@ -1371,7 +1371,7 @@ await test('jetons : chaque filtre de liste a « Inclure » et « Exclure », no
             assert.ok(d.querySelector('label[for="' + a.id + '"]'), 'libellé visible');
         }
     }
-    // genres et étiquettes : deux filtres distincts, jamais un seul champ
+    // genres and tags: two distinct filters, never a single field
     assert.notEqual(sec(d, 'PourToi', 'Genres').closest('.rp-filterpair'), sec(d, 'PourToi', 'Tags').closest('.rp-filterpair'));
     assert.deepEqual([...d.querySelectorAll('#rp_s_PourToi_Languages_dl option')].map((x) => x.value).length, 2, 'langues proposées');
 });
@@ -1389,7 +1389,7 @@ await test('jetons : page anglaise (libellés, bouton de retrait)', async () => 
 await test('cartes : un cadre par groupe, un par sous-ensemble et par filtre ; modèle vierge ; réglages en plus selon le niveau', async () => {
     const { d, w, saved } = await open(cfg);
     await wait(50);
-    // quel champ se rapporte à quoi : chaque réglage est dans le cadre de son groupe, les sous-ensembles dans le leur
+    // which field relates to what: each setting in its group's frame, the subsets in theirs
     const within = (id, key) => sec(d, id, key).closest('.rp-subgroup');
     const nameOf = (x) => x && x.querySelector('.rp-subname').textContent;
     assert.equal(nameOf(within('PourToi', 'TopMinMovies')), 'Haut de liste');
@@ -1399,18 +1399,18 @@ await test('cartes : un cadre par groupe, un par sous-ensemble et par filtre ; m
     assert.equal(nameOf(within('Tendances', 'MinVotesSeries')), 'Seuils des titres hors bibliothèque');
     assert.ok(within('PourToi', 'TopMinMovies').closest('fieldset.rp-sgroup').querySelector('legend').textContent === 'Source');
     assert.equal(within('PourToi', 'Title'), null, 'un réglage du groupe reste dans sa grille');
-    // un filtre : inclure et exclure dans la même boîte, sous son nom
+    // a filter: include and exclude in the same box, under its name
     const pair = sec(d, 'PourToi', 'Genres').closest('.rp-filterpair');
     assert.equal(pair, sec(d, 'PourToi', 'ExcludeGenres').closest('.rp-filterpair'));
     assert.equal(pair.querySelector('.rp-pairname').textContent, 'Genres');
-    // modèle vierge, en tête des modèles : le classement sans épinglés, sans ancrage ni filtre (fourni par le serveur)
+    // blank template, first of the templates: the ranking without pins, anchor nor filter (provided by the server)
     const from = d.getElementById('rpSectionFrom');
     assert.equal(from.options[0].value, '');
     assert.match(from.options[0].textContent, /^modèle vierge/);
     from.value = ''; d.getElementById('rpSectionAdd').click();
     const id = cardIds(d).at(-1);
     assert.match(id, /^Perso\d+$/);
-    // niveau basique (par défaut) : la carte dépliée dit combien de réglages en plus les autres niveaux montrent
+    // basic level (default): the unfolded card says how many more settings the other levels show
     const hint = d.querySelector('#rpSections .rp-section[data-id="' + id + '"] .rp-levelhint');
     assert.ok(!hint.classList.contains('rp-hidden'));
     assert.match(hint.textContent, /Plus de réglages au niveau avancé \(\d+\) ou expert \(\d+\)\./);
@@ -1441,12 +1441,12 @@ await test('boîtes : repliables par leur titre (un bouton), dépliées par déf
     btn.click();
     assert.equal(btn.getAttribute('aria-expanded'), 'false');
     assert.ok(box.classList.contains('rp-folded'));
-    // repliée : ses réglages restent dans la page et sont enregistrés tels quels
+    // folded: its settings stay in the page and are saved as they are
     await submit(d);
     assert.equal(first.saved[0].Engine.HalfLifeDays, 90);
     const kept = first.w.localStorage.getItem('recoplus.boxes.folded');
     assert.equal(JSON.parse(kept).length, 1);
-    // rechargement : la boîte reste repliée, les autres dépliées
+    // reload: the box stays folded, the others unfolded
     const again = await open(cfg, { __url: url, __storage: { 'recoplus.boxes.folded': kept } });
     const box2 = again.d.querySelector('[data-fields="fsig"]').closest('.rp-box');
     assert.ok(box2.classList.contains('rp-folded'));
@@ -1464,24 +1464,24 @@ await test('activité de l\'accueil : coupée par défaut (réglages grisés), e
         '/RecoPlus/Activity/Erase': (o) => { erased.push(JSON.parse(o.data)); return { erased: 1, message: 'Effacé : 1 ensemble(s) de données.' }; },
     });
     await wait(50);
-    // coupée par défaut : ses réglages grisés avec la raison
+    // off by default: its settings greyed with the reason
     assert.equal(d.getElementById('rp_c_TrackActivity').checked, false);
     assert.ok(d.getElementById('rp_c_ActivityDays').closest('.rp-field').classList.contains('rp-off'));
     assert.match(d.getElementById('rp_c_ActivityDays').closest('.rp-field').textContent, /mesure de l'activité coupée/);
-    // effacement : un compte choisi par son nom, deux sortes de données
+    // erasure: an account chosen by its name, two kinds of data
     typeToken(d, 'rpEraseAccounts', 'alice');
     ['rpEraseImpressions', 'rpEraseHistory'].forEach((id) => { d.getElementById(id).checked = true; });
     d.getElementById('rpErase').click();
     await wait(30);
     assert.deepEqual(erased, [{ All: false, Accounts: [users[0].id], Kinds: ['activity', 'impressions', 'history'] }]);
     assert.equal(d.getElementById('rpActivityState').textContent, 'Effacé : 1 ensemble(s) de données.');
-    // tableau : toutes sections, la section par son titre, une tranche de places, un jeu de réglages
+    // table: all sections, the section by its title, a range of places, a set of settings
     const cells = [...d.querySelectorAll('#rpActivity tr')].map((r) => [...r.children].map((c) => c.textContent));
     assert.deepEqual(cells[1], ['Toutes sections', '40', '6', '15,0 %', '1', '3', '1']);
     assert.equal(cells[2][0], 'Tendances');
     assert.ok(cells.some((r) => r[0] === 'Places 1-5'));
     assert.ok(cells.some((r) => r[0] === 'Tendances, réglages 1a2b3c4d'));
-    // enregistrer sans rien toucher : la mesure reste coupée
+    // saving without touching anything: the measure stays off
     await submit(d);
     assert.equal(saved[0].TrackActivity, false);
 });
@@ -1517,7 +1517,7 @@ await test('réglages expérimentaux : une pastille à côté du libellé, la ra
     assert.ok(marked(sec(d, 'Suite', 'DiversityPercent')));
     assert.ok(marked(sec(d, 'Tendances', 'QualityShare')) && marked(sec(d, 'Tendances', 'KeepShare')));
     assert.match(sec(d, 'Tendances', 'Ranking').querySelector('option[value="Blend"]').textContent, /\(expérimental\)/);
-    // seuls ceux de la liste : chaque pastille est celle d'un réglage marqué, une par champ
+    // only those of the list: each badge is that of a marked setting, one per field
     const fields = [...d.querySelectorAll('.rp-exp')].map((x) => x.closest('.rp-field').querySelector('input, select').id.replace(/_on$/, '').replace(/^rp_(?:e|c|s_\w+?)_/, ''));
     assert.deepEqual([...new Set(fields)].sort(), ['DiversityPercent', 'KeepShare', 'QualityShare', 'SectionDiversity', 'WOrigin']);
     assert.ok(!d.getElementById('rp_e_WCollab').closest('.rp-field').querySelector('.rp-exp'));
@@ -1527,7 +1527,7 @@ await test('mode expérimental : réglages et options expérimentaux masqués pa
     const { d, w } = await open({ ...cfg, CalibrationMethod: 'ChoiceModel' });
     await wait(50);
     const page = d.getElementById('RecoPlusConfigPage');
-    // niveau expert : seul le mode expérimental décide ici de ce qui se voit
+    // expert level: only the experimental mode decides here what is shown
     const lvl = d.getElementById('rpLevel');
     lvl.value = '3'; lvl.dispatchEvent(new w.Event('change', { bubbles: true }));
     const shown = (e) => w.getComputedStyle(e).display !== 'none';
@@ -1536,7 +1536,7 @@ await test('mode expérimental : réglages et options expérimentaux masqués pa
     assert.ok(!page.classList.contains('rp-expmode'), 'coupé par défaut');
     for (const e of exp) { assert.ok(cellOf(e).classList.contains('rp-is-exp') && !shown(cellOf(e)), 'masqué : ' + e.id); }
     assert.ok(shown(cellOf(d.getElementById('rp_e_WCollab'))), 'un réglage ordinaire reste visible');
-    // options : celles marquées « (expérimental) », jamais l'option choisie
+    // options: those marked « (experimental) », never the chosen option
     const neural = d.querySelector('#rpCalMethod option[value="Neural"]'), blend = sec(d, 'Tendances', 'Ranking').querySelector('option[value="Blend"]');
     assert.ok(neural.hasAttribute('data-exp') && blend.hasAttribute('data-exp'));
     assert.ok(!shown(neural) && !shown(blend), 'options expérimentales masquées');
@@ -1547,7 +1547,7 @@ await test('mode expérimental : réglages et options expérimentaux masqués pa
     assert.ok(page.classList.contains('rp-expmode'));
     for (const e of exp) { assert.ok(shown(cellOf(e)), 'visible : ' + e.id); }
     assert.ok(shown(neural) && shown(blend));
-    // masqué, un réglage garde sa valeur et reste enregistré
+    // hidden, a setting keeps its value and stays saved
     box.checked = false; box.dispatchEvent(new w.Event('change', { bubbles: true }));
     assert.ok(!shown(cellOf(d.getElementById('rp_e_WOrigin'))));
 });
@@ -1599,7 +1599,7 @@ await test('classement d\'une liste : ordre de TMDb par défaut (part de la note
 await test('cartes repliées : une ligne de résumé, dépliées par un bouton, retenues par le navigateur, jamais enregistrées', async () => {
     const { d, w, saved } = await open(cfg, { __url: 'http://localhost/web/' });
     await wait(50);
-    // repliées par défaut : en-tête sur une ligne (↑ ↓, interrupteur et titre, résumé, Dupliquer, Supprimer, déplier)
+    // folded by default: a one-line header (↑ ↓, switch and title, summary, Duplicate, Delete, unfold)
     for (const id of cardIds(d)) {
         assert.ok(bodyOf(d, id).hidden, 'repliée : ' + id);
         const head = d.querySelector('#rpSections .rp-section[data-id="' + id + '"] .rp-section-head');
@@ -1608,28 +1608,28 @@ await test('cartes repliées : une ligne de résumé, dépliées par un bouton, 
         assert.equal(toggleOf(d, id).getAttribute('aria-controls'), 'rp_s_' + id + '_body');
     }
     assert.deepEqual(chipTexts(d, 'Suite'), ['classement', 'en 2 rangées', 'mélange']);
-    // les trois « Parce que » repliées se distinguent : chacune dit quel titre aimé elle prend
+    // the three folded « Because » are told apart: each says which liked title it takes
     assert.deepEqual(['ParceQue1', 'ParceQue2', 'ParceQue3'].map((id) => chipTexts(d, id).at(-1)), ['ancrée : titre aimé n° 1', 'ancrée : titre aimé n° 2', 'ancrée : titre aimé n° 3']);
-    // taille 0 = la taille commune : champ vide, dit en filigrane
+    // size 0 = the common size: empty field, said as a placeholder
     assert.equal(sec(d, 'PourToi', 'Size').value, '');
     assert.equal(sec(d, 'PourToi', 'Size').placeholder, 'taille commune');
     assert.deepEqual(chipTexts(d, 'PourToi'), ['classement · épinglés en tête', 'films et séries', 'mélange']);
     assert.match(toggleOf(d, 'Tendances').getAttribute('aria-label'), /Tendances/);
-    // déplier : bouton (activé au clavier comme à la souris), état retenu par ce navigateur
+    // unfold: a button (activated by keyboard as by mouse), state kept by this browser
     toggleOf(d, 'Tendances').click();
     assert.ok(!bodyOf(d, 'Tendances').hidden);
     assert.equal(toggleOf(d, 'Tendances').getAttribute('aria-expanded'), 'true');
     assert.deepEqual(JSON.parse(w.localStorage.getItem('recoplus.sections.open')), ['Tendances']);
-    // une reconstruction (ordre changé) garde l'état ; le résumé suit les réglages
+    // a rebuild (order changed) keeps the state; the summary follows the settings
     d.querySelector('#rpSections .rp-section[data-id="PourToi"] button[data-move="1"]').click();
     assert.ok(!bodyOf(d, 'Tendances').hidden && bodyOf(d, 'PourToi').hidden);
     setv(d, sec(d, 'Tendances', 'Content'), 'Local');
     assert.deepEqual(chipTexts(d, 'Tendances'), ['liste : Tendances', 'films et séries', 'bibliothèque seule']);
-    // une carte ajoutée ou dupliquée s'ouvre dépliée
+    // an added or duplicated card opens unfolded
     d.querySelector('#rpSections .rp-section[data-id="Nouveautes"] .rp-section-head button.raised').click();
     const dup = cardIds(d)[cardIds(d).indexOf('Nouveautes') + 1];
     assert.ok(!bodyOf(d, dup).hidden, 'copie dépliée');
-    // l'état de dépliage n'est jamais dans la configuration
+    // the folding state is never in the configuration
     toggleOf(d, 'Tendances').click();
     await submit(d);
     assert.equal(saved.length, 1);
@@ -1664,7 +1664,7 @@ await test('libellés des cartes clairs hors contexte : taille, minimum, 0 = auc
     await submit(d);
     const pt = saved[0].HomeSections[0];
     assert.deepEqual([pt.YearMin, pt.YearMax, pt.MinRating], [0, 0, 0], 'vide = 0 = aucune');
-    // champ à jetons : filigrane et zone visible même vide
+    // token field: placeholder and visible area even when empty
     assert.equal(sec(d, 'PourToi', 'Genres').placeholder, 'Rechercher ou saisir…');
     assert.ok(sec(d, 'PourToi', 'Genres').closest('.rp-tokenzone').querySelector('.rp-chips'));
 });
