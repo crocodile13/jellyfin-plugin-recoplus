@@ -887,7 +887,7 @@ function pageTexts() {
 }
 
 await test('par défaut, chaque section mélange bibliothèque et Seerr (À venir : hors bibliothèque), serveur et page d\'accord', async () => {
-    const cs = repoText('src/RecoPlus.Engine/Sections.cs');
+    const cs = repoText('src/RecoPlus.Engine/HomeSection.Presets.cs');
     assert.match(cs, /var s = new HomeSection \{ Id = id, Content = RowSource\.Mix \};/);
     assert.match(cs, /case HomeRows\.AVenir:[\s\S]{0,120}s\.Content = RowSource\.Seerr;/);
     assert.deepEqual(PRESETS.filter((x) => x.Content !== 'Mix').map((x) => x.Id), ['AVenir']);
