@@ -30,12 +30,19 @@ public sealed class SecretStore
     /// <summary>Suffix of the entry that remembers the address a secret is bound to.</summary>
     private const string BoundSuffix = "@url";
     private readonly ILogger<SecretStore> _log;
+    private readonly Func<string> _path;
     private readonly object _lock = new();
     private Dictionary<string, string>? _cache;
 
-    public SecretStore(ILogger<SecretStore> log) => _log = log;
+    public SecretStore(ILogger<SecretStore> log)
+        : this(log, () => Path.Join(Plugin.Instance!.DataFolderPath, "secrets.json"))
+    {
+    }
 
-    private static string PathOnDisk => Path.Join(Plugin.Instance!.DataFolderPath, "secrets.json");
+    /// <summary>A store whose file is at <paramref name="path"/> (tests).</summary>
+    internal SecretStore(ILogger<SecretStore> log, Func<string> path) => (_log, _path) = (log, path);
+
+    private string PathOnDisk => _path();
 
     /// <summary>Reads a secret (null if missing).</summary>
     public string? Get(string name)
@@ -73,8 +80,18 @@ public sealed class SecretStore
                 return null;
             }
 
+            // the binding of a secret saved before 1.4.0, derived from the configuration: kept in memory even if the disk
+            // refuses it now (it is written with the next successful write), never an error for the reader
             _cache[name + BoundSuffix] = saved.Trim();
-            Write();
+            try
+            {
+                Write(_cache);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogWarning("Reco+: could not write the binding of a secret ({Type}), kept in memory", ex.GetType().Name);
+            }
+
             return v;
         }
     }
@@ -119,26 +136,29 @@ public sealed class SecretStore
         lock (_lock)
         {
             Load();
-            _cache!.Remove(name + BoundSuffix);
+            // written first, kept in memory only once on disk: a failed write leaves both as they were, and goes up
+            var next = new Dictionary<string, string>(_cache!, StringComparer.Ordinal);
+            next.Remove(name + BoundSuffix);
             if (string.IsNullOrWhiteSpace(value))
             {
-                _cache!.Remove(name);
+                next.Remove(name);
             }
             else
             {
-                _cache![name] = value.Trim();
+                next[name] = value.Trim();
                 if (!string.IsNullOrWhiteSpace(boundTo))
                 {
-                    _cache[name + BoundSuffix] = boundTo.Trim();
+                    next[name + BoundSuffix] = boundTo.Trim();
                 }
             }
 
-            Write();
+            Write(next);
+            _cache = next;
         }
     }
 
     // under the lock
-    private void Write()
+    private void Write(Dictionary<string, string> content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(PathOnDisk)!);
         var tmp = PathOnDisk + ".tmp";
@@ -156,7 +176,7 @@ public sealed class SecretStore
                 File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
 
-            JsonSerializer.Serialize(fs, _cache);
+            JsonSerializer.Serialize(fs, content);
         }
 
         File.Move(tmp, PathOnDisk, true);
