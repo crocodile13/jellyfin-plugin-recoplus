@@ -104,8 +104,8 @@ public abstract class PerUserFile<TEntry> : IDisposable
         return n;
     }
 
-    /// <summary>Writes to disk if needed (atomic).</summary>
-    public void Flush()
+    /// <summary>Writes to disk if needed (atomic). Returns whether the content is on disk (false: the write failed, tried again later).</summary>
+    public bool Flush()
     {
         // one write at a time, content included (timer, shutdown, forgetting an account): the same temporary file, and never
         // older content written after newer
@@ -114,7 +114,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
             var path = _path();
             if (path is null)
             {
-                return;
+                return true;   // no data folder yet: nothing kept to write
             }
 
             string json;
@@ -122,7 +122,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
             {
                 if (!Dirty)
                 {
-                    return;
+                    return true;
                 }
 
                 json = JsonSerializer.Serialize(ByUser);
@@ -132,6 +132,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
             try
             {
                 JsonFile.Write(path, json);
+                return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -141,6 +142,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
                 }
 
                 _log.LogWarning(ex, "Reco+: could not write the {What}", _what);
+                return false;
             }
         }
     }

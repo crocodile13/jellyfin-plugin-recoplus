@@ -34,14 +34,20 @@ public sealed class AccountData(ActivityStore activity, ImpressionStore impressi
         firstStarts.Retain(existing);
     }
 
-    /// <summary>Erases these kinds for these accounts (null: every account), on disk right away. Returns the data sets erased.</summary>
-    public int Erase(IReadOnlySet<string> kinds, IReadOnlyCollection<string>? users)
+    /// <summary>
+    /// Erases these kinds for these accounts (null: every account), on disk right away. Returns the data sets erased and
+    /// whether the erasure is on disk (false: the data folder refused it; erased in memory, written at the next try).
+    /// </summary>
+    public (int Erased, bool Written) Erase(IReadOnlySet<string> kinds, IReadOnlyCollection<string>? users)
     {
         int n = 0;
         n += kinds.Contains("activity") ? (users is null ? activity.ForgetAll() : activity.ForgetUsers(users)) : 0;
         n += kinds.Contains("impressions") ? (users is null ? impressions.ForgetAll() : impressions.ForgetUsers(users)) : 0;
         n += kinds.Contains("ledger") ? (users is null ? ledger.ForgetAll() : ledger.ForgetUsers(users)) : 0;
         n += kinds.Contains("history") ? (users is null ? firstStarts.ForgetAll() : firstStarts.ForgetUsers(users)) : 0;
-        return n;
+        // each store wrote when it forgot; asking again tells whether it is on disk (nothing pending) or still refused
+        bool written = (!kinds.Contains("activity") || activity.Flush()) & (!kinds.Contains("impressions") || impressions.Flush())
+                       & (!kinds.Contains("ledger") || ledger.Flush()) & (!kinds.Contains("history") || firstStarts.Flush());
+        return (n, written);
     }
 }
