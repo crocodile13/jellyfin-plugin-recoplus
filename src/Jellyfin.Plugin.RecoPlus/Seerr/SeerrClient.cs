@@ -18,12 +18,24 @@ public sealed class SeerrException : Exception
     /// <summary>Error of a call to Seerr, with its message to translate.</summary>
     /// <param name="packed">Packed message (<see cref="Texts.Pack"/>); <see cref="Exception.Message"/> is its English rendering (log).</param>
     /// <param name="status">HTTP code, if any.</param>
-    public SeerrException(string packed, HttpStatusCode? status = null)
+    /// <param name="outcome">Seerr's answer to a request itself (see <see cref="Outcome"/>).</param>
+    public SeerrException(string packed, HttpStatusCode? status = null, bool outcome = false)
         : base(Texts.Render(packed, "en"))
     {
         Packed = packed;
         Status = status;
+        Outcome = outcome;
     }
+
+    /// <summary>
+    /// Seerr's answer to a request itself (refused by the account's rights or quota, already requested, nothing to
+    /// request): shown to the account that asked. Any other error (address, key, redirect, Seerr down) is the
+    /// administrator's: its detail, which names Seerr's address and paths, never goes to an account.
+    /// </summary>
+    public bool Outcome { get; }
+
+    /// <summary>Longest text of Seerr's own kept in a message (Seerr is outside: its answer is bounded).</summary>
+    public const int MaxSeerrText = 200;
 
     /// <summary>Packed message, to render in the reader's language.</summary>
     public string Packed { get; }
@@ -533,7 +545,7 @@ public sealed class SeerrClient
         try
         {
             using var doc = JsonDocument.Parse(text);
-            msg = Str(doc.RootElement, "message");
+            msg = new string(Str(doc.RootElement, "message").Where(c => !char.IsControl(c)).Take(SeerrException.MaxSeerrText).ToArray());
         }
         catch (JsonException)
         {
@@ -542,9 +554,9 @@ public sealed class SeerrClient
 
         throw (int)res.StatusCode switch
         {
-            403 => new SeerrException(msg.Length > 0 ? Texts.Pack("request refused by Seerr (permissions or quota): {0}", msg) : "request refused by Seerr (permissions or quota)", res.StatusCode),
-            409 => new SeerrException("already requested", res.StatusCode),
-            202 => new SeerrException("nothing to request (seasons already available)", res.StatusCode),
+            403 => new SeerrException(msg.Length > 0 ? Texts.Pack("request refused by Seerr (permissions or quota): {0}", msg) : "request refused by Seerr (permissions or quota)", res.StatusCode, outcome: true),
+            409 => new SeerrException("already requested", res.StatusCode, outcome: true),
+            202 => new SeerrException("nothing to request (seasons already available)", res.StatusCode, outcome: true),
             _ => new SeerrException(msg.Length > 0 ? Texts.Pack("Seerr answered {0}: {1}", (int)res.StatusCode, msg) : Texts.Pack("Seerr answered {0}", (int)res.StatusCode), res.StatusCode),
         };
     }

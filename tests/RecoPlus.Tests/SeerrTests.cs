@@ -175,6 +175,29 @@ public class SeerrTests
     }
 
     [Fact]
+    public async Task OnlyARequestsOwnOutcomeIsForTheAccountAndSeerrsTextIsBounded()
+    {
+        var fake = new Fake(r => r.Headers.GetValues("X-Api-User").Single() switch
+        {
+            "5" => Json(HttpStatusCode.Forbidden, new { message = "Movie Quota exceeded.\u0007" + new string('x', 5000) }),
+            "6" => Json(HttpStatusCode.Conflict, new { }),
+            _ => new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri("http://10.0.0.5:5055/seerr") } },
+        });
+        var cl = new SeerrClient(new HttpClient(fake), "http://seerr:5055", "k");
+        // refused by the account's quota: its outcome, with Seerr's reason, bounded and without control characters
+        var quota = await Assert.ThrowsAsync<SeerrException>(() => cl.RequestAsync(5, "movie", 10, CancellationToken.None));
+        Assert.True(quota.Outcome);
+        Assert.Contains("Movie Quota exceeded.", quota.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u0007", quota.Message, StringComparison.Ordinal);
+        Assert.True(quota.Message.Length < SeerrException.MaxSeerrText + 100);
+        Assert.True((await Assert.ThrowsAsync<SeerrException>(() => cl.RequestAsync(6, "movie", 10, CancellationToken.None))).Outcome);
+        // a redirect names Seerr's address: the administrator's problem, never shown to the account
+        var moved = await Assert.ThrowsAsync<SeerrException>(() => cl.RequestAsync(7, "movie", 10, CancellationToken.None));
+        Assert.False(moved.Outcome);
+        Assert.Contains("10.0.0.5", moved.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PagesUsersAndRequests()
     {
         var u1 = Guid.NewGuid();
