@@ -147,7 +147,7 @@ public sealed class MaxBodyAttribute(long max) : Attribute, IResourceFilter
 /// <summary>The plugin's API. Everything touching the configuration requires an administrator.</summary>
 [ApiController]
 [Route("RecoPlus")]
-public sealed class RecoController : ControllerBase
+public sealed class RecoController : RecoControllerBase
 {
     /// <summary>Largest body size of an account's request (titles shown, settings, request): 64 KiB.</summary>
     private const int UserBodyLimit = 64 * 1024;
@@ -185,34 +185,6 @@ public sealed class RecoController : ControllerBase
         _users = users;
     }
 
-    private Guid? CurrentUser => Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var g) ? g : null;
-
-    private string? _lang;
-
-    /// <summary>
-    /// Language of the answer's texts (« fr », « en »): the plugin's setting, otherwise the one the client gives (parameter
-    /// <c>lang</c>: language of the Jellyfin interface), otherwise its browser's preferred one (Accept-Language), otherwise
-    /// the server's.
-    /// </summary>
-    private string Lang => _lang ??= I18n.Lang(ClientLanguage(Request));
-
-    internal static string? ClientLanguage(HttpRequest req)
-    {
-        if (req.Query.TryGetValue("lang", out var q) && !string.IsNullOrWhiteSpace(q.ToString()))
-        {
-            return q.ToString().Length <= 35 ? q.ToString() : null;
-        }
-
-        var accept = req.GetTypedHeaders().AcceptLanguage;
-        return accept?.Where(a => (a.Quality ?? 1) > 0 && a.Value.HasValue && a.Value.Value != "*")
-            .OrderByDescending(a => a.Quality ?? 1).Select(a => a.Value.Value).FirstOrDefault();
-    }
-
-    /// <summary>Text (packed or not) rendered in the answer's language.</summary>
-    private string L(string? text) => Texts.Render(text, Lang);
-
-    /// <summary>Error or status message (packed or not), rendered in the answer's language.</summary>
-    private object Msg(string text) => new { message = L(text) };
 
     /// <summary>
     /// Texts of the interface in the chosen language (settings page, user page): the language, and the dictionary English
@@ -790,7 +762,17 @@ public sealed class RecoController : ControllerBase
             SecretStore.WebhookToken => forUrl ?? _secrets.Get(SecretStore.WebhookUrl),
             _ => null,
         };
-        _secrets.Set(body.Name, body.Value, bound);
+        try
+        {
+            _secrets.Set(body.Name, body.Value, bound);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // nothing changed (neither on disk nor in memory): said plainly, the previous secret still in use
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_log, "Reco+: could not save a secret ({Type})", ex.GetType().Name);
+            return StatusCode(500, Msg("cannot write to the Reco+ data folder"));
+        }
+
         return Ok(new { state = L(_secrets.Describe(body.Name)) });
     }
 
@@ -855,56 +837,6 @@ public sealed class RecoController : ControllerBase
         return Ok(new { ok = state == Notifier.Sent, message = L(state) });
     }
 
-    /// <summary>Starts calibration.</summary>
-    [HttpPost("Calibration/Start")]
-    [Authorize(Policy = Policies.RequiresElevation)]
-    public ActionResult CalibrationStart()
-    {
-        if (_calib.Running)
-        {
-            return Conflict(Msg("already running"));
-        }
-
-        _calib.Start();
-        return Accepted();
-    }
-
-    /// <summary>
-    /// History available for calibration: number of cases and, for each method, whether it is enough (warning of the
-    /// configuration page). Reads the history only, nothing is computed.
-    /// </summary>
-    [HttpGet("Calibration/Data")]
-    [Authorize(Policy = Policies.RequiresElevation)]
-    public async Task<ActionResult> CalibrationData(CancellationToken ct)
-    {
-        int n = await _calib.CaseCountAsync(ct).ConfigureAwait(false);
-        return Ok(new
-        {
-            cases = n,
-            methods = Enum.GetValues<CalibrationMethod>().ToDictionary(m => m.ToString(), m =>
-            {
-                var (level, message) = Calibrator.Sufficiency(m, n);
-                return new { level, label = L(level), message = L(message) };
-            }),
-        });
-    }
-
-    /// <summary>
-    /// Pseudonymized calibration dataset (accounts u01, u02…), to evaluate it off the server: exactly the calibration's
-    /// data. Read-only; Seerr is not queried (last read and cache).
-    /// </summary>
-    [HttpGet("Calibration/Export")]
-    [Authorize(Policy = Policies.RequiresElevation)]
-    public async Task<ActionResult> ExportCalibration(CancellationToken ct)
-    {
-        var ds = await _reco.BuildCalibrationDatasetAsync(ct).ConfigureAwait(false);
-        var ms = new MemoryStream();
-        Data.CalibrationExport.Write(ds, ms);
-        ms.Position = 0;
-        Response.Headers.CacheControl = "no-store";
-        return File(ms, "application/json", "reco-calibration-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".json");
-    }
-
     /// <summary>
     /// Pseudonymized home activity (accounts u01, u02… in an order unrelated to the names), with each section's settings
     /// by fingerprint, to analyse it off the server.
@@ -950,49 +882,6 @@ public sealed class RecoController : ControllerBase
         n += kinds.Contains("ledger") ? (body.All ? _ledger.ForgetAll() : _ledger.ForgetUsers(users)) : 0;
         Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_log, "Reco+: personal data erased on the administrator's request ({Kinds}, {Accounts})", string.Join(", ", kinds.OrderBy(x => x, StringComparer.Ordinal)), body.All ? "all accounts" : users.Count + " account(s)");
         return Ok(new { erased = n, message = L(Texts.Pack("Erased: {0} data set(s).", n)) });
-    }
-
-    /// <summary>Stops calibration.</summary>
-    [HttpPost("Calibration/Cancel")]
-    [Authorize(Policy = Policies.RequiresElevation)]
-    public ActionResult CalibrationCancel()
-    {
-        _calib.Cancel();
-        return NoContent();
-    }
-
-    /// <summary>Applies the proposed setting (the current one is kept to go back).</summary>
-    [HttpPost("Calibration/Apply")]
-    [Authorize(Policy = Policies.RequiresElevation)]
-    public ActionResult CalibrationApply()
-    {
-        var rep = _calib.Report;
-        if (rep is null)
-        {
-            return BadRequest(Msg("no calibration"));
-        }
-
-        var p = Plugin.Instance!;
-        p.Configuration.PreviousEngine = p.Configuration.Engine.Clone();
-        p.Configuration.Engine = rep.ProposedSettings.Sanitized();
-        p.SaveConfiguration();
-        return Ok(Msg("applied; “Recompute” for all accounts now, otherwise each one at its next activity"));
-    }
-
-    /// <summary>Goes back to the previous setting.</summary>
-    [HttpPost("Calibration/Rollback")]
-    [Authorize(Policy = Policies.RequiresElevation)]
-    public ActionResult CalibrationRollback()
-    {
-        var p = Plugin.Instance!;
-        if (p.Configuration.PreviousEngine is null)
-        {
-            return BadRequest(Msg("nothing to restore"));
-        }
-
-        (p.Configuration.Engine, p.Configuration.PreviousEngine) = (p.Configuration.PreviousEngine, p.Configuration.Engine);
-        p.SaveConfiguration();
-        return Ok(Msg("previous settings restored; “Recompute” for all accounts now"));
     }
 
     /// <summary>Resets the engine settings to default.</summary>

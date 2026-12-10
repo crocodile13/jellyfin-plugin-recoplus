@@ -113,7 +113,8 @@ removed in the same commit as the change.
     circuit breaker after repeated failures).
   - `Data/`: reading the history (Jellyfin, Playback Reporting, Jellyfin Enhanced), first starts, titles shown, secrets,
     log (`LogTail`), export of the calibration dataset (`CalibrationExport`).
-  - `Api/RecoController.cs`: `RecoPlus/…`; everything touching the configuration requires administrator rights. On the
+  - `Api/RecoController.cs`: `RecoPlus/…` (the calibration routes in `CalibrationController.cs`, the shared answer language
+    and calling account in `RecoControllerBase.cs`); everything touching the configuration requires administrator rights. On the
     user side (session only, identity from the token): `Extended` (including `activity`: kinds recorded for this account),
     `Impressions` (titles shown and, if the measure is on, the activity `Events`, dated by the server), `Request`,
     `Client` (browser time zone and languages), `Me` (read / write their settings, only those the administrator opens;
@@ -577,7 +578,7 @@ The rules are in `CLAUDE.md`; what follows gives their detail and the names to k
   - A displayed text goes through `Texts.Pack` (message with `{0}` parameters, rendered later in the reader's language;
     `Texts.Pack("text")` without a parameter marks a plain text), `Texts.T` (rendered right away), `Texts.Translatable`
     (a parameter to translate too); never `$"…"` nor a concatenation for a displayed text.
-  - A state or an error kept in memory stays packed; it is rendered at the boundary: `RecoController` (`L`, `Msg`,
+  - A state or an error kept in memory stays packed; it is rendered at the boundary: the controllers (`RecoControllerBase`: `L`, `Msg`,
     language = the plugin's setting, otherwise `?lang=`, otherwise Accept-Language, otherwise the server's),
     notifications and activity log (the server's language), server logs (English, `Render(…, "en")`).
   - On the page side: `t('…')` / `tf('…', x)` for each text built, `translateDom` for the static HTML; each API call
