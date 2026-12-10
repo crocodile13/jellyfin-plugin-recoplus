@@ -127,15 +127,8 @@ public sealed class UserHistory
 
             int played = eps.Count(e => e.Played);
             int n = Math.Max(st.EpisodeCount, 1);
-            double first = FirstStart(sid, 0);
-            foreach (var e in eps)
-            {
-                double f = FirstStart(e.ItemId, 0);
-                if (f > 0 && (first <= 0 || f < first))   // dates: 0 = none
-                {
-                    first = f;
-                }
-            }
+            // the series' first start: the earliest of its own and its episodes' (0 = none)
+            double first = eps.Select(e => FirstStart(e.ItemId, 0)).Prepend(FirstStart(sid, 0)).Where(f => f > 0).DefaultIfEmpty(0).Min();
 
             inter.TryGetValue(id, out var prev);
             // real last play (Playback Reporting) if known, otherwise Jellyfin's date; 0: marked watched without a date
