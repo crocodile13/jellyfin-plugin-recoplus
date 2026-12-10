@@ -158,7 +158,23 @@ public sealed class SecretStore
     }
 
     // under the lock
+    // reported to WriteFailures like every file of the plugin (the data folder alert)
     private void Write(Dictionary<string, string> content)
+    {
+        try
+        {
+            WriteFile(content);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            WriteFailures.Report(PathOnDisk, ex);
+            throw;
+        }
+
+        WriteFailures.Report(PathOnDisk, null);
+    }
+
+    private void WriteFile(Dictionary<string, string> content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(PathOnDisk)!);
         var tmp = PathOnDisk + ".tmp";

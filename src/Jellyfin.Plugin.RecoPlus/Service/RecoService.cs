@@ -100,6 +100,7 @@ public sealed partial class RecoService : IDisposable
         Notifier notifier, UserPrefsStore prefs, ActivityStore activity, AccountData accountData)
     {
         _accountData = accountData;
+        WriteFailures.Changed += _ => DataFolderAlert();
         _prefs = prefs;
         _activity = activity;
         _services = services;
@@ -294,17 +295,27 @@ public sealed partial class RecoService : IDisposable
                 Users = new Dictionary<string, UserRecs>(_recs, StringComparer.Ordinal),
             };
             JsonFile.Write(CachePath, f);
-            _notifier.Clear(CacheAlert);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Interlocked.Exchange(ref _dirty, 1);
+            Interlocked.Exchange(ref _dirty, 1);   // written at the next try; the data folder alert says why meanwhile
             _log.LogWarning(ex, "Reco+: could not write the cache");
-            // warn: the same problem (full disk, folder rights) probably affects the plugin's other files
-            // (accounts' preferences, secrets), and the lists would be lost at the next restart
-            _notifier.Raise(CacheAlert, Texts.Pack("cannot write to the Reco+ data folder"),
-                Texts.Pack("{0} The lists are still served while Jellyfin runs. Check the disk space and the permissions of the folder {1}.", ex.GetType().Name + ": " + ex.Message, Path.GetDirectoryName(CachePath) ?? string.Empty));
         }
+    }
+
+    // the data folder alert: raised while one of the plugin's files cannot be written (any store: lists, preferences,
+    // history, Seerr caches…), gone once they are all written again (banner, activity log, webhook)
+    private void DataFolderAlert()
+    {
+        if (WriteFailures.Failing.Count == 0)
+        {
+            _notifier.Clear(DataFolderAlertKey);
+            return;
+        }
+
+        _notifier.Raise(DataFolderAlertKey, Texts.Pack("cannot write to the Reco+ data folder"),
+            Texts.Pack("{0}. What Reco+ keeps stays in memory while Jellyfin runs and is written as soon as the folder accepts it. Check the disk space and the permissions of the folder {1}.",
+                WriteFailures.Summary(), Plugin.Instance?.DataFolderPath ?? string.Empty));
     }
 
     /// <summary>Forgets the cache (after a setting change, the next computation starts from scratch).</summary>
@@ -366,7 +377,7 @@ public sealed partial class RecoService : IDisposable
     /// <summary>Key of the « computation failed » alert.</summary>
     private const string ComputeAlert = "compute";
 
-    private const string CacheAlert = "cache";
+    private const string DataFolderAlertKey = "cache";   // the key of before: an alert raised by 1.7 is replaced, not doubled
 
     /// <summary>Longest Seerr exploration of a full computation (the accounts not explored are explored in the next one).</summary>
     private static readonly TimeSpan ExplorationBudget = TimeSpan.FromMinutes(8);
