@@ -520,29 +520,4 @@ public static class Core
 
         return res;
     }
-
-    /// <summary>T0 = median gap (days) between two consecutive title starts of the same account (RecSys 2015).</summary>
-    public static double AutoHalfLife(IEnumerable<IEnumerable<Interaction>> hist, double floor = 30, double fallback = 90, int minGaps = 20)
-    {
-        var gaps = new List<double>();
-        foreach (var h in hist)
-        {
-            var st = h.Where(x => x.Start != 0).Select(x => x.Start).OrderBy(v => v).ToList();
-            for (int i = 1; i < st.Count; i++)
-            {
-                if (st[i] > st[i - 1])
-                {
-                    gaps.Add((st[i] - st[i - 1]) / Day);
-                }
-            }
-        }
-
-        if (gaps.Count < minGaps)
-        {
-            return fallback;
-        }
-
-        gaps.Sort();
-        return Math.Max(floor, gaps[gaps.Count / 2]);
-    }
 }

@@ -2706,9 +2706,6 @@
         SagaMax: function() {
           return sw("Saga") ? "" : t("saga rule off");
         },
-        ExtendedRequestButton: function() {
-          return "";
-        },
         CalibrationPasses: function() {
           return /^(ChoiceModel|Neural)$/.test(v("rpCalMethod") || "") ? t("no slider search with the chosen method") : "";
         },
