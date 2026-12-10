@@ -26,21 +26,10 @@ public sealed class SeerrSnapshot
     /// </summary>
     public HashSet<string> Wished(string jellyfinUser)
     {
-        var res = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var r in RequestsByUser.GetValueOrDefault(jellyfinUser) ?? new List<SeerrRequest>())
-        {
-            if (r.RequestStatus != 3)
-            {
-                res.Add(r.MediaType + ":" + r.TmdbId);
-            }
-        }
-
-        foreach (var w in WatchlistByUser.GetValueOrDefault(jellyfinUser) ?? new List<SeerrWatch>())
-        {
-            res.Add(w.MediaType + ":" + w.TmdbId);
-        }
-
-        return res;
+        // a declined request (status 3) does not count
+        var requested = (RequestsByUser.GetValueOrDefault(jellyfinUser) ?? new List<SeerrRequest>()).Where(r => r.RequestStatus != 3).Select(r => r.MediaType + ":" + r.TmdbId);
+        var watched = (WatchlistByUser.GetValueOrDefault(jellyfinUser) ?? new List<SeerrWatch>()).Select(w => w.MediaType + ":" + w.TmdbId);
+        return requested.Concat(watched).ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>Version of Seerr.</summary>
