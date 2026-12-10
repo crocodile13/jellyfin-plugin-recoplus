@@ -11,12 +11,25 @@ namespace Jellyfin.Plugin.RecoPlus.Data;
 /// </summary>
 internal static class JsonFile
 {
-    /// <summary>Writes <paramref name="json"/> to <paramref name="path"/> in one go (folder created if needed).</summary>
+    /// <summary>
+    /// Writes <paramref name="json"/> to <paramref name="path"/> in one go (folder created if needed); the outcome is
+    /// reported to <see cref="WriteFailures"/> (the administrator is warned while a file cannot be written).
+    /// </summary>
     public static void Write(string path, string json)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path + ".tmp", json);
-        File.Move(path + ".tmp", path, true);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path + ".tmp", json);
+            File.Move(path + ".tmp", path, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            WriteFailures.Report(path, ex);
+            throw;
+        }
+
+        WriteFailures.Report(path, null);
     }
 
     /// <summary>Serializes <paramref name="value"/> then writes it like <see cref="Write(string, string)"/>.</summary>
