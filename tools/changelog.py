@@ -48,10 +48,10 @@ def link(text: str, version: str) -> str | None:
 def notes(text: str, version: str, compat: dict) -> str:
     body = section(text, version)
     if body is None:
-        raise SystemExit(f"CHANGELOG.md : pas de section [{short(version)}]")
+        raise SystemExit(f"CHANGELOG.md: no section [{short(version)}]")
     f, t = compat["from"], compat["to"]
     if not (re.fullmatch(r"\d+\.\d+", f) and re.fullmatch(r"\d+\.\d+", t)):
-        raise SystemExit("compat.json : fenêtre mal formée")
+        raise SystemExit("compat.json: malformed window")
     body = re.sub(rf"^Jellyfin {re.escape(f)} to {re.escape(t)}\. ", "", body)
     out = [f"![Jellyfin {f} to {t}](https://img.shields.io/badge/Jellyfin-{f}%E2%80%93{t}-00a4dc)", "", body]
     url = link(text, version)
@@ -63,14 +63,14 @@ def notes(text: str, version: str, compat: dict) -> str:
 def check(text: str, version: str) -> list[str]:
     bad = []
     if not re.search(r"^## \[Unreleased\]\s*$", text, re.M):
-        bad.append("pas de section [Unreleased]")
+        bad.append("no section [Unreleased]")
     m = next((h for h in HEAD.finditer(text) if h.group("v") == short(version)), None)
     if m is None:
-        bad.append(f"pas de section [{short(version)}]")
+        bad.append(f"no section [{short(version)}]")
     elif not m.group("date"):
-        bad.append(f"section [{short(version)}] sans date (« ## [{short(version)}] - AAAA-MM-JJ »)")
+        bad.append(f"section [{short(version)}] without a date (“## [{short(version)}] - YYYY-MM-DD”)")
     if link(text, version) is None:
-        bad.append(f"pas de référence « [{short(version)}]: … » en bas du fichier")
+        bad.append(f"no reference “[{short(version)}]: …” at the end of the file")
     return bad
 
 

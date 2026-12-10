@@ -24,14 +24,14 @@ MASKED = ("@users.noreply.github.com", "noreply@github.com")
 # addresses allowed in a text: masked, fictional (RFC 2606), and the commits' co-author
 ALLOWED_MAIL = re.compile(r"@users\.noreply\.github\.com$|^noreply@(github|anthropic)\.com$|@example\.(com|org|net|invalid)$", re.I)
 PATTERNS = [
-    ("clé privée", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY")),
-    ("clé SSH", re.compile(r"\bssh-(?:rsa|ed25519|dss|ecdsa-sha2-nistp\d+) AAAA[0-9A-Za-z+/]{20,}")),
-    ("jeton GitHub", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})")),
-    ("clé AWS", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
-    ("clé Google", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
-    ("jeton Slack", re.compile(r"\bxox[abprs]-[0-9A-Za-z-]{10,}")),
+    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY")),
+    ("SSH key", re.compile(r"\bssh-(?:rsa|ed25519|dss|ecdsa-sha2-nistp\d+) AAAA[0-9A-Za-z+/]{20,}")),
+    ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})")),
+    ("AWS key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("Google key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    ("Slack token", re.compile(r"\bxox[abprs]-[0-9A-Za-z-]{10,}")),
     ("JWT", re.compile(r"\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}")),
-    ("chemin personnel", re.compile(r"(?<![\w/])(?:/home/(?!runner/)[a-z][a-z0-9_-]*/|/Users/[A-Za-z][^/\s\"']*/(?:Desktop|Documents|Downloads|Library|dev|src|Projects)\b|[A-Za-z]:\\\\Users\\\\[A-Za-z])")),
+    ("personal path", re.compile(r"(?<![\w/])(?:/home/(?!runner/)[a-z][a-z0-9_-]*/|/Users/[A-Za-z][^/\s\"']*/(?:Desktop|Documents|Downloads|Library|dev|src|Projects)\b|[A-Za-z]:\\\\Users\\\\[A-Za-z])")),
 ]
 MAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
@@ -40,7 +40,7 @@ def leaks(text: str) -> list[str]:
     """Names of the patterns found in a text (never the text itself)."""
     found = [name for name, rx in PATTERNS if rx.search(text)]
     if any(not ALLOWED_MAIL.search(m) for m in MAIL.findall(text)):
-        found.append("adresse e-mail non masquée")
+        found.append("unmasked e-mail address")
     return found
 
 
@@ -107,7 +107,7 @@ def staged_leaks() -> list[str]:
                 bad.append(f"{what} : {path}:{n}")
         for i, w in enumerate(ws, 1):
             if w.lower() in text.lower() or w.lower() in path.lower():
-                bad.append(f"mot privé n°{i} dans : {path}")
+                bad.append(f"private word #{i} in: {path}")
     return bad
 
 
@@ -115,12 +115,12 @@ def check(rng: str) -> list[str]:
     bad: list[str] = []
     ws = words()
     if not ws:
-        print("::notice::secret PRIVACY_WORDS absent : mots privés non vérifiés (seulement les adresses des commits)")
+        print("::notice::secret PRIVACY_WORDS missing: private words not checked (only the commits' addresses)")
     bad += tracked_leaks()
     for i, w in enumerate(ws, 1):
         found = subprocess.run(["git", "grep", "-l", "-I", "-i", "-F", "-e", w], capture_output=True, text=True).stdout.split()
         if found:
-            bad.append(f"mot privé n°{i} dans : {', '.join(found)}")
+            bad.append(f"private word #{i} in: {', '.join(found)}")
     if not rng:
         return bad
     external = os.environ.get("EXTERNAL") == "1"
@@ -128,18 +128,18 @@ def check(rng: str) -> list[str]:
         if not line.strip():
             continue
         sha, author, committer, message = (line.strip("\n").split("\t", 3) + ["", "", ""])[:4]
-        for who, mail in (("auteur", author), ("committer", committer)):
+        for who, mail in (("author", author), ("committer", committer)):
             if not mail.endswith(MASKED):
-                text = f"commit {sha} : adresse de l'{who} non masquée (réglage GitHub « Keep my email addresses private »)"
+                text = f"commit {sha}: unmasked {who} address (GitHub setting “Keep my email addresses private”)"
                 if external:
                     print(f"::warning::{text}")
                 else:
                     bad.append(text)
         for i, w in enumerate(ws, 1):
             if w.lower() in message.lower():
-                bad.append(f"commit {sha} : mot privé n°{i} dans le message")
+                bad.append(f"commit {sha}: private word #{i} in the message")
         for what in leaks(message):
-            bad.append(f"commit {sha} : {what} dans le message")
+            bad.append(f"commit {sha}: {what} in the message")
     return bad
 
 
@@ -147,14 +147,14 @@ def main() -> int:
     if sys.argv[1:] == ["--staged"]:
         bad = staged_leaks()
         for x in bad:
-            print(f"refusé : {x}", file=sys.stderr)
+            print(f"refused: {x}", file=sys.stderr)
         if bad:
-            print("commit refusé : quelque chose de personnel ou de privé serait publié (tools/privacy.py)", file=sys.stderr)
+            print("commit refused: something personal or private would be published (tools/privacy.py)", file=sys.stderr)
         return 1 if bad else 0
     bad = check(sys.argv[1] if len(sys.argv) > 1 else "")
     for b in bad:
         print(f"::error::{b}")
-    print("rien de personnel ni de privé" if not bad else f"{len(bad)} problème(s) de confidentialité")
+    print("nothing personal or private" if not bad else f"{len(bad)} privacy problem(s)")
     return 1 if bad else 0
 
 

@@ -28,21 +28,21 @@ MAX = 72
 def title_problems(title: str) -> list[str]:
     m = TITLE.match(title.strip())
     if not m:
-        return [f"titre « {title.strip()[:80]} » : attendu `type(domaine): résumé` (types : {', '.join(TYPES)})"]
+        return [f"title “{title.strip()[:80]}”: expected `type(domain): summary` (types: {', '.join(TYPES)})"]
     bad = []
     if m.group("scope") not in SCOPES:
-        bad.append(f"domaine « {m.group('scope')} » inconnu (domaines : {', '.join(SCOPES)})")
+        bad.append(f"unknown domain “{m.group('scope')}” (domains: {', '.join(SCOPES)})")
     if len(title.strip()) > MAX:
-        bad.append(f"titre de {len(title.strip())} caractères, {MAX} au plus")
+        bad.append(f"title of {len(title.strip())} characters, {MAX} at most")
     if m.group("summary")[0].isupper() and not re.match(r"[A-Z0-9]{2,}|Reco\+|Jellyfin|Seerr|TMDb|HSS", m.group("summary")):
-        bad.append("résumé : commencer par une minuscule (« add … », pas « Add … »)")
+        bad.append("summary: start with a lowercase letter (“add …”, not “Add …”)")
     return bad
 
 
 def changelog_problems(body: str, touches_src: bool) -> list[str]:
     if CHANGELOG.search(body or ""):
         return []
-    return ["description : une ligne « Changelog: … » (phrase pour l'administrateur) ou « Changelog: none »"] if touches_src else []
+    return ["description: a line “Changelog: …” (a sentence for the administrator) or “Changelog: none”"] if touches_src else []
 
 
 def changed_files(rng: str) -> list[str]:
@@ -54,7 +54,7 @@ def changed_files(rng: str) -> list[str]:
 
 def main(argv: list[str]) -> int:
     if os.environ.get("PR_AUTHOR", "") in BOTS:
-        print("robot : rien à vérifier")
+        print("bot: nothing to check")
         return 0
     files = changed_files(argv[1] if len(argv) > 1 else "")
     bad = title_problems(os.environ.get("PR_TITLE", "")) + changelog_problems(
@@ -62,7 +62,7 @@ def main(argv: list[str]) -> int:
     level = "warning" if os.environ.get("EXTERNAL") == "1" else "error"
     for b in bad:
         print(f"::{level}::{b}")
-    print("titre et description conformes" if not bad else f"{len(bad)} remarque(s) sur le titre ou la description")
+    print("title and description conform" if not bad else f"{len(bad)} remark(s) on the title or the description")
     return 1 if bad and level == "error" else 0
 
 

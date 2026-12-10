@@ -20,15 +20,15 @@ def j(*parts: str) -> str:
 class Leaks(unittest.TestCase):
     def test_each_pattern(self):
         cases = {
-            "clé privée": j("-----BEGIN ", "OPENSSH PRIVATE KEY-----"),
-            "clé SSH": j("ssh-", "ed25519 AAAA", "C3NzaC1lZDI1NTE5AAAAIExample0123456789"),
-            "jeton GitHub": j("gh", "p_", "a" * 36),
-            "clé AWS": j("AK", "IA", "ABCDEFGHIJKLMNOP"),
-            "clé Google": j("AI", "za", "b" * 35),
-            "jeton Slack": j("xo", "xb-", "1234567890-abc"),
+            "private key": j("-----BEGIN ", "OPENSSH PRIVATE KEY-----"),
+            "SSH key": j("ssh-", "ed25519 AAAA", "C3NzaC1lZDI1NTE5AAAAIExample0123456789"),
+            "GitHub token": j("gh", "p_", "a" * 36),
+            "AWS key": j("AK", "IA", "ABCDEFGHIJKLMNOP"),
+            "Google key": j("AI", "za", "b" * 35),
+            "Slack token": j("xo", "xb-", "1234567890-abc"),
             "JWT": j("ey", "J", "a" * 12, ".ey", "J", "b" * 12, ".", "c" * 12),
-            "chemin personnel": j("/ho", "me/", "someone/project"),
-            "adresse e-mail non masquée": j("someone", "@", "gmail.com"),
+            "personal path": j("/ho", "me/", "someone/project"),
+            "unmasked e-mail address": j("someone", "@", "gmail.com"),
         }
         for name, text in cases.items():
             with self.subTest(name):
@@ -53,7 +53,7 @@ class Leaks(unittest.TestCase):
             link = os.path.join(d, "node_modules")
             os.symlink(j("/ho", "me/", "someone/dev/node_modules"), link)
             text = privacy.file_text(link).decode()
-            self.assertIn("chemin personnel", privacy.leaks(text))
+            self.assertIn("personal path", privacy.leaks(text))
             plain = os.path.join(d, "f.txt")
             with open(plain, "w", encoding="utf-8") as f:
                 f.write("nothing")
@@ -79,7 +79,7 @@ class Leaks(unittest.TestCase):
                 with open("ok.txt", "w", encoding="utf-8") as f:
                     f.write("hello " + j("zz", "qx", "unlikelyword"))
                 subprocess.run(["git", "add", "ok.txt"], check=True)
-                self.assertTrue(any("mot privé n°1 dans : ok.txt" == b for b in privacy.staged_leaks()))
+                self.assertTrue(any("private word #1 in: ok.txt" == b for b in privacy.staged_leaks()))
             finally:
                 os.environ.pop("PRIVACY_WORDS", None)
                 os.chdir(here)
