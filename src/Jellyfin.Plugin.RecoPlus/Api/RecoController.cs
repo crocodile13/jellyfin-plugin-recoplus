@@ -884,8 +884,14 @@ public sealed class RecoController : RecoControllerBase
         }
 
         // totals without an account (« totals only » mode): erased only with « every account »
-        int n = _accountData.Erase(kinds, body.All ? null : users);
+        var (n, written) = _accountData.Erase(kinds, body.All ? null : users);
         Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_log, "Reco+: personal data erased on the administrator's request ({Kinds}, {Accounts})", string.Join(", ", kinds.OrderBy(x => x, StringComparer.Ordinal)), body.All ? "all accounts" : users.Count + " account(s)");
+        if (!written)
+        {
+            // erased in memory but not on disk: never reported as done (a restart would bring the data back)
+            return StatusCode(StatusCodes.Status500InternalServerError, Msg(Texts.Pack("Erased: {0} data set(s), not yet on disk: cannot write to the Reco+ data folder (tried again every minute).", n)));
+        }
+
         return Ok(new { erased = n, message = L(Texts.Pack("Erased: {0} data set(s).", n)) });
     }
 

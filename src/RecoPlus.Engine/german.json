@@ -274,6 +274,7 @@
   "Erase data": "Daten löschen",
   "Erase this data for {0}? It cannot be undone.": "Diese Daten für {0} löschen? Das ist endgültig.",
   "Erased: {0} data set(s).": "Gelöscht: {0} Datensatz/Datensätze.",
+  "Erased: {0} data set(s), not yet on disk: cannot write to the Reco+ data folder (tried again every minute).": "Gelöscht: {0} Datensatz/Datensätze, noch nicht auf der Festplatte: Der Reco+-Datenordner ist nicht beschreibbar (neuer Versuch jede Minute).",
   "Erases, at once, what Reco+ keeps about the chosen accounts. Jellyfin's history is never touched.": "Löscht sofort, was Reco+ über die ausgewählten Konten speichert. Der Verlauf von Jellyfin wird nie angetastet.",
   "Erasure failed.": "Löschen nicht möglich.",
   "Errors only": "Nur Fehler",

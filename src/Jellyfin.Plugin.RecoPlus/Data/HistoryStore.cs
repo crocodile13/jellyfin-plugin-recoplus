@@ -83,31 +83,33 @@ public sealed class HistoryStore : IDisposable
         return n;
     }
 
-    /// <summary>Writes to disk if needed (atomic).</summary>
-    public void Flush()
+    /// <summary>Writes to disk if needed (atomic). Returns whether the content is on disk (false: the write failed, tried again later).</summary>
+    public bool Flush()
     {
         lock (_writeLock)
         {
-            FlushLocked();
+            return FlushLocked();
         }
     }
 
-    private void FlushLocked()
+    private bool FlushLocked()
     {
         if (Interlocked.Exchange(ref _dirty, 0) == 0 || Plugin.Instance is null)
         {
-            return;
+            return true;
         }
 
         Prune(_first, MaxEntries);
         try
         {
             JsonFile.Write(PathOnDisk, new Dictionary<string, double>(_first));
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Interlocked.Exchange(ref _dirty, 1);
             _log.LogWarning(ex, "Reco+: could not write the first-play history");
+            return false;
         }
     }
 
