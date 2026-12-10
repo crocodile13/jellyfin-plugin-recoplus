@@ -16,7 +16,7 @@ public sealed partial class RecoService
     /// order. Never shared between threads.
     /// </summary>
     private sealed class Account(Job job, Context uc, string key, Dictionary<string, Interaction> h, UserRecs r, List<string> cands, List<string> pinned,
-        List<string> homePins)
+        List<string> homePins, HashSet<string>? hid, HashSet<string> wished, Func<string, bool> nextPart)
     {
         public Job Job { get; } = job;
 
@@ -47,13 +47,16 @@ public sealed partial class RecoService
         /// <summary>One view per time slot (set by <see cref="Rank"/>).</summary>
         public List<HomeView> Views { get; } = new();
 
+        /// <summary>TMDb titles the account hid (Home Screen Sections), « movie:123 »; null: none.</summary>
+        public HashSet<string>? Hid { get; } = hid;
+
+        /// <summary>The account's requests and watchlist (« movie:123 »): never offered again outside the library.</summary>
+        public HashSet<string> Wished { get; } = wished;
+
+        /// <summary>A saga instalment is offered only if the previous ones are watched (or liked), wherever they are.</summary>
+        public Func<string, bool> NextPart { get; } = nextPart;
+
         // set by Explore
-        public HashSet<string>? Hid { get; set; }
-
-        public HashSet<string> Wished { get; set; } = new(StringComparer.Ordinal);
-
-        public Func<string, bool> NextPart { get; set; } = _ => true;
-
         public ExtCandidates? Ex { get; set; }
 
         public List<string> ExtIds { get; set; } = new();
@@ -124,7 +127,11 @@ public sealed partial class RecoService
         r.Pinned = pinned;
         r.PinnedArrived = pinned.Where(arrivedPins.Contains).ToList();
 
-        return new Account(job, uc, key, h, r, cands, pinned, homePins);
+        // what every step outside the library reads, known before any of them (a step never reads it before it is set)
+        var usig = uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
+        bool SeenPart(string p) => (h.TryGetValue(p, out var px) && titles.TryGetValue(p, out var pt) && HomeRows.Watched(px, pt)) || usig.GetValueOrDefault(p) > 0;
+        bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, SeenPart, s.SagaMax);
+        return new Account(job, uc, key, h, r, cands, pinned, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart);
     }
 
     /// <summary>The account's lists for each time slot: ranked, shaped, its home rows and the rows its uses read.</summary>
@@ -406,14 +413,9 @@ public sealed partial class RecoService
         var h = a.H;
         var r = a.R;
         var expo = a.Expo;
-        var hid = hiddenTmdb.GetValueOrDefault(key);
-        var wished = seerr.Wished(key);   // the account's requests and watchlist: never offered again outside the library
-        // saga: an instalment outside the library only if the previous ones are watched (or liked), wherever they are
-        var usig = uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
-        bool SeenPart(string p) => (h.TryGetValue(p, out var px) && titles.TryGetValue(p, out var pt) && HomeRows.Watched(px, pt)) || usig.GetValueOrDefault(p) > 0;
-        bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, SeenPart, s.SagaMax);
+        var (hid, nextPart) = (a.Hid, a.NextPart);
         var extIds = extCands.TryGetValue(key, out var ex)
-            ? ex.Ids.Where(id => ListPolicy.Allows(titles[id], lo) && (hid is null || !hid.Contains(id.StartsWith("tmdb:", StringComparison.Ordinal) ? id[5..] : id)) && NextPart(id)).ToList()
+            ? ex.Ids.Where(id => ListPolicy.Allows(titles[id], lo) && (hid is null || !hid.Contains(id.StartsWith("tmdb:", StringComparison.Ordinal) ? id[5..] : id)) && nextPart(id)).ToList()
             : new List<string>();
         if (ex is not null && extIds.Count > 0)
         {
@@ -430,7 +432,7 @@ public sealed partial class RecoService
 
             r.Extended = recs.Select(p => p.Rec!).ToList();
             r.ExtendedAt = run.At;
-            var pools = ListPools(run, a, NextPart);
+            var pools = ListPools(run, a);
             var placedFrom = PlaceAll(run, a, recs.Select(p => (p.Id, p.Rec!)).ToList(), pools, noise, noiseSeed);
 
             // summary per source (preview): found, detailed and allowed, offered, placed in the row
@@ -444,7 +446,7 @@ public sealed partial class RecoService
 
             r.Sources = Exploration.Stats(found, extIds.Select(id => ex.SourceOf.GetValueOrDefault(id, string.Empty)), r.Extended.Select(e => e.Source), placedFrom);
         }
-        (a.Hid, a.Wished, a.NextPart, a.Ex, a.ExtIds) = (hid, wished, NextPart, ex, extIds);
+        (a.Ex, a.ExtIds) = (ex, extIds);
     }
 
     /// <summary>No exploration for the account this time: its previous titles outside the library stay, minus what changed.</summary>
@@ -484,14 +486,13 @@ public sealed partial class RecoService
         var (cfg, titles) = (run.Cfg, run.Titles);
         var key = a.Key;
         var r = a.R;
-        var nextPart = a.NextPart;
         var ex = a.Ex;
         var extIds = a.ExtIds;
         // no exploration for this account: the lists of the moment still receive their titles outside the library,
         // and the titles outside the library kept are placed again with them (rows composed again)
         if (a.Job.Extended && !(ex is not null && extIds.Count > 0))
         {
-            var pools = ListPools(run, a, nextPart);
+            var pools = ListPools(run, a);
             if (pools.Count > 0)
             {
                 var kept = r.Extended.Select(e => (Id: "tmdb:" + e.MediaType + ":" + e.TmdbId, Rec: e)).Where(p => titles.ContainsKey(p.Id)).ToList();
