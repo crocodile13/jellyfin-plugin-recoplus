@@ -13,73 +13,6 @@ using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Seerr;
 
-/// <summary>Seerr snapshot useful to the engine: account matching and requests.</summary>
-public sealed class SeerrSnapshot
-{
-    /// <summary>Compte Jellyfin (« N ») → compte Seerr.</summary>
-    public Dictionary<string, int> UserMap { get; init; } = new(StringComparer.Ordinal);
-
-    /// <summary>Jellyfin account (« N ») → the requests of this account.</summary>
-    public Dictionary<string, List<SeerrRequest>> RequestsByUser { get; init; } = new(StringComparer.Ordinal);
-
-    /// <summary>Jellyfin account (« N ») → the Seerr watchlist of this account.</summary>
-    public Dictionary<string, List<SeerrWatch>> WatchlistByUser { get; init; } = new(StringComparer.Ordinal);
-
-    /// <summary>Requested « movie:123 » keys (all accounts), to exclude from the extended mode what is already under way.</summary>
-    public HashSet<string> Requested { get; init; } = new(StringComparer.Ordinal);
-
-    /// <summary>
-    /// Titles this account already wants (« movie:123 »): its requests not declined and its watchlist. Never to offer it
-    /// outside the library, whether their detail page is cached or not.
-    /// </summary>
-    public HashSet<string> Wished(string jellyfinUser)
-    {
-        var res = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var r in RequestsByUser.GetValueOrDefault(jellyfinUser) ?? new List<SeerrRequest>())
-        {
-            if (r.RequestStatus != 3)
-            {
-                res.Add(r.MediaType + ":" + r.TmdbId);
-            }
-        }
-
-        foreach (var w in WatchlistByUser.GetValueOrDefault(jellyfinUser) ?? new List<SeerrWatch>())
-        {
-            res.Add(w.MediaType + ":" + w.TmdbId);
-        }
-
-        return res;
-    }
-
-    /// <summary>Version of Seerr.</summary>
-    public string Version { get; init; } = string.Empty;
-
-    /// <summary>Read succeeded.</summary>
-    public bool Ok { get; init; }
-
-    /// <summary>Readable status (packed: <see cref="Texts.Pack"/>).</summary>
-    public string Status { get; init; } = "disabled";
-
-    /// <summary>Time of the read.</summary>
-    public DateTime At { get; init; } = DateTime.UtcNow;
-}
-
-/// <summary>TMDb list in cache (on disk between two starts).</summary>
-public sealed class CachedList
-{
-    public DateTime At { get; set; }
-
-    public List<SeerrResult> Items { get; set; } = new();
-}
-
-/// <summary>File of the cached lists.</summary>
-public sealed class ListCacheFile
-{
-    public Dictionary<string, CachedList> Related { get; set; } = new(StringComparer.Ordinal);
-
-    public Dictionary<string, CachedList> Lists { get; set; } = new(StringComparer.Ordinal);
-}
-
 /// <summary>Access to Seerr: configuration, cache of detail pages (disk, 14 days), TMDb recommendations (3 days).</summary>
 public sealed class SeerrService
 {
@@ -452,8 +385,8 @@ public sealed class SeerrService
     {
         EnsureLoaded();
         var key = mediaType + ":" + tmdbId;
-        if (_details.TryGetValue(key, out var d) && DateTime.UtcNow - d.FetchedAt < DetailsTtl && d.Format >= SeerrDetails.MinFormat(mediaType)
-            && (!requireVotes || d.VoteCount is not null) && (!requireLocalReleases || mediaType != "movie" || d.LocalReleases is not null))
+        var lang = Plugin.Instance!.Configuration.TmdbLanguage();
+        if (_details.TryGetValue(key, out var d) && d.UsableFor(lang, DateTime.UtcNow, DetailsTtl, requireVotes, requireLocalReleases))
         {
             return d;
         }
@@ -476,7 +409,7 @@ public sealed class SeerrService
                 return d;
             }
 
-            d = await cl.DetailsAsync(mediaType, tmdbId, Plugin.Instance!.Configuration.TmdbLanguage(), ct).ConfigureAwait(false);
+            d = await cl.DetailsAsync(mediaType, tmdbId, lang, ct).ConfigureAwait(false);
             Answered();
             _details[key] = d;
             _failed.TryRemove(key, out _);
@@ -501,7 +434,9 @@ public sealed class SeerrService
     {
         EnsureLoaded();
         pages = Math.Clamp(pages, 1, 10);
-        var key = mediaType + ":" + tmdbId + ":" + pages;
+        // the TMDb language in the key: the titles' names are in it (a key without it, from before 1.8.0, expires unused)
+        var lang = Plugin.Instance!.Configuration.TmdbLanguage();
+        var key = mediaType + ":" + tmdbId + ":" + pages + ":" + lang;
         if (_related.TryGetValue(key, out var r) && DateTime.UtcNow - r.At < RelatedTtl)
         {
             return r.Items;
@@ -527,7 +462,7 @@ public sealed class SeerrService
                         break;
                     }
 
-                    var items = await cl.RelatedAsync(mediaType, tmdbId, rel, Plugin.Instance!.Configuration.TmdbLanguage(), page, ct).ConfigureAwait(false);
+                    var items = await cl.RelatedAsync(mediaType, tmdbId, rel, lang, page, ct).ConfigureAwait(false);
                     Answered();
                     got = items.Count;
                     anyOk = true;

@@ -52,6 +52,23 @@ public class SeerrTests
         => new(code) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
 
     [Fact]
+    public void ACachedPageInAnotherTmdbLanguageIsReadAgain()
+    {
+        var now = DateTime.UtcNow;
+        var ttl = TimeSpan.FromDays(14);
+        var j = JsonDocument.Parse("{\"title\":\"Le Film\",\"voteCount\":10,\"genres\":[{\"id\":1,\"name\":\"Drame\"}]}").RootElement;
+        var fr = SeerrClient.ParseDetails("tv", 7, j, "fr-FR");
+        Assert.Equal("fr-FR", fr.Language);
+        Assert.True(fr.UsableFor("fr-FR", now, ttl, requireVotes: false, requireLocalReleases: false));
+        // the setting changed: its name and genres are in the old language, read again
+        Assert.False(fr.UsableFor("de-DE", now, ttl, requireVotes: false, requireLocalReleases: false));
+        // a page read before 1.8.0 (no language) is kept until it expires: no rush of calls at the update
+        var old = SeerrClient.ParseDetails("tv", 7, j);
+        Assert.True(old.UsableFor("de-DE", now, ttl, requireVotes: false, requireLocalReleases: false));
+        Assert.False(old.UsableFor("de-DE", old.FetchedAt + ttl, ttl, requireVotes: false, requireLocalReleases: false));
+    }
+
+    [Fact]
     public void ParsesMovieDetails()
     {
         var j = JsonDocument.Parse("""
