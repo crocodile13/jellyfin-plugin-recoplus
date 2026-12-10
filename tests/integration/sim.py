@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Test d'intégration et simulation : un vrai Jellyfin (Docker, sur le runner de la CI), Reco+ installé, une bibliothèque
-de vrais titres (fichiers factices, métadonnées TMDb), des comptes simulés ; puis ce que Reco+ propose à chacun.
+"""Integration test and simulation: a real Jellyfin (Docker, on the CI runner), Reco+ installed, a library of real
+titles (fake files, TMDb metadata), simulated accounts; then what Reco+ offers to each.
 
-    python sim.py layout <dossier média> <fichier vidéo modèle>   arborescence de la bibliothèque
-    python sim.py run                                             tout le reste (JF_URL, SIM_OUT, SIM_EXPECT)
+    python sim.py layout <media folder> <model video file>   tree of the library
+    python sim.py run                                         everything else (JF_URL, SIM_OUT, SIM_EXPECT)
 
-Aucun secret : le mot de passe administrateur est tiré au hasard à chaque exécution et n'est jamais écrit ; le jeton
-d'accès ne sort pas de ce processus. Le rapport ne contient que des titres et des comptes fictifs.
-Échec (code 1) si un point d'accroche de Reco+ ne tient pas : vérifications de compatibilité, comptes sans liste, titre
-déjà vu proposé, rangée attendue vide.
+No secret: the administrator password is drawn at random at each run and never written; the access token does not
+leave this process. The report contains only fictional titles and accounts.
+Failure (code 1) if a hook point of Reco+ does not hold: compatibility checks, accounts without a list, a title already
+watched offered, an expected row empty.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from catalog import MOVIES, PERSONAS, SERIES
 
 BASE = os.environ.get("JF_URL", "http://127.0.0.1:8096").rstrip("/")
 OUT = Path(os.environ.get("SIM_OUT", "sim-out"))
-# plugins attendus dans cette configuration (séparés par des virgules) : hss, je, pr
+# plugins expected in this configuration (comma-separated): hss, je, pr
 EXPECT = {x for x in os.environ.get("SIM_EXPECT", "").split(",") if x}
 CLIENT = 'MediaBrowser Client="RecoPlusSim", Device="CI", DeviceId="recoplus-sim", Version="1.0"'
 NOW = dt.datetime.now(dt.timezone.utc)
@@ -54,10 +54,10 @@ def log(*a):
     print(*a, flush=True)
 
 
-# ------------------------------------------------------------------ bibliothèque
+# ------------------------------------------------------------------ library
 
-NFO = Path(__file__).with_name("nfo")   # métadonnées figées (voir export_nfo) : bibliothèque analysée sans Internet
-# hors ligne seulement si chaque titre a sa fiche ; sinon en ligne, et les fiches sont exportées (artifact) pour la suite
+NFO = Path(__file__).with_name("nfo")   # frozen metadata (see export_nfo): library scanned without Internet
+# offline only if every title has its page; otherwise online, and the pages are exported (artifact) for later runs
 OFFLINE = NFO.is_dir() and all((NFO / f"{safe(t)} ({y}).nfo").is_file() for t, y in [(m[0], m[1]) for m in MOVIES] + [(x[0], x[1]) for x in SERIES])
 
 
@@ -91,15 +91,15 @@ HOSTILE = [
 
 
 def hostile_titles(media: Path, sample: Path):
-    """Films aux métadonnées hostiles (HTML et scripts, faux messages emballés, textes immenses, caractères de contrôle) :
-    l'accueil, l'aperçu et l'API doivent les montrer comme du texte, sans erreur."""
+    """Films with hostile metadata (HTML and scripts, fake packed messages, huge texts, control characters): the home
+    screen, the preview and the API must show them as text, without error."""
     for k, h in enumerate(HOSTILE, 1):
         d = media / "movies" / f"Hostile {k} (2021)"
         d.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(sample, d / f"Hostile {k} (2021).mkv")
         root = ET.Element("movie")
         for tag, val in (("title", h["title"]), ("year", "2021"), ("premiered", "2021-05-01"), ("rating", "8.4"), ("plot", h["plot"]), ("studio", h["studio"])):
-            ET.SubElement(root, tag).text = "".join(c for c in val if c in "\t\n" or ord(c) >= 32)   # XML : pas de caractère de contrôle
+            ET.SubElement(root, tag).text = "".join(c for c in val if c in "\t\n" or ord(c) >= 32)   # XML: no control character
         for g in h["genres"]:
             ET.SubElement(root, "genre").text = g
         for t in h["tags"]:
@@ -108,13 +108,13 @@ def hostile_titles(media: Path, sample: Path):
 
 
 def export_nfo(out: Path):
-    """Métadonnées de la bibliothèque analysée (TMDb via Jellyfin) écrites en .nfo : les runs suivants s'en servent hors ligne."""
+    """Metadata of the scanned library (TMDb through Jellyfin) written as .nfo: the next runs use them offline."""
     out.mkdir(parents=True, exist_ok=True)
     r = call("GET", "/Items", query={"IncludeItemTypes": "Movie,Series", "Recursive": "true", "Limit": 2000,
                                        "Fields": "Path,Genres,Tags,Studios,People,ProviderIds,ProductionLocations,OriginalTitle,PremiereDate,OfficialRating"})
     n = 0
     for it in r["Items"]:
-        full = call("GET", f"/Items/{it['Id']}")          # notes, langue d'origine : fiche complète
+        full = call("GET", f"/Items/{it['Id']}")          # ratings, original language: full page
         root = ET.Element("tvshow" if it["Type"] == "Series" else "movie")
         def add(tag, val, **attrs):
             if val not in (None, ""):
@@ -173,7 +173,7 @@ USERS_IDS: dict = {}
 
 
 def call(method: str, path: str, body=None, query: dict | None = None, timeout=60, tries=20, token: str | None = None):
-    """Appel de l'API (administrateur, ou le compte du jeton donné) ; 503 (serveur qui démarre ou occupé) : nouvel essai."""
+    """API call (administrator, or the account of the given token); 503 (server starting or busy): retried."""
     for k in range(tries):
         try:
             return _call(method, path, body, query, timeout, token)
@@ -187,7 +187,7 @@ def call(method: str, path: str, body=None, query: dict | None = None, timeout=6
 def _call(method: str, path: str, body=None, query: dict | None = None, timeout=60, token: str | None = None):
     url = BASE + path + ("?" + urllib.parse.urlencode({k: v for k, v in query.items() if v is not None}) if query else "")
     data = None if body is None else json.dumps(body).encode()
-    tok = None if token == "-" else (token or TOKEN)   # « - » : sans session
+    tok = None if token == "-" else (token or TOKEN)   # « - »: without a session
     auth = CLIENT + (f', Token="{tok}"' if tok else "")
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Authorization": auth, "Content-Type": "application/json", "Accept": "application/json"})
@@ -209,7 +209,7 @@ def wait(what: str, fn, timeout=600, every=5):
             if r:
                 return r
         except (HttpError, urllib.error.URLError, ConnectionError, TimeoutError):
-            pass   # pas encore prêt : nouvel essai jusqu'au délai
+            pass   # not ready yet: retried until the timeout
         if time.time() - t0 > timeout:
             raise RuntimeError(f"délai dépassé : {what}")
         time.sleep(every)
@@ -227,7 +227,7 @@ def setup():
                 timeout=300, every=3)
     log(f"Jellyfin {info.get('Version')}")
     global ADMIN_PASSWORD
-    password = ADMIN_PASSWORD = secrets.token_urlsafe(24)   # jamais écrit nulle part
+    password = ADMIN_PASSWORD = secrets.token_urlsafe(24)   # never written anywhere
     if not info.get("StartupWizardCompleted"):
         call("POST", "/Startup/Configuration", {"UICulture": "en-US", "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"})
         call("GET", "/Startup/User")
@@ -241,9 +241,9 @@ def setup():
     for name, kind, path in (("Films", "movies", "/media/movies"), ("Séries", "tvshows", "/media/shows")):
         opts = {"PathInfos": [{"Path": path}]}
         if OFFLINE:
-            # métadonnées lues dans les .nfo : aucun téléchargement (fiches, images), aucune extraction d'images
+            # metadata read from the .nfo: no download (pages, images), no image extraction
             types = ("Movie",) if kind == "movies" else ("Series", "Season", "Episode")
-            # captures (SIM_SHOTS) : les affiches viennent de TMDb, les fiches restent celles des .nfo
+            # screenshots (SIM_SHOTS): the posters come from TMDb, the pages stay the .nfo ones
             img = ["TheMovieDb"] if os.environ.get("SIM_SHOTS") and t_poster(kind) else []
             opts.update({"TypeOptions": [{"Type": t, "MetadataFetchers": [], "ImageFetchers": img if t in ("Movie", "Series") else [], "MetadataFetcherOrder": [],
                                           "ImageFetcherOrder": img if t in ("Movie", "Series") else []} for t in types],
@@ -262,18 +262,18 @@ def setup():
     wait("analyse de la bibliothèque", scanned, timeout=1500, every=5 if OFFLINE else 20)
 
     for name in PERSONAS:
-        PASSWORDS[name] = secrets.token_urlsafe(18)   # en mémoire seulement
+        PASSWORDS[name] = secrets.token_urlsafe(18)   # in memory only
         call("POST", "/Users/New", {"Name": name, "Password": PASSWORDS[name]})
 
 
 PASSWORDS: dict[str, str] = {}
 ADMIN_PASSWORD = ""
-WISHED: dict[str, list] = {}   # compte → [(mediaType, tmdbId)] demandés ou en liste de suivi
+WISHED: dict[str, list] = {}   # account → [(mediaType, tmdbId)] requested or in the watchlist
 _tokens: dict[str, str] = {}
 
 
 def as_user(name: str) -> str:
-    """Jeton d'un compte simulé (masqué dans le journal de la CI)."""
+    """Token of a simulated account (masked in the CI log)."""
     if name not in _tokens:
         t = call("POST", "/Users/AuthenticateByName", {"Username": name, "Pw": PASSWORDS[name]})["AccessToken"]
         print(f"::add-mask::{t}", flush=True)
@@ -286,7 +286,7 @@ def refreshing() -> bool:
     return any(t.get("Key") == "RefreshLibrary" and t.get("State") != "Idle" for t in tasks)
 
 
-# ------------------------------------------------------------------ comptes simulés
+# ------------------------------------------------------------------ simulated accounts
 
 def library():
     r = call("GET", "/Items", query={"IncludeItemTypes": "Movie,Series", "Recursive": "true",
@@ -327,7 +327,7 @@ def simulate(lib, users):
         bulk = set(p.get("bulk", []))
         for k, (title, days) in enumerate(p.get("watched", [])):
             it = find(lib, title)
-            # un import en masse : tous à quelques secondes d'écart ; sinon chaque titre à sa propre heure
+            # a bulk import: all a few seconds apart; otherwise each title at its own time
             when = iso(days) if title in bulk else iso(days + (k % 7) / 24)
             if it["Type"] == "Series":
                 episodes(it, uid, 10_000, days)
@@ -355,7 +355,7 @@ def episodes(series, uid, n, days):
     eps.sort(key=lambda e: (e.get("ParentIndexNumber") or 0, e.get("IndexNumber") or 0))
     eps = eps[:n]
     for k, e in enumerate(eps):
-        # un épisode par jour, le dernier il y a `days` jours (pas un marquage en masse)
+        # one episode a day, the last one `days` days ago (not a bulk marking)
         post_either([f"/UserPlayedItems/{e['Id']}", f"/Users/{uid}/PlayedItems/{e['Id']}"],
                     {"userId": uid, "datePlayed": iso(days + len(eps) - 1 - k)})
 
@@ -367,7 +367,7 @@ def plugin_id(name_part: str):
 
 
 def setup_hss():
-    """Comme le bouton « Les ajouter pour moi » de la page : Reco+ active Home Screen Sections et y ajoute ses rangées."""
+    """Like the page's « Add them for me » button: Reco+ enables Home Screen Sections and adds its rows to it."""
     r = call("POST", "/RecoPlus/HomeSections/Setup", {}, query={"lang": "fr"})
     log(f"Home Screen Sections : {r.get('message')}")
     st = call("GET", "/RecoPlus/Status").get("hssSetup") or {}
@@ -380,9 +380,9 @@ def setup_hss():
 
 def hss_own_choice_check():
     """
-    Ticket #80 : un compte qui a enregistré son propre choix de sections avant qu'une rangée Reco+ n'arrive au tableau ne la
-    voyait jamais. Ici « potter » enregistre un choix sans « Récemment ajoutés pour toi » ; l'assistant la coche chez lui, une
-    fois ; décochée ensuite par le compte, elle le reste.
+    Issue #80: an account that saved its own choice of sections before a Reco+ row reached the table never saw it.
+    Here « potter » saves a choice without « Recently added for you »; the assistant ticks it there, once; unticked
+    afterwards by the account, it stays so.
     """
     tok = as_user("potter")
     row = "RecoPlusNouveautes"
@@ -391,8 +391,8 @@ def hss_own_choice_check():
         return call("GET", "/ModularHomeViews/UserSettings", token=tok).get("EnabledSections") or []
 
     def save(sections):
-        # HSS 3.0 : tant que son fichier des choix n'existe pas, un enregistrement crée un fichier vide sans rien y mettre ;
-        # on renvoie donc jusqu'à le relire (deux fois au plus)
+        # HSS 3.0: while its choices file does not exist, a save creates an empty file without putting anything in it;
+        # so we send again until it is read back (twice at most)
         for _ in range(2):
             st = call("GET", "/ModularHomeViews/UserSettings", token=tok)
             st["EnabledSections"] = sections
@@ -409,16 +409,16 @@ def hss_own_choice_check():
     call("POST", "/RecoPlus/HomeSections/Setup", {})
     if row in mine():
         problems.append("Home Screen Sections : rangée décochée par le compte recochée par Reco+")
-    # l'aperçu le dit
+    # the preview says so
     hidden = call("GET", "/RecoPlus/Preview", query={"userId": USERS_IDS.get("potter"), "lang": "fr"}).get("hiddenRows") or []
     if "Récemment ajoutés pour toi" not in hidden:
         problems.append(f"aperçu : rangée décochée par le compte non signalée ({hidden})")
-    save(mine() + [row])   # remise en état pour la suite du test
+    save(mine() + [row])   # put back in order for the rest of the test
     log("Home Screen Sections, choix propre d'un compte : rangée nouvelle cochée une fois, décochée respectée")
 
 
 def setup_je(lib, users):
-    """Masquages (« pas intéressé ») et avis notés, faits par chaque compte avec les routes de Jellyfin Enhanced."""
+    """Hidings (« not interested ») and rated reviews, made by each account with Jellyfin Enhanced's routes."""
     for name, p in PERSONAS.items():
         tok = None
         items = {}
@@ -442,19 +442,19 @@ def setup_je(lib, users):
 
 
 def setup_seerr(users):
-    """Seerr relié à Jellyfin, demandes et listes de suivi des comptes, puis Reco+ relié à Seerr (mode étendu)."""
+    """Seerr linked to Jellyfin, the accounts' requests and watchlists, then Reco+ linked to Seerr (extended mode)."""
     key = eco.setup_seerr(ADMIN_PASSWORD, users)
     wished = eco.wishes(PERSONAS, eco.seerr_users(), problems)
     pid = plugin_id("Reco+")
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
-    # test seulement : Seerr ne sert personne d'autre (rythme plus élevé) et une exploration plus courte suffit au circuit
+    # test only: Seerr serves nobody else (a higher pace) and a shorter exploration is enough for the circuit
     cfg.update({"SeerrEnabled": True, "SeerrUrl": "http://seerr:5055", "ExtendedEnabled": True, "SeerrRate": 30,
                 "ExtendedAnchors": 15, "ExtendedDetails": 120})
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
-    call("POST", "/RecoPlus/Secret", {"Name": "SeerrApiKey", "Value": key})   # jamais dans la configuration
+    call("POST", "/RecoPlus/Secret", {"Name": "SeerrApiKey", "Value": key})   # never in the configuration
     if "je" in EXPECT:
-        # Jellyfin Enhanced relié à Seerr, comme chez la plupart des utilisateurs du mode étendu : Reco+ réutilise alors ses
-        # cartes et sa fiche (chemin du ticket #50, jamais vu dans un navigateur auparavant)
+        # Jellyfin Enhanced linked to Seerr, as for most users of the extended mode: Reco+ then reuses its cards and its page
+        # (the path of issue #50, never seen in a browser before)
         jid = plugin_id("Jellyfin Enhanced")
         je = call("GET", f"/Plugins/{jid}/Configuration")
         je.update({"JellyseerrEnabled": True, "JellyseerrUrls": "http://seerr:5055", "JellyseerrApiKey": key})
@@ -468,7 +468,7 @@ def setup_seerr(users):
 
 
 def arrive(lib_before):
-    """Une demande arrive : son fichier est posé dans la bibliothèque (comme après Radarr), puis la bibliothèque est relue."""
+    """A request arrives: its file is put in the library (as after Radarr), then the library is scanned again."""
     media = Path(os.environ.get("SIM_MEDIA", "../../media"))
     arrived = {}
     for name, p in PERSONAS.items():
@@ -478,7 +478,7 @@ def arrive(lib_before):
             d.mkdir(parents=True, exist_ok=True)
             sample = next((media / "movies").rglob("*.mkv"))
             shutil.copyfile(sample, d / f"{safe(title)} ({year}).mkv")
-            # fiche du titre (comme Radarr la laisserait avec ses métadonnées) : la bibliothèque est analysée hors ligne
+            # the title's page (as Radarr would leave it with its metadata): the library is scanned offline
             tid = eco.tmdb_id(title, year, "movie")
             det = eco.seerr("GET", f"/api/v1/movie/{tid}") if tid else {}
             root = ET.Element("movie")
@@ -509,24 +509,24 @@ def task(key):
 
 
 def recompute():
-    """Demande un calcul complet et attend qu'il soit fini."""
+    """Asks for a full computation and waits for its end."""
     computed_after(lambda: call("POST", "/RecoPlus/Recompute"), "calcul complet")
 
 
 def computed_after(action, label):
-    """Fait `action`, puis attend la fin d'un calcul complet démarré après elle (problème s'il n'y en a pas)."""
-    # un calcul déjà en cours (celui du démarrage, « aucune liste en cache ») ne compte pas : seulement un calcul qui a
-    # démarré après la demande (sinon le rapport lisait les listes d'avant l'exploration Seerr)
+    """Does `action`, then waits for the end of a full computation started after it (a problem if there is none)."""
+    # a computation already running (the startup one, « no list in cache ») does not count: only a computation that started
+    # after the request (otherwise the report read the lists from before the Seerr exploration)
     def started(last):
-        # Jellyfin écrit jusqu'à 7 décimales et un « Z » : ramenées à ce que fromisoformat accepte
+        # Jellyfin writes up to 7 decimals and a « Z »: brought back to what fromisoformat accepts
         try:
             return dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", str(last.get("StartTimeUtc", ""))).replace("Z", "+00:00"))
         except ValueError:
             return None
 
-    # le dernier calcul connu avant la demande, terminé ou en cours : seul un calcul démarré ensuite compte. Une marge
-    # d'horloge (2 s) laissait passer un calcul lancé juste avant par l'enregistrement de la configuration de Seerr, sans
-    # sa clé : le rapport lisait les listes d'avant Seerr (12.2, eco)
+    # the last computation known before the request, finished or running: only a computation started afterwards counts. A
+    # clock margin (2 s) let through a computation started just before by saving Seerr's configuration, without its key:
+    # the report read the lists from before Seerr (12.2, eco)
     before = task("RecoPlusNightly") or {}
     prev = started(before.get("LastExecutionResult") or {}) if before.get("State") == "Idle" else dt.datetime.now(dt.timezone.utc)
     action()
@@ -543,14 +543,14 @@ def computed_after(action, label):
 
 
 def measure(lib, name, uid, p, items):
-    """Banc : rang des titres gardés de côté (vraiment regardés ensuite) chez Reco+ et chez la popularité dans le foyer ;
-    part du début de « Pour toi » dans les goûts du compte."""
+    """Bench: rank of the titles set aside (really watched afterwards) at Reco+ and in the household's popularity; share
+    of the start of « For you » within the account's taste."""
     import bench
     ranked = names(call("GET", "/Items/Suggestions", query={"userId": uid, "limit": 500, "type": "Movie,Series"}).get("Items", []))
     held = [find(lib, t)["Name"] for t, _, _ in p["holdout"]]
     known = {find(lib, t)["Name"] for t, *_ in p.get("watched", []) + p.get("episodes", []) + p.get("abandoned", [])}
     known |= {find(lib, t)["Name"] for t in p.get("favorites", []) + p.get("dislikes", [])}
-    # popularité dans le foyer : nombre de comptes qui ont regardé chaque titre (hors titres gardés de côté)
+    # popularity in the household: number of accounts that watched each title (titles set aside excluded)
     count: dict[str, int] = {}
     for q in PERSONAS.values():
         for t, *_ in q.get("watched", []) + q.get("episodes", []):
@@ -567,7 +567,7 @@ def measure(lib, name, uid, p, items):
 
 
 def hss_row(name, uid, section):
-    """Ce que Home Screen Sections renvoie au compte pour une rangée Reco+ (sa propre route, en tant que ce compte)."""
+    """What Home Screen Sections returns to the account for a Reco+ row (its own route, as that account)."""
     try:
         r = call("GET", f"/HomeScreen/Section/{section}", query={"userId": uid}, token=as_user(name))
     except HttpError as e:
@@ -599,8 +599,8 @@ def report(lib, users):
         problems.append(f"Jellyfin Enhanced : masquages ou avis non lus ({je_state})")
     if "seerr" in EXPECT and not (status["engine"].get("Seerr") or "").startswith("connecté"):
         problems.append(f"Seerr vu par Reco+ : {status['engine'].get('Seerr')}")
-    # sans Seerr configuré, les listes du moment sont « désactivé », pas « Seerr indisponible » (réservé à un Seerr configuré
-    # mais injoignable : vérifié quand le test l'arrête)
+    # without Seerr configured, the lists of the moment are « disabled », not « Seerr unavailable » (kept for a Seerr
+    # configured but unreachable: checked when the test stops it)
     if "seerr" not in EXPECT and status["engine"].get("TmdbLists") != "désactivé":
         problems.append(f"listes du moment sans Seerr : « {status['engine'].get('TmdbLists')} » au lieu de « désactivé »")
     if "hss" in EXPECT and "déclarées" not in (status.get("hss") or ""):
@@ -621,10 +621,10 @@ def report(lib, users):
             "recommandations_films": [{"parce_que": r.get("BaselineItemName"), "titres": names(r.get("Items", []))} for r in recs or []],
             "plus_comme_ceci": {"de": anchor["Name"], "titres": names(similar.get("Items", []))} if anchor else None,
         }
-        # aperçu visuel (onglet Aperçu) : mêmes rangées, « Pour toi » en tête, titres hors bibliothèque à leur place
+        # visual preview (Preview tab): the same rows, « For you » on top, titles outside the library in their place
         cards = prev.get("cards") or []
         acc["apercu_cartes"] = {c["Title"]: len(c["Cards"]) for c in cards}
-        # listes du moment telles que le compte les voit, titres hors bibliothèque compris (✦), avec leur année : à relire
+        # lists of the moment as the account sees them, titles outside the library included (✦), with their year: to read
         lists = ("Tendances", "Populaires", "Meilleurs", "Sorties", "AVenir")
         acc["listes_apercu"] = {c["Title"]: [f"{x.get('Name')} ({x.get('Year') or '?'})" + (" ✦" if x.get("External") else "") for x in c["Cards"][:12]]
                                 for c in cards if any(str(c.get("Id", "")).startswith(l) for l in lists)}
@@ -654,16 +654,16 @@ def report(lib, users):
                 problems.append(f"{name} : titre demandé ou en liste de suivi reproposé hors bibliothèque")
             if name != "nouveau" and not ext.get("items"):
                 problems.append(f"{name} : aucun titre hors bibliothèque (mode étendu)")
-            # « tu as aimé » seulement pour un titre vu ou aimé ; un titre demandé : « tu attends »
+            # « you liked » only for a title watched or liked; a requested title: « you are waiting for »
             for title, _, _ in p.get("requests", []) + p.get("watchlist", []):
                 if any(f"Parce que tu as aimé {title}" in e for e in acc["hors_bibliotheque"]):
                     problems.append(f"{name} : « Parce que tu as aimé {title} » alors qu'il est seulement demandé")
-            # saga : jamais un volet plus loin que le premier pas encore vu (Harry Potter 3 et 4 sont dans la bibliothèque) ;
-            # les volets sont des films : une série du même nom (« Harry Potter », 2026, en tendance) n'en est pas un
+            # saga: never an instalment further than the first not watched yet (Harry Potter 3 and 4 are in the library); the
+            # instalments are films: a series of the same name (« Harry Potter », 2026, trending) is not one
             hp = [f"{e['Name']} ({e.get('Year') or '?'})" for e in ext.get("items", []) if e.get("MediaType") == "movie" and str(e.get("Name", "")).startswith("Harry Potter")]
             if name == "potter" and hp:
                 problems.append(f"{name} : volet de Harry Potter hors bibliothèque proposé avant les tomes 3 et 4 {hp}")
-            # sans goût connu : pas de pépite tirée au hasard dans tout TMDb
+            # without a known taste: no gem drawn at random from all of TMDb
             if name == "nouveau" and any(re.search(r"— Pépite peu connue( ·|$)", e) for e in acc["hors_bibliotheque"]):
                 problems.append(f"{name} : pépites tous genres proposées à un compte sans goût connu")
         if "hss" in EXPECT:
@@ -672,7 +672,7 @@ def report(lib, users):
                 problems.append(f"{name} : rangée « Pour toi » vide dans Home Screen Sections")
             elif seen & set(acc["hss_pour_toi"]):
                 problems.append(f"{name} : titres déjà vus dans la rangée HSS {sorted(seen & set(acc['hss_pour_toi']))}")
-        # pourquoi chaque titre (fiche du titre) : les raisons servies au script, pour les premiers de « Pour toi »
+        # why each title (title's page): the reasons served to the script, for the first ones of « For you »
         why = call("GET", "/RecoPlus/Extended", query={"lang": "fr"}, token=as_user(name)).get("reasons") or {}
         by_id = {i["Id"].replace("-", "").lower(): i["Name"] for i in lib.values()}
         named = {by_id.get(k, k): v for k, v in why.items()}
@@ -688,13 +688,13 @@ def report(lib, users):
             problems.append(f"{name} : titres déjà vus proposés {sorted(bad)}")
         if name != "nouveau" and not any(v for k, v in acc["rangees"].items()):
             problems.append(f"{name} : toutes les rangées sont vides")
-    # nouvelles sorties (TMDb via Seerr) : au moins un compte en reçoit
+    # new releases (TMDb through Seerr): at least one account gets some
     if "seerr" in EXPECT:
         got = {n: a["apercu_cartes"].get("Nouvelles sorties", 0) + a["apercu_cartes"].get("Nouvelles sorties : films", 0)
                + a["apercu_cartes"].get("Nouvelles sorties : séries", 0) for n, a in out["accounts"].items()}
         out["nouvelles_sorties"] = got
-        # où les titres de chaque liste se perdent : renvoyés par Seerr, gardés, bibliothèque, hors bibliothèque avec fiche ;
-        # puis, par compte, proposables (pool) et placés dans une rangée
+        # where the titles of each list get lost: returned by Seerr, kept, library, outside the library with a page; then, per
+        # account, offerable (pool) and placed in a row
         out["listes"] = status["engine"].get("TmdbListCounts")
         for n in out["accounts"]:
             src = (call("GET", "/RecoPlus/Preview", query={"userId": users[n], "lang": "fr"}).get("sources") or {}).get("list")
@@ -705,8 +705,8 @@ def report(lib, users):
 
 
 def after_report(lib, users):
-    """Bouton « Demander » (au nom du compte), puis arrivée d'un titre demandé : en tête de « Pour toi » de celui qui l'a
-    demandé pendant quelques jours (RequestArrivedDays, 3 par défaut), dans aucune autre de ses rangées."""
+    """« Request » button (on behalf of the account), then a requested title arrives: on top of « For you » of the one who
+    requested it for a few days (RequestArrivedDays, 3 by default), in none of its other rows."""
     out = {}
     name = "action"
     items = call("GET", "/RecoPlus/Extended", token=as_user(name)).get("items", [])
@@ -740,19 +740,19 @@ def after_report(lib, users):
 
 
 def sec_get(cfg, sid):
-    """Section d'identifiant sid dans une configuration (HomeSections), ou None."""
+    """Section of identifier sid in a configuration (HomeSections), or None."""
     return next((x for x in cfg.get("HomeSections") or [] if x.get("Id") == sid), None)
 
 
 def sec_set(cfg, sid, **kw):
-    """Change des réglages d'une section de la configuration (rien si elle n'existe pas) ; renvoie la configuration."""
+    """Changes settings of a section of the configuration (nothing if it does not exist); returns the configuration."""
     if (x := sec_get(cfg, sid)) is not None:
         x.update(kw)
     return cfg
 
 
 def sec_add(cfg, sections, first=False):
-    """Ajoute des sections : avant la suite du classement (là où une section ajoutée allait avant 1.5.0), ou en tête."""
+    """Adds sections: before the rest of the ranking (where an added section went before 1.5.0), or on top."""
     cur = list(cfg.get("HomeSections") or [])
     at = 0 if first else next((i for i, x in enumerate(cur) if x.get("Id") == "Suite"), len(cur))
     cfg["HomeSections"] = cur[:at] + list(sections) + cur[at:]
@@ -760,7 +760,7 @@ def sec_add(cfg, sections, first=False):
 
 
 def restored_from(original, cur):
-    """Configuration d'avant remise, sauf ce qui ne recule jamais : numéro de section suivant, sections déjà proposées à HSS."""
+    """Previous configuration put back, except what never goes back: next section number, sections already offered to HSS."""
     r = dict(original)
     r["NextCustomId"] = max(int(original.get("NextCustomId") or 1), int(cur.get("NextCustomId") or 1))
     r["SectionsOffered"] = cur.get("SectionsOffered")
@@ -769,9 +769,9 @@ def restored_from(original, cur):
 
 def row_switch_check(users):
     """
-    Interrupteur d'une rangée (onglet Accueil) : coupée, elle n'est plus calculée (absente de l'aperçu de chaque compte,
-    ses titres vont aux rangées suivantes) ; remise, elle revient. La suite du classement (films, séries : présente dans
-    toutes les variantes) ; avec Seerr, aussi une liste du moment.
+    A row's switch (Home tab): off, it is no longer computed (missing from each account's preview, its titles go to the
+    next rows); back on, it comes back. The rest of the ranking (films, series: present in every variant); with Seerr,
+    a list of the moment too.
     """
     pid = plugin_id("Reco+")
     off = ["Suite"] + (["Populaires"] if "seerr" in EXPECT else [])
@@ -807,9 +807,9 @@ def row_switch_check(users):
 
 def preset_delete_check(users):
     """
-    Une section par défaut est une section comme les autres : supprimée (« Nouveautés »), elle n'est plus calculée, sort du
-    tableau de Home Screen Sections et du choix d'un compte qui a le sien ; remise (sections par défaut), elle revient avec
-    son identifiant, dans le tableau et cochée chez ce compte, une fois.
+    A default section is a section like the others: deleted (« Recently added »), it is no longer computed, leaves the
+    Home Screen Sections table and the choice of an account that has its own; put back (default sections), it comes back
+    with its identifier, in the table and ticked for that account, once.
     """
     pid = plugin_id("Reco+")
     original = call("GET", f"/Plugins/{pid}/Configuration")
@@ -817,8 +817,8 @@ def preset_delete_check(users):
     out = {}
     hss = "hss" in EXPECT
     mine = lambda: [x for x in call("GET", "/ModularHomeViews/UserSettings", token=as_user("potter")).get("EnabledSections") or [] if x.startswith("RecoPlusNouveautes")]
-    # sections que HSS sert à « anime » : son accueil, chargé à chaque étape, remplit le cache de HSS (une heure, prolongée
-    # à chaque visite) ; une section remise doit y revenir sans redémarrage (1.7.0 : rangées absentes pour un compte)
+    # sections HSS serves to « anime »: its home screen, loaded at each step, fills HSS's cache (one hour, extended at each
+    # visit); a section put back must come back there without a restart (1.7.0: rows missing for an account)
     served = lambda: {x.get("Section") for x in call("GET", "/HomeScreen/Sections", query={"userId": users["anime"]}, token=as_user("anime")).get("Items") or []}
     before = {"tableau": [x for x in hss_table() if x and x.startswith("RecoPlusNouveautes")], "potter": mine()} if hss else {}
     if hss and "anime" in users:
@@ -837,7 +837,7 @@ def preset_delete_check(users):
             out["supprimée"] = {"tableau": [x for x in hss_table() if x and x.startswith("RecoPlusNouveautes")], "potter": mine()}
             if out["supprimée"]["tableau"] or out["supprimée"]["potter"]:
                 problems.append(f"section « Nouveautés » supprimée : encore dans HSS {out['supprimée']}")
-            # aucune place vide laissée dans le tableau : HSS 3.0 ne sert plus rien quand un écart suit la première place
+            # no empty place left in the table: HSS 3.0 serves nothing when a gap follows the first place
             if "anime" in users:
                 now = served()
                 out["sections servies par HSS (anime)"] = len(now)
@@ -866,9 +866,9 @@ def preset_delete_check(users):
 
 def feed_check(users):
     """
-    Usages : les suggestions (/Items/Suggestions, bandeaux) et les recommandations de films lisent la section choisie
-    (onglet Accueil). Section « Nouveautés » : seulement des titres de la bibliothèque arrivés depuis son nombre de jours, une seule
-    catégorie pour les recommandations de films ; puis remis à leurs défauts (« Pour toi », catégories « Parce que »).
+    Uses: the suggestions (/Items/Suggestions, banners) and the movie recommendations read the chosen section (Home
+    tab). « Recently added » section: only library titles arrived within its number of days, a single category for
+    the movie recommendations; then put back to their defaults (« For you », « Because » categories).
     """
     pid = plugin_id("Reco+")
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
@@ -886,7 +886,7 @@ def feed_check(users):
             old = [i["Name"] for i in sugg + [x for r in recs for x in r.get("Items", [])]
                    if dt.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", str(i.get("DateCreated") or "1970-01-01T00:00:00Z")).replace("Z", "+00:00")) < cut]
             out[name] = {"suggestions": [i["Name"] for i in sugg], "categories": [(r.get("BaselineItemName"), len(r.get("Items", []))) for r in recs]}
-            # ce que l'aperçu dit que lit chaque usage = ce que Jellyfin sert vraiment (la section choisie, pas « Pour toi »)
+            # what the preview says each use reads = what Jellyfin really serves (the chosen section, not « For you »)
             feeds = {f["Usage"]: f for f in call("GET", "/RecoPlus/Preview", query={"userId": uid, "lang": "fr"}).get("feeds") or []}
             want = [x.removesuffix(" (série)") for x in (feeds.get("Suggestions") or {}).get("Titles", [])]
             out[name]["apercu"] = want[:10]
@@ -897,7 +897,7 @@ def feed_check(users):
             rec_items = {x["Name"] for r in recs for x in r.get("Items", [])}
             feed_recs = {x.removesuffix(" (série)") for x in (feeds.get("MovieRecs") or {}).get("Titles", [])}
             if rec_items - feed_recs and len(feed_recs) >= 15:
-                pass   # l'aperçu ne montre que les 15 premiers : rien à conclure au-delà
+                pass   # the preview shows only the first 15: nothing to conclude beyond
             elif rec_items - feed_recs:
                 problems.append(f"{name} : /Movies/Recommendations sert des titres hors de la section choisie {sorted(rec_items - feed_recs)[:5]}")
             if not sugg:
@@ -919,7 +919,7 @@ def norm_id(x) -> str:
 
 
 def item_meta(ids) -> dict:
-    """Fiches de la bibliothèque (année, sortie, note, genres, saga, type) par identifiant sans tirets."""
+    """Library pages (year, release, rating, genres, saga, type) by identifier without dashes."""
     ids = sorted({norm_id(i) for i in ids if i})
     out = {}
     for k in range(0, len(ids), 100):
@@ -931,7 +931,7 @@ def item_meta(ids) -> dict:
 
 
 def preview_cards(uid, lang="fr") -> dict:
-    """Rangées de l'aperçu d'un compte (identifiant → cartes), seulement celles qui ont des cartes."""
+    """Rows of an account's preview (identifier → cards), only those that have cards."""
     return {c["Id"]: c for c in call("GET", "/RecoPlus/Preview", query={"userId": uid, "lang": lang}).get("cards") or [] if c.get("Cards")}
 
 
@@ -940,8 +940,8 @@ def local_cards(row) -> list:
 
 
 def order_breaks(cards, meta, key) -> list:
-    """Paires voisines dans le mauvais ordre (décroissant attendu) ; une saga peut avoir remplacé un volume par le premier
-    pas encore vu (règle de saga) : une paire qui touche un titre de saga ne compte pas."""
+    """Neighbouring pairs in the wrong order (decreasing expected); a saga may have replaced an instalment by the first not
+    watched yet (saga rule): a pair touching a saga title does not count."""
     bad = []
     for a, b in zip(cards, cards[1:]):
         ma, mb = meta.get(norm_id(a.get("ItemId")), {}), meta.get(norm_id(b.get("ItemId")), {})
@@ -954,7 +954,7 @@ def order_breaks(cards, meta, key) -> list:
 
 
 def hss_registered() -> set:
-    """Sections que Home Screen Sections connaît vraiment (déclarées, dans ce démarrage de Jellyfin)."""
+    """Sections Home Screen Sections really knows (declared, in this start of Jellyfin)."""
     return {x.get("Section") for x in call("GET", "/ModularHomeViews/Sections").get("Items", [])}
 
 
@@ -964,15 +964,15 @@ def hss_table() -> list:
 
 def custom_section_check(lib, users):
     """
-    Sections personnalisées sur un vrai serveur, plusieurs à la fois, de toutes les formes :
-    A « Animation » (classement, genre, en 2 rangées), B (titre vide, bibliothèque Films, année, note, ordre par note,
-    6 titres), C (nouveautés, ordre par sortie), D (coupée), E (liste du moment, mélange : avec Seerr seulement).
-    Chacune ne montre que ce que ses filtres acceptent, aucune ne reprend un titre d'une autre rangée ; la section coupée
-    et la liste sans Seerr ne sont ni calculées ni déclarées ; avec HSS, déclarées, dans son tableau et cochées chez un
-    compte qui a son propre choix. Puis : ordre de priorité (A en tête prend les titres d'animation de « Pour toi »),
-    les deux usages qui lisent une section personnalisée, un redémarrage de Jellyfin (configuration et déclarations
-    intactes, rangée coupée enfin retirée de HSS, remise : déclarée à nouveau), la suppression (tableau et choix du compte).
-    La configuration est remise comme avant.
+    Custom sections on a real server, several at once, of every form:
+    A « Animation » (ranking, genre, in 2 rows), B (empty title, Movies library, year, rating, ordered by rating,
+    6 titles), C (new arrivals, ordered by release), D (off), E (list of the moment, mixed: with Seerr only).
+    Each shows only what its filters accept, none takes a title of another row; the section off and the list without
+    Seerr are neither computed nor declared; with HSS, declared, in its table and ticked for an account that has its
+    own choice. Then: priority order (A on top takes the animation titles of « For you »), the two uses that read a
+    custom section, a restart of Jellyfin (configuration and declarations intact, the row off finally removed from
+    HSS, put back: declared again), the deletion (table and the account's choice).
+    The configuration is put back as before.
     """
     pid = plugin_id("Reco+")
     before = call("GET", f"/Plugins/{pid}/Configuration")
@@ -991,7 +991,7 @@ def custom_section_check(lib, users):
         {**base, "Id": C, "Title": "Sorties test", "Source": "New", "NewDays": 3650, "OrderBy": "Released"},
         {**base, "Id": D, "Title": "Coupée test", "Enabled": False},
         {**base, "Id": E, "Title": "Tendances test", "Source": "List", "List": "Tendances", "Content": "Mix"},
-        # ancrée sur un titre aimé, tirée d'une liste du moment (avec Seerr) : « Parce que tu as aimé » n'est plus une source à part
+        # anchored on a liked title, drawn from a list of the moment (with Seerr): « Because you liked » is no longer a source apart
         {**base, "Id": F, "Title": "", "Source": "List", "List": "Populaires", "Anchored": True, "SimilarityShare": 0.7, "MinTitles": 3},
     ]
     names_ = [x for x in ("anime", "famille", "cinephile", "potter") if x in users]
@@ -1002,13 +1002,13 @@ def custom_section_check(lib, users):
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
 
     def order(ids):
-        """Sections dans cet ordre de priorité (les autres gardent le leur, à la suite)."""
+        """Sections in this priority order (the others keep theirs, after)."""
         cur = call("GET", f"/Plugins/{pid}/Configuration")
         secs = cur.get("HomeSections") or []
         cur["HomeSections"] = [x for i in ids for x in secs if x.get("Id") == i] + [x for x in secs if x.get("Id") not in ids]
         call("POST", f"/Plugins/{pid}/Configuration", cur)
 
-    # avant : premier titre d'animation de « Pour toi » de « anime » (pas épinglé), pour l'ordre de priorité
+    # before: first animation title of « For you » of « anime » (not pinned), for the priority order
     first_anim = None
     if "anime" in users:
         rows0 = preview_cards(users["anime"])
@@ -1024,7 +1024,7 @@ def custom_section_check(lib, users):
             meta = item_meta(x.get("ItemId") for r in rows.values() for x in local_cards(r))
             g = lambda x: meta.get(norm_id(x.get("ItemId")), {})
             res = {}
-            # A : animation seulement, films d'un côté, séries de l'autre
+            # A: animation only, films on one side, series on the other
             for half, want in ((A + "Films", "Movie"), (A + "Series", "Series")):
                 cards = local_cards(rows.get(half))
                 res[half] = [x["Name"] for x in cards]
@@ -1035,7 +1035,7 @@ def custom_section_check(lib, users):
                 problems.append(f"{name} : section en 2 rangées servie aussi en une seule ({A})")
             if name in ("anime", "famille") and not (res[A + "Films"] or res[A + "Series"]):
                 problems.append(f"{name} : section « Animation test » vide ({sorted(rows)})")
-            # B : bibliothèque Films, depuis 2000, note ≥ 7, par note décroissante, 6 titres au plus
+            # B: Movies library, since 2000, rating ≥ 7, by decreasing rating, 6 titles at most
             cards = local_cards(rows.get(B))
             res[B] = [f"{x['Name']} ({g(x).get('ProductionYear')}, {g(x).get('CommunityRating')})" for x in cards]
             wrong = [x["Name"] for x in cards if g(x).get("Type") != "Movie" or (g(x).get("ProductionYear") or 0) < 2000 or (g(x).get("CommunityRating") or 0) < 7]
@@ -1047,7 +1047,7 @@ def custom_section_check(lib, users):
                 problems.append(f"{name} : section B (bibliothèque Films, depuis 2000, note ≥ 7) vide")
             if bad := order_breaks(cards, meta, lambda m: m.get("CommunityRating")):
                 problems.append(f"{name} : section B pas rangée par note {bad[:3]}")
-            # C : nouveautés, par date de sortie
+            # C: new arrivals, by release date
             cards = local_cards(rows.get(C))
             res[C] = [f"{x['Name']} ({(g(x).get('PremiereDate') or '')[:10]})" for x in cards]
             if name in ("anime", "cinephile") and not cards:
@@ -1055,7 +1055,7 @@ def custom_section_check(lib, users):
             if bad := order_breaks(cards, meta, lambda m: (m.get("PremiereDate") or "")[:10] or None):
                 problems.append(f"{name} : section C pas rangée par date de sortie {bad[:3]}")
             problems.extend(anchored.because_rows(name, rows))
-            # D coupée : rien ; E : seulement avec Seerr, avec des titres hors bibliothèque
+            # D off: nothing; E: only with Seerr, with titles outside the library
             if D in rows:
                 problems.append(f"{name} : section coupée calculée ({len(rows[D]['Cards'])} cartes)")
             if not seerr and E in rows:
@@ -1064,7 +1064,7 @@ def custom_section_check(lib, users):
                 res[E] = [("↗ " if x.get("External") else "") + x["Name"] for x in (rows.get(E) or {}).get("Cards", [])]
                 res[F], bad = anchored.anchored_section(name, rows, F)
                 problems.extend(bad)
-            # aucune section ne reprend un titre d'une autre rangée (reprises coupées par défaut)
+            # no section takes again a title of another row (repeats off by default)
             seen, dup = {}, set()
             for rid, r in rows.items():
                 for x in local_cards(r):
@@ -1096,7 +1096,7 @@ def custom_section_check(lib, users):
             if want - set(mine):
                 problems.append(f"HSS : nouvelles sections pas cochées chez un compte qui a son propre choix {sorted(want - set(mine))}")
 
-        # ordre de priorité : A en tête prend le meilleur titre d'animation que « Pour toi » avait
+        # priority order: A on top takes the best animation title « For you » had
         order([A])
         recompute()
         if "anime" in users and first_anim:
@@ -1137,7 +1137,7 @@ def custom_section_check(lib, users):
         out["redémarrage"] = restart_check(A, B, C)
     finally:
         cur = call("GET", f"/Plugins/{pid}/Configuration")
-        call("POST", f"/Plugins/{pid}/Configuration", restored_from(before, cur))   # un identifiant n'est jamais réutilisé
+        call("POST", f"/Plugins/{pid}/Configuration", restored_from(before, cur))   # an identifier is never reused
         if "hss" in EXPECT:
             gone = [x for x in hss_table() if "Perso" in (x or "")]
             if gone:
@@ -1151,9 +1151,9 @@ def custom_section_check(lib, users):
 
 def restart_check(A, B, C):
     """
-    Redémarrage de Jellyfin avec des sections personnalisées et une rangée coupée : configuration identique, sections
-    déclarées et calculées à nouveau ; HSS n'a pas de retrait, la rangée coupée ne disparaît de ses sections qu'au
-    redémarrage ; remise ensuite, elle est déclarée tout de suite (sans redémarrer).
+    Restart of Jellyfin with custom sections and a row off: identical configuration, sections declared and computed
+    again; HSS has no removal, the row off leaves its sections only at the restart; put back afterwards, it is declared
+    at once (without a restart).
     """
     if not shutil.which("docker"):
         return "pas de Docker ici : redémarrage non vérifié"
@@ -1194,18 +1194,18 @@ def restart_check(A, B, C):
 
 
 def by_id(x):
-    """Liste d'objets à identifiant (sections) en dictionnaire par identifiant, sinon None."""
+    """List of objects with an identifier (sections) as a dictionary by identifier, otherwise None."""
     if isinstance(x, list) and x and all(isinstance(e, dict) and "Id" in e for e in x):
         return {e["Id"]: e for e in x}
     return None
 
 
 def config_diff(a, b, path="") -> list:
-    """Valeurs différentes entre deux configurations (clés absentes d'un côté comprises), chemin par chemin ; une liste
-    de sections se compare section par section (« HomeSections.Tendances.MinPopularity »), et son ordre à part."""
+    """Values that differ between two configurations (keys missing on one side included), path by path; a list of
+    sections is compared section by section (« HomeSections.Tendances.MinPopularity »), and its order apart."""
     ia, ib = by_id(a), by_id(b)
     if ia is not None and ib is not None:
-        # ordre des sections présentes des deux côtés (une section ajoutée ou retirée se voit à part, par ses valeurs)
+        # order of the sections present on both sides (a section added or removed is seen apart, by its values)
         ka, kb = [i for i in ia if i in ib], [i for i in ib if i in ia]
         order = [] if ka == kb else [f"{path}.(ordre) : {ka!r} → {kb!r}"]
         return order + config_diff(ia, ib, path)
@@ -1223,8 +1223,8 @@ def config_diff(a, b, path="") -> list:
 
 
 def pour_toi_off_check(users):
-    """« Pour toi » coupée : ni calculée ni montrée, et ses meilleurs titres passent aux rangées suivantes (avant 1.4.0,
-    masquée par HSS, elle les gardait pour elle et ils disparaissaient de l'accueil)."""
+    """« For you » off: neither computed nor shown, and its best titles go to the next rows (before 1.4.0, hidden by HSS,
+    it kept them for itself and they disappeared from the home screen)."""
     pid = plugin_id("Reco+")
     names_ = [x for x in ("cinephile", "anime") if x in users]
     top = {}
@@ -1255,10 +1255,10 @@ def pour_toi_off_check(users):
 
 def config_page_check(users):
     """
-    Page de configuration dans un vrai navigateur, en administrateur : chaque onglet s'ouvre sans erreur JavaScript ;
-    Enregistrer sans rien toucher ne change aucune valeur (une section aux valeurs inconnues de la bibliothèque comprise) ;
-    une section créée dans la page (titre, films seulement, genre coché, taille, montée d'un cran dans la priorité, lue par
-    les suggestions) est enregistrée telle quelle ; dupliquer et supprimer aussi. La configuration est remise comme avant.
+    Settings page in a real browser, as administrator: each tab opens without a JavaScript error; Save without
+    touching anything changes no value (a section with values unknown to the library included); a section created in
+    the page (title, films only, genre ticked, size, moved up one step in the priority, read by the suggestions) is
+    saved as it is; duplicate and delete too. The configuration is put back as before.
     """
     try:
         from playwright.sync_api import sync_playwright
@@ -1274,10 +1274,10 @@ def config_page_check(users):
     cfg = dict(original)
     sections = [keep]
     if os.environ.get("SIM_HOSTILE"):
-        # titres aux métadonnées hostiles, forcés dans l'aperçu (étiquettes qu'eux seuls portent, en tête de la priorité)
+        # titles with hostile metadata, forced into the preview (tags only they carry, at the top of the priority)
         sections.append({"Id": f"Perso{n + 1}", "Title": "Pièges", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local",
                          "OrderBy": "Taste", "Tags": ["javascript:window.__rpxss=1", "../../etc/passwd"]})
-    sec_add(cfg, sections[1:], first=True)   # pièges : section en tête de la priorité
+    sec_add(cfg, sections[1:], first=True)   # traps: section at the top of the priority
     sec_add(cfg, sections[:1])
     cfg["NextCustomId"] = n + 2
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
@@ -1294,8 +1294,8 @@ def config_page_check(users):
     def submit(page):
         page.evaluate("() => document.querySelector('#rpSaved').classList.add('rp-hidden')")
         page.click("#rpSaveBar button[type=submit]")
-        # enregistrer passe par Jellyfin, qui peut être occupé par un calcul complet : 30 s ne suffisaient pas toujours (12.4 je,
-        # 2026-12-02, le même test vert juste avant et juste après)
+        # saving goes through Jellyfin, which can be busy with a full computation: 30 s was not always enough (12.4 je,
+        # 2026-12-02, the same test green just before and just after)
         page.wait_for_selector("#rpSaved:not(.rp-hidden)", state="visible", timeout=90000)
         time.sleep(1)
 
@@ -1319,17 +1319,17 @@ def config_page_check(users):
                 problems.append(f"page de configuration : accessibilité, violations WCAG A / AA sérieuses ou critiques {grave} (exemples dans le rapport)")
             page.click('.rp-tab[data-tab="etat"]')
             problems.extend(x for x in [browser.sticky_focus(page, "#rpRecheck", "#rpRecompute")] if x)
-            # aperçu d'un compte (titres de la bibliothèque, hostiles compris) : affiché comme du texte, aucun script exécuté
+            # an account's preview (library titles, hostile ones included): shown as text, no script run
             page.click('.rp-tab[data-tab="apercu"]')
             try:
                 page.select_option("#rpPreviewUser", users.get("anime") or next(iter(users.values())))
             except Exception:
-                pass   # compte absent de la liste : aperçu du compte proposé par défaut
+                pass   # account missing from the list: preview of the account offered by default
             page.click("#rpPreviewBtn")
             try:
                 page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
             except Exception:
-                pass   # aperçu vide : la vérification qui suit porte sur les scripts, pas sur les cartes
+                pass   # empty preview: the check that follows is about scripts, not cards
             time.sleep(2)
             if page.evaluate("() => !!window.__rpxss"):
                 problems.append("page de configuration, aperçu : un script venu des métadonnées s'est exécuté")
@@ -1340,7 +1340,7 @@ def config_page_check(users):
                 if not out["aperçu, titres hostiles affichés"]:
                     problems.append("page de configuration, aperçu : titres hostiles jamais affichés (contrôle des scripts sans objet)")
 
-            # 1. enregistrer sans rien toucher
+            # 1. save without touching anything
             page.click('.rp-tab[data-tab="general"]')
             submit(page)
             diff = config_diff(start, get())
@@ -1348,7 +1348,7 @@ def config_page_check(users):
             if diff:
                 problems.append(f"page : enregistrer sans rien toucher change {len(diff)} valeur(s) {diff[:6]}")
 
-            # 2. une section créée dans la page
+            # 2. a section created in the page
             page.click('.rp-tab[data-tab="accueil"]')
             cards = "() => [...document.querySelectorAll('#rpSections .rp-section')].map(c => c.dataset.id)"
             page.select_option("#rpSectionFrom", "Suite")
@@ -1356,7 +1356,7 @@ def config_page_check(users):
             new = page.evaluate(cards)[-1]
             page.fill(f"#rp_s_{new}_Title", "Créée dans la page")
             page.select_option(f"#rp_s_{new}_Kind", "Movies")
-            # filtres : champs à jetons, frappe caractère par caractère puis Entrée (genre proposé, étiquette inconnue gardée)
+            # filters: token fields, typing character by character then Enter (genre suggested, unknown tag kept)
             page.type(f"#rp_s_{new}_Genres", "Animation", delay=15)
             page.press(f"#rp_s_{new}_Genres", "Enter")
             page.type(f"#rp_s_{new}_ExcludeTags", "found footage", delay=15)
@@ -1386,7 +1386,7 @@ def config_page_check(users):
             if other:
                 problems.append(f"page : créer une section a changé d'autres réglages {other[:6]}")
 
-            # 3. dupliquer la section existante, supprimer celle créée
+            # 3. duplicate the existing section, delete the one created
             page.click('.rp-tab[data-tab="accueil"]')
             page.click(f'#rpSections .rp-section[data-id="{keep["Id"]}"] .rp-section-head button.raised >> nth=0')
             page.click(f'#rpSections .rp-section[data-id="{new}"] .rp-section-head button.raised >> nth=1')
@@ -1405,7 +1405,7 @@ def config_page_check(users):
             out["suggestions après suppression"] = d.get("SuggestionsSection")
             page.screenshot(path=str(OUT / "config-sections.jpg"), full_page=True, type="jpeg", quality=60)
 
-            # 4. la page et l'accueil en allemand et en espagnol (réglage « Langue » du plugin)
+            # 4. the page and the home screen in German and in Spanish (the plugin's « Language » setting)
             src = Path(__file__).resolve().parents[2] / "src" / "RecoPlus.Engine"
             for lang_name, file in (("German", "german"), ("Spanish", "spanish")):
                 tr = json.loads((src / f"{file}.json").read_text(encoding="utf-8"))
@@ -1419,7 +1419,7 @@ def config_page_check(users):
                 want = {"etat": tr["Status"], "general": tr["General"], "accueil": tr["Home"], "apercu": tr["Preview"]}
                 add = page.evaluate("() => (document.querySelector('#rpSectionAdd') || {}).textContent || ''").strip()
                 wrong = {k: labels.get(k) for k, v in want.items() if labels.get(k) != v}
-                if "listes" in labels:   # onglet Listes dissous en 1.5.0 (réglages dans l'onglet Accueil et les sections)
+                if "listes" in labels:   # Lists tab dissolved in 1.5.0 (settings in the Home tab and the sections)
                     wrong["onglet Listes"] = labels["listes"]
                 if add != tr["Add a section"]:
                     wrong["#rpSectionAdd"] = add
@@ -1448,7 +1448,7 @@ USER_ROUTES = [("GET", "/RecoPlus/Extended"), ("POST", "/RecoPlus/Impressions"),
 
 
 def status_of(method, path, token, query=None, body=None) -> int:
-    """Code HTTP d'un appel (jeton donné ; « - » : aucun jeton). Une réponse 2xx vaut 200."""
+    """HTTP code of a call (token given; « - »: no token). A 2xx answer counts as 200."""
     try:
         _call(method, path, body if body is not None else ({} if method == "POST" else None), query, 30, token=token)
         return 200
@@ -1458,11 +1458,11 @@ def status_of(method, path, token, query=None, body=None) -> int:
 
 def security_check(users):
     """
-    Droits : un compte ordinaire n'atteint aucune route d'administration de Reco+ (configuration, aperçu, secrets,
-    calibrage, journal…) ; sans session, aucune route du plugin sauf le script et l'icône ; un compte ne lit que ses propres
-    réglages. Secrets : la clé de Seerr n'apparaît nulle part en entier (configuration, état, journal du plugin et du
-    serveur, fichiers de Jellyfin) sauf dans le magasin de secrets, lisible par le seul serveur. Lancé en dernier : une
-    route mal protégée ferait vraiment son effet.
+    Rights: an ordinary account reaches no administration route of Reco+ (configuration, preview, secrets, calibration,
+    log…); without a session, no route of the plugin except the script and the icon; an account reads only its own
+    settings. Secrets: Seerr's key appears nowhere in full (configuration, status, the plugin's and the server's logs,
+    Jellyfin's files) except in the secret store, readable by the server only. Run last: a badly protected route would
+    really have its effect.
     """
     out = {}
     name = next(x for x in ("famille", "cinephile", "anime") if x in users)
@@ -1481,7 +1481,7 @@ def security_check(users):
         problems.append("sécurité : la configuration de Reco+ est lisible par un compte ordinaire (Jellyfin)")
     if status_of("POST", f"/Plugins/{pid}/Configuration", tok, body=call("GET", f"/Plugins/{pid}/Configuration")) == 200:
         problems.append("sécurité : la configuration de Reco+ est modifiable par un compte ordinaire")
-    # un compte ne voit que ses réglages, même en demandant ceux d'un autre
+    # an account sees only its own settings, even when asking for another's
     if call("GET", "/RecoPlus/Me", query={"lang": "fr", "userId": other}, token=tok) != call("GET", "/RecoPlus/Me", query={"lang": "fr"}, token=tok):
         problems.append("sécurité : RecoPlus/Me avec l'identifiant d'un autre compte ne rend pas les réglages du compte connecté")
     out["routes vérifiées"] = len(ADMIN_ROUTES) + len(USER_ROUTES)
@@ -1499,7 +1499,7 @@ def security_check(users):
         if key in logs.stdout + logs.stderr:
             where.append("journal du serveur")
         files = subprocess.run(["docker", "exec", "jf", "grep", "-rlF", key, "/config"], capture_output=True, text=True).stdout.split()
-        # Jellyfin Enhanced garde sa propre copie de la clé (sa configuration) : son affaire, pas celle de Reco+
+        # Jellyfin Enhanced keeps its own copy of the key (its configuration): its business, not Reco+'s
         where += [f for f in files if not f.endswith("/secrets.json") and "JellyfinEnhanced" not in f]
         if where:
             problems.append(f"sécurité : clé de Seerr en clair dans {where}")
@@ -1515,8 +1515,8 @@ def security_check(users):
 
 def split_merge_check(users):
     """
-    Rangée préréglée séparée puis réunie, avec HSS : dans le tableau, la nouvelle forme prend la place de l'ancienne ;
-    seul un compte qui a son propre choix est mis à jour ; un compte qui suit le tableau n'obtient pas de choix figé.
+    Preset row split then joined, with HSS: in the table, the new form takes the old one's place; only an account that
+    has its own choice is updated; an account that follows the table gets no frozen choice.
     """
     import subprocess
     pid = plugin_id("Reco+")
@@ -1564,8 +1564,8 @@ def split_merge_check(users):
 
 
 def bounds_check(users):
-    """Valeurs absurdes écrites par l'API (énormes, négatives, textes inconnus) : le serveur les borne, le calcul tient,
-    chaque rangée garde une taille raisonnable ; puis la configuration est remise."""
+    """Absurd values written through the API (huge, negative, unknown texts): the server bounds them, the computation
+    holds, each row keeps a reasonable size; then the configuration is put back."""
     pid = plugin_id("Reco+")
     original = call("GET", f"/Plugins/{pid}/Configuration")
     skip = {"NextCustomId", "ListThresholdsVersion", "ExtendedBoldness"}
@@ -1589,7 +1589,7 @@ def bounds_check(users):
                                 walk(x)
             walk(cfg)
             cfg.update(TimeZone="Pas/UnFuseau", Region="ZZ,??", RegionFallback="Atlantide", RatingCountry="XX")
-            # sections inconnue et en double : ignorées, jamais une erreur
+            # unknown and duplicate sections: ignored, never an error
             cfg["HomeSections"] = [{"Id": "Inconnue", "Title": "identifiant inconnu"}] +(cfg.get("HomeSections") or []) + [dict((cfg.get("HomeSections") or [{}])[-1])]
             call("POST", f"/Plugins/{pid}/Configuration", cfg)
             recompute()
@@ -1600,11 +1600,11 @@ def bounds_check(users):
             for name in [x for x in ("cinephile", "anime") if x in users]:
                 rows = preview_cards(users[name])
                 sizes[name] = {k: len(v["Cards"]) for k, v in rows.items()}
-                # des minimums énormes peuvent tout écarter : une rangée vide n'est pas une erreur ici
+                # huge minimums can dismiss everything: an empty row is not an error here
                 if any(len(v["Cards"]) > 60 for v in rows.values()):
                     problems.append(f"valeurs {label}, {name} : rangée de plus de 60 titres {sizes[name]}")
             out[label] = sizes
-        # beaucoup de sections, beaucoup de filtres : le calcul tient en temps borné, l'enregistrement aussi
+        # many sections, many filters: the computation holds in a bounded time, the save too
         cfg = json.loads(json.dumps(original))
         n = int(cfg.get("NextCustomId") or 1)
         cfg["HomeSections"] = (cfg.get("HomeSections") or []) + [{"Id": f"Perso{n + k}", "Title": f"Masse {k}", "Enabled": True, "Source": ["Ranking", "New", "List"][k % 3], "Kind": "Split",
@@ -1620,7 +1620,7 @@ def bounds_check(users):
         if code >= 500 or st["engine"].get("LastError") or dt > 600:
             problems.append(f"300 sections ajoutées : {out['300 sections']}")
     finally:
-        call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, call("GET", f"/Plugins/{pid}/Configuration")))   # jamais réutilisé
+        call("POST", f"/Plugins/{pid}/Configuration", restored_from(original, call("GET", f"/Plugins/{pid}/Configuration")))   # never reused
         recompute()
     back = {n: len(preview_cards(users[n])) for n in ("cinephile", "anime") if n in users}
     out["remises"] = back
@@ -1630,7 +1630,7 @@ def bounds_check(users):
 
 
 def docker(*args, check=False) -> str:
-    """Commande Docker sur le conteneur du test (sortie standard) ; vide sans Docker."""
+    """Docker command on the test's container (standard output); empty without Docker."""
     if not shutil.which("docker"):
         return ""
     import subprocess
@@ -1641,7 +1641,7 @@ def docker(*args, check=False) -> str:
 
 
 def data_dir() -> str:
-    """Dossier de données de Reco+ dans le conteneur."""
+    """Reco+'s data folder in the container."""
     found = docker("exec", "jf", "find", "/config", "-name", "recommandations.json", "-path", "*RecoPlus*").split()
     return found[0].rsplit("/", 1)[0] if found else ""
 
@@ -1655,10 +1655,10 @@ def hook_requests() -> list:
 
 def webhook_check():
     """
-    Notifications : le bouton de test atteint le récepteur (Gotify : jeton dans son en-tête, titre « Reco+ : … ») ; le jeton
-    enregistré ne part jamais vers une autre adresse ; une redirection n'est pas suivie (le jeton n'atteint pas l'adresse
-    de la redirection). Puis une vraie alerte : un calcul qui échoue (écriture impossible) lève l'alerte (état, journal
-    d'activité de Jellyfin, webhook) ; réparé, elle tombe et les listes précédentes ont été servies entre-temps.
+    Notifications: the test button reaches the receiver (Gotify: token in its header, title « Reco+ : … »); the stored
+    token never goes to another address; a redirect is not followed (the token does not reach the redirect's address).
+    Then a real alert: a computation that fails (write impossible) raises the alert (status, Jellyfin's activity log,
+    webhook); repaired, it goes and the previous lists were served meanwhile.
     """
     if not os.environ.get("SIM_HOOK"):
         return {"absent": "pas de récepteur de webhooks"}
@@ -1678,7 +1678,7 @@ def webhook_check():
             return ""
     if not t.get("ok") or not got or got[-1]["headers"].get("X-Gotify-Key") != token or not title(got[-1]).startswith("Reco+ :"):
         problems.append(f"webhook de test : {t} ; reçu {[(g['path'], g['body'][:80]) for g in got[-1:]]}")
-    # enregistré : adresse et jeton dans le magasin de secrets, sorte dans la configuration
+    # saved: address and token in the secret store, kind in the configuration
     call("POST", "/RecoPlus/Secret", {"Name": "WebhookUrl", "Value": hook + "/hook"})
     call("POST", "/RecoPlus/Secret", {"Name": "WebhookToken", "Value": token})
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
@@ -1686,12 +1686,12 @@ def webhook_check():
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     if not call("POST", "/RecoPlus/TestWebhook", {}, query={"lang": "fr"}).get("ok"):
         problems.append("webhook enregistré : le test échoue")
-    # une autre adresse sans jeton saisi : refusée, rien n'y part
+    # another address without a token typed: refused, nothing goes there
     n0 = len(hook_requests())
     t = call("POST", "/RecoPlus/TestWebhook", {"Kind": "Gotify", "Url": hook + "/ailleurs"}, query={"lang": "fr"})
     if t.get("ok") or any(r["path"] == "/ailleurs" for r in hook_requests()[n0:]):
         problems.append(f"webhook : le jeton enregistré est parti vers une autre adresse ({t})")
-    # redirection : pas suivie
+    # redirect: not followed
     t = call("POST", "/RecoPlus/TestWebhook", {"Kind": "Gotify", "Url": hook + "/redirect", "Token": token}, query={"lang": "fr"})
     stolen = [r for r in hook_requests() if r["path"] == "/stolen"]
     out["redirection"] = t.get("message")
@@ -1699,8 +1699,8 @@ def webhook_check():
         problems.append("webhook : redirection suivie, le jeton est arrivé à l'adresse de redirection")
     if t.get("ok"):
         problems.append(f"webhook : une redirection compte comme un envoi réussi ({t})")
-    # une vraie alerte : le fichier des listes remplacé par un dossier, son écriture échoue (comme un disque plein ou un
-    # dossier sans droits) ; l'alerte part (état, journal d'activité, webhook), les listes restent servies ; réparé, elle tombe
+    # a real alert: the lists' file replaced by a folder, its write fails (like a full disk or a folder without rights);
+    # the alert goes out (status, activity log, webhook), the lists are still served; repaired, it goes
     d = data_dir()
     if d:
         before = {n: len(preview_cards(u)) for n, u in list(USERS_IDS.items())[:2]}
@@ -1739,9 +1739,9 @@ def webhook_check():
 
 def calibration_check():
     """
-    Calibrage de bout en bout : historique disponible, lancement, fin sans erreur et rapport ; appliquer garde l'ancien
-    réglage, revenir le remet ; remettre le moteur par défaut se défait de même ; annuler un calibrage l'arrête ; l'export
-    du jeu de calibrage est pseudonymisé (aucun nom de compte) et lisible.
+    Calibration end to end: history available, start, end without error and report; applying keeps the old setting,
+    going back restores it; resetting the engine to default is undone the same way; cancelling a calibration stops it;
+    the export of the calibration dataset is pseudonymized (no account name) and readable.
     """
     pid = plugin_id("Reco+")
     out = {}
@@ -1763,7 +1763,7 @@ def calibration_check():
         call("POST", "/RecoPlus/Calibration/Rollback")
         if config_diff(call("GET", f"/Plugins/{pid}/Configuration")["Engine"], original["Engine"]):
             problems.append("calibrage : revenir en arrière ne remet pas le réglage d'avant")
-    # moteur par défaut, puis retour
+    # default engine, then back
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
     key = next((k for k, v in cfg["Engine"].items() if isinstance(v, float) and 0 < v < 1), None)
     if key:
@@ -1785,7 +1785,7 @@ def calibration_check():
         wait("calibrage annulé", lambda: not call("GET", "/RecoPlus/Status").get("calibration", {}).get("running"), timeout=120, every=3)
     except RuntimeError:
         problems.append("calibrage : annuler ne l'arrête pas en deux minutes")
-    # export pseudonymisé
+    # pseudonymized export
     raw = urllib.request.urlopen(urllib.request.Request(BASE + "/RecoPlus/Calibration/Export", headers={"Authorization": CLIENT + f', Token="{TOKEN}"'}), timeout=300).read()
     text = raw.decode("utf-8", "replace")
     try:
@@ -1793,7 +1793,7 @@ def calibration_check():
     except ValueError:
         ds = None
         problems.append("export du jeu de calibrage : pas du JSON")
-    # comptes : seulement des alias u01, u02… (un nom de compte peut être aussi un genre ou une étiquette : « action »)
+    # accounts: only aliases u01, u02… (an account name can also be a genre or a tag: « action »)
     accounts = list((ds or {}).get("users") or {}) if isinstance(ds, dict) else []
     leaked = [a for a in accounts if not re.fullmatch(r"u\d{2,}", a)]
     leaked += [u.replace("-", "") for u in USERS_IDS.values() if u.replace("-", "") in text.replace("-", "")]
@@ -1809,8 +1809,8 @@ def calibration_check():
 
 
 def activity_check(lib, users):
-    """Recalcul sur l'activité, sans « Recalculer » : un titre en tête de « Pour toi », marqué vu, en sort après le délai
-    de regroupement ; et deux demandes de calcul complet d'affilée (la seconde pendant le premier) font deux calculs."""
+    """Recomputation on activity, without « Recompute »: a title on top of « For you », marked watched, leaves it after the
+    grouping delay; and two full computation requests in a row (the second during the first) make two computations."""
     pid = plugin_id("Reco+")
     original = call("GET", f"/Plugins/{pid}/Configuration")
     cfg = dict(original)
@@ -1832,8 +1832,8 @@ def activity_check(lib, users):
             out["vu puis retiré"] = f"« {top['Name']} » en {time.time() - t0:.0f} s"
         except RuntimeError:
             problems.append(f"{name} : « {top['Name']} » vu, encore proposé cinq minutes après (recalcul sur l'activité)")
-        # deux demandes d'affilée : la seconde, faite pendant le premier calcul, n'est pas perdue (un calcul démarre après
-        # elle) ; sur une petite bibliothèque le premier peut finir avant : rien de plus à conclure alors
+        # two requests in a row: the second, made during the first computation, is not lost (a computation starts after it);
+        # on a small library the first may finish before: nothing more to conclude then
         call("POST", "/RecoPlus/Recompute")
         overlap = (task("RecoPlusNightly") or {}).get("State") != "Idle"
         computed_after(lambda: call("POST", "/RecoPlus/Recompute"), "calcul demandé pendant un autre")
@@ -1846,8 +1846,8 @@ def activity_check(lib, users):
 
 
 def similar_check(lib, users):
-    """« Plus comme ceci » sur le dernier volet vu d'une saga dont le suivant est dans la bibliothèque et pas vu : le
-    suivant vient en premier."""
+    """« More like this » on the last watched instalment of a saga whose next one is in the library and not watched: the
+    next one comes first."""
     out = {}
     coll = {}
     for it in lib.values():
@@ -1869,8 +1869,8 @@ def similar_check(lib, users):
 
 
 def playback_reporting_check(lib, users):
-    """Lectures enregistrées par Playback Reporting (vraies sessions de lecture d'un compte, API des sessions) : Reco+ les
-    relit au calcul complet suivant (état : nombre d'entrées)."""
+    """Plays recorded by Playback Reporting (an account's real playback sessions, sessions API): Reco+ reads them at the
+    next full computation (status: number of entries)."""
     name = "famille" if "famille" in users else next(iter(PERSONAS))
     uid, tok = users[name], as_user(name)
     rows = preview_cards(uid)
@@ -1880,8 +1880,8 @@ def playback_reporting_check(lib, users):
         ticks = int(full.get("RunTimeTicks") or 72_000_000_000)
         ps = secrets.token_hex(8)
         call("POST", "/Sessions/Playing", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": 0, "CanSeek": True, "PlayMethod": "DirectPlay"}, token=tok)
-        # Playback Reporting n'enregistre une lecture que si elle est encore en cours 20 s après son début : progression
-        # envoyée toutes les 5 s pendant 26 s, comme un vrai lecteur
+        # Playback Reporting records a play only if it is still running 20 s after its start: progress sent every 5 s for
+        # 26 s, like a real player
         for k in range(1, 7):
             time.sleep(5)
             call("POST", "/Sessions/Playing/Progress", {"ItemId": it["ItemId"], "PlaySessionId": ps, "PositionTicks": ticks * k // 60, "PlayMethod": "DirectPlay"}, token=tok)
@@ -1897,9 +1897,9 @@ def playback_reporting_check(lib, users):
 
 
 def home_activity_check(users):
-    """Mesure de l'activité de l'accueil (coupée par défaut) : coupée, rien n'est noté ; active, une carte vue et une
-    ouverte envoyées par un compte arrivent au tableau de l'onglet État après un calcul, l'export est pseudonymisé
-    (aucun identifiant de compte), l'effacement de tous les comptes vide tout ; enfin la mesure est recoupée."""
+    """Home activity measurement (off by default): off, nothing is noted; on, a card seen and one opened sent by an account
+    reach the State tab's table after a computation, the export is pseudonymized (no account identifier), erasing every
+    account empties everything; finally the measurement is switched off again."""
     pid = plugin_id("Reco+")
     name = "cinephile" if "cinephile" in users else next(iter(PERSONAS))
     uid, tok = users[name], as_user(name)
@@ -1941,8 +1941,8 @@ def home_activity_check(users):
 
 
 def plugin_off_check(users):
-    """Plugin coupé : Jellyfin répond lui-même (aucune réponse de Reco+, rangées HSS vides) ; compte ignoré : pareil pour
-    lui seul ; compte supprimé de Jellyfin : oublié par Reco+ (aucune trace dans ses fichiers après un calcul)."""
+    """Plugin off: Jellyfin answers itself (no answer from Reco+, empty HSS rows); ignored account: the same for it alone;
+    account deleted from Jellyfin: forgotten by Reco+ (no trace in its files after a computation)."""
     pid = plugin_id("Reco+")
     out = {}
     name = "cinephile" if "cinephile" in users else next(iter(PERSONAS))
@@ -1977,7 +1977,7 @@ def plugin_off_check(users):
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
     if served()[:10] != on[:10]:
         problems.append("plugin remis : les suggestions ne reviennent pas à la liste de Reco+")
-    # compte supprimé
+    # account deleted
     pw = secrets.token_urlsafe(12)
     u = call("POST", "/Users/New", {"Name": "ephemere", "Password": pw})
     any_movie = next(iter(library().values()))
@@ -1995,8 +1995,8 @@ def plugin_off_check(users):
 
 
 def seerr_outage_check(users):
-    """Seerr arrêté : le calcul aboutit vite (coupe-circuit), les titres de la bibliothèque restent servis, l'état le dit ;
-    relancé, Reco+ le retrouve."""
+    """Seerr stopped: the computation finishes fast (circuit breaker), the library titles are still served, the status
+    says so; started again, Reco+ finds it again."""
     out = {}
     name = "cinephile" if "cinephile" in users else next(iter(PERSONAS))
     docker("stop", "seerr", check=True)
@@ -2022,7 +2022,7 @@ def seerr_outage_check(users):
     finally:
         docker("start", "seerr")
     wait("Seerr relancé", lambda: call("POST", "/RecoPlus/TestSeerr", {}, query={"lang": "fr"}).get("ok"), timeout=420, every=15)
-    time.sleep(310)   # fin du coupe-circuit (5 min)
+    time.sleep(310)   # end of the circuit breaker (5 min)
     recompute()
     st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})["engine"].get("Seerr") or ""
     out["relancé"] = st
@@ -2032,8 +2032,8 @@ def seerr_outage_check(users):
 
 
 def reco_export_check():
-    """Outil reco-export sur ce vrai serveur (clé d'API créée pour l'occasion, puis supprimée) : export lisible, comptes
-    pseudonymisés, aucun nom de compte ni identifiant, la clé nulle part."""
+    """The reco-export tool on this real server (API key created for the occasion, then deleted): a readable export,
+    pseudonymized accounts, no account name nor identifier, the key nowhere."""
     import subprocess
     import tempfile
     call("POST", "/Auth/Keys", query={"app": "reco-export-ci"})
@@ -2064,7 +2064,7 @@ def reco_export_check():
 
 
 def with_resources(fn) -> dict:
-    """Durée de `fn` et mémoire maximale du conteneur Jellyfin pendant ce temps (relevée toutes les 2 s)."""
+    """Duration of `fn` and the Jellyfin container's peak memory meanwhile (read every 2 s)."""
     import threading
     samples: list[float] = []
     stop = threading.Event()
@@ -2088,7 +2088,7 @@ def with_resources(fn) -> dict:
 
 
 def raw_call(method: str, path: str, data: bytes | None = None, query: dict | None = None, token: str | None = None, ctype="application/json", timeout=30):
-    """Requête brute (corps tel quel) : code HTTP et durée ; 0 = pas de réponse (serveur tombé, délai dépassé)."""
+    """Raw request (body as it is): HTTP code and duration; 0 = no answer (server down, timeout)."""
     url = BASE + path + ("?" + urllib.parse.urlencode(query) if query else "")
     tok = None if token == "-" else (token or TOKEN)
     req = urllib.request.Request(url, data=data, method=method, headers={"Authorization": CLIENT + (f', Token="{tok}"' if tok else ""), "Content-Type": ctype})
@@ -2116,7 +2116,7 @@ FUZZ_BODIES = {
 }
 FUZZ_QUERIES = [{"userId": "pas-un-guid", "lang": "../../etc"}, {"userId": "00000000-0000-0000-0000-000000000000", "cursor": "x" * 5000, "all": "peut-être"},
                 {"lang": "\u0001[1]", "userId": ""}]
-# routes d'administration sans effet durable sur l'état (celles qui recalculent, calibrent ou remettent à zéro : à part)
+# administration routes without a lasting effect on the state (those that recompute, calibrate or reset: apart)
 FUZZ_ADMIN = [("GET", "/RecoPlus/Status"), ("GET", "/RecoPlus/Genres"), ("GET", "/RecoPlus/Facets"), ("GET", "/RecoPlus/Preview"),
               ("GET", "/RecoPlus/Logs"), ("POST", "/RecoPlus/Checks"), ("POST", "/RecoPlus/Secret"), ("POST", "/RecoPlus/TestSeerr"),
               ("POST", "/RecoPlus/TestWebhook"), ("GET", "/RecoPlus/Calibration/Data")]
@@ -2124,9 +2124,9 @@ FUZZ_ADMIN = [("GET", "/RecoPlus/Status"), ("GET", "/RecoPlus/Genres"), ("GET", 
 
 def api_fuzz_check(users):
     """
-    Toutes les routes de Reco+ (et celles de Jellyfin qu'il remplace) reçoivent des corps et des paramètres hostiles :
-    jamais d'erreur 500, jamais plus de 10 s, Jellyfin toujours debout ; un corps de plus de 64 Kio sur une route d'un
-    compte est refusé avant d'être lu (413).
+    Every route of Reco+ (and Jellyfin's that it replaces) receives hostile bodies and parameters: never an error 500,
+    never more than 10 s, Jellyfin always up; a body over 64 KiB on an account's route is refused before being read
+    (413).
     """
     name = next(x for x in ("famille", "cinephile", "anime") if x in users)
     tok = as_user(name)
@@ -2157,7 +2157,7 @@ def api_fuzz_check(users):
         problems.append(f"corps de plus de 64 Kio accepté sur une route d'un compte {big[:4]}")
     if not alive:
         problems.append("entrées hostiles sur l'API : Jellyfin ou Reco+ ne répond plus")
-    # le compte de la requête est toujours celui du jeton
+    # the request's account is always the token's
     if call("GET", "/RecoPlus/Me", query={"lang": "fr", "userId": users.get("admin", uid)}, token=tok) != call("GET", "/RecoPlus/Me", query={"lang": "fr"}, token=tok):
         problems.append("entrées hostiles : RecoPlus/Me suit un identifiant de la requête")
     return {"requêtes": n, "erreurs": len(bad), "lentes": len(slow), "debout": alive}
@@ -2165,10 +2165,10 @@ def api_fuzz_check(users):
 
 def hostile_seerr_check(users):
     """
-    Seerr malveillant (proxy « hostile » devant le vrai Seerr) : HTML et scripts dans les titres, adresses javascript:,
-    types faux, listes gonflées, réponse énorme, JSON tronqué, réponse lente, erreur 500. Le calcul aboutit à chaque fois
-    sans erreur, en temps borné, Jellyfin reste debout, et rien de dangereux n'atteint l'accueil : chemins d'images
-    validés, titres jamais exécutés (vérifié dans un vrai navigateur en mode HTML).
+    Malicious Seerr (« hostile » proxy in front of the real Seerr): HTML and scripts in the titles, javascript: addresses,
+    wrong types, inflated lists, a huge answer, truncated JSON, a slow answer, error 500. The computation finishes each
+    time without error, in a bounded time, Jellyfin stays up, and nothing dangerous reaches the home screen: image paths
+    validated, titles never run (checked in a real browser in HTML mode).
     """
     proxy = os.environ.get("SIM_HOSTILE_SEERR")
     key = getattr(eco, "SEERR_KEY", None)
@@ -2183,7 +2183,7 @@ def hostile_seerr_check(users):
     cfg = dict(original)
     cfg["SeerrUrl"] = proxy
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
-    call("POST", "/RecoPlus/Secret", {"Name": "SeerrApiKey", "Value": key, "For": proxy})   # lié à cette adresse
+    call("POST", "/RecoPlus/Secret", {"Name": "SeerrApiKey", "Value": key, "For": proxy})   # bound to this address
     out = {}
     name = next(x for x in ("action", "cinephile", "anime") if x in users)
     tok = as_user(name)
@@ -2239,8 +2239,8 @@ def hostile_seerr_check(users):
 
 
 def corrupted_files_check(users):
-    """Fichiers des autres plugins abîmés : avis et masquages de Jellyfin Enhanced illisibles, de mauvais types ou énormes ;
-    lignes absurdes dans la base de Playback Reporting. Le calcul aboutit sans erreur, puis tout est remis."""
+    """Other plugins' files damaged: Jellyfin Enhanced's reviews and hidings unreadable, of wrong types or huge; absurd
+    lines in Playback Reporting's database. The computation finishes without error, then everything is put back."""
     out = {}
     if "je" in EXPECT:
         files = docker("exec", "jf", "sh", "-c", "find /config -path '*JellyfinEnhanced*' \\( -name reviews.json -o -name hidden-content.json \\) 2>/dev/null").split()
@@ -2267,7 +2267,7 @@ def corrupted_files_check(users):
         code = ("import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(sys.argv[2]); c.commit(); c.close()")
         r = subprocess.run(["sudo", "python3", "-c", code, str(db), sql], capture_output=True, text=True)
         out["Playback Reporting, lignes absurdes"] = "ajoutées" if r.returncode == 0 else r.stderr[-200:]
-        if r.returncode != 0:   # sinon le test passerait sans avoir rien vérifié
+        if r.returncode != 0:   # otherwise the test would pass without having checked anything
             problems.append(f"lignes absurdes dans Playback Reporting : insertion impossible ({r.stderr.strip()[-160:]})")
         try:
             recompute()
@@ -2283,8 +2283,8 @@ def corrupted_files_check(users):
 
 def user_page_check():
     """
-    Page Reco+ de l'utilisateur et pays du compte : le navigateur signale fuseau et langues, le pays détecté en découle ;
-    un choix du compte passe avant, un pays mal formé est refusé ; avec Plugin Pages, la page est dans son menu.
+    The user's Reco+ page and the account's country: the browser reports time zone and languages, the detected country
+    follows; a choice of the account comes first, a malformed country is refused; with Plugin Pages, the page is in its menu.
     """
     out = {}
     name = "action"
@@ -2295,8 +2295,8 @@ def user_page_check():
     if me["region"]["auto"] != "BE" or not me["region"]["detected"]:
         problems.append(f"{name} : pays détecté {me['region']} au lieu de la Belgique (fuseau Europe/Brussels)")
     if "hss" not in EXPECT:
-        # sans Plugin Pages, pas de page pour voir ni annuler un choix : l'enregistrement est refusé. Sans Seerr, le pays
-        # reste réglable (origine des titres, facteur actif par défaut), pas le choix des titres hors bibliothèque
+        # without Plugin Pages, no page to see or cancel a choice: the save is refused. Without Seerr, the country stays
+        # settable (titles' origin, factor on by default), not the choice of titles outside the library
         try:
             call("POST", "/RecoPlus/Me", {"Region": "CA"}, token=tok)
             problems.append(f"{name} : réglage d'un compte accepté sans Plugin Pages")
@@ -2314,11 +2314,11 @@ def user_page_check():
         if e.status != 400:
             problems.append(f"{name} : pays mal formé, réponse {e.status} au lieu de 400")
     call("POST", "/RecoPlus/Me", {"Region": None, "Extended": None}, token=tok)
-    # un autre compte ne voit pas ce qu'un compte a signalé (identité du jeton)
+    # another account does not see what an account reported (the token's identity)
     other = call("GET", "/RecoPlus/Me", token=as_user("potter"))
     if any(c["source"] == "timezone" for c in other["region"]["clues"]):
         problems.append("potter : voit le fuseau signalé par un autre compte")
-    if "hss" in EXPECT:   # Plugin Pages installé avec Home Screen Sections
+    if "hss" in EXPECT:   # Plugin Pages installed with Home Screen Sections
         def listed():
             pages = call("GET", "/PluginPages/User", token=tok) or {}
             return [p for p in pages.get("Items", []) if p.get("Id") == "Jellyfin.Plugin.RecoPlus"]
@@ -2331,7 +2331,7 @@ def user_page_check():
     return out
 
 
-# Audace des découvertes : même courbe que la page (configPage.html, BOLD) : 0 prudente, 50 équilibrée, 100 aventureuse
+# Boldness of discoveries: the same curve as the page (configPage.html, BOLD): 0 cautious, 50 balanced, 100 adventurous
 BOLD = [("ExtendedMinVotes", 2000, 500, 100, 50, True), ("ExtendedMinRating", 7.8, 7.5, 7.0, 0.1, False),
         ("ExtendedGemGenres", 1, 3, 6, 1, False), ("ExtendedNoise", 0.1, 0.3, 0.6, 0.05, False)]
 
@@ -2342,13 +2342,13 @@ def bold_values(a: float) -> dict:
     for k, v0, v1, v2, step, log_ in BOLD:
         lo, hi, x = (v0, v1, a / 50) if a <= 50 else (v1, v2, (a - 50) / 50)
         v = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * x) if log_ else lo + (hi - lo) * x
-        v = round(math.floor(v / step + 0.5) * step, 3)   # arrondi comme Math.round
+        v = round(math.floor(v / step + 0.5) * step, 3)   # rounded like Math.round
         out[k] = int(v) if isinstance(step, int) else v
     return out
 
 
 def boldness_experiment():
-    """Titres hors bibliothèque de chaque compte en prudente puis en aventureuse : votes TMDb, notes, sources, extraits."""
+    """Titles outside the library of each account in cautious then in adventurous: TMDb votes, ratings, sources, samples."""
     pid = plugin_id("Reco+")
     out = {}
     for label, a in (("prudente", 0), ("aventureuse", 100), ("équilibrée", 50)):
@@ -2356,7 +2356,7 @@ def boldness_experiment():
         cfg.update(bold_values(a), ExtendedBoldness=a)
         call("POST", f"/Plugins/{pid}/Configuration", cfg)
         if label == "équilibrée":
-            break   # réglage par défaut remis pour la suite
+            break   # default setting put back for the rest
         recompute()
         res = {}
         for name in PERSONAS:
@@ -2369,7 +2369,7 @@ def boldness_experiment():
                     d = eco.seerr("GET", f"/api/v1/{'tv' if it['MediaType'] == 'tv' else 'movie'}/{it['TmdbId']}")
                     votes.append(int(d.get("voteCount") or 0))
                 except Exception:
-                    pass   # fiche illisible : ce titre ne compte pas dans le relevé
+                    pass   # unreadable page: this title does not count in the survey
             votes.sort()
             res[name] = {
                 "n": len(items),
@@ -2383,10 +2383,10 @@ def boldness_experiment():
 
 
 def section_diversity_experiment(lib, users):
-    """Banc : accueil de chaque compte avec la diversité sur la liste du compte, puis dans chaque section (réglage commun),
-    plus deux sections filtrées par genre ajoutées pour l'occasion ; par rangée hors « Pour toi » et listes du moment :
-    part dans les goûts du compte, univers différents parmi les 10 premiers, titres gardés de côté trouvés sur l'accueil.
-    Les sections ajoutées sont retirées et le réglage remis à la fin."""
+    """Bench: each account's home screen with diversity on the account's list, then in each section (common setting),
+    plus two sections filtered by genre added for the occasion; per row outside « For you » and the lists of the moment:
+    share within the account's taste, distinct universes among the first 10, titles set aside found on the home screen.
+    The added sections are removed and the setting put back at the end."""
     import bench
     pid = plugin_id("Reco+")
     base = call("GET", f"/Plugins/{pid}/Configuration")
@@ -2394,7 +2394,7 @@ def section_diversity_experiment(lib, users):
         try:
             return find(lib, t)["Name"]
         except KeyError:
-            return None   # titre d'un univers absent de la bibliothèque du banc
+            return None   # title of a universe missing from the bench's library
     uni = {n_: us for t, us in bench.universe_of().items() if (n_ := known(t))}
     extra = [{"Id": f"Perso{900 + i}", "Enabled": True, "Source": "Ranking", "Genres": [g], "Title": f"Genre {g}", "Content": "Local"}
              for i, g in enumerate(("Drama", "Animation"))]
@@ -2440,7 +2440,7 @@ def section_diversity_experiment(lib, users):
 
 
 def index_check():
-    """index.html servie par Jellyfin : balise du script Reco+, et revérifiée à chaque chargement (ticket #50)."""
+    """index.html served by Jellyfin: the Reco+ script's tag, and checked again at each load (issue #50)."""
     with urllib.request.urlopen(BASE + "/web/index.html", timeout=30) as r:
         page, cc = r.read().decode("utf-8", "replace"), r.headers.get("Cache-Control", "")
     if "RecoPlus/client.js" not in page:
@@ -2460,17 +2460,17 @@ def index_check():
 
 
 def t_poster(kind: str) -> bool:
-    """Affiches téléchargées pour cette sorte de bibliothèque (captures seulement)."""
+    """Posters downloaded for this kind of library (screenshots only)."""
     return kind in ("movies", "tvshows")
 
 
 def shots_take():
-    """Captures du README et du wiki (anglais puis français) ; dans l'artifact, dossier shots/."""
+    """Screenshots of the README and the wiki (English then French); in the artifact, folder shots/."""
     import shots
     out = OUT / "shots"
     out.mkdir(exist_ok=True)
-    # images de la bibliothèque : téléchargées de TMDb pendant l'analyse, parfois après elle (captures de 1.1.2 et 1.1.3 :
-    # cartes grises). On attend qu'elles soient là ; celles qui manquent sont redemandées une fois
+    # library images: downloaded from TMDb during the scan, sometimes after it (screenshots of 1.1.2 and 1.1.3: grey cards).
+    # We wait for them; the missing ones are asked again once
     def missing():
         r = call("GET", "/Items", query={"IncludeItemTypes": "Movie,Series", "Recursive": "true", "Fields": "BackdropImageTags", "Limit": 1000})
         return [i["Id"] for i in r.get("Items", []) if not (i.get("ImageTags") or {}).get("Primary") and not i.get("BackdropImageTags")]
@@ -2481,7 +2481,7 @@ def shots_take():
             try:
                 call("POST", f"/Items/{iid}/Refresh", query={"MetadataRefreshMode": "None", "ImageRefreshMode": "FullRefresh", "ReplaceAllImages": "false"})
             except HttpError:
-                pass   # rafraîchissement refusé : le titre reste sans image, la capture le montre
+                pass   # refresh refused: the title stays without an image, the screenshot shows it
         try:
             wait("images de la bibliothèque", lambda: len(missing()) <= 2 or None, timeout=600, every=15)
         except RuntimeError:
@@ -2490,8 +2490,8 @@ def shots_take():
     ids = {u["Name"]: u["Id"] for u in call("GET", "/Users")}
     pid = plugin_id("Reco+")
     made = []
-    # captures publiques : les sections par défaut seulement ; celles ajoutées par les tests (pièges aux titres hostiles,
-    # titre en HTML) sont coupées le temps des captures (1.7.0 : un titre piégé de 1 000 caractères emplissait l'aperçu)
+    # public screenshots: the default sections only; those added by the tests (traps with hostile titles, an HTML title)
+    # are switched off while the screenshots are taken (1.7.0: a trapped title of 1,000 characters filled the preview)
     # the trap titles of the library (HOSTILE, folders « Hostile N (2021) ») leave this throwaway server: the captures come
     # last, after every test that needs them (excluding them by their tags did not hold: a later save recomputed without
     # the filter, and the captures of 1.7.0 still showed a 1,000-character title). Their folders are removed on the host
@@ -2512,7 +2512,7 @@ def shots_take():
     cfg = dict(before)
     cfg["HomeSections"] = [dict(x, Enabled=False) if x in tested else x for x in before.get("HomeSections") or []]
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
-    # toujours recalculé : l'aperçu lit le dernier calcul, qui peut dater des sections que les tests ont déjà retirées
+    # always recomputed: the preview reads the last computation, which may date from sections the tests already removed
     recompute()
     try:
         for lang, value in (("en", "English"), ("fr", "French")):
@@ -2531,14 +2531,14 @@ def shots_take():
 
 
 def set_theme(user_id: str, theme: str) -> None:
-    """Thème de l'interface et du tableau de bord de Jellyfin pour ce compte (préférences d'affichage « usersettings »)."""
+    """Theme of Jellyfin's interface and dashboard for this account (« usersettings » display preferences)."""
     q = {"userId": user_id, "client": "emby"}
     prefs = call("GET", "/DisplayPreferences/usersettings", query=q)
     prefs.setdefault("CustomPrefs", {}).update({"appTheme": theme, "dashboardTheme": theme})
     call("POST", "/DisplayPreferences/usersettings", prefs, query=q)
 
 
-# galerie (SIM_GALLERY) : langue de Reco+, thème de Jellyfin, largeur et niveau de chaque passe sur la page de configuration
+# gallery (SIM_GALLERY): Reco+'s language, Jellyfin's theme, the width and level of each pass over the settings page
 GALLERY = (
     ("fr-sombre-ordinateur-expert", "French", "dark", False, "3", True),
     ("fr-clair-ordinateur-expert", "French", "light", False, "3", False),
@@ -2549,9 +2549,9 @@ GALLERY = (
 
 
 def gallery_take() -> dict:
-    """Galerie visuelle (gallery.py) : chaque onglet dans chaque combinaison de GALLERY, puis l'accueil d'un compte sur
-    ordinateur et téléphone ; dans l'artifact, dossier galerie/. Les anomalies de mise en page sont listées pour être
-    jugées en regardant les tuiles (pas encore un échec : la première galerie fixe la référence)."""
+    """Visual gallery (gallery.py): each tab in each combination of GALLERY, then an account's home screen on a computer
+    and a phone; in the artifact, folder galerie/. Layout anomalies are listed to be judged by looking at the tiles
+    (not a failure yet: the first gallery sets the reference)."""
     import gallery
     info = call("GET", "/System/Info/Public")
     ids = {u["Name"]: u["Id"] for u in call("GET", "/Users")}
@@ -2602,8 +2602,8 @@ def gallery_take() -> dict:
 
 
 def row_size(cfg: dict, row: str) -> int:
-    """Taille d'une rangée, comme `RowSizeOf` et `HomeRows.SectionOf` : celle de sa section, sinon la taille commune
-    (5 à 60) ; une moitié « …Films » / « …Series » est celle de sa section, « Films » / « Series » celles de la suite."""
+    """A row's size, like `RowSizeOf` and `HomeRows.SectionOf`: its section's, otherwise the common size (5 to 60); a
+    « …Films » / « …Series » half is its section's, « Films » / « Series » those of the rest of the ranking."""
     base = "Suite" if row in ("Films", "Series") else re.sub(r"(?<=.)(Films|Series)$", "", row)
     sec = next((x for x in cfg.get("HomeSections") or [] if x.get("Id") == base), None) or {}
     size = int(sec.get("Size") or 0)
@@ -2611,15 +2611,15 @@ def row_size(cfg: dict, row: str) -> int:
 
 
 def main_section(cfg: dict) -> dict | None:
-    """Section principale, comme `PluginConfiguration.MainSection` : la première active rangée par le classement, non ancrée,
-    à épinglés de préférence."""
+    """Main section, like `PluginConfiguration.MainSection`: the first active one ordered by the ranking, not anchored,
+    with pins preferably."""
     on = [x for x in cfg.get("HomeSections") or [] if x.get("Enabled") and x.get("Source") in ("Ranking", 0) and not x.get("Anchored")]
     return next((x for x in on if x.get("Pins")), on[0] if on else None)
 
 
 def judge_journey(where: str, j: dict | None, cfg: dict) -> None:
-    """Juge le parcours d'un utilisateur (`browser.journey`) : chaque rangée Reco+ atteinte jusqu'à sa dernière carte et pas
-    plus longue que sa section, chaque carte Reco+ au clavier, aucun clic promis sans effet, l'accueil retrouvé entier."""
+    """Judges a user's journey (`browser.journey`): each Reco+ row reached to its last card and not longer than its
+    section, each Reco+ card by keyboard, no click promised without effect, the home screen found again whole."""
     if not j or j.get("échec"):
         problems.append(f"{where} : parcours de l'utilisateur pas fait {(j or {}).get('échec', '')}")
         return
@@ -2640,15 +2640,15 @@ def judge_journey(where: str, j: dict | None, cfg: dict) -> None:
 
 
 def filled_rows(uid: str, extended: bool) -> set:
-    """Rangées Reco+ qui ont des titres dans l'aperçu du compte. Mode étendu coupé : seuls les titres de la bibliothèque
-    comptent (l'aperçu peut garder ceux d'avant jusqu'au prochain calcul)."""
+    """Reco+ rows that have titles in the account's preview. Extended mode off: only library titles count (the preview
+    may keep the previous ones until the next computation)."""
     return {"RecoPlus" + k for k, row in preview_cards(uid).items() if extended or local_cards(row)}
 
 
 def rows_not_shown(uid: str, name: str, res: dict, extended: bool, before: set) -> list:
-    """Rangées Reco+ que Home Screen Sections sert au compte et qui ont des titres dans son aperçu avant et après le passage
-    du navigateur, mais qu'il n'affiche pas (une rangée servie et remplie doit se voir ; une vide est masquée par HSS, c'est
-    voulu). Une rangée remplie d'un côté seulement (recalcul pendant le passage) n'est pas jugée : elle est dite à part."""
+    """Reco+ rows Home Screen Sections serves to the account that have titles in its preview before and after the
+    browser's pass, but that it does not show (a row served and filled must be seen; an empty one is hidden by HSS, on
+    purpose). A row filled on one side only (recomputed during the pass) is not judged: it is said apart."""
     served = {x.get("Section") for x in call("GET", "/HomeScreen/Sections", query={"userId": uid}, token=as_user(name)).get("Items") or []}
     after = filled_rows(uid, extended)
     shown = {x.get("cls") for x in res.get("rows") or []}
@@ -2659,8 +2659,8 @@ def rows_not_shown(uid: str, name: str, res: dict, extended: bool, before: set) 
 
 
 def phone_check(where: str, uid: str, name: str, shot) -> dict:
-    """Accueil du compte sur un téléphone (`browser.phone`) : page pas plus large que l'écran, rangées Reco+ défilables
-    au doigt, erreurs jugées comme celles de l'accueil."""
+    """The account's home screen on a phone (`browser.phone`): page no wider than the screen, Reco+ rows scrollable by
+    finger, errors judged like the home screen's."""
     import browser
     info, errors = call("GET", "/System/Info/Public"), []
     try:
@@ -2680,9 +2680,9 @@ def phone_check(where: str, uid: str, name: str, shot) -> dict:
 
 
 def dependencies_check() -> dict:
-    """Avertissements de plugins manquants en tête de la page (État) : Home Screen Sections absent seulement dans les
-    variantes sans lui, Plugin Pages absent seulement là où il manque (page des utilisateurs active par défaut), File
-    Transformation jamais (toujours installé avec eux) ; chaque avertissement nomme le dépôt où trouver le plugin."""
+    """Missing plugin warnings at the top of the page (State): Home Screen Sections missing only in the variants without
+    it, Plugin Pages missing only where it is (users page on by default), File Transformation never (always installed
+    with them); each warning names the repository where to find the plugin."""
     st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})
     deps = st.get("dependencies") or []
     keys = sorted(d.get("Key") for d in deps)
@@ -2696,10 +2696,10 @@ def dependencies_check() -> dict:
 
 
 def server_log_check() -> dict:
-    """Erreurs du journal de Jellyfin sur tout le run : celles de Reco+ (catégorie Jellyfin.Plugin.RecoPlus, ou une exception
-    dont la pile passe par lui) sont des problèmes, même quand elles ne cassent rien ailleurs ; celles des autres
-    composants sont comptées par message. Les pannes provoquées par le test (Seerr malveillant, écriture impossible,
-    fichiers abîmés) écrivent des avertissements, pas des erreurs."""
+    """Errors of Jellyfin's log over the whole run: those of Reco+ (category Jellyfin.Plugin.RecoPlus, or an exception
+    whose stack goes through it) are problems, even when they break nothing else; those of other components are
+    counted by message. The failures caused by the test (malicious Seerr, write impossible, damaged files) write
+    warnings, not errors."""
     import itertools, subprocess
     logs = subprocess.run(["docker", "logs", "jf"], capture_output=True, text=True)
     lines = (logs.stdout + logs.stderr).splitlines()
@@ -2720,7 +2720,7 @@ def server_log_check() -> dict:
 
 
 def browser_check():
-    """Accueil d'un compte dans un vrai navigateur, mode étendu actif puis coupé (ticket #50) ; captures dans l'artifact."""
+    """An account's home screen in a real browser, extended mode on then off (issue #50); screenshots in the artifact."""
     try:
         import browser
     except ImportError:
@@ -2730,8 +2730,8 @@ def browser_check():
     uid = {u["Name"]: u["Id"] for u in call("GET", "/Users")}[name]
     pid = plugin_id("Reco+")
     out = {}
-    # une section personnalisée sur le vrai accueil (mélange avec Seerr : ses titres hors bibliothèque aussi), dont le titre
-    # contient du HTML : affiché comme texte, jamais exécuté
+    # a custom section on the real home screen (mixed with Seerr: its titles outside the library too), whose title contains
+    # HTML: shown as text, never run
     original = call("GET", f"/Plugins/{pid}/Configuration")
     n = int(original.get("NextCustomId") or 1)
     sid = f"Perso{n}"
@@ -2740,10 +2740,10 @@ def browser_check():
                  "Kind": "Both", "Content": "Mix" if "seerr" in EXPECT else "Local", "OrderBy": "Taste", "Genres": ["Animation"]}]
     trap = f"Perso{n + 1}"
     if os.environ.get("SIM_HOSTILE"):
-        # titres aux métadonnées hostiles, forcés à l'écran (étiquettes qu'eux seuls portent, section en tête de la priorité)
+        # titles with hostile metadata, forced onto the screen (tags only they carry, section at the top of the priority)
         sections.append({"Id": trap, "Title": "Pièges", "Enabled": True, "Source": "Ranking", "Kind": "Both", "Content": "Local", "OrderBy": "Taste",
                          "Tags": ["javascript:window.__rpxss=1", "../../etc/passwd"]})
-    # pièges en tête de la priorité (ils prennent leurs titres avant tout le monde), puis la section ; sinon la section avant la suite
+    # traps at the top of the priority (they take their titles before anyone), then the section; otherwise the section before the rest
     sec_add(cfg, sections[::-1] if os.environ.get("SIM_HOSTILE") else sections, first=bool(os.environ.get("SIM_HOSTILE")))
     cfg["NextCustomId"] = n + 2
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
@@ -2753,8 +2753,8 @@ def browser_check():
         if cfg.get("ExtendedEnabled") != ext:
             cfg["ExtendedEnabled"] = ext
             if ext:
-                # rallumé : Reco+ recalcule de lui-même (un compte recalculé pendant la coupure n'a plus de titres hors
-                # bibliothèque) ; aucun calcul demandé ici, celui attendu doit venir de l'enregistrement
+                # switched on again: Reco+ recomputes by itself (an account recomputed during the cut has no titles outside the library
+                # any more); no computation asked here, the one awaited must come from the save
                 computed_after(lambda: call("POST", f"/Plugins/{pid}/Configuration", cfg), "calcul après le mode étendu rallumé")
             else:
                 call("POST", f"/Plugins/{pid}/Configuration", cfg)
@@ -2772,7 +2772,7 @@ def browser_check():
         if ours:
             problems.append(f"navigateur, {label} : {len(ours)} erreur(s) de Reco+ ou inconnues sur l'accueil {ours[:3]}")
         if not res.get("sections") and "hss" in EXPECT:
-            # accueil vide : ce que HSS sert à ce compte, ce que Reco+ en dit, le tableau de l'administrateur (diagnostic)
+            # empty home screen: what HSS serves to this account, what Reco+ says of it, the administrator's table (diagnosis)
             diag = {}
             for what, fn in (("HSS, sections du compte", lambda: call("GET", "/HomeScreen/Sections", query={"userId": uid}, token=as_user(name))),
                              ("HSS, choix du compte", lambda: call("GET", "/ModularHomeViews/UserSettings", token=as_user(name))),
@@ -2804,8 +2804,8 @@ def browser_check():
         elif "seerr" in EXPECT and label != "sans mode étendu" and not row.get("ext"):
             problems.append(f"navigateur, {label} : section personnalisée « mélange » sans titre hors bibliothèque")
         if res.get("xss"):
-            # un autre plugin de l'accueil peut insérer lui-même du HTML venu des métadonnées : l'accueil est rechargé sans
-            # ses scripts ; s'il est alors propre, la faille est la sienne (rapportée à part), sinon celle de Reco+
+            # another home plugin may itself insert HTML from the metadata: the home screen is reloaded without its scripts; if it
+            # is clean then, the flaw is the other plugin's (reported apart), otherwise Reco+'s
             foreign = None
             if "mbe" in EXPECT:
                 try:
@@ -2825,7 +2825,7 @@ def browser_check():
             res["titres hostiles affichés"] = (pieges or {}).get("cards", 0)
             if not pieges or not pieges.get("cards"):
                 problems.append(f"navigateur, {label} : titres hostiles jamais affichés (contrôle des scripts sans objet) {[x.get('cls') for x in res.get('rows') or []]}")
-    # jugé à part (phone_check) : pas un des états de l'accueil que la boucle ci-dessus relit
+    # judged apart (phone_check): not one of the home states the loop above reads again
     out["téléphone"] = phone
     if foreign_flaws:
         out["failles d'autres plugins"] = foreign_flaws
@@ -2834,7 +2834,7 @@ def browser_check():
     if not imp or any(c >= 400 for c in imp):
         problems.append(f"navigateur : titres montrés jamais envoyés, ou refusés ({imp})")
     if "mbe" in EXPECT:
-        # Media Bar Enhanced, option des recommandations personnelles active : sa barre lit les routes que Reco+ remplace
+        # Media Bar Enhanced, personal recommendations option on: its bar reads the routes Reco+ replaces
         routes = m.get("routes") or {}
         used = {k: v for k, v in routes.items() if k in ("/Users/{id}/Suggestions", "/Items/Suggestions", "/Movies/Recommendations")}
         out["Media Bar Enhanced"] = {"routes remplacées appelées": used}
@@ -2935,7 +2935,7 @@ def run():
     setup()
     lib = library()
     log(f"bibliothèque indexée : {len(lib)} titres")
-    if os.environ.get("SIM_EXPORT_NFO") or not OFFLINE:   # pas encore de métadonnées figées : on les exporte (artifact)
+    if os.environ.get("SIM_EXPORT_NFO") or not OFFLINE:   # no frozen metadata yet: they are exported (artifact)
         export_nfo(OUT / "nfo")
     users = {u["Name"]: u["Id"] for u in call("GET", "/Users")}
     USERS_IDS.update({n: u for n, u in users.items() if n in PERSONAS})
@@ -2952,15 +2952,15 @@ def run():
     if "seerr" in EXPECT:
         WISHED.update(setup_seerr(users))
         if "hss" in EXPECT:
-            # Seerr relié : les rangées des listes TMDb existent maintenant ; l'assistant les ajoute au tableau de HSS
+            # Seerr linked: the rows of the TMDb lists exist now; the assistant adds them to HSS's table
             r = call("POST", "/RecoPlus/HomeSections/Setup", {}, query={"lang": "fr"})
             log(f"Home Screen Sections, avec Seerr : {r.get('message')}")
-    # Reco+ : vérifications de compatibilité 20 s après le démarrage, planificateur 60 s après
+    # Reco+: compatibility checks 20 s after the start, scheduler 60 s after
     wait("vérifications de Reco+", lambda: call("GET", "/RecoPlus/Status").get("checks"), timeout=300)
     res = with_resources(recompute)
     r = report(lib, users)
     r["calcul complet"] = res
-    # banc (~400 titres, 30 comptes) : un serveur modeste doit tenir (Jellyfin compris)
+    # bench (~400 titles, 30 accounts): a modest server must hold (Jellyfin included)
     if os.environ.get("SIM_BENCH") and (res["mémoire max (Mio)"] > 3000 or res["secondes"] > 600):
         problems.append(f"banc : calcul complet trop lourd {res}")
     try:
@@ -2999,7 +2999,7 @@ def run():
     if "seerr" in EXPECT:
         try:
             r["seerr"] = after_report(lib, users)
-        except Exception as e:   # le rapport s'écrit quand même ; l'erreur est un problème du test
+        except Exception as e:   # the report is written anyway; the error is a problem of the test
             problems.append(f"Seerr, après le rapport : {e}")
     if "seerr" in EXPECT and os.environ.get("SIM_TMDB_STATS"):
         try:
@@ -3048,7 +3048,7 @@ def run():
             import browser
             pid = plugin_id("Reco+")
             cfg = call("GET", f"/Plugins/{pid}/Configuration")
-            # nouvelle installation : rangée à part coupée (Home Screen Sections est la vraie forme de l'accueil), puis allumée
+            # new installation: separate row off (Home Screen Sections is the real form of the home screen), then on
             if cfg.get("StandaloneRow") is not False or call("GET", "/RecoPlus/Extended", token=as_user("action")).get("homeRow"):
                 problems.append(f"rangée à part sans HSS : pas coupée sur une nouvelle installation ({cfg.get('StandaloneRow')})")
             cfg["StandaloneRow"] = True
@@ -3095,11 +3095,11 @@ def run():
             r[label] = fn()
         except Exception as e:
             problems.append(f"{label} : {type(e).__name__}: {e}")
-    try:   # en dernier : une route mal protégée ferait vraiment son effet
+    try:   # last: a badly protected route would really have its effect
         r["sécurité"] = security_check(users)
     except Exception as e:
         problems.append(f"sécurité : {e}")
-    try:   # tout le run vu : une erreur écrite par Reco+ dans le journal du serveur fait échouer, celles d'ailleurs sont listées
+    try:   # the whole run seen: an error written by Reco+ in the server's log fails it, those from elsewhere are listed
         r["journal du serveur"] = server_log_check()
     except Exception as e:
         problems.append(f"journal du serveur : {type(e).__name__}: {e}")
@@ -3111,12 +3111,12 @@ def run():
 
 
 def problem_lines(found: list) -> list[str]:
-    """Fin d'un rapport : les problèmes, un par ligne, ou qu'il n'y en a aucun."""
+    """End of a report: the problems, one per line, or that there are none."""
     return ["### Problèmes" if found else "### Aucun problème détecté"] + [f"- {p}" for p in found]
 
 
 def publish(md: str, found: list) -> int:
-    """Rapport d'un run (sim, mise à jour, catalogue) : résumé du job GitHub s'il existe, et journal ; 1 s'il y a un problème."""
+    """Report of a run (sim, update, catalogue): the GitHub job's summary if it exists, and the log; 1 if there is a problem."""
     if not md.endswith("\n"):
         md += "\n"
     if os.environ.get("GITHUB_STEP_SUMMARY"):

@@ -1,9 +1,9 @@
-"""Seerr pour le test d'intégration : relié à Jellyfin, comptes importés de Jellyfin, demandes et listes de suivi faites
-au nom des comptes simulés. Reco+ ne parle qu'à Seerr : Radarr et Sonarr (le téléchargement) ne sont pas nécessaires ;
-l'arrivée d'un titre demandé est simulée en posant son fichier dans la bibliothèque.
+"""Seerr for the integration test: linked to Jellyfin, accounts imported from Jellyfin, requests and watchlists made
+on behalf of the simulated accounts. Reco+ only talks to Seerr: Radarr and Sonarr (the download) are not needed; the
+arrival of a requested title is simulated by putting its file in the library.
 
-Aucun secret écrit : la clé d'API de Seerr est lue sur place, masquée dans le journal de la CI, et confiée à Reco+
-seulement par sa route de secrets.
+No secret written: Seerr's API key is read on the spot, masked in the CI log, and given to Reco+ only through its
+secrets route.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _req(url, method="GET", body=None, headers=None, opener=None, timeout=60):
 
 
 def seerr(method, path, body=None, as_user: int | None = None):
-    """Appel Seerr : session de l'administrateur (cookie) pendant l'installation, clé d'API ensuite."""
+    """A Seerr call: the administrator's session (cookie) during the installation, the API key afterwards."""
     h = {}
     if SEERR_KEY:
         h["X-Api-Key"] = SEERR_KEY
@@ -56,7 +56,7 @@ def wait(what, fn, timeout=600, every=5):
             r = fn()
             if r:
                 return r
-        except Exception:   # service qui démarre
+        except Exception:   # service starting
             pass
         if time.time() - t0 > timeout:
             raise RuntimeError(f"délai dépassé : {what}")
@@ -66,10 +66,10 @@ def wait(what, fn, timeout=600, every=5):
 # ------------------------------------------------------------------ Seerr
 
 def setup_seerr(admin_password: str, jellyfin_users: dict[str, str]) -> str:
-    """Installe Seerr comme le ferait un administrateur ; renvoie sa clé d'API (masquée)."""
+    """Installs Seerr as an administrator would; returns its API key (masked)."""
     global SEERR_KEY
     wait("démarrage de Seerr", lambda: _req(SEERR + "/api/v1/status"), timeout=300)
-    # connexion Jellyfin de l'administrateur : configure le serveur et crée le compte administrateur de Seerr
+    # the administrator's Jellyfin sign-in: sets up the server and creates Seerr's administrator account
     _req(SEERR + "/api/v1/auth/jellyfin", "POST", {"username": "admin", "password": admin_password, "hostname": "jf", "port": 8096,
                                                    "useSsl": False, "urlBase": "", "email": "admin@example.invalid", "serverType": 2},
          opener=_opener)
@@ -80,7 +80,7 @@ def setup_seerr(admin_password: str, jellyfin_users: dict[str, str]) -> str:
     _req(SEERR + "/api/v1/settings/initialize", "POST", {}, opener=_opener)
     SEERR_KEY = _req(SEERR + "/api/v1/settings/main", opener=_opener)["apiKey"]
     mask(SEERR_KEY)
-    # comptes Jellyfin importés dans Seerr (droits par défaut : demander)
+    # Jellyfin accounts imported into Seerr (default rights: request)
     jf = seerr("GET", "/api/v1/settings/jellyfin/users")
     ids = [u["id"] for u in jf if u.get("username") in jellyfin_users]
     seerr("POST", "/api/v1/user/import-from-jellyfin", {"jellyfinUserIds": ids})
@@ -103,7 +103,7 @@ def tmdb_id(title: str, year: int, media: str) -> int | None:
 
 
 def wishes(personas: dict, users: dict[str, int], problems: list[str]) -> dict[str, list[tuple[str, int]]]:
-    """Demandes et listes de suivi de chaque compte, faites en son nom. Renvoie compte → [(mediaType, tmdbId)] voulus."""
+    """Requests and watchlists of each account, made on its behalf. Returns account → [(mediaType, tmdbId)] wanted."""
     out: dict[str, list[tuple[str, int]]] = {}
     for name, p in personas.items():
         for kind in ("requests", "watchlist"):

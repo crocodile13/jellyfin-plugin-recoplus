@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Installation par le catalogue, comme un utilisateur : le dépôt de Reco+ ajouté à un Jellyfin neuf, l'avant-dernière
-version installée depuis le catalogue (adresse, somme de contrôle), puis la tâche « Update Plugins » de Jellyfin la met à
-jour vers la dernière ; après chaque redémarrage, Reco+ est chargé (actif) dans la bonne version et répond.
+"""Installation through the catalogue, as a user: Reco+'s repository added to a new Jellyfin, the version before last
+installed from the catalogue (address, checksum), then Jellyfin's « Update Plugins » task updates it to the latest;
+after each restart, Reco+ is loaded (active) in the right version and answers.
 
     MANIFEST_URL=https://raw.githubusercontent.com/…/<commit>/manifest.json python store.py
 """
@@ -55,10 +55,10 @@ def main() -> int:
         return finish(out)
     latest, previous = versions[0], versions[1]
 
-    # l'avant-dernière, installée depuis le catalogue
+    # the one before last, installed from the catalogue
     call("POST", "/Packages/Installed/Reco+", None, query={"assemblyGuid": pkg["guid"], "version": previous, "repositoryUrl": MANIFEST})
-    # un plugin installé n'est chargé qu'au redémarrage : on attend son dossier décompressé dans /config/plugins (avec son
-    # meta.json), pas sa présence dans /Plugins (Jellyfin n'a pas de route qui liste les installations en cours)
+    # an installed plugin is only loaded at restart: we wait for its unpacked folder in /config/plugins (with its
+    # meta.json), not for it in /Plugins (Jellyfin has no route listing the installations in progress)
     def unpacked():
         r = subprocess.run(["docker", "exec", "jf", "sh", "-c", "ls -d /config/plugins/*/ 2>/dev/null; ls /config/plugins/*/meta.json 2>/dev/null"],
                            capture_output=True, text=True)
@@ -78,7 +78,7 @@ def main() -> int:
     if not p or p.get("Version") != previous or p.get("Status") != "Active":
         problems.append(f"installation de {previous} depuis le catalogue : {p}")
 
-    # mise à jour par la tâche de Jellyfin
+    # update by Jellyfin's task
     tasks = call("GET", "/ScheduledTasks", query={"isHidden": "false"})
     upd = next((t for t in tasks if t.get("Key") == "PluginUpdates"), None)
     if not upd:

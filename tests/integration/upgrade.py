@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Mise à jour réelle : une version publiée de Reco+ installée, réglée autrement que par défaut et utilisée (historiques,
-calcul, Home Screen Sections avec un tableau retouché et un compte qui a son propre choix), puis remplacée par celle-ci
-comme le fait Jellyfin (plugin changé, serveur redémarré). Rien ne doit se perdre :
+"""A real update: a published version of Reco+ installed, set differently from the defaults and used (histories,
+computation, Home Screen Sections with a changed table and an account with its own choice), then replaced by this one
+as Jellyfin does (plugin changed, server restarted). Nothing must be lost:
 
-- chaque réglage garde sa valeur, sauf les migrations documentées (anciens interrupteurs devenus un choix de section) ;
-- le tableau de Home Screen Sections et le choix propre du compte restent tels quels ;
-- avant le premier calcul de la nouvelle version, Jellyfin répond avec le cache de l'ancienne (aucune erreur) ;
-- après calcul, l'accueil de chaque compte a les mêmes rangées ;
-- retour en arrière (UPGRADE_BACK) : l'ancienne version redémarre avec la configuration écrite par la nouvelle.
+- each setting keeps its value, except the documented migrations (old switches turned into a section choice);
+- the Home Screen Sections table and the account's own choice stay as they are;
+- before the new version's first computation, Jellyfin answers with the old one's cache (no error);
+- after the computation, each account's home screen has the same rows;
+- going back (UPGRADE_BACK): the old version restarts with the configuration written by the new one.
 
     UPGRADE_FROM=1.3.0.0 SIM_PLUGINS=jf/config/plugins SIM_OLD=old/RecoPlus SIM_NEW=out/RecoPlus_x python upgrade.py
 """
@@ -25,26 +25,26 @@ import sim
 from sim import call, problems, plugin_id, log
 
 FROM = os.environ.get("UPGRADE_FROM", "?")
-# depuis la version publiée juste avant : même moteur, l'accueil doit rester le même ; depuis une série plus ancienne, le
-# moteur a changé exprès entre-temps (rangées comparées pour information)
+# from the version published just before: same engine, the home screen must stay the same; from an older series, the
+# engine changed on purpose in between (rows compared for information)
 STRICT = bool(os.environ.get("UPGRADE_STRICT"))
 PLUGINS = Path(os.environ.get("SIM_PLUGINS", "jf/config/plugins"))
 OLD = Path(os.environ.get("SIM_OLD", "old"))
 NEW = Path(os.environ.get("SIM_NEW", "new"))
 XML = PLUGINS / "configurations" / "Jellyfin.Plugin.RecoPlus.xml"
 NAMES = ("cinephile", "anime", "famille", "potter")
-# réglages changés par l'ancienne version (seulement ceux qu'elle connaît) : textes, tailles, formes, interrupteurs
+# settings changed by the old version (only those it knows): texts, sizes, shapes, switches
 TWEAKS = {"RowSize": 14, "RowNewDays": 45, "HssSectionTitle": "Rien que pour toi", "RowNewTitle": "Arrivées récentes",
           "KindNouveautes": "Split", "TitleNouveautesFilms": "Films arrivés", "OverrideSuggestions": False,
           "OverrideSimilar": False, "SimilarPersonalization": 0.4, "ListSize": 150, "NewEpisodesPinned": 2, "UserMinIntervalMinutes": 20}
-# valeurs qu'une migration documentée de la nouvelle version peut changer (Plugin.Migrate)
-MIGRATED = {"UpcomingMinVotes",   # retiré en 1.3.0 (À venir : pas encore de votes)
+# values a documented migration of the new version may change (Plugin.Migrate)
+MIGRATED = {"UpcomingMinVotes",   # removed in 1.3.0 (Upcoming: no votes yet)
             "OverrideSuggestions", "OverrideMovieRecommendations", "SuggestionsSection", "MovieRecsSection", "ListThresholdsVersion",
             "TrendingMinVotes", "TrendingMinRating", "PopularMinVotes", "PopularMinRating", "ReleasesMinVotes", "ReleasesMinRating"}
 # 1.8.0: marker of the changes of the default sections (an update keeps its sections, only the marker moves)
 MIGRATED |= {"PresetsVersion"}
-# 1.5.0 : les rangées deviennent des sections (HomeSections) ; ces réglages passent dans leur section, puis ne sont plus écrits
-ROWS = ("PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue", "Suite")   # rangées d'avant 1.5.0
+# 1.5.0: the rows become sections (HomeSections); these settings move into their section, then are no longer written
+ROWS = ("PourToi", "Tendances", "Populaires", "Sorties", "AVenir", "Nouveautes", "ParceQue", "Suite")   # rows from before 1.5.0
 MIGRATED |= {"HssSectionTitle", "RowRepeatPercent", "RowMoviesTitle", "RowSeriesTitle", "RowSuiteTitle", "RowNewTitle", "RowNewDays", "RowBecauseTitle",
              "RowTrendingTitle", "RowPopularTitle", "RowReleasesTitle", "RowUpcomingTitle", "CustomSections", "SectionOrder", "CustomsOffered", "TrendingWindow",
              "TrendingCount", "TrendingTaste", "PopularCount", "PopularTaste", "ReleasesCount", "ReleasesTaste", "ReleasesDays", "UpcomingCount", "UpcomingTaste",
@@ -52,21 +52,21 @@ MIGRATED |= {"HssSectionTitle", "RowRepeatPercent", "RowMoviesTitle", "RowSeries
              "PopularTasteFloor", "ReleasesMinPopularity", "ReleasesTasteFloor", "UpcomingMinPopularity", "UpcomingTasteFloor", "RowNewReleasedDays",
              "ExtendedMixMode", "ExtendedMixEvery", "ExtendedMinFree", "ExtendedMaxFree", "ExtendedDiscoverySlots", "RequestArrivedWhere",
              "SourceFilms"} | {p + r for p in ("Kind", "Show", "Source") for r in ROWS} | {"Title" + r + h for r in ROWS for h in ("Films", "Series")}
-# composition du haut de liste (onglet Listes avant 1.5.0) : retouchée avant, elle passe dans chaque section du classement
+# composition of the top of the list (Lists tab before 1.5.0): changed before, it moves into each ranking section
 TOP_TWEAKS = {"RandomPercent": 10, "MinSeries": 3}
 MIGRATED_PATHS = {"Lists.Window", "Lists.RandomPercent", "Lists.MinMovies", "Lists.MinSeries"}
-# 1.5.1 : seuils de Tendances et d'À venir restés aux anciens défauts → ceux du relevé TMDb de décembre 2026 (MigrateListThresholds)
+# 1.5.1: Trending and Upcoming thresholds left at the old defaults → those of the TMDb survey of December 2026 (MigrateListThresholds)
 MIGRATED_PATHS |= {"HomeSections.Tendances.MinVotesMovies", "HomeSections.Tendances.MinVotesSeries", "HomeSections.Tendances.MinPopularity",
                    "HomeSections.AVenir.MinPopularity"}
-# 1.7.0 : 80 titres lus pour les plus populaires de tous les temps (relevé du 6 décembre 2026 comparé aux vrais classements)
+# 1.7.0: 80 titles read for the most popular of all time (survey of December 6, 2026 compared with the real rankings)
 MIGRATED_PATHS |= {"HomeSections.Populaires.ListCount"}
-# où chaque réglage retouché par l'ancienne version doit se retrouver après la conversion en sections
+# where each setting changed by the old version must be found after the conversion into sections
 IN_SECTIONS = {"HssSectionTitle": ("PourToi", "Title"), "RowNewTitle": ("Nouveautes", "Title"), "RowNewDays": ("Nouveautes", "NewDays"),
                "KindNouveautes": ("Nouveautes", "Kind"), "TitleNouveautesFilms": ("Nouveautes", "TitleMovies")}
 
 
 def swap(src: Path, label: str):
-    """Comme une mise à jour de Jellyfin : serveur arrêté, dossier du plugin remplacé, serveur relancé."""
+    """Like a Jellyfin update: server stopped, the plugin's folder replaced, server restarted."""
     subprocess.run(["docker", "stop", "jf"], check=True, capture_output=True)
     for d in PLUGINS.glob("RecoPlus_*"):
         subprocess.run(["sudo", "rm", "-rf", str(d)], check=True)
@@ -77,7 +77,7 @@ def swap(src: Path, label: str):
     sim.wait("Reco+ chargé", lambda: plugin_id("Reco+") and call("GET", "/RecoPlus/Status").get("checks"), timeout=300)
     st = call("GET", "/RecoPlus/Status", query={"lang": "fr"})
     log(f"Reco+ {st.get('version')} chargé ({label})")
-    # la version chargée est bien celle du dossier installé (pas une autre restée chargée ou en cache)
+    # the loaded version is indeed the installed folder's (not another still loaded or cached)
     want = json.loads((src / "meta.json").read_text(encoding="utf-8")).get("version") if (src / "meta.json").is_file() else None
     if want and st.get("version") != want:
         problems.append(f"{label} : Reco+ {st.get('version')} chargé au lieu de {want}")
@@ -92,7 +92,7 @@ def had(cfg: dict, path: str) -> bool:
     """La configuration a ce chemin (« Engine.WTaste »)."""
     cur = cfg
     for k in path.split("."):
-        cur = sim.by_id(cur) or cur   # une liste de sections : par identifiant, comme sim.config_diff
+        cur = sim.by_id(cur) or cur   # a list of sections: by identifier, as sim.config_diff
         if not isinstance(cur, dict) or k not in cur:
             return False
         cur = cur[k]
@@ -116,7 +116,7 @@ def snapshot(users) -> dict:
 
 
 def served(users, label):
-    """Les routes que Jellyfin sert à la place de ses réponses : aucune erreur, et des titres."""
+    """The routes Jellyfin serves instead of its own answers: no error, and titles."""
     out = {}
     for n in ("cinephile", "anime"):
         uid = users[n]
@@ -145,13 +145,13 @@ def main() -> int:
     cfg = call("GET", f"/Plugins/{pid}/Configuration")
     report["réglages changés"] = {k: v for k, v in TWEAKS.items() if k in cfg}
     cfg.update(report["réglages changés"])
-    # composition du haut de liste : un réglage commun seulement avant 1.5.0 (ensuite, dans chaque section du classement)
+    # composition of the top of the list: a common setting only before 1.5.0 (then in each ranking section)
     if isinstance(cfg.get("Lists"), dict) and not cfg.get("SectionsVersion"):
         cfg["Lists"].update(TOP_TWEAKS)
         report["réglages changés"]["Lists"] = TOP_TWEAKS
     call("POST", f"/Plugins/{pid}/Configuration", cfg)
     sim.setup_hss()
-    # tableau de HSS retouché par l'administrateur : une rangée coupée, une autre déplacée
+    # HSS table changed by the administrator: one row switched off, another moved
     hid = plugin_id("Home Screen")
     h = call("GET", f"/Plugins/{hid}/Configuration")
     for s in h.get("SectionSettings") or []:
@@ -160,13 +160,13 @@ def main() -> int:
         if s.get("SectionId") == "RecoPlusPourToi":
             s["Order"] = (s.get("Order") or 0) + 7
     call("POST", f"/Plugins/{hid}/Configuration", h)
-    # un compte avec son propre choix, sans une rangée Reco+
-    # Une rangée jamais proposée à un compte qui a son propre choix y est cochée une fois (ticket #80, depuis 1.1.3) :
-    # ce premier passage se fait sous l'ancienne version (assistant), puis le compte la décoche ; elle doit le rester
+    # an account with its own choice, without one Reco+ row
+    # A row never offered to an account that has its own choice is ticked there once (issue #80, since 1.1.3): that
+    # first pass happens under the old version (assistant), then the account unticks it; it must stay unticked
     tok = sim.as_user("potter")
 
     def untick():
-        for _ in range(2):   # HSS 3.0 : le premier enregistrement crée le fichier sans rien y mettre
+        for _ in range(2):   # HSS 3.0: the first save creates the file without putting anything in it
             st = call("GET", "/ModularHomeViews/UserSettings", token=tok)
             st["EnabledSections"] = [x for x in st.get("EnabledSections") or [] if x != "RecoPlusNouveautesFilms"]
             call("POST", "/ModularHomeViews/UserSettings", st, token=tok)
@@ -178,22 +178,22 @@ def main() -> int:
     old = snapshot(users)
     (sim.OUT / "avant.xml").write_text(xml_text(), encoding="utf-8")
     report["avant"] = {"version": call("GET", "/RecoPlus/Status").get("version"), "rangées": old["rows"]}
-    # ce que le test reproche à l'ancienne version ne compte pas ici : seulement ce que la mise à jour change
+    # what the test holds against the old version does not count here: only what the update changes
     report["avant"]["remarques sur l'ancienne version"] = list(problems)
     problems.clear()
 
-    # mise à jour
+    # update
     swap(NEW, "new")
     report["juste après (cache de l'ancienne version)"] = served(users, "juste après la mise à jour")
     new_cfg = call("GET", f"/Plugins/{pid}/Configuration")
-    # un réglage que l'ancienne version n'avait pas (nouveau, à son défaut) ne compte pas
+    # a setting the old version did not have (new, at its default) does not count
     diff = [d for d in sim.config_diff(old["config"], new_cfg) if had(old["config"], d.split(" : ")[0])]
     lost = [d for d in diff if d.split(" : ")[0].split(".")[0] not in MIGRATED and d.split(" : ")[0] not in MIGRATED_PATHS]
     report["configuration"] = {"changé": diff[:30]}
     if lost:
         problems.append(f"mise à jour depuis {FROM} : réglages changés {lost[:8]}")
-    # 1.7.0 : rangée à part sans HSS coupée sur une nouvelle installation, gardée par une mise à jour (accueil inchangé) :
-    # allumée depuis une version qui ne connaissait pas le réglage (elle montrait la rangée), sinon la valeur d'avant
+    # 1.7.0: separate row without HSS off on a new installation, kept by an update (home screen unchanged): on from a
+    # version that did not know the setting (it showed the row), otherwise the value from before
     want = old["config"].get("StandaloneRow", True)
     if new_cfg.get("StandaloneRow") is not want:
         problems.append(f"mise à jour depuis {FROM} : rangée à part sans HSS pas gardée (StandaloneRow = {new_cfg.get('StandaloneRow')}, attendu {want})")
@@ -203,14 +203,14 @@ def main() -> int:
             problems.append(f"mise à jour : suggestions coupées avant, SuggestionsSection = {new_cfg.get('SuggestionsSection')} au lieu de {want}")
         if new_cfg.get("MovieRecsSection") != ("ParceQue" if old["config"].get("OverrideMovieRecommendations", True) else "Jellyfin"):
             problems.append(f"mise à jour : MovieRecsSection = {new_cfg.get('MovieRecsSection')}")
-    # rangées devenues sections : chaque réglage retouché avant est dans sa section, avec les identifiants d'avant
+    # rows turned into sections: each setting changed before is in its section, with the identifiers from before
     secs = {x.get("Id"): x for x in new_cfg.get("HomeSections") or []}
     report["sections"] = list(secs)
     if old["config"].get("HssSectionTitle") is not None:
         for k, (sid, field) in IN_SECTIONS.items():
             if k in old["config"] and (secs.get(sid) or {}).get(field) != old["config"][k]:
                 problems.append(f"mise à jour : {k} = {old['config'][k]!r} avant, section {sid}.{field} = {(secs.get(sid) or {}).get(field)!r}")
-        # composition du haut de liste : la même dans chaque section du classement (l'accueil reste le même, comparé plus bas)
+        # composition of the top of the list: the same in each ranking section (the home screen stays the same, compared below)
         for sid in ("PourToi", "Suite", "ParceQue1"):
             got = {k: (secs.get(sid) or {}).get("Top" + k) for k in TOP_TWEAKS}
             if got != TOP_TWEAKS:
@@ -218,7 +218,7 @@ def main() -> int:
         missing = [i for i in ("PourToi", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite") if i not in secs]
         if missing:
             problems.append(f"mise à jour : sections d'avant absentes {missing}")
-    # un enregistrement (comme la page) n'écrit plus les anciens interrupteurs
+    # a save (like the page's) no longer writes the old switches
     call("POST", f"/Plugins/{pid}/Configuration", new_cfg)
     xml = xml_text()
     (sim.OUT / "apres.xml").write_text(xml, encoding="utf-8")
@@ -235,7 +235,7 @@ def main() -> int:
             problems.append(f"mise à jour : tableau HSS, {x['SectionId']} changé {sim.config_diff(o, x)[:4]}")
     if set(hss_old) - {x["SectionId"] for x in new["hss"]}:
         problems.append(f"mise à jour : rangées sorties du tableau HSS {sorted(set(hss_old) - {x['SectionId'] for x in new['hss']})}")
-    # avant 1.1.3, Reco+ ne retenait pas ce qu'il proposait : le premier passage (une fois) se fait après la mise à jour
+    # before 1.1.3, Reco+ did not remember what it offered: the first pass (once) happens after the update
     if new["potter"] != old["potter"] and sim.version_key(FROM) >= (1, 1, 3):
         problems.append(f"mise à jour : choix propre du compte changé {sorted(set(old['potter']) ^ set(new['potter']))}")
     report["accueil comparé"] = "strictement" if STRICT else "pour information (moteur changé depuis cette série)"
@@ -247,7 +247,7 @@ def main() -> int:
     report["après"] = {"version": call("GET", "/RecoPlus/Status").get("version"), "rangées": new["rows"],
                        "Pour toi": {n: (old["pour_toi"][n][:5], new["pour_toi"][n][:5]) for n in NAMES}}
 
-    # retour à l'ancienne version
+    # back to the old version
     if os.environ.get("UPGRADE_BACK"):
         st = swap(OLD, "old")
         report["retour en arrière"] = {"version": st.get("version"), "vérifications": [c["check"] for c in st.get("checks") or [] if not c["ok"]],

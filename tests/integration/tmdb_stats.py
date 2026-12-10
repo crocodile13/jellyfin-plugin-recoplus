@@ -1,7 +1,7 @@
-"""Relevé de TMDb (via le Seerr du test d'intégration) pour choisir les seuils par défaut de Reco+ : votes, note et
-popularité des titres de chaque liste (sorties récentes par âge, populaires, tendances, à venir), sans aucun filtre.
-Les titres bruts vont dans l'artifact (tmdb-stats.json) ; l'analyse se fait à part. Lancé sur les branches sim-* quand
-SIM_TMDB_STATS est posé. Aucun secret : la clé de Seerr reste dans eco.py."""
+"""TMDb survey (through the integration test's Seerr) to choose Reco+'s default thresholds: votes, rating and
+popularity of the titles of each list (recent releases by age, popular, trending, upcoming), without any filter. The
+raw titles go to the artifact (tmdb-stats.json); the analysis is done apart. Run on the sim-* branches when
+SIM_TMDB_STATS is set. No secret: Seerr's key stays in eco.py."""
 from __future__ import annotations
 
 import datetime as dt
@@ -10,13 +10,13 @@ import time
 
 import eco
 
-PAGES = 25   # 20 titres par page
+PAGES = 25   # 20 titles per page
 
 
 def _page(path: str) -> list[dict]:
     try:
         return (eco.seerr("GET", path) or {}).get("results") or []
-    except Exception as e:   # page refusée ou Seerr lent : on garde ce qui a été lu
+    except Exception as e:   # page refused or Seerr slow: what was read is kept
         print(f"  TMDb : {path.split('?')[0]} : {e}", flush=True)
         return []
 
@@ -53,7 +53,7 @@ def collect(out_path) -> dict:
                 n += 1
             time.sleep(0.15)
         print(f"  TMDb : {name} : {n} titres", flush=True)
-    # dates de sortie par pays des films récents les plus populaires (fiches) : fenêtre et écart avec la date principale
+    # release dates per country of the most popular recent films (detail pages): window and gap with the main date
     recent = sorted((t for t in titles.values() if "movies_recent_240d" in t["lists"]), key=lambda t: t["lists"]["movies_recent_240d"])[:150]
     for t in recent:
         try:

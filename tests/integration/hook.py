@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Récepteur de webhooks du test d'intégration (conteneur « hook » sur le réseau du test) : chaque requête reçue est
-écrite en une ligne JSON dans /out/requests.jsonl (chemin, en-têtes, corps). /redirect répond par une redirection vers
-/stolen : une requête qui y arrive est un webhook qui a suivi la redirection (avec son jeton)."""
+"""Webhook receiver of the integration test (« hook » container on the test's network): each request received is
+written as one JSON line to /out/requests.jsonl (path, headers, body). /redirect answers with a redirect to /stolen:
+a request arriving there is a webhook that followed the redirect (with its token)."""
 from __future__ import annotations
 
 import json
