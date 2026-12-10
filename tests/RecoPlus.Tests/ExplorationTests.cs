@@ -56,7 +56,7 @@ public class ExplorationTests
         for (int day = 0; day < 50; day++)
         {
             var n = Exploration.Noisy(sc, 0.3, "u|" + day);
-            Assert.True(n["a"] > n["d"] && n["b"] > n["d"], "un titre bien moins bon ne passe pas devant");
+            Assert.True(n["a"] > n["d"] && n["b"] > n["d"], "a much worse title does not get ahead");
             swaps += n["b"] > n["a"] ? 1 : 0;
         }
 

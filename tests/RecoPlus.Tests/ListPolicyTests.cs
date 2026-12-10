@@ -130,7 +130,7 @@ public class ListPolicyTests
         Title T(string g, string tag) => new() { Id = "x", Kind = TitleKind.Movie, Genres = new[] { g }, Tags = new[] { tag } };
         Assert.False(ListPolicy.Allows(T("Horreur", "ZOMBIE"), o));
         Assert.False(ListPolicy.Allows(T("Horreur", "Found Footage"), o));
-        Assert.True(ListPolicy.Allows(T("Zombie", "vampire"), o), "un genre du même nom n'est pas une étiquette");
+        Assert.True(ListPolicy.Allows(T("Zombie", "vampire"), o), "a genre of the same name is not a tag");
         Assert.True(ListPolicy.Allows(T("Horreur", "vampire"), new ListOptions().Sanitized()));
     }
 

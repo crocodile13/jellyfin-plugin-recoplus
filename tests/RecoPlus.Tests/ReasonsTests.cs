@@ -69,7 +69,7 @@ public class ReasonsTests
         Assert.Equal("Parce que tu as aimé Chihiro", R("kiki"));         // first row that shows it: the closest liked title
         Assert.Equal("En tendance cette semaine", R("trend"));
         Assert.Equal("Arrivé récemment", R("new"));
-        Assert.False(r.ContainsKey("doc"), "sans lien net avec un titre aimé : aucune raison");
+        Assert.False(r.ContainsKey("doc"), "without a clear link to a liked title: no reason");
         Assert.Equal("Sequel to Toy Story 2", Texts.Render(r["ts3"], "en"));
 
         // « Because … » row started from a title only requested: « you're waiting for »

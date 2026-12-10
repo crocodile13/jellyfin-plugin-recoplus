@@ -33,10 +33,10 @@ public class SignalTests
 
         double d1 = Sig(oneEpisode) - plain, d3 = Sig(threeEpisodes) - plain, d10 = Sig(tenEpisodes) - plain;
         double ds = Sig(season) - plain, dSer = Sig(series) - plain, dBoth = Sig(both) - plain;
-        Assert.True(d1 > 0 && d1 < d3, "un épisode aimé compte un peu, trois davantage");
-        Assert.True(Math.Abs(d3 - d10) < 1e-12, "plafonné à 3 épisodes");
-        Assert.True(d3 < ds && ds < dSer, "épisodes < saison < série");
-        Assert.True(dBoth <= dSer + 1e-12, "saisons + épisodes ne dépassent jamais une série en favori");
+        Assert.True(d1 > 0 && d1 < d3, "one liked episode counts a little, three more");
+        Assert.True(Math.Abs(d3 - d10) < 1e-12, "capped at 3 episodes");
+        Assert.True(d3 < ds && ds < dSer, "episodes < season < series");
+        Assert.True(dBoth <= dSer + 1e-12, "seasons + episodes never exceed a favourite series");
         Assert.Equal(1.0, Core.FavoritePart(series, S));
         Assert.Equal(S.FavSeasonShare, Core.FavoritePart(season, S));
         Assert.Equal(S.FavEpisodeShare / 3, Core.FavoritePart(oneEpisode, S), 12);
@@ -140,7 +140,7 @@ public class SignalTests
         };
         double one = Recommender.Household(ds, "a", "me", 2), five = Recommender.Household(ds, "b", "me", 2);
         Assert.Equal(((5 + 6) / 3.0 - 3) / 2, one, 12);
-        Assert.True(one > 0 && one < five && five < 1, "un avis pèse peu, cinq concordants beaucoup");
+        Assert.True(one > 0 && one < five && five < 1, "one review weighs little, five agreeing ones much");
         Assert.Equal(0.0, Recommender.Household(ds, "c", "me", 2));                               // its own review does not count here
         Assert.True(Recommender.Household(ds, "d", "me", 2) < 0);
         Assert.Equal(0.0, Recommender.Household(ds, "zzz", "me", 2));
@@ -166,7 +166,7 @@ public class SignalTests
         var short3 = Series(10); short3.Hours = 10 * 0.25;
         var big = new EngineSettings { SeriesMaxWeight = 2 };
         Assert.True(Core.Signal(anime, TitleKind.Series, 200, Now, big) < Core.Signal(drama, TitleKind.Series, 200, Now, big), "150 × 15 min < 150 × 45 min");
-        Assert.True(Sig(short3) < Sig(Series(10)), "10 épisodes de 15 min < 10 de 45 min (durée inconnue = 45 min)");
+        Assert.True(Sig(short3) < Sig(Series(10)), "10 episodes of 15 min < 10 of 45 min (unknown length = 45 min)");
         Assert.Equal(Sig(anime), Sig(drama));                                            // capped at 1 by default
         var byEp = new EngineSettings { SeriesByTime = false };
         Assert.Equal(Core.Signal(anime, TitleKind.Series, 200, Now, byEp), Core.Signal(drama, TitleKind.Series, 200, Now, byEp));

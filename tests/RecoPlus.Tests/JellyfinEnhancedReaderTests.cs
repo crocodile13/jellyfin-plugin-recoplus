@@ -51,7 +51,7 @@ public class JellyfinEnhancedReaderTests
             Assert.Equal(new[] { "movie:603", "tv:1399" }, a.HiddenTmdb.OrderBy(x => x, StringComparer.Ordinal).ToArray());
             Assert.Equal(4.5, a.Ratings["movie:27205"]);
             Assert.Equal(1.0, a.Ratings["tv:1396"]);
-            Assert.False(a.Ratings.ContainsKey("movie:1"), "avis sans note ignoré");
+            Assert.False(a.Ratings.ContainsKey("movie:1"), "review without a rating ignored");
             Assert.Empty(all[Bob.ToString("N")].HiddenItems);
             Assert.Contains("2 titres masqués", Texts.Render(r.State, "fr"), StringComparison.Ordinal);
             Assert.Contains("2 hidden titles", Texts.Render(r.State, "en"), StringComparison.Ordinal);

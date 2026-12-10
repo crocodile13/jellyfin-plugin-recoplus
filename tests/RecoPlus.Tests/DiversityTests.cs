@@ -67,7 +67,7 @@ public class DiversityTests
             return sc["210"] - sc["010"];
         }
 
-        Assert.True(Gap(ctxOn, on) > Gap(ctxOff, off) + 0.1, "l'animation du moment remonte face à l'horreur d'autrefois");
+        Assert.True(Gap(ctxOn, on) > Gap(ctxOff, off) + 0.1, "the animation of the moment rises against the horror of long ago");
         var comp = Recommender.Compute(ctxOn, vec, "u", cands, on);
         Assert.True(comp.St[cands.IndexOf("210")] > 0.5 && comp.St[cands.IndexOf("010")] < 0.05);
         Assert.All(Recommender.Compute(ctxOff, vec, "u", cands, off).St, v => Assert.Equal(0, v)); // off: nothing computed
@@ -110,7 +110,7 @@ public class DiversityTests
 
         var lf = Recommender.Rank(cf, vec, cands, Recommender.Score(cf, vec, "u", cands, s), 10, s, "u");
         var le = Recommender.Rank(ce, vecE, candsE, Recommender.Score(ce, vecE, "u", candsE, s), 10, s, "u");
-        Assert.True(Recommender.ListSimilarity(vec, lf) > Recommender.ListSimilarity(vecE, le), "liste resserrée pour le spécialiste, variée pour l'éclectique");
+        Assert.True(Recommender.ListSimilarity(vec, lf) > Recommender.ListSimilarity(vecE, le), "a narrow list for the specialist, a varied one for the eclectic");
 
         // the list kept is the one whose internal likeness is closest to that of the history
         var sc = Recommender.Score(ce, vecE, "u", candsE, s);
@@ -144,9 +144,9 @@ public class DiversityTests
         var plain = Recommender.Rank(ctx, vec, cands, sc, 10, plainS, "u");
         var cal = Recommender.Rank(ctx, vec, cands, sc, 10, calS, "u");
         double errPlain = Math.Abs(Share(plain, "Comédie") - p["Comédie"]), errCal = Math.Abs(Share(cal, "Comédie") - p["Comédie"]);
-        Assert.True(errCal < errPlain || errCal <= 0.1, $"part de comédie : {Share(cal, "Comédie")} (visé {p["Comédie"]:0.00}), sans calibrage {Share(plain, "Comédie")}");
-        Assert.True(Share(cal, "Horreur") >= 0.5, "le genre dominant reste dominant");
-        Assert.True(Share(cal, "Documentaire") <= 0.2, "un genre jamais regardé ne s'impose pas");
+        Assert.True(errCal < errPlain || errCal <= 0.1, $"share of comedy: {Share(cal, "Comédie")} (aimed {p["Comédie"]:0.00}), without calibration {Share(plain, "Comédie")}");
+        Assert.True(Share(cal, "Horreur") >= 0.5, "the dominant genre stays dominant");
+        Assert.True(Share(cal, "Documentaire") <= 0.2, "a genre never watched does not take over");
     }
 
     [Fact]

@@ -44,7 +44,7 @@ public class OriginTests
 
         var liked = Enumerable.Range(0, 20).Select(i => new KeyValuePair<string, double>("k" + i, 1.0)).ToList();
         var d = Origin.Deviation(Ds(titles, new[] { "l:fr", "c:france" }), "u", liked, new[] { "fr", "ko" }, 5);
-        Assert.True(d[1] > d[0], "un compte qui aime les séries coréennes les garde devant : " + string.Join(" ", d));
+        Assert.True(d[1] > d[0], "an account that likes Korean series keeps them ahead: " + string.Join(" ", d));
     }
 
     [Fact]
