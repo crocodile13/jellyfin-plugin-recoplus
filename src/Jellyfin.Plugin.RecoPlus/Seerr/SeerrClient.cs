@@ -154,6 +154,18 @@ public sealed class SeerrDetails
     public Dictionary<string, string>? LocalReleases { get; init; }
 
     public DateTime FetchedAt { get; init; } = DateTime.UtcNow;
+
+    /// <summary>TMDb language the page was read in (its name and genres are in it); null: read before 1.8.0.</summary>
+    public string? Language { get; init; }
+
+    /// <summary>
+    /// The cached page can still be used: younger than <paramref name="ttl"/>, of a recent enough format, with what the
+    /// caller needs, and read in the TMDb language asked (a page in another language would mix names and genres of two
+    /// languages after the setting changes; a page read before 1.8.0 is kept until it expires).
+    /// </summary>
+    public bool UsableFor(string language, DateTime now, TimeSpan ttl, bool requireVotes, bool requireLocalReleases)
+        => now - FetchedAt < ttl && Format >= MinFormat(MediaType) && (Language is null || Language == language)
+           && (!requireVotes || VoteCount is not null) && (!requireLocalReleases || MediaType != "movie" || LocalReleases is not null);
 }
 
 /// <summary>
@@ -422,11 +434,11 @@ public sealed class SeerrClient
     public async Task<SeerrDetails> DetailsAsync(string mediaType, int tmdbId, string language, CancellationToken ct)
     {
         var d = await Get($"api/v1/{mediaType}/{tmdbId}?language={Uri.EscapeDataString(language)}", ct).ConfigureAwait(false);
-        return ParseDetails(mediaType, tmdbId, d);
+        return ParseDetails(mediaType, tmdbId, d, language);
     }
 
     /// <summary>Parses a detail page (public for the tests).</summary>
-    public static SeerrDetails ParseDetails(string mediaType, int tmdbId, JsonElement d)
+    public static SeerrDetails ParseDetails(string mediaType, int tmdbId, JsonElement d, string? language = null)
     {
         bool movie = mediaType == "movie";
         var date = Str(d, movie ? "releaseDate" : "firstAirDate");
@@ -434,6 +446,54 @@ public sealed class SeerrClient
         var credits = d.TryGetProperty("credits", out var cr) ? cr : default;
         var cast = credits.ValueKind == JsonValueKind.Object ? Arr(credits, "cast").OrderBy(c => Int(c, "order")).Select(c => Str(c, "name")).Where(n => n.Length > 0).Distinct().ToList() : new();
         var crew = credits.ValueKind == JsonValueKind.Object ? Arr(credits, "crew").ToList() : new();
+        var (certs, local) = CountryReleases(d, movie);
+
+        int? coll = movie && d.TryGetProperty("collection", out var co) && co.ValueKind == JsonValueKind.Object && Int(co, "id") > 0 ? Int(co, "id") : null;
+        static List<SeerrRef> Refs(IEnumerable<JsonElement> items)
+            => items.Select(g => new SeerrRef(Int(g, "id"), Str(g, "name"))).Where(r => r.Id > 0 && r.Name.Length > 0).DistinctBy(r => r.Id).ToList();
+        var authors = crew.Where(IsAuthorCredit).Concat(Arr(d, "createdBy"));
+        return new SeerrDetails
+        {
+            Format = SeerrDetails.CurrentFormat,
+            Language = language,
+            GenreRefs = Refs(Arr(d, "genres")),
+            KeywordRefs = Refs(Arr(d, "keywords")),
+            PeopleRefs = Refs(authors),
+            StudioRefs = Refs(movie ? Arr(d, "productionCompanies") : Arr(d, "networks")),
+            MediaType = mediaType,
+            TmdbId = tmdbId,
+            Name = Str(d, movie ? "title" : "name"),
+            Year = year,
+            Adult = Bool(d, "adult"),
+            MediaStatus = MediaStatusOf(d),
+            Vote = Dbl(d, "voteAverage"),
+            PosterPath = Str(d, "posterPath"),
+            BackdropPath = Str(d, "backdropPath") is { Length: > 0 } bp ? bp : null,
+            Genres = Arr(d, "genres").Select(g => Str(g, "name")).Where(n => n.Length > 0).ToList(),
+            Keywords = Arr(d, "keywords").Select(g => Str(g, "name")).Where(n => n.Length > 0).ToList(),
+            Studios = (movie ? Arr(d, "productionCompanies") : Arr(d, "networks")).Select(g => Str(g, "name")).Where(n => n.Length > 0).ToList(),
+            Actors = cast,
+            Directors = crew.Where(c => Str(c, "job") == "Director").Select(c => Str(c, "name")).Distinct().ToList(),
+            Writers = crew.Where(c => Str(c, "job") is "Screenplay" or "Writer").Select(c => Str(c, "name")).Distinct().ToList(),
+            Creators = Arr(d, "createdBy").Select(c => Str(c, "name")).Where(n => n.Length > 0).ToList(),
+            EpisodeCount = Int(d, "numberOfEpisodes"),
+            CollectionId = coll,
+            Certifications = certs,
+            LocalReleases = local,
+            VoteCount = d.TryGetProperty("voteCount", out var vc) && vc.ValueKind == JsonValueKind.Number && vc.TryGetInt32(out var vcn) ? vcn : null,
+            ReleaseDate = date.Length >= 10 ? date[..10] : null,
+            SeasonStart = movie ? null : Arr(d, "seasons").Where(x => Int(x, "seasonNumber") > 0).Select(x => Day(Str(x, "airDate")))
+                .Where(x => x is not null && string.CompareOrdinal(x, DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)) <= 0)
+                .Max(StringComparer.Ordinal),
+            Runtime = movie && Int(d, "runtime") is > 0 and var rt ? rt : null,
+            OriginalLanguage = Str(d, "originalLanguage") is { Length: > 0 } ol ? ol : null,
+            Countries = Arr(d, "productionCountries").Select(c => Str(c, "name")).Where(n => n.Length > 0).ToList(),
+        };
+    }
+
+    // ratings by country (a series' content ratings, a film's theatrical one first) and a film's first release by country
+    private static (Dictionary<string, string> Certs, Dictionary<string, string>? Local) CountryReleases(JsonElement d, bool movie)
+    {
         var certs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var local = movie ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) : null;
         if (movie && d.TryGetProperty("releases", out var rel))
@@ -471,46 +531,7 @@ public sealed class SeerrClient
             }
         }
 
-        int? coll = movie && d.TryGetProperty("collection", out var co) && co.ValueKind == JsonValueKind.Object && Int(co, "id") > 0 ? Int(co, "id") : null;
-        static List<SeerrRef> Refs(IEnumerable<JsonElement> items)
-            => items.Select(g => new SeerrRef(Int(g, "id"), Str(g, "name"))).Where(r => r.Id > 0 && r.Name.Length > 0).DistinctBy(r => r.Id).ToList();
-        var authors = crew.Where(IsAuthorCredit).Concat(Arr(d, "createdBy"));
-        return new SeerrDetails
-        {
-            Format = SeerrDetails.CurrentFormat,
-            GenreRefs = Refs(Arr(d, "genres")),
-            KeywordRefs = Refs(Arr(d, "keywords")),
-            PeopleRefs = Refs(authors),
-            StudioRefs = Refs(movie ? Arr(d, "productionCompanies") : Arr(d, "networks")),
-            MediaType = mediaType,
-            TmdbId = tmdbId,
-            Name = Str(d, movie ? "title" : "name"),
-            Year = year,
-            Adult = Bool(d, "adult"),
-            MediaStatus = MediaStatusOf(d),
-            Vote = Dbl(d, "voteAverage"),
-            PosterPath = Str(d, "posterPath"),
-            BackdropPath = Str(d, "backdropPath") is { Length: > 0 } bp ? bp : null,
-            Genres = Arr(d, "genres").Select(g => Str(g, "name")).Where(n => n.Length > 0).ToList(),
-            Keywords = Arr(d, "keywords").Select(g => Str(g, "name")).Where(n => n.Length > 0).ToList(),
-            Studios = (movie ? Arr(d, "productionCompanies") : Arr(d, "networks")).Select(g => Str(g, "name")).Where(n => n.Length > 0).ToList(),
-            Actors = cast,
-            Directors = crew.Where(c => Str(c, "job") == "Director").Select(c => Str(c, "name")).Distinct().ToList(),
-            Writers = crew.Where(c => Str(c, "job") is "Screenplay" or "Writer").Select(c => Str(c, "name")).Distinct().ToList(),
-            Creators = Arr(d, "createdBy").Select(c => Str(c, "name")).Where(n => n.Length > 0).ToList(),
-            EpisodeCount = Int(d, "numberOfEpisodes"),
-            CollectionId = coll,
-            Certifications = certs,
-            LocalReleases = local,
-            VoteCount = d.TryGetProperty("voteCount", out var vc) && vc.ValueKind == JsonValueKind.Number && vc.TryGetInt32(out var vcn) ? vcn : null,
-            ReleaseDate = date.Length >= 10 ? date[..10] : null,
-            SeasonStart = movie ? null : Arr(d, "seasons").Where(x => Int(x, "seasonNumber") > 0).Select(x => Day(Str(x, "airDate")))
-                .Where(x => x is not null && string.CompareOrdinal(x, DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)) <= 0)
-                .Max(StringComparer.Ordinal),
-            Runtime = movie && Int(d, "runtime") is > 0 and var rt ? rt : null,
-            OriginalLanguage = Str(d, "originalLanguage") is { Length: > 0 } ol ? ol : null,
-            Countries = Arr(d, "productionCountries").Select(c => Str(c, "name")).Where(n => n.Length > 0).ToList(),
-        };
+        return (certs, local);
     }
 
     /// <summary>Creates a request on behalf of the Seerr account `asUser` (its rights, its quotas, its automatic approval).</summary>
