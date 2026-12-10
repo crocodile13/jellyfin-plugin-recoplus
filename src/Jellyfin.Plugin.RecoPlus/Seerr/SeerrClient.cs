@@ -164,8 +164,13 @@ public sealed class SeerrDetails
     /// languages after the setting changes; a page read before 1.8.0 is kept until it expires).
     /// </summary>
     public bool UsableFor(string language, DateTime now, TimeSpan ttl, bool requireVotes, bool requireLocalReleases)
-        => now - FetchedAt < ttl && Format >= MinFormat(MediaType) && (Language is null || Language == language)
-           && (!requireVotes || VoteCount is not null) && (!requireLocalReleases || MediaType != "movie" || LocalReleases is not null);
+        => now - FetchedAt < ttl && Format >= MinFormat(MediaType) && InLanguage(language) && Has(requireVotes, requireLocalReleases);
+
+    // read in that language, or before the language was recorded
+    private bool InLanguage(string language) => Language is null || Language == language;
+
+    // what the caller needs is there (pages of older versions lack the votes or a film's release dates per country)
+    private bool Has(bool votes, bool localReleases) => (!votes || VoteCount is not null) && (!localReleases || MediaType != "movie" || LocalReleases is not null);
 }
 
 /// <summary>
