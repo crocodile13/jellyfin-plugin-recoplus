@@ -405,15 +405,9 @@ public sealed partial class RecoService
     /// <summary>Titles outside the library explored for the account: ranked, placed in the rows, sources counted.</summary>
     private static void Explore(Run run, Account a)
     {
-        var (cfg, s, lo, seerr) = (run.Cfg, run.Settings, run.ListOptions, run.Seerr);
-        var (titles, hiddenTmdb, lists, ds) = (run.Titles, run.HiddenTmdb, run.Lists, run.Dataset);
+        var (cfg, s, lo, titles) = (run.Cfg, run.Settings, run.ListOptions, run.Titles);
         var (extCands, vec, simIdx) = (run.ExtendedCandidates, run.Vectors, run.Similarities);
-        var uc = a.Uc;
-        var key = a.Key;
-        var h = a.H;
-        var r = a.R;
-        var expo = a.Expo;
-        var (hid, nextPart) = (a.Hid, a.NextPart);
+        var (uc, key, r, expo, hid, nextPart) = (a.Uc, a.Key, a.R, a.Expo, a.Hid, a.NextPart);
         var extIds = extCands.TryGetValue(key, out var ex)
             ? ex.Ids.Where(id => ListPolicy.Allows(titles[id], lo) && (hid is null || !hid.Contains(id.StartsWith("tmdb:", StringComparison.Ordinal) ? id[5..] : id)) && nextPart(id)).ToList()
             : new List<string>();
