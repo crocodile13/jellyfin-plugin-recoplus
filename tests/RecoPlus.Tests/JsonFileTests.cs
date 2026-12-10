@@ -32,6 +32,14 @@ public class JsonFileTests
             File.WriteAllText(path, "{ not json");
             Assert.ThrowsAny<JsonException>(() => JsonFile.Read<Dictionary<string, int>>(path, 100));
             Assert.Equal("{ not json", File.ReadAllText(path + ".unreadable"));
+
+            // the place to set it aside is taken (here by a folder): the error says so, never « set aside »
+            File.Delete(path + ".unreadable");
+            Directory.CreateDirectory(path + ".unreadable");
+            File.WriteAllText(path, "{ not json");
+            var e = Assert.ThrowsAny<JsonException>(() => JsonFile.Read<Dictionary<string, int>>(path, 100));
+            Assert.Contains("could not be set aside", e.Message);
+            Assert.True(File.Exists(path));
         }
         finally
         {
