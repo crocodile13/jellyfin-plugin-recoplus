@@ -31,8 +31,22 @@ public static partial class LogTail
 
     private const int MaxMessage = 8000;
 
-    [GeneratedRegex(@"^\[(?<t>[^\]]{1,40})\] \[(?<l>[A-Z]{3})\] \[\d+\] (?<c>[^:\s]{1,200}): ?(?<m>.*)$", RegexOptions.CultureInvariant)]
+    // the message is read whole (linear: one unbounded run, anchored); a timeout too, as for every outside text
+    [GeneratedRegex(@"^\[(?<t>[^\]]{1,40})\] \[(?<l>[A-Z]{3})\] \[\d{1,9}\] (?<c>[^:\s]{1,200}): ?(?<m>.*)$", RegexOptions.CultureInvariant, 250)]
     private static partial Regex Line();
+
+    // the head of an entry, or a failed match (a line too slow to read is a continuation)
+    private static Match HeadOf(string line)
+    {
+        try
+        {
+            return Line().Match(line);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return Match.Empty;
+        }
+    }
 
     // atomic groups (?>…): the spaces read are never given back, so no backtracking, even on a long run of spaces after
     // « token » (a crafted log line); a timeout too, just in case
@@ -85,7 +99,7 @@ public static partial class LogTail
         foreach (var raw in lines)
         {
             var line = raw.TrimEnd('\r');
-            var m = Line().Match(line);
+            var m = HeadOf(line);
             if (m.Success)
             {
                 Close();
