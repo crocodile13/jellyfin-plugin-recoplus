@@ -83,6 +83,20 @@ public class HistoryMathTests
     }
 
     [Fact]
+    public void AHostileEpisodeNameFromAnotherPluginIsReadQuicklyOrNotAtAll()
+    {
+        Assert.Equal("The Office", HistoryMath.SeriesOfEpisodeName("The Office - s01e01 - Pilot"));
+        Assert.Equal("Dark", HistoryMath.SeriesOfEpisodeName("Dark - s3e8"));
+        Assert.Null(HistoryMath.SeriesOfEpisodeName("Le Voyage de Chihiro"));
+        // a planted name (Playback Reporting's database is outside input): many « - s1e1 » pieces and a line break
+        var planted = string.Concat(Enumerable.Repeat("a - s1e1", 20_000)) + "\nX";
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(HistoryMath.SeriesOfEpisodeName(planted));
+        Assert.Null(HistoryMath.SeriesOfEpisodeName(string.Concat(Enumerable.Repeat("a - s1e1", 70)) + "\nX"));
+        Assert.True(clock.ElapsedMilliseconds < 1000, $"{clock.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
     public void WatchedHoursUseRealDurations()
     {
         long Min(double m) => (long)(m * 60 * 10_000_000);

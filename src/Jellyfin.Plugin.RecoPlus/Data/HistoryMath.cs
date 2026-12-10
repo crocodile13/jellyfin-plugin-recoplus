@@ -16,8 +16,32 @@ public readonly record struct PlaybackStart(Guid User, Guid Item, string Type, s
 /// <summary>Conversions of Jellyfin's history into signals (no dependency on Jellyfin: testable alone).</summary>
 public static partial class HistoryMath
 {
-    [GeneratedRegex(@"^(?<series>.+?) - s\d+e\d+(?: - .*)?$", RegexOptions.CultureInvariant)]
+    // a name read from another plugin's database (Playback Reporting): hostile input, so the name is bounded before
+    // matching, the quantifiers are bounded and the match has a timeout
+    [GeneratedRegex(@"^(?<series>.{1,300}?) - s\d{1,4}e\d{1,5}(?: - .{0,300})?$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex EpisodeName();
+
+    /// <summary>Longest episode name read (« Series - s01e02 - Title »): beyond, it cannot be one.</summary>
+    private const int MaxEpisodeName = 640;
+
+    /// <summary>The series of an episode name « Series - s01e02 - Title »; null when it is not one, too long, or too slow to read.</summary>
+    internal static string? SeriesOfEpisodeName(string? name)
+    {
+        if (string.IsNullOrEmpty(name) || name.Length > MaxEpisodeName)
+        {
+            return null;
+        }
+
+        try
+        {
+            var m = EpisodeName().Match(name);
+            return m.Success ? m.Groups["series"].Value : null;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Comparable name: lowercase, without accents or extra spaces.</summary>
     public static string NormalizeName(string? name)
@@ -91,9 +115,9 @@ public static partial class HistoryMath
             {
                 target = moviesByName.GetValueOrDefault(NormalizeName(r.Name));
             }
-            else if (string.Equals(r.Type, "Episode", StringComparison.OrdinalIgnoreCase) && EpisodeName().Match(r.Name ?? string.Empty) is { Success: true } m)
+            else if (string.Equals(r.Type, "Episode", StringComparison.OrdinalIgnoreCase) && SeriesOfEpisodeName(r.Name) is { } series)
             {
-                target = seriesByName.GetValueOrDefault(NormalizeName(m.Groups["series"].Value));
+                target = seriesByName.GetValueOrDefault(NormalizeName(series));
             }
 
             if (target is Guid t)
