@@ -918,7 +918,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             var parse = jobjType?.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, new[] { typeof(string) });
             if (register is null || jobjType is null || parse is null || register.GetParameters().Length != 1)
             {
-                throw new InvalidOperationException("PluginInterface.RegisterSection(JObject) introuvable");
+                throw new InvalidOperationException("PluginInterface.RegisterSection(JObject) not found");
             }
 
             var sections = Sections(cfg);

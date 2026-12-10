@@ -21,10 +21,10 @@ class PrCheck(unittest.TestCase):
 
     def test_bad_titles(self):
         self.assertTrue(pr_check.title_problems("Home screen: something"))                 # no type
-        self.assertTrue(pr_check.title_problems("feature(home): x"))                       # type inconnu
-        self.assertIn("inconnu", pr_check.title_problems("fix(homepage): x")[0])           # domaine inconnu
+        self.assertTrue(pr_check.title_problems("feature(home): x"))                       # unknown type
+        self.assertIn("unknown", pr_check.title_problems("fix(homepage): x")[0])           # unknown domain
         self.assertTrue(pr_check.title_problems("fix(home): " + "x" * 80))                # trop long
-        self.assertIn("minuscule", pr_check.title_problems("fix(home): Pointer only")[0])   # majuscule
+        self.assertIn("lowercase", pr_check.title_problems("fix(home): Pointer only")[0])   # uppercase
         self.assertEqual([], pr_check.title_problems("fix(seerr): TMDb ids read in one place"))   # sigle permis
 
     def test_changelog_line(self):

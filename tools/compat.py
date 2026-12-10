@@ -64,25 +64,25 @@ def check() -> int:
         found = re.findall(pattern, text)
         want = expected(tpl, f, t)
         if not found:
-            bad.append(f"{path}: motif introuvable ({tpl})")
+            bad.append(f"{path}: pattern not found ({tpl})")
         elif want not in text:
-            bad.append(f"{path}: {found} au lieu de « {want} »")
+            bad.append(f"{path}: {found} instead of “{want}”")
     # the ABI of the catalogue's next entry comes from meta.json (rule above): publishing copies it there; entries
     # already published are not modified
-    print(f"fenêtre {f} → {t} (compat.json)")
+    print(f"window {f} → {t} (compat.json)")
     for b in bad:
         print("  ✗ " + b)
     if bad:
-        print(f"  {len(bad)} endroit(s) à réaligner : python tools/compat.py set {f} {t}")
+        print(f"  {len(bad)} place(s) to realign: python tools/compat.py set {f} {t}")
     else:
-        print("  ✓ tout est aligné")
+        print("  ✓ everything is aligned")
     return 1 if bad else 0
 
 
 def set_window(f: str, t: str) -> int:
     for v in (f, t):
         if not re.fullmatch(r"\d+\.\d+", v):
-            print(f"version invalide : {v} (attendu : 12.3)")
+            print(f"invalid version: {v} (expected: 12.3)")
             return 2
     window()   # compat.json readable before rewriting anything
     for path, pattern, tpl in RULES:
@@ -90,11 +90,11 @@ def set_window(f: str, t: str) -> int:
         text = p.read_text(encoding="utf-8")
         new, n = re.subn(pattern, lambda _m: expected(tpl, f, t), text)
         if n == 0:
-            print(f"  ✗ {path}: motif introuvable")
+            print(f"  ✗ {path}: pattern not found")
             return 1
         p.write_text(new, encoding="utf-8")
     SOURCE.write_text(json.dumps({"from": f, "to": t}, indent=2) + "\n", encoding="utf-8")
-    print(f"fenêtre {f} → {t} écrite ; meta.json vise {f}.0.0 : la prochaine version publiée l'ajoutera ainsi au catalogue")
+    print(f"window {f} → {t} written; meta.json targets {f}.0.0: the next published version enters the catalogue so")
     return check()
 
 
@@ -109,15 +109,15 @@ def latest() -> int:
     minors = sorted({tuple(int(p) for p in m.groups()) for tg in tags for m in [re.match(r"v?(\d+)\.(\d+)", tg)] if m})
     newest = minors[-1] if minors else None
     cur = tuple(int(p) for p in t.split("."))
-    print(f"fenêtre {f} → {t} ; dernière version de Jellyfin : {'.'.join(map(str, newest)) if newest else '?'}")
+    print(f"window {f} → {t}; latest Jellyfin version: {'.'.join(map(str, newest)) if newest else '?'}")
     if newest and newest > cur:
         n = f"{newest[0]}.{newest[1]}"
         if newest[0] != cur[0]:
-            print(f"::error::Jellyfin {n} : nouvelle version MAJEURE (nouvelle ABI des plugins) — nouvelle ligne de versions de Reco+, voir CLAUDE.md.")
+            print(f"::error::Jellyfin {n}: new MAJOR version (new plugin ABI) — a new line of Reco+ versions, see CLAUDE.md.")
         else:
             nf = f"{newest[0]}.{max(0, newest[1] - 2)}"
-            print(f"::error::Jellyfin {n} est sortie. Lire ses notes de version, puis : python tools/compat.py set {nf} {n} "
-                  f"(la fenêtre passe à {nf} → {n}) ; CI et test d'intégration verts avant de publier.")
+            print(f"::error::Jellyfin {n} is out. Read its release notes, then: python tools/compat.py set {nf} {n} "
+                  f"(the window becomes {nf} → {n}); CI and integration test green before publishing.")
         return 1
     return 0
 
