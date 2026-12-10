@@ -23,7 +23,11 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 /// </summary>
 public sealed partial class RecoService : IDisposable
 {
-    private static (string Id, TimeZoneInfo Zone)? _zone;   // configured time zone, resolved once
+    // configured time zone, resolved once: an immutable record swapped whole (a struct of several fields read by request
+    // threads while another writes it could be seen half-written)
+    private sealed record ZoneCache(string Id, TimeZoneInfo Zone);
+
+    private static ZoneCache? _zone;
 
     private readonly LibraryIndex _index;
 

@@ -68,6 +68,8 @@ public class AccountComputationTests
         var a = RecoService.AccountRecs(run1, job1);
         var b = RecoService.AccountRecs(run2, job2);
         Assert.Equal(a.Ranked, b.Ranked);
+        // the time is the snapshot's, never the clock's: a computation crossing midnight keeps one day for every account
+        Assert.Equal(run1.At, a.ComputedAt);
         Assert.Equal(a.Rows.OrderBy(x => x.Key).Select(x => x.Key + ":" + string.Join(",", x.Value)), b.Rows.OrderBy(x => x.Key).Select(x => x.Key + ":" + string.Join(",", x.Value)));
     }
 }

@@ -105,7 +105,7 @@ public sealed partial class RecoService
                 // title duplicated in the library: a single copy offered, none if one of them is already watched
                 && !(lib.Copies.TryGetValue(id, out var cp) && (cp.TakeWhile(o => o != id).Any(accessible.Contains) || cp.Any(o => o != id && HistoryRules.Known(h, o, cfg.ProposeMarked)))))
             .OrderBy(id => id, StringComparer.Ordinal).ToList();
-        var r = new UserRecs { ComputedAt = DateTime.UtcNow, SeerrUserId = seerr.UserMap.GetValueOrDefault(key) };
+        var r = new UserRecs { ComputedAt = run.At, SeerrUserId = seerr.UserMap.GetValueOrDefault(key) };
         // on top: the account's requests that just arrived, then what is new in what it follows (new episodes,
         // new season, next instalment of a saga), for a while
         // episodes the account has not watched yet: a replaced file (better version) of a watched episode is
@@ -169,7 +169,7 @@ public sealed partial class RecoService
 
             // presentation: chance of the day and minimum movies/series (the taste ranking stays intact for the categories)
             Pool = a.Cands.Where(id => !a.Pinned.Contains(id)).ToList();
-            _topSeed = ListPolicy.Seed(a.Key, DateTime.UtcNow);
+            _topSeed = ListPolicy.Seed(a.Key, run.At);
             Shaped = Shape(run.MainTop);
             _pinsAhead = PinsAhead(a.RowOpts);
             Ordered = OrderOf(Shaped, false);
@@ -244,7 +244,7 @@ public sealed partial class RecoService
         ro.Diversify = SectionDiversify(uc, vec, sc, s, key, simIdx);
         var candSet = cands.ToHashSet(StringComparer.Ordinal);
         var longAgo = LongAgoOf(run, a);
-        string daySeed = key + "|" + Exploration.Day(DateTime.UtcNow);
+        string daySeed = key + "|" + Exploration.Day(run.At);
         // same draw of the day for every section reading the same list (seed: the list, not the section)
         IReadOnlyList<string> ListOrder(HomeSection hs, TmdbList tl) => Trending.Order(CapPerKind(hs, tl.Ids.Where(id => (candSet.Contains(id) || longAgo(id)) && tl.NewIn(id, region, now, hs.ReleasedDays)), titles),
             tl.Score, sc, hs.TasteShare, hs.Rotation, daySeed + "|" + hs.List);
@@ -422,7 +422,7 @@ public sealed partial class RecoService
         {
             // noise of the day (adjustable): titles of close value change places from one day to the next
             double noise = NoiseOf(cfg);
-            string noiseSeed = key + "|" + Exploration.Day(DateTime.UtcNow);
+            string noiseSeed = key + "|" + Exploration.Day(run.At);
             var sc = Exploration.Noisy(Recommender.Score(uc, vec, key, extIds, s, ex.Agree, exposure: expo), noise, noiseSeed);
             var extRanked = Recommender.Rank(uc, vec, extIds, sc, Math.Clamp(cfg.ExtendedCount, 1, 100), s, key, simIdx);
             var recs = extRanked.Select(id => (Id: id, Rec: ToExternalRec(run.Details, id, titles, ex.Because, ex.Reasons))).Where(p => p.Rec is not null).ToList();
@@ -432,7 +432,7 @@ public sealed partial class RecoService
             }
 
             r.Extended = recs.Select(p => p.Rec!).ToList();
-            r.ExtendedAt = DateTime.UtcNow;
+            r.ExtendedAt = run.At;
             var pools = ListPools(run, a, NextPart);
             var placedFrom = PlaceAll(run, a, recs.Select(p => (p.Id, p.Rec!)).ToList(), pools, noise, noiseSeed);
 
@@ -510,7 +510,7 @@ public sealed partial class RecoService
                 }
 
                 double noise = NoiseOf(cfg);
-                PlaceAll(run, a, kept, pools, noise, key + "|" + Exploration.Day(DateTime.UtcNow));
+                PlaceAll(run, a, kept, pools, noise, key + "|" + Exploration.Day(run.At));
             }
         }
     }

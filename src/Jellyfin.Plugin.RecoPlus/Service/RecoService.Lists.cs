@@ -35,7 +35,7 @@ public sealed partial class RecoService
             return res;
         }
 
-        double now = Core.Unix(DateTime.UtcNow);
+        double now = run.Now;
         var policy = PolicyOf(u);
         var country = cfg.ClassificationCountry();
         var wished = seerr.Wished(u.Id.ToString("N"));
