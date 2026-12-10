@@ -186,7 +186,7 @@ public sealed partial class RecoService
             .Where(j => (titles[recs[cand[j]].Id].Votes ?? 0) >= discoveryVotes)
             .OrderByDescending(j => Exploration.ConfidentRating(titles[recs[cand[j]].Id].Community, titles[recs[cand[j]].Id].Votes))
             .ThenBy(j => j);
-        int rsize = hs.Size > 0 ? Math.Clamp(hs.Size, 5, 60) : Math.Clamp(cfg.RowSize, 5, 60);
+        int rsize = hs.RowSize(cfg.RowSize);
         var (after, kept) = HomeRows.PlaceRow(lib.Select(rank).ToList(), cand.Select(i => rank(recs[i].Id)).ToList(), source, MixOptions.Of(hs), discovery, rsize - skip);
         // mix: a row too short (list of the moment, new titles of a quiet month) is completed afterwards
         var mine = source == RowSource.Seerr

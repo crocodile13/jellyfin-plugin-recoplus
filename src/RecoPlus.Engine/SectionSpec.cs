@@ -40,6 +40,9 @@ public sealed class SectionSpec
     /// <summary>Titles of the section (0 = the size of the rows).</summary>
     public int Size { get; init; }
 
+    /// <summary>Titles of this section's row: its own size, otherwise the shared one, bounded (as <see cref="HomeSection.RowSize"/>).</summary>
+    public int RowSize(int shared) => HomeSection.BoundRowSize(Size > 0 ? Size : shared);
+
     /// <summary>Minimum titles, otherwise an empty row (anchored: the next liked title).</summary>
     public int MinTitles { get; init; }
 

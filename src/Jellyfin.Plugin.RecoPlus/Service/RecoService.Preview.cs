@@ -121,11 +121,10 @@ public sealed partial class RecoService
         }
 
         var name = PreviewNamer(lang);
-        int size = Math.Clamp(cfg.RowSize, 5, 60);
         foreach (var (row, ids) in r.Rows.Where(kv => HomeRows.KindOfRow(kv.Key) != HomeRows.PourToi && kv.Value.Count > 0))
         {
             string label = HomeScreenSectionsIntegration.DisplayTitle(cfg, row, r.RowAnchors.GetValueOrDefault(row), lang);
-            res[label] = ids.Take(size).Select(name).ToList();
+            res[label] = ids.Take(cfg.RowSizeOf(row)).Select(name).ToList();   // the section's own size, as on the home screen
         }
 
         return res;

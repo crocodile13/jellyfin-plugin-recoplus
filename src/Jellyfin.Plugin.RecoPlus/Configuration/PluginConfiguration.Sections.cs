@@ -148,7 +148,7 @@ public sealed partial class PluginConfiguration
     }
 
     /// <summary>Titles shown in a row: its section's own size, otherwise the rows' size.</summary>
-    public int RowSizeOf(string row) => Section(row) is { Size: > 0 } c ? Math.Clamp(c.Size, 5, 60) : Math.Clamp(RowSize, 5, 60);
+    public int RowSizeOf(string row) => Section(row)?.RowSize(RowSize) ?? HomeSection.BoundRowSize(RowSize);
 
     /// <summary>Active row: its section exists and is not off.</summary>
     public bool RowOn(string row) => Section(row) is { Enabled: true };
