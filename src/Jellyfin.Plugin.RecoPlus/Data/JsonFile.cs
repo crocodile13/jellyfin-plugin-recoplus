@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text;
 using System.Text.Json;
 
 namespace Jellyfin.Plugin.RecoPlus.Data;
@@ -34,6 +37,25 @@ internal static class JsonFile
 
     /// <summary>Serializes <paramref name="value"/> then writes it like <see cref="Write(string, string)"/>.</summary>
     public static void Write<T>(string path, T value) => Write(path, JsonSerializer.Serialize(value));
+
+    /// <summary>
+    /// The newest items whose JSON fits in <paramref name="maxBytes"/>, the oldest left out first, with that JSON: a cache
+    /// stays below its budget however much it is used. Everything when it already fits.
+    /// </summary>
+    public static (List<T> Kept, string Json) Newest<T>(IEnumerable<T> items, Func<T, DateTime> at, long maxBytes)
+    {
+        var kept = items.OrderByDescending(at).ToList();
+        var json = JsonSerializer.Serialize(kept);
+        for (long size = Encoding.UTF8.GetByteCount(json); size > maxBytes && kept.Count > 0; size = Encoding.UTF8.GetByteCount(json))
+        {
+            // fewer items in proportion to the overshoot, a little more so that one or two rounds suffice
+            int n = Math.Min(kept.Count - 1, (int)(kept.Count * (double)maxBytes / size * 0.9));
+            kept = kept.Take(n).ToList();
+            json = JsonSerializer.Serialize(kept);
+        }
+
+        return (kept, json);
+    }
 
     /// <summary>
     /// Content of one of the plugin's own JSON files, or the default if it is missing or empty. A file over

@@ -16,6 +16,11 @@ namespace Jellyfin.Plugin.RecoPlus.Seerr;
 /// <summary>Access to Seerr: configuration, cache of detail pages (disk, 14 days), TMDb recommendations (3 days).</summary>
 public sealed class SeerrService
 {
+    // largest cache file read back; each file is kept to a quarter of it when written (the oldest entries left out first),
+    // so the caches never reach it, in memory as on disk, however many titles the exploration reads
+    private const long MaxCacheFile = 256L * 1024 * 1024;
+    private const long CacheBudget = MaxCacheFile / 4;
+
     private static readonly TimeSpan DetailsTtl = TimeSpan.FromDays(14);
     private static readonly TimeSpan RelatedTtl = TimeSpan.FromDays(3);
 
@@ -184,7 +189,7 @@ public sealed class SeerrService
 
             try
             {
-                var fresh = (Data.JsonFile.Read<List<SeerrDetails>>(Path.Join(CacheDir, "fiches.json"), 256L * 1024 * 1024) ?? new())
+                var fresh = (Data.JsonFile.Read<List<SeerrDetails>>(Path.Join(CacheDir, "fiches.json"), MaxCacheFile) ?? new())
                     .Where(d => DateTime.UtcNow - d.FetchedAt < DetailsTtl);
                 foreach (var d in fresh)
                 {
@@ -199,7 +204,7 @@ public sealed class SeerrService
             // TMDb lists: kept between two starts (otherwise the whole exploration is read again after a restart)
             try
             {
-                if (Data.JsonFile.Read<ListCacheFile>(Path.Join(CacheDir, "listes.json"), 256L * 1024 * 1024) is { } lc)
+                if (Data.JsonFile.Read<ListCacheFile>(Path.Join(CacheDir, "listes.json"), MaxCacheFile) is { } lc)
                 {
                     var now = DateTime.UtcNow;
                     foreach (var (k, l) in lc.Related)
@@ -281,11 +286,7 @@ public sealed class SeerrService
             try
             {
                 var lf = Path.Join(CacheDir, "listes.json");
-                var file = new ListCacheFile
-                {
-                    Related = _related.ToDictionary(kv => kv.Key, kv => new CachedList { At = kv.Value.At, Items = kv.Value.Items }, StringComparer.Ordinal),
-                    Lists = _lists.ToDictionary(kv => kv.Key, kv => new CachedList { At = kv.Value.At, Items = kv.Value.Items }, StringComparer.Ordinal),
-                };
+                var file = new ListCacheFile { Related = Bounded(_related, "related titles"), Lists = Bounded(_lists, "lists") };   // i18n:skip (log only)
                 JsonFile.Write(lf, file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -302,12 +303,36 @@ public sealed class SeerrService
 
         try
         {
-            JsonFile.Write(Path.Join(CacheDir, "fiches.json"), _details.Values.ToList());
+            var (pages, json) = JsonFile.Newest(_details.Values, d => d.FetchedAt, CacheBudget);
+            Forget(_details, _details.Keys.Except(pages.Select(d => d.MediaType + ":" + d.TmdbId)).ToList(), "detail pages");   // i18n:skip (log only)
+            JsonFile.Write(Path.Join(CacheDir, "fiches.json"), json);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Interlocked.Exchange(ref _dirty, 1);
             _log.LogWarning(ex, "Reco+: could not write the Seerr cache");
+        }
+    }
+
+    // half of the lists file's budget for each of its two caches: the newest kept, the others forgotten in memory too
+    private Dictionary<string, CachedList> Bounded(ConcurrentDictionary<string, (DateTime At, List<SeerrResult> Items)> cache, string what)
+    {
+        var entries = cache.Select(kv => KeyValuePair.Create(kv.Key, new CachedList { At = kv.Value.At, Items = kv.Value.Items }));
+        var kept = JsonFile.Newest(entries, e => e.Value.At, CacheBudget / 2).Kept.ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        Forget(cache, cache.Keys.Where(k => !kept.ContainsKey(k)).ToList(), what);
+        return kept;
+    }
+
+    private void Forget<TValue>(ConcurrentDictionary<string, TValue> cache, List<string> keys, string what)
+    {
+        foreach (var k in keys)
+        {
+            cache.TryRemove(k, out _);
+        }
+
+        if (keys.Count > 0)
+        {
+            _log.LogInformation("Reco+: Seerr cache over its budget: the {N} oldest {What} left out", keys.Count, what);
         }
     }
 
