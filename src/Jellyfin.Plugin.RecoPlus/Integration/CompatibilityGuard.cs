@@ -147,7 +147,7 @@ public sealed class CompatibilityGuard : IHostedService
             {
                 RunChecks();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (Faults.Contained(ex))
             {
                 _log.LogError(ex, "Reco+: compatibility checks failed");
             }
@@ -223,7 +223,7 @@ public sealed class CompatibilityGuard : IHostedService
         {
             (_sp.GetService(typeof(Data.UserDataReader)) as Data.UserDataReader)?.Probe();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (Faults.Contained(ex))
         {
             dbProblem = (ex.InnerException ?? ex).GetType().Name + ": " + (ex.InnerException ?? ex).Message;
         }

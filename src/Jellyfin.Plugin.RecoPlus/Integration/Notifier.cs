@@ -76,7 +76,7 @@ public sealed class Notifier
                 LogSeverity = LogLevel.Warning,
             }).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (Faults.Contained(ex))
         {
             _log.LogWarning(ex, "Reco+: could not write to the activity log");
         }

@@ -72,17 +72,10 @@ public sealed class ScriptInjection : IStartupFilter
         }
 
         string page = Encoding.UTF8.GetString(buffer.ToArray());
-        try
+        int close = page.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
+        if (close >= 0 && page.IndexOf(Marker, StringComparison.Ordinal) < 0)
         {
-            int close = page.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
-            if (close >= 0 && page.IndexOf(Marker, StringComparison.Ordinal) < 0)
-            {
-                page = page[..close] + "<script defer src=\"../" + Marker + "?v=" + Version + "\"></script>\n" + page[close..];   // i18n:skip
-            }
-        }
-        catch (Exception ex)
-        {
-            _log.LogWarning("Reco+: could not inject the script ({Msg}), original page served", ex.Message);
+            page = page[..close] + "<script defer src=\"../" + Marker + "?v=" + Version + "\"></script>\n" + page[close..];   // i18n:skip
         }
 
         var bytes = Encoding.UTF8.GetBytes(page);
