@@ -398,16 +398,13 @@ public sealed partial class RecoService
     /// <summary>Titles outside the library explored for the account: ranked, placed in the rows, sources counted.</summary>
     private static void Explore(Run run, Account a)
     {
-        var (cfg, s, lib, lo, seerr) = (run.Cfg, run.Settings, run.Library, run.ListOptions, run.Seerr);
+        var (cfg, s, lo, seerr) = (run.Cfg, run.Settings, run.ListOptions, run.Seerr);
         var (titles, hiddenTmdb, lists, ds) = (run.Titles, run.HiddenTmdb, run.Lists, run.Dataset);
-        var (extCands, vec, simIdx, secs) = (run.ExtendedCandidates, run.Vectors, run.Similarities, run.Sections);
-        var u = a.U;
+        var (extCands, vec, simIdx) = (run.ExtendedCandidates, run.Vectors, run.Similarities);
         var uc = a.Uc;
         var key = a.Key;
         var h = a.H;
         var r = a.R;
-        var rowOpts = a.RowOpts;
-        var region = a.Region;
         var expo = a.Expo;
         var hid = hiddenTmdb.GetValueOrDefault(key);
         var wished = seerr.Wished(key);   // the account's requests and watchlist: never offered again outside the library
@@ -484,23 +481,18 @@ public sealed partial class RecoService
     /// <summary>No exploration: the lists of the moment still get their titles outside the library, kept ones placed again.</summary>
     private static void PlaceListsOnly(Run run, Account a)
     {
-        var (cfg, lib, lo, seerr, titles) = (run.Cfg, run.Library, run.ListOptions, run.Seerr, run.Titles);
-        var (lists, secs) = (run.Lists, run.Sections);
-        var u = a.U;
+        var (cfg, titles) = (run.Cfg, run.Titles);
+        var lists = run.Lists;
         var key = a.Key;
-        var h = a.H;
         var r = a.R;
-        var rowOpts = a.RowOpts;
-        var region = a.Region;
-        var hid = a.Hid;
-        var NextPart = a.NextPart;
+        var nextPart = a.NextPart;
         var ex = a.Ex;
         var extIds = a.ExtIds;
         // no exploration for this account: the lists of the moment still receive their titles outside the library,
         // and the titles outside the library kept are placed again with them (rows composed again)
         if (a.Job.Extended && !(ex is not null && extIds.Count > 0))
         {
-            var pools = ListPools(run, a, NextPart);
+            var pools = ListPools(run, a, nextPart);
             if (pools.Count > 0)
             {
                 var kept = r.Extended.Select(e => (Id: "tmdb:" + e.MediaType + ":" + e.TmdbId, Rec: e)).Where(p => titles.ContainsKey(p.Id)).ToList();

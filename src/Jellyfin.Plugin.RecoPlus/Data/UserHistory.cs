@@ -131,7 +131,7 @@ public sealed class UserHistory
             foreach (var e in eps)
             {
                 double f = FirstStart(e.ItemId, 0);
-                if (f != 0 && (first == 0 || f < first))
+                if (f > 0 && (first <= 0 || f < first))   // dates: 0 = none
                 {
                     first = f;
                 }

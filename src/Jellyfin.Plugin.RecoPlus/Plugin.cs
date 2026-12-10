@@ -132,7 +132,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         {
             SaveConfiguration();
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             // kept in memory; written again at the next save of the configuration page
         }

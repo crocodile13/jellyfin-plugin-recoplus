@@ -70,7 +70,7 @@ public static class Origin
         double p = Math.Max(0.0, prior);
         double denom = total + (homes.Count > 0 ? p : 0.0);
         var res = new double[cands.Count];
-        if (!(denom > 0))
+        if (!double.IsFinite(denom) || denom <= 0)
         {
             return res;
         }

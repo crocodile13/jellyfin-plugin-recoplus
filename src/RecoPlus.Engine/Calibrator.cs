@@ -264,7 +264,7 @@ public static class Calibrator
                 }
 
                 bool ongoing = started && !x.Backfill && x.Last > now;
-                if (started && !ongoing && (x.Requested == 0 || asked) && (x.Watchlisted == 0 || listed))
+                if (started && !ongoing && (x.Requested <= 0 || asked) && (x.Watchlisted <= 0 || listed))
                 {
                     m[k] = x; // nothing later: as is
                     continue;
