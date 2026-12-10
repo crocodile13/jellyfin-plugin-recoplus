@@ -45,4 +45,20 @@ await test('row size: a basic setting of every card (the maintainer looked for i
     for (const id of PRESETS.map((x) => x.Id)) { assert.ok(!sec(d, id, 'Size').closest('[data-level]'), id); }
 });
 
+await test('add a section: every template adds a card of its kind (the template ids are the server\'s preset ids)', async () => {
+    const { d } = await open(cfg);
+    await wait(50);
+    const from = d.getElementById('rpSectionFrom');
+    const templates = [...from.options].map((o) => o.value);
+    assert.ok(templates.length >= 9);
+    for (const id of templates) {
+        const before = d.querySelectorAll('#rpSections .rp-section').length;
+        setv(d, from, id);
+        d.getElementById('rpSectionAdd').click();
+        const cards = d.querySelectorAll('#rpSections .rp-section');
+        assert.equal(cards.length, before + 1, `template « ${id || 'blank'} » added no card`);
+        if (id) { assert.ok(PRESETS.some((p) => p.Id === id), `template « ${id} » is not a preset`); }
+    }
+});
+
 finish();

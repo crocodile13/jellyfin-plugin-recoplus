@@ -214,8 +214,8 @@ function sfWhy(c, k) {
 }
 
 // templates: one per kind of default section
-var TEMPLATES = [['', 'blank template (the account\'s ranking, nothing special)'], ['PourToi', 'account ranking, pinned on top (like “For you”)'], ['Suite', 'rest of the ranking'], ['Trending', 'Trending'],
-    ['Popular', 'Most popular of all time'], ['Meilleurs', 'Best rated of all time'], ['Sorties', 'New releases'], ['AVenir', 'Upcoming'], ['Nouveautes', 'library\'s new arrivals'],
+var TEMPLATES = [['', 'blank template (the account\'s ranking, nothing special)'], ['PourToi', 'account ranking, pinned on top (like “For you”)'], ['Suite', 'rest of the ranking'], ['Tendances', 'Trending'],
+    ['Populaires', 'Most popular of all time'], ['Meilleurs', 'Best rated of all time'], ['Sorties', 'New releases'], ['AVenir', 'Upcoming'], ['Nouveautes', 'library\'s new arrivals'],
     ['ParceQue1', '“Because you liked …” (anchored on a liked title)']];
 function preset(id) {
     var p = id === '' ? BLANK : PRESETS.filter(function (x) { return x.Id === id; })[0];
