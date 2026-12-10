@@ -424,7 +424,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or JsonException)
         {
-            _log.LogWarning("Reco+: unreadable offered-rows file ({Type}), starting from scratch", ex.GetType().Name);
+            _log.LogWarning("Reco+: unreadable offered-rows file ({Type}), kept as .unreadable, starting from scratch", ex.GetType().Name);
         }
 
         return res;

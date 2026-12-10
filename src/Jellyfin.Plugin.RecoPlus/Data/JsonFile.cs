@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Text.Json;
 
@@ -22,12 +23,49 @@ internal static class JsonFile
     public static void Write<T>(string path, T value) => Write(path, JsonSerializer.Serialize(value));
 
     /// <summary>
-    /// Content of a JSON file, or the default if it is missing, empty or over <paramref name="maxBytes"/>. Read and format
-    /// errors go up to the caller, which says in its log what was unreadable.
+    /// Content of one of the plugin's own JSON files, or the default if it is missing or empty. A file over
+    /// <paramref name="maxBytes"/> or unreadable is set aside (renamed <c>.unreadable</c>, the previous one replaced) before
+    /// the error goes up (an <see cref="IOException"/> or a <see cref="JsonException"/>, which the caller logs): it starts
+    /// from scratch without its next write destroying what could not be read.
     /// </summary>
-    public static T? Read<T>(string path, long maxBytes) => ReadText(path, maxBytes) is { } text ? JsonSerializer.Deserialize<T>(text) : default;
+    public static T? Read<T>(string path, long maxBytes)
+    {
+        var fi = new FileInfo(path);
+        if (!fi.Exists || fi.Length == 0)
+        {
+            return default;
+        }
 
-    /// <summary>Text of a file, or null if it is missing, empty or over <paramref name="maxBytes"/>.</summary>
+        if (fi.Length >= maxBytes)
+        {
+            SetAside(path);
+            throw new IOException($"{Path.GetFileName(path)}: over {maxBytes} bytes, set aside as .unreadable");   // i18n:skip (never shown: logged by its type)
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(File.ReadAllText(path));
+        }
+        catch (JsonException)
+        {
+            SetAside(path);
+            throw;
+        }
+    }
+
+    // kept next to it, out of the way of the next write; nothing more to do if even that fails (the error still goes up)
+    private static void SetAside(string path)
+    {
+        try
+        {
+            File.Move(path, path + ".unreadable", true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    /// <summary>Text of a file (another plugin's: never moved), or null if it is missing, empty or over <paramref name="maxBytes"/>.</summary>
     public static string? ReadText(string path, long maxBytes)
     {
         var fi = new FileInfo(path);

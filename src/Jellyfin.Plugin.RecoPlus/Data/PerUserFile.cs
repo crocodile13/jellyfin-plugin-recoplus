@@ -198,7 +198,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
-                _log.LogWarning("Reco+: unreadable {What} file ({Type}), starting from scratch", _what, ex.GetType().Name);
+                _log.LogWarning("Reco+: unreadable {What} file ({Type}), kept as .unreadable, starting from scratch", _what, ex.GetType().Name);
             }
         }
     }
