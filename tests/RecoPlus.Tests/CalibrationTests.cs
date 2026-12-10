@@ -118,7 +118,7 @@ public class CalibrationTests
         var x = ChoiceModel.Learn(ds, sim, cases, s, 1.0, cache: big);
         var y = ChoiceModel.Learn(ds, sim, cases, s, 1.0, cache: tiny);
         Assert.Equal(System.Text.Json.JsonSerializer.Serialize(x), System.Text.Json.JsonSerializer.Serialize(y));
-        Assert.True(big.Values > tiny.Budget, "le cache sans limite garde plus que le petit budget");
+        Assert.True(big.Values > tiny.Budget, "the unbounded cache keeps more than the small budget");
         Assert.InRange(tiny.Values, 0, tiny.Budget);
     }
 
@@ -177,7 +177,7 @@ public class CalibrationTests
                 var cands = ds.Titles.Keys.Where(k => !ds.Users[u].ContainsKey(k)).ToList();
                 var a = Recommender.Score(ctx, vec, u, cands, s);
                 var b = Recommender.Score(ctx, vec, u, cands, s, sim: sim);
-                Assert.True(cands.All(c => Math.Abs(a[c] - b[c]) < 1e-12), "écart pour " + u);
+                Assert.True(cands.All(c => Math.Abs(a[c] - b[c]) < 1e-12), "gap for " + u);
             }
         }
     }
@@ -245,13 +245,13 @@ public class CalibrationTests
             .Select(step => step == 0 ? (double[])baseG.Clone() : baseG.Select(b => b + (0.2 * (rng.NextDouble() - 0.5))).ToArray()).ToArray()).ToList();
         double naive = paths.SelectMany(p => p.Skip(1)).Max(o => o.Zip(baseG, (a, b) => a - b).Average());
         var h = Calibrator.HonestSelection(cases, baseG, paths, 3, 1.0);
-        Assert.True(h.Delta <= naive + 1e-12, $"honnête {h.Delta} ≤ meilleur tirage {naive}");
-        Assert.True(h.Ci.Low <= 0, "du bruit ne prouve rien");
+        Assert.True(h.Delta <= naive + 1e-12, $"honest {h.Delta} ≤ best draw {naive}");
+        Assert.True(h.Ci.Low <= 0, "noise proves nothing");
 
         // a method that really wins everywhere: found
         var real = new[] { (double[])baseG.Clone(), baseG.Select(b => b + 0.05).ToArray() };
         var g = Calibrator.HonestSelection(cases, baseG, paths.Append(real).ToList(), 3, 1.0);
-        Assert.True(g.Delta > 0.03 && g.Ci.Low > 0, $"gain réel retrouvé : {g.Delta} [{g.Ci.Low} ; {g.Ci.High}]");
+        Assert.True(g.Delta > 0.03 && g.Ci.Low > 0, $"real gain found again: {g.Delta} [{g.Ci.Low}; {g.Ci.High}]");
     }
 
     [Fact]

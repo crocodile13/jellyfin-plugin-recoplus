@@ -27,7 +27,7 @@ public class SectionFeedTests
         Assert.Equal(PluginConfiguration.JellyfinAnswers, c.SuggestionsFeed());
         Assert.Equal(HomeRows.ParceQue, c.MovieRecsFeed());
         Assert.Null(c.OverrideSuggestions);
-        Assert.False(c.MigrateFeeds(), "une seule fois");
+        Assert.False(c.MigrateFeeds(), "once only");
         // the rest of the configuration is intact, and the old switches are no longer written
         Assert.Equal("Mes nouveautés", c.RowNewTitle);
         Assert.Equal(KindFilter.Split, c.KindTendances);
@@ -72,7 +72,7 @@ public class SectionFeedTests
         var c = new PluginConfiguration { SuggestionsSection = HomeRows.Populaires, MovieRecsSection = HomeRows.Suite, ShowPopulaires = false, KindSuite = KindFilter.Split };
         Assert.Equal(new[] { HomeRows.Populaires, HomeRows.Suite }, RecoService.FeedSections(c));
         var o = RecoService.FeedOptions(c, HomeRows.Populaires);
-        Assert.True(RecoService.RowShown(o, HomeRows.Populaires), "même coupée sur l'accueil");
+        Assert.True(RecoService.RowShown(o, HomeRows.Populaires), "even off on the home screen");
         Assert.False(RecoService.RowShown(o, HomeRows.PourToi));
         Assert.Equal(new[] { HomeRows.Populaires }, o.Sections.Select(s => s.Id));
         Assert.Equal(60, o.Size);

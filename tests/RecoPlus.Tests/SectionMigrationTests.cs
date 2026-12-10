@@ -26,7 +26,7 @@ public class SectionMigrationTests
         var c = Read(Xml140);
         Assert.Equal(0, c.SectionsVersion);
         Assert.True(c.MigrateSections());
-        Assert.False(c.MigrateSections(), "une seule fois");
+        Assert.False(c.MigrateSections(), "once only");
         Assert.Equal(HomeRows.PresetIds.Where(id => id != HomeRows.Meilleurs), c.Sections().Select(s => s.Id));
         // what the administrator had set (titles, kinds, days, row size) is in the sections
         Assert.Equal("Rien que pour toi", c.Section(HomeRows.PourToi)!.Title);

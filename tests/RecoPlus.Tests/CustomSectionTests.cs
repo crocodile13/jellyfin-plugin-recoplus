@@ -56,7 +56,7 @@ public class CustomSectionTests
         Assert.False(Ok(new HomeSection { MinRating = 8 }));
         Assert.True(Ok(new HomeSection { Libraries = new() { "lib-anime" } }));
         Assert.False(Ok(new HomeSection { Libraries = new() { "lib-films" } }));
-        Assert.False(new HomeSection { Libraries = new() { "lib-anime" } }.Sanitized().Accepts(t, null), "hors bibliothèque : jamais dans une bibliothèque");
+        Assert.False(new HomeSection { Libraries = new() { "lib-anime" } }.Sanitized().Accepts(t, null), "outside the library: never in a library");
         Assert.False(Ok(new HomeSection { Studios = new() { "Pixar" } }));
         Assert.True(Ok(new HomeSection { Tags = new() { "Witch" } }));
         // each list filter also has its exclusions (empty: nothing excluded), added to what it includes
@@ -68,7 +68,7 @@ public class CustomSectionTests
         Assert.False(Ok(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }));
         Assert.True(Ok(new HomeSection { ExcludeTags = new() { "robot" }, ExcludeLibraries = new() { "lib-films" }, ExcludeLanguages = new() { "fr" } }));
         Assert.False(Ok(new HomeSection { Genres = new() { "Animation" }, ExcludeTags = new() { "witch" } }), "inclure et exclure se cumulent");
-        Assert.True(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }.Sanitized().Accepts(t, null), "hors bibliothèque : dans aucune, donc pas exclu");
+        Assert.True(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }.Sanitized().Accepts(t, null), "outside the library: in none, so not excluded");
         Assert.True(new HomeSection { ExcludeTags = new() { "x" } }.Sanitized().Filtered);
         Assert.Empty(new HomeSection { ExcludeLibraries = new() { "lib-anime" } }.WithoutLibraries().ExcludeLibraries);
         // unknown value: does not pass a filter that asks for it
@@ -179,7 +179,7 @@ public class CustomSectionConfigTests
         Assert.Equal(new[] { "Animation" }, back.Section("Perso1")!.Genres);
         Assert.Equal(KindFilter.Split, back.KindOf("Perso1"));
         Assert.Equal(10, back.NextCustomId);
-        Assert.False(back.MigrateSections(), "converties une seule fois");
+        Assert.False(back.MigrateSections(), "converted once only");
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public class CustomSectionConfigTests
         Assert.Equal((0, 0, 25.0), (trend.MinVotesMovies, trend.MinVotesSeries, trend.MinPopularity));
         Assert.Equal(5.0, c.HomeSections.Single(x => x.Id == HomeRows.AVenir).MinPopularity);
         Assert.Equal((500, 0.0), (custom.MinVotesMovies, custom.MinPopularity));
-        Assert.False(c.MigrateListThresholds(), "une seule fois");
+        Assert.False(c.MigrateListThresholds(), "once only");
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public class CustomSectionConfigTests
         Assert.Equal((60, 80, 25), (trend.SeriesSeasonDays, pop.ListCount, mine.ListCount));
         Assert.Equal(0.5, pop.EraCorrection);   // era correction of the votes, like a new installation
         Assert.Equal(6.0, trend.MinTmdbRating);   // the 1.5.1 thresholds are not applied again
-        Assert.False(c.MigrateListThresholds(), "une seule fois");
+        Assert.False(c.MigrateListThresholds(), "once only");
         // new installation: the same values right away
         Assert.Equal((60, 80, 0), (HomeSection.Preset(HomeRows.Tendances).SeriesSeasonDays, HomeSection.Preset(HomeRows.Populaires).ListCount, HomeSection.Preset(HomeRows.Sorties).SeriesSeasonDays));
     }

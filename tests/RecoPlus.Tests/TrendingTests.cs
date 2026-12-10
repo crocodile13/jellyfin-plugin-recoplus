@@ -273,7 +273,7 @@ public class TrendingTests
         };
         var ctx2 = new Context(ds2, Now, ds2.Users, s);
         var trendSc = Recommender.Score(ctx2, vec, "u", cands, s);
-        Assert.True(trendSc["t40"] > baseSc["t40"], "titre en tendance remonté");
+        Assert.True(trendSc["t40"] > baseSc["t40"], "trending title raised");
         foreach (var id in cands.Where(id => id != "t40"))
         {
             Assert.Equal(baseSc[id], trendSc[id], 9);                       // the others: exactly as before
@@ -355,7 +355,7 @@ public class DailyRotationTests
             prev = top;
         }
 
-        Assert.True(changed / 60.0 >= 4, "titres nouveaux par jour : " + (changed / 60.0));
+        Assert.True(changed / 60.0 >= 4, "new titles per day: " + (changed / 60.0));
         Assert.True(topShown > 2 * bottomShown && bottomShown > 0, $"haut {topShown}, fond {bottomShown}");
         // a stronger renewal changes more
         int Changes(double r) => Enumerable.Range(1, 30).Sum(d => Day(r, "d" + d).Take(20).Except(Day(r, "d" + (d - 1)).Take(20)).Count());

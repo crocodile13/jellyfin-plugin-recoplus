@@ -64,7 +64,7 @@ public class HistoryMathTests
         var known = new HashSet<Guid> { movie, series };
         var movies = HistoryMath.NameIndex(new[] { (movie, "Le Voyage de Chihiro"), (twin, "Dune"), (Guid.NewGuid(), "Dune") });
         var seriesIdx = HistoryMath.NameIndex(new[] { (series, "The Office") });
-        Assert.Null(movies["dune"]);                                                  // deux films « Dune » : ambigu
+        Assert.Null(movies["dune"]);                                                  // two films « Dune »: ambiguous
         var rows = new[]
         {
             new PlaybackStart(U, movie, "Movie", "Le Voyage de Chihiro", 2000),

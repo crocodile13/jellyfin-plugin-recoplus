@@ -135,7 +135,7 @@ public class TextsTests
         Assert.Equal("insufficient", Texts.Render(rep.Level, "en"));
     }
 
-    // ------------------------------------------------------------------ dictionnaire
+    // ------------------------------------------------------------------ dictionary
 
     internal static string Root()
     {
@@ -153,7 +153,7 @@ public class TextsTests
             }
         }
 
-        throw new InvalidOperationException("racine du dépôt introuvable (RECOPLUS_ROOT)");
+        throw new InvalidOperationException("repository root not found (RECOPLUS_ROOT)");
     }
 
     private static readonly Regex Literal = new(@"(\$?@?)""((?:[^""\\\n]|\\.)*)""", RegexOptions.Compiled);
@@ -186,7 +186,7 @@ public class TextsTests
                     if (French.IsMatch(m.Groups[2].Value))
                     {
                         Assert.True(m.Groups[1].Value.Length == 0 || !m.Groups[1].Value.Contains('$'),
-                            "texte interpolé, donc intraduisible (utiliser Texts.Pack) : " + where);
+                            "interpolated text, hence untranslatable (use Texts.Pack): " + where);
                         res.TryAdd(Regex.Unescape(m.Groups[2].Value), where);
                     }
                 }
@@ -208,7 +208,7 @@ public class TextsTests
     public void EveryDisplayedTextOfTheServerIsKnown()
     {
         var texts = SourceTexts();
-        Assert.True(texts.Count > 150, "textes trouvés : " + texts.Count);
+        Assert.True(texts.Count > 150, "texts found: " + texts.Count);
         // labels built at run time
         foreach (var name in Calibrator.Knobs.Select(k => k.Name).Concat(Calibrator.Choices.Select(c => c.Name)).Concat(ChoiceModel.Weights.Select(w => w.Name))
                      .Concat(Exploration.LanguageNames.Values).Concat(new[] { "insufficient", "borderline", "sufficient" }))

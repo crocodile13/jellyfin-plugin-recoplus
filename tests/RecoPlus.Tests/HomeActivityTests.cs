@@ -40,14 +40,14 @@ public class HomeActivityTests
         var c = new PluginConfiguration { TrackActivity = true, ActivityShown = false };
         Assert.Equal(new[] { HomeActivity.Open, HomeActivity.Request }, c.ActivityKinds().OrderBy(x => x));
         Assert.True(c.ActivityFor(Alice, refused: false));
-        Assert.False(c.ActivityFor(Alice, refused: true), "le compte refuse");
+        Assert.False(c.ActivityFor(Alice, refused: true), "the account refuses");
         c.UserCanSetActivity = false;
-        Assert.True(c.ActivityFor(Alice, refused: true), "refus non ouvert aux utilisateurs : le serveur décide");
+        Assert.True(c.ActivityFor(Alice, refused: true), "refusal not open to users: the server decides");
         c.ActivityAccounts = new List<string> { "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb" };
         Assert.False(c.ActivityFor(Alice, refused: false));
         Assert.True(c.ActivityFor(Bob, refused: false));
         c.ExcludedUsers = new List<string> { Bob };
-        Assert.False(c.ActivityFor(Bob, refused: false), "un compte ignoré ne l'est jamais");
+        Assert.False(c.ActivityFor(Bob, refused: false), "an ignored account never is");
     }
 
     [Fact]
@@ -61,8 +61,8 @@ public class HomeActivityTests
         Assert.False(c.ActivityFor(Alice, refused: false));
         c.ActivityAccounts = null!;
         c.ActivitySections = null!;
-        Assert.True(c.ActivityFor(Alice, refused: false), "liste absente : tous les comptes");
-        Assert.True(c.ActivitySection("PourToi"), "liste absente : toutes les sections");
+        Assert.True(c.ActivityFor(Alice, refused: false), "no list: every account");
+        Assert.True(c.ActivitySection("PourToi"), "no list: every section");
         Assert.False(PluginConfiguration.ListsAccount(null, Alice));
     }
 
