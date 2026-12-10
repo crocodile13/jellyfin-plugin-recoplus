@@ -124,7 +124,10 @@ jobs:
     name: Jellyfin ${{ matrix.jellyfin }} — ${{ matrix.plugins }}
     needs: gate
     if: needs.gate.outputs.matrix != '[]' && (github.event_name != 'workflow_run' || needs.gate.outputs.shots == 'true')
-    runs-on: ubuntu-latest
+    # a fixed image, not ubuntu-latest: Playwright installs its system packages by Ubuntu release, and ubuntu-latest moving
+    # to 26.04 one runner at a time failed jobs at random (font packages Playwright 1.49.1 names are gone there); the image
+    # moves together with Playwright, in one pull request
+    runs-on: ubuntu-24.04
     timeout-minutes: 75   # bench: the first online scan of a library of ~400 titles
     strategy:
       fail-fast: false
