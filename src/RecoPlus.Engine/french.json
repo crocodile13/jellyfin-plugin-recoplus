@@ -696,6 +696,7 @@
   "Seerr redirects to {0}: save this address as the Seerr URL": "Seerr redirige vers {0} : enregistrez cette adresse comme URL de Seerr",
   "Seerr requests": "Demandes Seerr",
   "Seerr unavailable": "Seerr indisponible",
+  "Seerr unavailable (the detail is in the server log)": "Seerr indisponible (le détail est dans le journal du serveur)",
   "Seerr unreachable": "Seerr injoignable",
   "Seerr watchlist": "Liste de suivi Seerr",
   "Seerr watchlists": "Listes de suivi Seerr",

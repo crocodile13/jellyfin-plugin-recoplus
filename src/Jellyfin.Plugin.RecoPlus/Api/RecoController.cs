@@ -376,9 +376,15 @@ public sealed class RecoController : RecoControllerBase
             _reco.DropExtended(me.Value, body.MediaType, body.TmdbId);
             return Ok(new { requestId = id, message = L("requested") });
         }
-        catch (SeerrException ex)
+        catch (SeerrException ex) when (ex.Outcome)
         {
             return StatusCode(StatusCodes.Status502BadGateway, Msg(ex.Packed));
+        }
+        catch (SeerrException ex)
+        {
+            // the administrator's problem (address, key, Seerr down): its detail in the log, never to the account
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_log, "Reco+: a request to Seerr failed: {Msg}", ex.Message);
+            return StatusCode(StatusCodes.Status502BadGateway, Msg("Seerr unavailable (the detail is in the server log)"));
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
