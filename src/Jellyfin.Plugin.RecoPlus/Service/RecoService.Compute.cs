@@ -129,23 +129,8 @@ public sealed partial class RecoService
                 _recs.TryRemove(gone, out _);
             }
 
-            // deleted accounts: forgotten on disk right away, not at the next timer
-            if (_ledger.Retain(existing) > 0)
-            {
-                _ledger.Flush();
-            }
-
-            if (_impressions.Retain(existing) > 0)
-            {
-                _impressions.Flush();
-            }
-
-            if (_activity.Retain(existing) > 0)
-            {
-                _activity.Flush();
-            }
-
-            _prefs.Retain(existing);
+            // deleted accounts: everything kept about them forgotten, on disk right away, not at the next timer
+            _accountData.Retain(existing);
         }
 
         return users;

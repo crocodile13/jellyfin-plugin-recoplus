@@ -270,7 +270,8 @@ public sealed class PlaybackStartConsumer : IEventConsumer<PlaybackStartEventArg
             return Task.CompletedTask;
         }
 
-        foreach (var u in e.Users)
+        // an ignored account: nothing of it is kept (its history does not count)
+        foreach (var u in e.Users.Where(u => !RecoService.IsExcluded(u.Id)))
         {
             // an episode: only the series is recorded (it is what the history reads; recording each episode would grow the file
             // without bringing anything)

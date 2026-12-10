@@ -1,7 +1,7 @@
 {
  "files": {
   "prototype/engine.py": 653,
-  "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs": 1010,
+  "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs": 1009,
   "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs": 684,
   "src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs": 957,
   "src/Jellyfin.Plugin.RecoPlus/Seerr/SeerrService.cs": 637,
@@ -12,7 +12,7 @@
   "src/RecoPlus.Engine/Sections.cs": 649,
   "tests/client/client.test.mjs": 603,
   "tests/client/configpage.test.mjs": 1724,
-  "tests/integration/sim.py": 3141
+  "tests/integration/sim.py": 3137
  },
  "functions": {
   "prototype/data.py::load": 102,

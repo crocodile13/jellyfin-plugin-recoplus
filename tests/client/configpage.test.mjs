@@ -1470,10 +1470,10 @@ await test('activité de l\'accueil : coupée par défaut (réglages grisés), e
     assert.match(d.getElementById('rp_c_ActivityDays').closest('.rp-field').textContent, /mesure de l'activité coupée/);
     // effacement : un compte choisi par son nom, deux sortes de données
     typeToken(d, 'rpEraseAccounts', 'alice');
-    d.getElementById('rpEraseImpressions').checked = true;
+    ['rpEraseImpressions', 'rpEraseHistory'].forEach((id) => { d.getElementById(id).checked = true; });
     d.getElementById('rpErase').click();
     await wait(30);
-    assert.deepEqual(erased, [{ All: false, Accounts: [users[0].id], Kinds: ['activity', 'impressions'] }]);
+    assert.deepEqual(erased, [{ All: false, Accounts: [users[0].id], Kinds: ['activity', 'impressions', 'history'] }]);
     assert.equal(d.getElementById('rpActivityState').textContent, 'Effacé : 1 ensemble(s) de données.');
     // tableau : toutes sections, la section par son titre, une tranche de places, un jeu de réglages
     const cells = [...d.querySelectorAll('#rpActivity tr')].map((r) => [...r.children].map((c) => c.textContent));

@@ -164,13 +164,15 @@ public sealed class RecoController : ControllerBase
     private readonly UserPrefsStore _prefs;
     private readonly ActivityStore _activity;
     private readonly RecoLedger _ledger;
+    private readonly AccountData _accountData;
     private readonly Microsoft.Extensions.Logging.ILogger<RecoController> _log;
 
     public RecoController(RecoService reco, SeerrService seerr, SecretStore secrets, Notifier notifier, CalibrationService calib, IUserManager users,
         System.Net.Http.IHttpClientFactory httpFactory, ImpressionStore impressions, IApplicationPaths paths, UserPrefsStore prefs, ActivityStore activity, RecoLedger ledger,
-        Microsoft.Extensions.Logging.ILogger<RecoController> log)
+        AccountData accountData, Microsoft.Extensions.Logging.ILogger<RecoController> log)
     {
         _log = log;
+        _accountData = accountData;
         _prefs = prefs;
         _activity = activity;
         _ledger = ledger;
@@ -928,7 +930,7 @@ public sealed class RecoController : ControllerBase
     }
 
     /// <summary>
-    /// Erases data kept per account (home activity, titles shown, ledger of offers) for the given accounts or for all; on
+    /// Erases data kept per account (home activity, titles shown, ledger of offers, first plays) for the given accounts or for all; on
     /// disk right away. Jellyfin's history is never touched.
     /// </summary>
     [HttpPost("Activity/Erase")]
@@ -944,10 +946,7 @@ public sealed class RecoController : ControllerBase
         }
 
         // totals without an account (« totals only » mode): erased only with « every account »
-        int n = 0;
-        n += kinds.Contains("activity") ? (body.All ? _activity.ForgetAll() : _activity.ForgetUsers(users)) : 0;
-        n += kinds.Contains("impressions") ? (body.All ? _impressions.ForgetAll() : _impressions.ForgetUsers(users)) : 0;
-        n += kinds.Contains("ledger") ? (body.All ? _ledger.ForgetAll() : _ledger.ForgetUsers(users)) : 0;
+        int n = _accountData.Erase(kinds, body.All ? null : users);
         Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(_log, "Reco+: personal data erased on the administrator's request ({Kinds}, {Accounts})", string.Join(", ", kinds.OrderBy(x => x, StringComparer.Ordinal)), body.All ? "all accounts" : users.Count + " account(s)");
         return Ok(new { erased = n, message = L(Texts.Pack("Erased: {0} data set(s).", n)) });
     }

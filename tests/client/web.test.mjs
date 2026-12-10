@@ -20,4 +20,11 @@ await test('no HTML is ever inserted from a string in any page or script (only e
     }
 });
 
+await test('the settings page offers to erase exactly the kinds of data the server erases (AccountData.Kinds)', () => {
+    const server = [...repoText('src/Jellyfin.Plugin.RecoPlus/Data/AccountData.cs').match(/Kinds = \{([^}]*)\}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    const page = [...repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage/main.js').match(/var kinds = \[(.*?)\]\s*\n/s)[1].matchAll(/'rpErase\w+', '(\w+)'/g)].map((m) => m[1]);
+    assert.ok(server.length >= 4);
+    assert.deepEqual(page, server);
+});
+
 finish();
