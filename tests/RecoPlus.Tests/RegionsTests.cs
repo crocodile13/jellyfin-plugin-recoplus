@@ -148,13 +148,13 @@ public class RegionsTests
         WithPrefsFile(path =>
         {
             var u = Guid.NewGuid().ToString("N");
-            var store = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance) { SaveInterval = TimeSpan.FromHours(1) };
+            using var store = new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance) { SaveInterval = TimeSpan.FromHours(1) };
             Assert.True(store.Set(u, null, false, canRegion: false, canExtended: true));    // written at once (no write before)
             Assert.Contains("false", File.ReadAllText(path));
             store.Set(u, null, null, canRegion: false, canExtended: true);                  // effective now, written later
             Assert.Null(store.For(u).Extended);
             Assert.Contains("false", File.ReadAllText(path));
-            store.Dispose();                                                                // shutdown: what is pending is written
+            store.Dispose();                                                                // shutdown: what is pending is written (twice: nothing more)
             Assert.Null(new UserPrefsStore(() => path, NullLogger<UserPrefsStore>.Instance).For(u).Extended);
         });
     }
