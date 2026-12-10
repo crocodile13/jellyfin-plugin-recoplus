@@ -78,7 +78,7 @@ public sealed class PluginPagesIntegration : BackgroundService
             var parse = jobjType?.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, new[] { typeof(string) });
             if (register is null || jobjType is null || parse is null || register.GetParameters().Length != 1)
             {
-                throw new InvalidOperationException("PluginInterface.RegisterPage(JObject) not found");
+                throw new InvalidOperationException("PluginInterface.RegisterPage(JObject) not found");   // i18n:skip (another plugin's method name)
             }
 
             // the address starts with « / »: Plugin Pages adds the server's base path itself
