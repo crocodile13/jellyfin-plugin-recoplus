@@ -213,10 +213,12 @@ function sfWhy(c, k) {
     }
 }
 
-// templates: one per kind of default section
-var TEMPLATES = [['', 'blank template (the account\'s ranking, nothing special)'], ['PourToi', 'account ranking, pinned on top (like “For you”)'], ['Suite', 'rest of the ranking'], ['Tendances', 'Trending'],
-    ['Populaires', 'Most popular of all time'], ['Meilleurs', 'Best rated of all time'], ['Sorties', 'New releases'], ['AVenir', 'Upcoming'], ['Nouveautes', 'library\'s new arrivals'],
-    ['ParceQue1', '“Because you liked …” (anchored on a liked title)']];
+// templates: one per kind of default section, by the preset's identifier (object keys, like LIST_NAMES: identifiers,
+// not texts); each must be one of the server's presets (tested)
+var TEMPLATE_NAMES = { PourToi: 'account ranking, pinned on top (like “For you”)', Suite: 'rest of the ranking', Tendances: 'Trending',
+    Populaires: 'Most popular of all time', Meilleurs: 'Best rated of all time', Sorties: 'New releases', AVenir: 'Upcoming', Nouveautes: 'library\'s new arrivals',
+    ParceQue1: '“Because you liked …” (anchored on a liked title)' };
+var TEMPLATES = [['', 'blank template (the account\'s ranking, nothing special)']].concat(Object.keys(TEMPLATE_NAMES).map(function (id) { return [id, TEMPLATE_NAMES[id]]; }));
 function preset(id) {
     var p = id === '' ? BLANK : PRESETS.filter(function (x) { return x.Id === id; })[0];
     return p ? secNormalize(copy(p)) : null;
