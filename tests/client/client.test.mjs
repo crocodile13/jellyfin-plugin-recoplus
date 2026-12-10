@@ -1,4 +1,4 @@
-// Tests du script client (mode étendu) dans un DOM simulé : node tests/client/client.test.mjs (jsdom requis).
+// Tests of the home script (extended mode) in a simulated DOM: node tests/client/client.test.mjs (jsdom required).
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText, track } from './harness.mjs';
@@ -10,8 +10,8 @@ function ext(n) {
     return Array.from({ length: n }, (_, i) => ({ MediaType: i % 3 === 2 ? 'tv' : 'movie', TmdbId: 1000 + i, Name: 'Ext ' + i, Year: 2020, PosterPath: '/p' + i + '.jpg', Vote: 7.1, Because: 'Aimé ' + i }));
 }
 
-// Page d'accueil : une section « Reprendre », puis éventuellement la section HSS « Pour toi » avec `lib` cartes.
-// jeHttp : statut HTTP renvoyé par le proxy Seerr de Jellyfin Enhanced pour une fiche (200 par défaut)
+// Home page: a « Continue watching » section, then possibly the HSS « For you » section with `lib` cards.
+// jeHttp: HTTP status returned by Jellyfin Enhanced's Seerr proxy for a detail page (200 by default)
 function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, shape = 'Portrait', jeHttp = {} }) {
     const dom = new JSDOM('<!doctype html><html><head></head><body><div id="indexPage"><div id="homeTab" class="tabContent" data-index="0"><div class="sections"></div></div></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true });
     const w = track(dom.window);
@@ -44,7 +44,7 @@ function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, shape = 'P
         }
         s.querySelector('.itemsContainer').innerHTML = Array.from({ length: n }, (_, i) => `<div class="card overflow${shape}Card" data-lib="${i}" data-id="${String(i).padStart(32, 'a')}">L${i}</div>`).join('');
     };
-    // autre section HSS (Films, Séries…) avec n cartes de la bibliothèque
+    // another HSS section (Movies, Series…) with n library cards
     const add = (cls, n) => {
         const s = w.document.createElement('div');
         s.className = 'verticalSection ' + cls + ' section9';
@@ -60,7 +60,7 @@ function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, shape = 'P
     return { w, sections, calls, fill, row, rowOf, add };
 }
 
-// fail : 'null' (fiche introuvable, comme JE après un 403) ou 'reject' (erreur remontée), pour chaque titre listé
+// fail: 'null' (detail page not found, as JE after a 403) or 'reject' (error raised), for each listed title
 function jeStub({ active = true, userFound = true, status = {}, fail = { 1003: 'null' } } = {}) {
     const answer = (id, d) => (fail[id] === 'reject' ? Promise.reject(new Error('HTTP 403')) : Promise.resolve(fail[id] === 'null' ? null : d));
     const cnt = { n: 0 };
@@ -86,7 +86,7 @@ function jeStub({ active = true, userFound = true, status = {}, fail = { 1003: '
 }
 
 const keyOf = (it) => (it.MediaType === 'tv' ? 'tv' : 'movie') + ':' + it.TmdbId;
-// composition comme celle du serveur à intervalle fixe : la carte p (1, 2, …) est hors bibliothèque si p est un multiple de `every`
+// composition like the server's at a fixed interval: card p (1, 2, …) is outside the library if p is a multiple of `every`
 function inter(size, items, every = 3) {
     const out = [];
     let e = 0;
@@ -111,7 +111,7 @@ await test('HSS + Jellyfin Enhanced : cartes JE mélangées, titres demandés/di
     const items = ext(8);
     const p = page({ hssCards: 10, data: { ...base, rowSize: 10, layouts: pour(inter(10, items, 2)) }, je: jeStub({ status: { 1001: 2, 1004: 5 } }) });
     await wait(700);
-    // 1001 (en attente) et 1004 (disponible) écartés, remplacés par les titres suivants de la bibliothèque ; 1003 sans fiche JE gardé (carte Reco+)
+    // 1001 (pending) and 1004 (available) dismissed, replaced by the next library titles; 1003 without a JE page kept (Reco+ card)
     assert.deepEqual(p.row(), ['L', 'E:1000', 'L', 'L', 'E:1002', 'L', 'E:1003', 'L', 'L', 'L']);
     const miss = p.sections.querySelector('[data-rp-id="tmdb:movie:1003"]');
     assert.ok(miss.classList.contains('recoplus-jemiss') && !miss.classList.contains('recoplus-own'));
@@ -133,7 +133,7 @@ await test('aucun doublon quand la page change, réinsertion quand HSS recharge 
     p.sections.appendChild(p.w.document.createElement('div'));
     await wait(700);
     assert.equal(p.sections.querySelectorAll('.recoplus-ext').length, n1);
-    p.fill(6); // HSS réécrit la rangée
+    p.fill(6); // HSS rewrites the row
     await wait(700);
     assert.equal(p.sections.querySelectorAll('.recoplus-ext').length, 2);
     assert.equal(p.row().length, 6);
@@ -160,7 +160,7 @@ await test('rien à montrer : la rangée n\'est plus retraitée à chaque change
     p.sections.appendChild(p.w.document.createElement('div'));
     await wait(700);
     assert.equal(p.w.JellyfinEnhanced.jellyseerrAPI.fetched, n, 'fiches non relues');
-    p.fill(4); // nouveau rendu HSS → recomposée, avec les fiches gardées (pas redemandées pendant 10 minutes)
+    p.fill(4); // new HSS render → composed again, with the pages kept (not asked again for 10 minutes)
     await wait(700);
     assert.equal(p.w.JellyfinEnhanced.jellyseerrAPI.fetched, n, 'fiches gardées');
     assert.equal(p.sections.querySelectorAll('.recoplus-ext').length, 0);
@@ -197,7 +197,7 @@ await test('rangée sans aucun titre de la bibliothèque (À venir, tendance dé
     const items = ext(4);
     const layouts = { RecoPlusPourToi: ['', '', ''], RecoPlusAVenir: ['movie:1000', 'movie:1001'], RecoPlusTendances: [] };
     const p = page({ hssCards: 3, shape: 'Backdrop', data: { ...base, rowSize: 3, items, layouts } });
-    // Home Screen Sections crée la section d'une rangée sans élément, vide et masquée
+    // Home Screen Sections creates the section of a row without items, empty and hidden
     const empty = (cls) => {
         const s = p.w.document.createElement('div');
         s.className = 'verticalSection ' + cls + ' section7 hide';
@@ -213,8 +213,8 @@ await test('rangée sans aucun titre de la bibliothèque (À venir, tendance dé
     assert.ok(avenir.querySelector('.recoplus-ext').className.includes('overflowBackdropCard'), 'forme des autres rangées Reco+');
     assert.deepEqual(p.rowOf('RecoPlusTendances'), [], 'rien à placer : intacte');
     assert.equal(sorties.classList.contains('hide'), true, 'rien à montrer : reste masquée');
-    // retour sur l'accueil : jellyfin-web recharge la rangée dans le même conteneur (cartes posées effacées, section masquée
-    // par HSS) ; elle doit être refaite (intégration de 1.7.0 : « À venir » perdue en quittant l'accueil puis en y revenant)
+    // back on the home screen: jellyfin-web reloads the row in the same container (cards placed are erased, section hidden
+    // by HSS); it must be redone (integration of 1.7.0: « Upcoming » lost when leaving the home screen and coming back)
     avenir.querySelector('.itemsContainer').innerHTML = '';
     avenir.classList.add('hide');
     await wait(900);
@@ -223,7 +223,7 @@ await test('rangée sans aucun titre de la bibliothèque (À venir, tendance dé
 });
 
 await test('cartes tout de suite : celles de Reco+ d\'abord, puis chacune remplacée à sa place par Jellyfin Enhanced dès que sa fiche arrive', async () => {
-    // fiches qui arrivent dans le désordre et lentement (la seconde avant la première)
+    // pages arriving out of order and slowly (the second before the first)
     let release = {};
     const slow = (w) => {
         const j = jeStub()(w);
@@ -285,21 +285,21 @@ await test('sans Home Screen Sections : une seule rangée à part, sous la premi
     assert.equal(rows.length, 1);
     assert.equal(p.sections.children[1].id, 'recoplus-extended-row');
     assert.equal(rows[0].querySelectorAll('.recoplus-ext').length, 8);
-    // le défileur des rangées de Jellyfin, comme les siennes (sections/recentlyAdded.ts) ; jsdom ne l'active pas : repli natif
+    // Jellyfin's row scroller, like its own (sections/recentlyAdded.ts); jsdom does not enable it: native fallback
     const scroller = rows[0].querySelector('[is="emby-scroller"]');
     assert.ok(scroller && scroller.querySelector(':scope > .itemsContainer.scrollSlider'));
     assert.ok(scroller.classList.contains('recoplus-scrollrow'), 'défileur de Jellyfin absent : défilement natif');
-    // la feuille du script : défilement natif avec sa barre (seul moyen à la souris sans les flèches de Jellyfin), aucune couleur
+    // the script's stylesheet: native scrolling with its bar (the only way with a mouse without Jellyfin's arrows), no colour
     const sheet = [...p.w.document.querySelectorAll('style')].map((x) => x.textContent).join('\n');
     assert.match(sheet, /\.recoplus-scrollrow\{overflow-x:auto/);
     assert.doesNotMatch(sheet, /scrollbar-width:none|#[0-9a-fA-F]{3,8}\b|rgba?\(|color:/);
-    // la main de Jellyfin (.card) seulement sur ce qui est cliquable d'une carte Reco+ : l'affiche (lien) et le bouton
+    // Jellyfin's hand cursor (.card) only on what is clickable in a Reco+ card: the poster (link) and the button
     assert.match(sheet, /\.card\.recoplus-own\{cursor:default\}/);
 });
 
-// Contrat avec jellyfin-web (homesections.js, 12.2 à 12.4) : en quittant l'onglet Accueil, pause() sur chaque
-// .itemsContainer sans vérifier qu'elle existe ; en y revenant, resume() seulement si elle existe. Tout .itemsContainer que
-// crée le script doit le supporter (ticket #123 : « t.value.pause is not a function »).
+// Contract with jellyfin-web (homesections.js, 12.2 to 12.4): when leaving the Home tab, pause() on each
+// .itemsContainer without checking it exists; when coming back, resume() only if it exists. Every .itemsContainer the
+// script creates must support it (issue #123: « t.value.pause is not a function »).
 function jellyfinPause(sections) { for (const e of sections.querySelectorAll('.itemsContainer')) { e.pause(); } }
 function jellyfinResume(sections) { for (const e of sections.querySelectorAll('.itemsContainer')) { if (e.resume) { e.resume({}); } } }
 
@@ -311,7 +311,7 @@ await test('contrat jellyfin-web : quitter l\'accueil puis y revenir, avec et sa
         await wait(700);
         const ours = [...p.sections.querySelectorAll('.itemsContainer')].filter((c) => c.querySelector('.recoplus-ext'));
         assert.ok(ours.length > 0, 'des rangées avec des cartes Reco+');
-        // les .itemsContainer du banc sont ceux de Jellyfin (emby-itemscontainer, qui a pause()) : seuls ceux du script comptent
+        // the bench's .itemsContainer are Jellyfin's (emby-itemscontainer, which has pause()): only the script's count
         p.sections.querySelectorAll('.itemsContainer').forEach((c) => { if (!c.closest('#recoplus-extended-row')) { c.pause = () => {}; } });
         assert.doesNotThrow(() => jellyfinPause(p.sections));
         assert.doesNotThrow(() => jellyfinResume(p.sections));
@@ -332,7 +332,7 @@ await test('affiche d\'une carte Reco+ : toujours un lien, vers la page Seerr, s
     assert.equal(a.target, '_blank');
     assert.match(a.rel, /noopener/);
     assert.ok(a.getAttribute('aria-label'));
-    // sans adresse publique de Seerr (ou une adresse qui n'est pas http) : la page TMDb, jamais une carte qui ne mène nulle part
+    // without a public Seerr address (or one that is not http): the TMDb page, never a card that leads nowhere
     for (const seerrUrl of ['', 'javascript:alert(1)']) {
         const t = await poster({ seerrUrl });
         assert.equal(t.tagName, 'A');
@@ -357,7 +357,7 @@ await test('affiche refusée si le chemin n\'est pas un chemin TMDb', async () =
     assert.equal(img.style.backgroundImage, '');
 });
 
-// IntersectionObserver simulé : les tests décident de ce qui est visible
+// simulated IntersectionObserver: the tests decide what is visible
 function ioStub() {
     const all = [];
     class IO {
@@ -393,10 +393,10 @@ await test('affichages : carte visible au moins 1 s dans une rangée Reco+, une 
     IO.show(cards[0]);
     IO.show(cards[1]);
     await wait(300);
-    IO.show(cards[1], 0);          // sortie de l'écran avant 1 s : pas vue
+    IO.show(cards[1], 0);          // off screen before 1 s: not seen
     await wait(900);
     IO.show(cards[0], 0);
-    IO.show(cards[0]);             // revue le même jour : pas renvoyée
+    IO.show(cards[0]);             // seen again the same day: not sent again
     await wait(1100);
     cards[2].dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
     await wait(20);
@@ -471,7 +471,7 @@ await test('Jellyfin Enhanced chargé après coup : ses cartes remplacent celles
     await wait(1000);
     assert.ok(p.sections.querySelector('.RecoPlusPourToi .recoplus-own'), 'd\'abord les cartes de secours');
     p.w.JellyfinEnhanced = jeStub()(p.w);
-    p.sections.appendChild(p.w.document.createElement('div'));   // l'accueil bouge : nouvelle vérification
+    p.sections.appendChild(p.w.document.createElement('div'));   // the home screen moves: checked again
     await wait(1200);
     assert.equal(p.sections.querySelectorAll('.RecoPlusPourToi .recoplus-own').length, 0);
     assert.ok(p.sections.querySelectorAll('.RecoPlusPourToi .jellyseerr-card').length > 0);
@@ -512,7 +512,7 @@ await test('Jellyfin Enhanced refuse toutes les fiches Seerr (403) : cartes Reco
     const items = ext(8);
     const p = page({ hssCards: 6, data: { ...base, items, layouts: pour(['', 'movie:1000', 'movie:1001', '', '', '']) }, je: jeStub({ fail }) });
     await wait(700);
-    assert.deepEqual(p.row(), ['L', 'E:1000', 'E:1001', 'L', 'L', 'L']);   // 6 cartes, comme la rangée de HSS
+    assert.deepEqual(p.row(), ['L', 'E:1000', 'E:1001', 'L', 'L', 'L']);   // 6 cards, like the HSS row
     assert.equal(p.w.JellyfinEnhanced.jellyseerrUI.created.length, 0);
     const before = p.sections.querySelector('.recoplus-ext');
     p.sections.appendChild(p.w.document.createElement('div'));
@@ -525,7 +525,7 @@ await test('fiche refusée au compte par Jellyfin Enhanced (403, contrôle paren
     const fail = { 1000: 'null', 1001: 'null', 1002: 'reject' };
     const p = page({ hssCards: 10, data: { ...base, rowSize: 10, items: ext(4), layouts: pour(inter(10, ext(4), 2)) }, je: jeStub({ fail }), jeHttp: { 1000: 403, 1001: 504, 1002: 403 } });
     await wait(700);
-    // 1000 et 1002 refusés (403) → écartés ; 1001 (délai) → carte Reco+ ; 1003 → carte JE
+    // 1000 and 1002 refused (403) → dismissed; 1001 (timeout) → Reco+ card; 1003 → JE card
     assert.deepEqual(p.row().filter((x) => x !== 'L'), ['E:1001', 'E:1003']);
     assert.ok(p.sections.querySelector('[data-rp-id="tmdb:movie:1001"]').classList.contains('recoplus-jemiss'));
     assert.equal(p.calls.je.length, 3, 'raison du refus lue seulement pour les fiches manquantes');
@@ -594,7 +594,7 @@ await test('fiche d\'un titre ouvert depuis une rangée Reco+ : une ligne discr�
     assert.equal(line.textContent, 'Parce que tu as aimé Spirited Away <b>!</b>', 'texte brut, jamais du HTML');
     assert.equal(line.previousElementSibling.className, 'itemName');
     w.document.querySelector('.itemDetailPage').remove();
-    details(other);   // ouvert depuis ailleurs (recherche, bibliothèque) : rien
+    details(other);   // opened from elsewhere (search, library): nothing
     await wait(700);
     assert.equal(w.document.querySelectorAll('.recoplus-reason').length, 0);
 });

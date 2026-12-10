@@ -1,4 +1,4 @@
-// Tests de la page Reco+ de chaque utilisateur (Plugin Pages) dans un DOM simulé : node tests/client/userpage.test.mjs.
+// Tests of each user's Reco+ page (Plugin Pages) in a simulated DOM: node tests/client/userpage.test.mjs.
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText, track } from './harness.mjs';
@@ -12,7 +12,7 @@ const ME = {
     countries: ['BE', 'CA', 'FR'],
 };
 
-// la page arrive comme Plugin Pages l'insère : un fragment dans la page de Jellyfin, ses scripts exécutés
+// the page arrives as Plugin Pages inserts it: a fragment in Jellyfin's page, its scripts run
 async function open(me, opts) {
     const dom = new JSDOM('<!doctype html><html lang="' + ((opts && opts.lang) || 'fr') + '"><body><div class="c"></div></body></html>', { runScripts: 'dangerously', pretendToBeVisual: true });
     const w = track(dom.window);
@@ -28,10 +28,10 @@ async function open(me, opts) {
             return Promise.reject(new Error('inattendu : ' + u));
         },
     };
-    w.eval(repoText('src/Jellyfin.Plugin.RecoPlus/Web/ui.js'));   // ui.js, que la page charge (champ à jetons)
+    w.eval(repoText('src/Jellyfin.Plugin.RecoPlus/Web/ui.js'));   // ui.js, which the page loads (token field)
     const frag = w.document.createRange().createContextualFragment(HTML);
     w.document.querySelector('.c').append(frag);
-    // un navigateur exécute les scripts d'un fragment de createContextualFragment à l'insertion ; jsdom non : on les réinsère
+    // a browser runs the scripts of a fragment from createContextualFragment when inserted; jsdom does not: they are reinserted
     for (const old of [...w.document.querySelectorAll('.c script')]) {
         const s = w.document.createElement('script');
         s.textContent = old.textContent;
@@ -50,7 +50,7 @@ await test('pays : automatique avec la raison, puis la liste des pays ; le choix
     assert.match(opts[0].textContent, /^Automatique \(/);
     assert.deepEqual(opts.slice(1, 3).map((o) => o.value), ['*', 'custom']);
     assert.deepEqual(opts.slice(3).map((o) => o.value).sort(), ['BE', 'CA', 'FR']);
-    // la raison ne cite que les indices du pays retenu
+    // the reason cites only the clues of the country kept
     const why = d.getElementById('rpuRegionWhy').textContent;
     assert.match(why, /fuseau horaire du navigateur/);
     assert.doesNotMatch(why, /langue du navigateur/);
@@ -60,7 +60,7 @@ await test('pays : automatique avec la raison, puis la liste des pays ; le choix
     d.getElementById('rpuSave').click();
     await wait(20);
     assert.deepEqual(posts, [{ url: '/RecoPlus/Me', body: { Region: 'CA', Extended: false } }]);
-    // automatique et case cochée : rien de fixé (le serveur décide)
+    // automatic and box ticked: nothing set (the server decides)
     d.getElementById('rpuRegion').value = '';
     d.getElementById('rpuExtended').checked = true;
     d.getElementById('rpuSave').click();
@@ -72,7 +72,7 @@ await test('pays : international et plusieurs pays (liste saisie, relue au charg
     const { d, posts } = await open({ ...ME, region: { ...ME.region, chosen: 'FR,BE', current: 'FR,BE' } });
     assert.equal(d.getElementById('rpuRegion').value, 'custom');
     assert.equal(d.getElementById('rpuCustomBox').hidden, false);
-    // plusieurs pays : le champ à jetons commun, chaque pays par son nom
+    // several countries: the shared token field, each country by its name
     const chips = () => [...d.querySelectorAll('#rpuCustom_chips .rp-chip > span')].map((x) => x.textContent);
     assert.equal(chips().length, 2);
     assert.match(chips()[0], /\(FR\)$/);
@@ -83,7 +83,7 @@ await test('pays : international et plusieurs pays (liste saisie, relue au charg
     d.getElementById('rpuSave').click();
     await wait(20);
     assert.deepEqual(posts[0].body, { Region: 'FR,CA', Extended: null });
-    // international : la case de saisie disparaît, « * » est envoyé
+    // international: the input box disappears, « * » is sent
     const sel = d.getElementById('rpuRegion');
     sel.value = '*';
     sel.dispatchEvent(new d.defaultView.Event('change'));

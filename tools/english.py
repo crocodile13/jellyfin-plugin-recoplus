@@ -24,7 +24,6 @@ FILES = ("src/**/*.cs", "src/**/*.js", "src/**/*.html", "tests/**/*.cs", "tests/
          "tools/**/*.py", "prototype/**/*.py", ".github/workflows/*.yml", "build.sh")
 # parts still commented in French, switched one domain at a time; a path here is a prefix
 PENDING = (
-    "tests/client/",
     "tests/integration/",
 )
 # words of French that English does not use (« on », « plus », « a » are left out: English has them too)
