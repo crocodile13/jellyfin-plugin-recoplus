@@ -125,6 +125,12 @@ await test('en anglais : les textes sources, sans dictionnaire', async () => {
     assert.match(d.getElementById('rpuRegionWhy').textContent, /^Automatic: .*browser time zone/);
 });
 
+await test('country names follow the page\'s language: a browser in a language the page lacks reads English names', async () => {
+    const { d } = await open(ME, { lang: 'it', i18n: { lang: 'en', dict: {} } });
+    const names = [...d.getElementById('rpuRegion').options].slice(3).map((o) => o.textContent).sort();
+    assert.deepEqual(names, ['Belgium', 'Canada', 'France']);
+});
+
 await test('langue : chaque texte de la page a sa traduction française, allemande et espagnole (mêmes paramètres)', async () => {
     const texts = new Set();
     for (const m of HTML.matchAll(/data-t="([^"]+)"/g)) { texts.add(m[1].replace(/&amp;/g, '&')); }

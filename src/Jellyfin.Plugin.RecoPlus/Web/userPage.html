@@ -56,8 +56,7 @@
             function trf(s) { var args = arguments; return tr(s).replace(/\{(\d+)\}/g, function (m, i) { var x = args[+i + 1]; return x === undefined ? m : String(x); }); }
             function $(id) { return document.getElementById(id); }
             function get(path) { return a.ajax({ type: 'GET', url: a.getUrl(path, { lang: uiLang }), dataType: 'json' }); }
-            var names = null;
-            try { names = new Intl.DisplayNames([uiLang || 'fr'], { type: 'region' }); } catch (e) { names = null; }
+            var names = null;   // country names in the page's language, once the server has said which (as the configuration page)
             function country(c) { var n = null; try { n = names && names.of(c); } catch (e) { n = null; } return n && n !== c ? n : c; }
             // clues of the detected country, in plain words
             var SOURCES = {
@@ -151,6 +150,7 @@
                 LANG = (d && d.lang) || 'en';
                 DICT = (d && d.dict) || {};
             }, function () { /* English texts */ }), loadUi()]).then(function () {
+                try { names = new Intl.DisplayNames([LANG], { type: 'region' }); } catch (e) { names = null; }
                 root.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = tr(e.getAttribute('data-t')); });
                 return load();
             });
