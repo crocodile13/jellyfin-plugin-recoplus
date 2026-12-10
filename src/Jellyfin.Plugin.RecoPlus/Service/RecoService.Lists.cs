@@ -57,7 +57,7 @@ public sealed partial class RecoService
                 var k = x[5..];
                 var d = Exploration.TryTmdbKey(k, out var type, out var tid) ? run.Details(type, tid) : null;
                 if (d is null || !titles.TryGetValue(x, out var t) || HistoryRules.Known(h, x, cfg.ProposeMarked) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k)
-                    || hidden?.Contains(k) == true || d.MediaStatus is 2 or 3 or 4 or 5 or 6 || !ListPolicy.Allows(t, lo) || !ParentalAllowed(run.Rating, policy, d, country)
+                    || hidden?.Contains(k) == true || SeerrMedia.Handled(d.MediaStatus) || !ListPolicy.Allows(t, lo) || !ParentalAllowed(run.Rating, policy, d, country)
                     || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime) || Exploration.IsReEdit(d.KeywordRefs.Select(kw => kw.Name)) || !nextPart(x))
                 {
                     continue;
