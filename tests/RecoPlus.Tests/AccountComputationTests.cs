@@ -14,7 +14,11 @@ namespace RecoPlus.Tests;
 /// <summary>One account's whole computation, from a snapshot built in the test: no Jellyfin, no Seerr, no file.</summary>
 public class AccountComputationTests
 {
-    private static (RecoService.Run Run, RecoService.Job Job, HashSet<string> Watched) Snapshot()
+    // titles outside the library of the extended mode: a list of the moment (Trending) and the account's exploration
+    private static readonly string[] InTrending = { "tmdb:movie:9001", "tmdb:movie:9002", "tmdb:movie:9003" };
+    private const string Explored = "tmdb:movie:9004";
+
+    private static (RecoService.Run Run, RecoService.Job Job, HashSet<string> Watched) Snapshot(bool extended = false, string? hidden = null)
     {
         var (ctx, vec, _, _) = HomeRowsTests.Setup();
         var ds = ctx.Ds;
@@ -23,22 +27,41 @@ public class AccountComputationTests
         // the fixture's history is the account « u »: the same, under the account's key
         var h = ds.Users["u"];
         ds.Users[key] = h;
+        var details = new Dictionary<string, SeerrDetails>(StringComparer.Ordinal);
+        var lists = new Dictionary<string, RecoService.TmdbList>(StringComparer.Ordinal);
+        var explored = new Dictionary<string, RecoService.ExtCandidates>(StringComparer.Ordinal);
+        if (extended)
+        {
+            var genre = ds.Titles.Values.First(t => t.Genres.Count > 0).Genres[0];
+            foreach (var id in InTrending.Append(Explored))
+            {
+                ds.Titles[id] = new Title { Id = id, Kind = TitleKind.Movie, Name = id, Genres = new[] { genre }, External = true, Community = 7, Votes = 5000 };
+                details[id] = new SeerrDetails { MediaType = "movie", TmdbId = int.Parse(id[11..], System.Globalization.CultureInfo.InvariantCulture), Name = id, Genres = new() { genre }, VoteCount = 5000, Vote = 7 };
+            }
+
+            lists[HomeRows.Tendances] = new RecoService.TmdbList(InTrending.ToList(), InTrending.ToDictionary(x => x, _ => 1.0), InTrending.ToList());
+            explored[key] = new RecoService.ExtCandidates(new() { Explored }, new() { [Explored] = 1 }, new(), new(), new(), new(), new() { [Explored] = details[Explored] });
+        }
+
         var c = new Context(ds, ds.Now, ds.Users, new EngineSettings());
+        vec = Core.BuildVectors(ds.Titles, new EngineSettings());   // the titles outside the library have theirs, as in a computation
         var cfg = new PluginConfiguration();
         cfg.AddNewPresets(fresh: true);
         var sections = cfg.Sections();
+
         var run = new RecoService.Run
         {
             Cfg = cfg, Settings = new EngineSettings(), ListOptions = cfg.Lists.Sanitized(cfg.RowSize), Seerr = new SeerrSnapshot(),
             Library = new LibrarySnapshot { Titles = ds.Titles, Collections = new(), ByTmdb = new(), EpisodeSeries = new() },
-            Histories = ds.Users, UserData = new(), Titles = ds.Titles, HiddenTmdb = new(), Lists = new(), Now = ds.Now, Dataset = ds, Context = c,
-            ExtendedCandidates = new(), LibraryAgreement = new(), Vectors = vec, Similarities = new SimilarityIndex(vec, 1_000_000),
+            Histories = ds.Users, UserData = new(), Titles = ds.Titles, Now = ds.Now, Dataset = ds, Context = c,
+            HiddenTmdb = hidden is null ? new() : new() { [key] = new HashSet<string>(StringComparer.Ordinal) { hidden[5..] } },
+            Lists = lists, ExtendedCandidates = explored, LibraryAgreement = new(), Vectors = vec, Similarities = new SimilarityIndex(vec, 1_000_000),
             Sections = sections.ToDictionary(x => x.Id, StringComparer.Ordinal), MainTop = cfg.MainTop(sections),
-            Details = (_, _) => null, Rating = (_, _) => null,
+            Details = (type, id) => details.GetValueOrDefault("tmdb:" + type + ":" + id), Rating = (_, _) => null,
         };
         var rows = RecoService.RowOptionsOf(cfg, null);
-        var job = new RecoService.Job(user, ds.Titles.Keys.ToHashSet(StringComparer.Ordinal), rows, new RegionGuess(new[] { "FR" }, false, false, Array.Empty<RegionClue>()),
-            Extended: false, Exposure: null, Previous: null);
+        var job = new RecoService.Job(user, ds.Titles.Values.Where(t => !t.External).Select(t => t.Id).ToHashSet(StringComparer.Ordinal), rows, new RegionGuess(new[] { "FR" }, false, false, Array.Empty<RegionClue>()),
+            Extended: extended, Exposure: null, Previous: null);
         return (run, job, h.Keys.ToHashSet(StringComparer.Ordinal));
     }
 
@@ -71,5 +94,22 @@ public class AccountComputationTests
         // the time is the snapshot's, never the clock's: a computation crossing midnight keeps one day for every account
         Assert.Equal(run1.At, a.ComputedAt);
         Assert.Equal(a.Rows.OrderBy(x => x.Key).Select(x => x.Key + ":" + string.Join(",", x.Value)), b.Rows.OrderBy(x => x.Key).Select(x => x.Key + ":" + string.Join(",", x.Value)));
+    }
+
+    [Fact]
+    public void ATitleTheAccountHidIsNeverInAListOfTheMoment()
+    {
+        // titles outside the library: offered (Extended) and placed in their row (Layouts, « movie:123 »)
+        static bool Offered(UserRecs r, int id) => r.Extended.Any(e => e.TmdbId == id) || r.Layouts.Values.Any(l => l.Contains("movie:" + id));
+        // the list of the moment receives its titles outside the library while the account's exploration runs
+        var (run, job, _) = Snapshot(extended: true);
+        var all = RecoService.AccountRecs(run, job);
+        Assert.True(Offered(all, 9002));
+        Assert.Contains("movie:9002", all.Layouts.GetValueOrDefault(HomeRows.Tendances) ?? new List<string>());
+        // hidden by the account (Home Screen Sections): offered nowhere, whatever the order of the steps
+        var (run2, job2, _) = Snapshot(extended: true, hidden: "tmdb:movie:9002");
+        var r = RecoService.AccountRecs(run2, job2);
+        Assert.False(Offered(r, 9002));
+        Assert.True(Offered(r, 9001) && Offered(r, 9003));   // the list still gets the others
     }
 }
