@@ -38,30 +38,30 @@ internal static class JsonFile
 
         if (fi.Length >= maxBytes)
         {
-            SetAside(path);
-            throw new IOException($"{Path.GetFileName(path)}: over {maxBytes} bytes, set aside as .unreadable");   // i18n:skip (never shown: logged by its type)
+            throw new IOException($"{Path.GetFileName(path)}: over {maxBytes} bytes, {SetAside(path)}");   // i18n:skip (never shown: logged by its type)
         }
 
         try
         {
             return JsonSerializer.Deserialize<T>(File.ReadAllText(path));
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
-            SetAside(path);
-            throw;
+            throw new JsonException($"{Path.GetFileName(path)}: unreadable, {SetAside(path)}", ex);   // i18n:skip (never shown: logged by its type)
         }
     }
 
-    // kept next to it, out of the way of the next write; nothing more to do if even that fails (the error still goes up)
-    private static void SetAside(string path)
+    // kept next to it, out of the way of the next write; says what happened, for the error that goes up (logged)
+    private static string SetAside(string path)
     {
         try
         {
             File.Move(path, path + ".unreadable", true);
+            return "set aside as .unreadable";   // i18n:skip (never shown: logged)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            return "could not be set aside (" + ex.Message + "): its next write replaces it";   // i18n:skip (never shown: logged)
         }
     }
 
