@@ -69,6 +69,12 @@ public class SeerrTests
     }
 
     [Fact]
+    public void ATitleSeerrAlreadyHasIsNeverOffered()
+    {
+        Assert.Equal(new[] { 2, 3, 4, 5, 6 }, Enumerable.Range(0, 9).Where(SeerrMedia.Handled));   // unknown (0, 1) and deleted (7) stay offerable
+    }
+
+    [Fact]
     public void ParsesMovieDetails()
     {
         var j = JsonDocument.Parse("""

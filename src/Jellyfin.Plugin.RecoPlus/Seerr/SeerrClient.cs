@@ -53,6 +53,16 @@ public sealed record SeerrUser(int Id, string JellyfinUserId, string Name);
 /// <summary>Demande Seerr.</summary>
 public sealed record SeerrRequest(int RequestedBy, string MediaType, int TmdbId, int RequestStatus, int MediaStatus, DateTime CreatedAt);
 
+/// <summary>Seerr's state of a title (« mediaInfo.status »).</summary>
+public static class SeerrMedia
+{
+    /// <summary>
+    /// Seerr already has the title: pending (2), processing (3), partially available (4), available (5) or blocklisted
+    /// (6). Such a title is never offered outside the library (the home script's stillProposable says the same).
+    /// </summary>
+    public static bool Handled(int status) => status is >= 2 and <= 6;
+}
+
 /// <summary>Title of an account's Seerr watchlist.</summary>
 public sealed record SeerrWatch(string MediaType, int TmdbId, DateTime CreatedAt);
 
