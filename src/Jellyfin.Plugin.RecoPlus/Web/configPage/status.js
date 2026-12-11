@@ -2,7 +2,7 @@ import { checkCountries, fillCountrySelects } from './countries.js';
 import { statusTouch } from './fields.js';
 import { comma, dec, fixed, percent, t, tf } from './i18n.js';
 import { sectionsWhen } from './section-cards.js';
-import { SECS, secTitle } from './sections.js';
+import { SECS, TITLES, preset, secTitle } from './sections.js';
 import { refreshTokens } from './tokens.js';
 import { $, api, el, kpi, page, pct, sortByLabel, when } from './util.js';
 
@@ -11,12 +11,14 @@ var users = [];
 var COUNTRIES = null;
 
 // effect of the recommendations: rates per row and per place, share of plays coming from a suggestion
-var ROW_NAMES = { PourToi: 'For you', Tendances: 'Trending', Populaires: 'Most popular of all time', Meilleurs: 'Best rated of all time', Sorties: 'New releases', AVenir: 'Upcoming', Suite: 'More for you', Films: 'Movies', Series: 'Series', Nouveautes: 'New arrivals', ParceQue: 'Because you liked {0}' };
-// name of a section of the Status tab tables: its title, otherwise that of a default section (halves of the
-// suite, "Because" of old), otherwise it was deleted since (its figures stay in the lookback)
+// name of a section of the Status tab tables: its title, otherwise the default title of a preset section deleted since
+// (the server's preset), of a half of the rest of the ranking or of the « Because » row of old; otherwise it was
+// deleted since (its figures stay in the lookback)
+var HALVES = { Films: 'Movies', Series: 'Series' };   // section identifier of a half → its title in TITLES
 function sectionName(id) {
-    var sc = SECS.filter(function (x) { return x.Id === id; })[0];
-    return sc ? secTitle(sc) : ROW_NAMES[id] ? tf(ROW_NAMES[id], '…') : tf('deleted section ({0})', id);
+    var sc = SECS.filter(function (x) { return x.Id === id; })[0] || preset(id) || (id === 'ParceQue' ? { Anchored: true } : null);
+    if (HALVES[id]) { return t(TITLES[HALVES[id]]); }
+    return sc ? secTitle(sc) : tf('deleted section ({0})', id);
 }
 function renderMeasure(m) {
     var box = $('#rpMeasure'); box.innerHTML = '';

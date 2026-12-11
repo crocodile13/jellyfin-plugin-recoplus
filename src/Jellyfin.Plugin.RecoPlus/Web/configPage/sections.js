@@ -20,6 +20,9 @@ function loadBlank() { return api('GET', 'Sections/Blank').then(function (b) { B
 var SEC_ENUMS = { Source: ['Ranking', 'New', 'List'], Kind: ['Both', 'Movies', 'Series', 'Split'], Content: ['Local', 'Seerr', 'Mix'],
     OrderBy: ['Taste', 'Added', 'Released', 'Rating', 'Random'], Window: ['Week', 'Day'], MixMode: ['Interleave', 'Score'], Ranking: ['Tmdb', 'Blend'] };
 var SEC_LISTS = ['Genres', 'ExcludeGenres', 'People', 'ExcludePeople', 'Studios', 'ExcludeStudios', 'Tags', 'ExcludeTags', 'Countries', 'ExcludeCountries', 'Languages', 'ExcludeLanguages', 'Libraries', 'ExcludeLibraries'];
+// the server's default titles (HomeScreenSectionsIntegration.Default*, the same English keys; compared by web.test.mjs)
+var TITLES = { PourToi: 'For you', Suite: 'More for you', Because: 'Because you liked {title}', New: 'Recently added for you', Custom: 'My selection',
+    Movies: 'Movies for you', Series: 'Series for you' };
 var LIST_NAMES = { Tendances: 'Trending', Populaires: 'Most popular of all time', Meilleurs: 'Best rated of all time', Sorties: 'New releases', AVenir: 'Upcoming' };
 // settings of a section: [key, label, type, help, step, min, max, group, level, default shown, condition, filter]
 // condition: the source ("List", "List:Tendances"…) or the shape ("Split") that makes the setting exist; elsewhere it
@@ -104,11 +107,10 @@ function secNormalize(c) {
 }
 // default title (same rule as the server, HomeScreenSectionsIntegration.DefaultTitle)
 function secDefaultTitle(c) {
-    if (c.Id === 'PourToi') { return t('For you'); }
-    if (c.Id === 'Suite') { return t('More for you'); }
-    if (c.Anchored) { return t('Because you liked {title}'); }
-    if (c.Source === 'List') { return t(LIST_NAMES[c.List] || 'Trending'); }
-    return c.Source === 'New' ? t('Recently added for you') : t('My selection');
+    if (c.Id === 'PourToi' || c.Id === 'Suite') { return t(TITLES[c.Id]); }
+    if (c.Anchored) { return t(TITLES.Because); }
+    if (c.Source === 'List') { return t(LIST_NAMES[c.List] || LIST_NAMES.AVenir); }   // an unknown list: Upcoming, as the server
+    return t(c.Source === 'New' ? TITLES.New : TITLES.Custom);
 }
 function secTitle(c) { return String((c.Title || '').trim() || secDefaultTitle(c)).replace(/\s*\{(titre|title)\}/i, '…'); }
 function sfOption(key, v) {
@@ -118,7 +120,7 @@ function sfOption(key, v) {
 }
 function anchorRows(c) { return Math.min(5, Math.max(1, Math.round(+c.AnchorRows || 1))); }
 function secChips(c) {
-    var src = c.Source === 'List' ? tf('list: {0}', t(LIST_NAMES[c.List] || 'Trending')) : c.Source === 'New' ? t('new arrivals') : t('ranking');
+    var src = c.Source === 'List' ? tf('list: {0}', t(LIST_NAMES[c.List] || LIST_NAMES.AVenir)) : c.Source === 'New' ? t('new arrivals') : t('ranking');
     if (c.Pins && c.Source === 'Ranking' && !c.Anchored) { src += ' · ' + t('pinned on top'); }
     var out = [src, sfOption('Kind', c.Kind), sfOption('Content', c.Content)];
     // anchored section: which liked titles it takes (the active anchored ones take them in card order, one per row)
@@ -240,4 +242,4 @@ function sectionsRead(cfg) {
     cfg.NextCustomId = NEXT;
 }
 
-export { PRESETS, SAVED_KIND, SECS, SEC_GROUPS, SEC_REBUILD, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, facets, foldBoxes, loadBlank, loadFacets, loadPresets, mainSection, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, sectionsFill, sectionsRead, setSecs, sfShows, sfWhy };
+export { PRESETS, SAVED_KIND, SECS, TITLES, SEC_GROUPS, SEC_REBUILD, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, facets, foldBoxes, loadBlank, loadFacets, loadPresets, mainSection, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, sectionsFill, sectionsRead, setSecs, sfShows, sfWhy };

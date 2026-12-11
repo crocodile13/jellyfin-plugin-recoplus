@@ -27,4 +27,22 @@ await test('the settings page offers to erase exactly the kinds of data the serv
     assert.deepEqual(page, server);
 });
 
+await test('the settings page names the sections with the server\'s default titles (HomeScreenSectionsIntegration.Default*)', () => {
+    const cs = repoText('src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs');
+    const server = Object.fromEntries([...cs.matchAll(/Default(\w+) = "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+    const js = repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage/sections.js');
+    const table = (name) => new Function('return ' + js.match(new RegExp('var ' + name + ' = (\\{[\\s\\S]*?\\});'))[1])();
+    const titles = table('TITLES'), lists = table('LIST_NAMES');
+    // the page's fixed titles: the server's of the same name (PourToi, Suite, New, Movies, Series), Because and Custom too
+    const names = { PourToi: 'PourToi', Suite: 'Suite', Because: 'Because', New: 'New', Custom: 'Custom', Movies: 'Movies', Series: 'Series' };
+    assert.deepEqual(Object.keys(titles).sort(), Object.keys(names).sort());
+    for (const [k, v] of Object.entries(names)) { assert.equal(titles[k], server[v], k); }
+    // each list's name: the one the server's DefaultTitle gives it (HomeRows.X => DefaultY)
+    const rule = cs.slice(cs.indexOf('public static string DefaultTitle(HomeSection sec)'));
+    const body = rule.slice(rule.indexOf('sec.List switch'));
+    const byList = Object.fromEntries([...body.slice(0, body.indexOf('};')).matchAll(/HomeRows\.(\w+) => Default(\w+)/g)].map((m) => [m[1], server[m[2]]]));
+    for (const [list, title] of Object.entries(byList)) { assert.equal(lists[list], title, list); }
+    assert.equal(lists.AVenir, server.Upcoming);   // the server's fallback for any other list
+});
+
 finish();
