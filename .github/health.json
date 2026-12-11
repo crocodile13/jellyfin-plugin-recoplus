@@ -1,10 +1,9 @@
 {
  "files": {
   "prototype/engine.py": 653,
-  "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs": 1009,
+  "src/Jellyfin.Plugin.RecoPlus/Api/RecoController.cs": 910,
   "src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs": 684,
   "src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs": 957,
-  "src/Jellyfin.Plugin.RecoPlus/Seerr/SeerrService.cs": 637,
   "src/Jellyfin.Plugin.RecoPlus/Web/client.js": 605,
   "src/RecoPlus.Engine/Calibrator.cs": 1256,
   "src/RecoPlus.Engine/HomeRows.cs": 853,
@@ -26,7 +25,6 @@
   "src/Jellyfin.Plugin.RecoPlus/Integration/CompatibilityGuard.cs::RunChecks": 95,
   "src/Jellyfin.Plugin.RecoPlus/Integration/SimilarItemsManagerDecorator.cs::MovieRecommendations": 85,
   "src/Jellyfin.Plugin.RecoPlus/Plugin.cs::Migrate": 88,
-  "src/Jellyfin.Plugin.RecoPlus/Seerr/SeerrClient.cs::ParseDetails": 86,
   "src/Jellyfin.Plugin.RecoPlus/Seerr/SeerrService.cs::RefreshAsync": 83,
   "src/Jellyfin.Plugin.RecoPlus/Service/RecoWorker.cs::ExecuteAsync": 108,
   "src/Jellyfin.Plugin.RecoPlus/Web/configPage/main.js::wire": 131,
