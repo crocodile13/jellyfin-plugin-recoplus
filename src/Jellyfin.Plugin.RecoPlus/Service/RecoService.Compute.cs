@@ -37,11 +37,11 @@ public sealed partial class RecoService
 
         // client only if Seerr answers: further down, « cl not null » means « Seerr available »
         var cl = seerr.Ok ? _seerr.Client() : null;
-        var (titles, colls, tmdbOf, reviews, hiddenTmdb) = await Assemble(lib, hist, users, seerr, cl, only is null, cfg, ct).ConfigureAwait(false);
+        var cat = await Assemble(lib, hist, users, seerr, cl, only is null, cfg, ct).ConfigureAwait(false);
 
         // TMDb lists of the moment (trending, popular, upcoming): dedicated rows, and trends in the popularity
         var (lists, trendScore) = cl is not null
-            ? await TmdbListsAsync(cl, lib, titles, colls, cfg, LocalLanguages(users, cfg), ct).ConfigureAwait(false)
+            ? await TmdbListsAsync(cl, lib, cat.Titles, cat.Collections, cfg, LocalLanguages(users, cfg), ct).ConfigureAwait(false)
             : (new Dictionary<string, TmdbList>(StringComparer.Ordinal), new Dictionary<string, double>(StringComparer.Ordinal));
         if (cl is null)
         {
@@ -53,12 +53,12 @@ public sealed partial class RecoService
         double now = Core.Unix(DateTime.UtcNow);
         var ds = new Dataset
         {
-            Titles = titles, Users = hist, Collections = colls, Now = now, Reviews = reviews, LocalHour = LocalHourFunc(cfg),
+            Titles = cat.Titles, Users = hist, Collections = cat.Collections, Now = now, Reviews = cat.Reviews, LocalHour = LocalHourFunc(cfg),
             Trending = trendScore,
             HomeOrigins = HomeOriginsOf(users, cfg),
         };
         var ctx = new Context(ds, now, hist, s);
-        var corpus = new Corpus(cfg, s, lib, tmdbOf, seerr, titles, colls, hist, ctx, now);
+        var corpus = new Corpus(cfg, s, lib, cat.TmdbOf, seerr, cat.Titles, cat.Collections, hist, ctx, now);
         progress?.Report(40);
 
         // extended mode: TMDb candidates of the liked titles of each targeted account
@@ -68,10 +68,10 @@ public sealed partial class RecoService
         // TMDb agreement for the library: TMDb recommendations of liked titles (cache shared with the extended mode)
         var libAgree = await AgreementOf(targets, cl, corpus, ct).ConfigureAwait(false);
 
-        Status.ExternalTitles = titles.Values.Count(t => t.External);
-        ApplySagas(ds, lib, tmdbOf);
+        Status.ExternalTitles = cat.Titles.Values.Count(t => t.External);
+        ApplySagas(ds, lib, cat.TmdbOf);
         SagaCollections = new Sagas.Result(new Dictionary<string, List<string>>(ds.Collections, StringComparer.Ordinal), new HashSet<string>(ds.Thematic, StringComparer.Ordinal));
-        var vec = Core.BuildVectors(titles, s);
+        var vec = Core.BuildVectors(cat.Titles, s);
         // dot products kept for the computation (ranking with diversity: ~10× faster, same lists); bounded memory budget,
         // direct computation beyond
         var simIdx = new SimilarityIndex(vec, 8_000_000);
@@ -89,13 +89,13 @@ public sealed partial class RecoService
         var prep = Jobs(targets, cfg, s, now);
         var run = new Run
         {
-            Cfg = cfg, Settings = s, Library = lib, ListOptions = lo, Seerr = seerr, Histories = hist, UserData = rows, Titles = titles,
-            HiddenTmdb = hiddenTmdb, Lists = lists, Now = now, Dataset = ds, Context = ctx, ExtendedCandidates = extCands,
+            Cfg = cfg, Settings = s, Library = lib, ListOptions = lo, Seerr = seerr, Histories = hist, UserData = rows, Titles = cat.Titles,
+            HiddenTmdb = cat.HiddenTmdb, Lists = lists, Now = now, Dataset = ds, Context = ctx, ExtendedCandidates = extCands,
             LibraryAgreement = libAgree, Vectors = vec, Similarities = simIdx, Sections = secs, MainTop = mainTop,
             Details = _seerr.CachedDetails, Rating = _loc.GetRatingScore,
         };
         ComputeAccounts(run, prep, progress, ct);
-        Finish(only, cfg, lib, vec, hist, titles, now);
+        Finish(only, cfg, lib, vec, hist, cat.Titles, now);
     }
 
     /// <summary>Every account computed in parallel (setting « Threads »), the snapshot read only; progress from 60 to 100.</summary>

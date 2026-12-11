@@ -58,12 +58,19 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// A computation's data from the histories: titles (copies, effective date added), sagas, TMDb votes (Seerr detail pages
-    /// in cache, completed at the full computation), Seerr requests and watchlists, Jellyfin Enhanced hidden items and
+    /// The titles of a computation and what is known of them: each title (copies of the library, effective date added, TMDb
+    /// votes), the sagas, the TMDb identifier of each library title, the accounts' reviews and the TMDb titles each account
+    /// hid (Jellyfin Enhanced).
+    /// </summary>
+    private sealed record Catalogue(Dictionary<string, Title> Titles, Dictionary<string, List<string>> Collections, Dictionary<string, string> TmdbOf,
+        Dictionary<string, Dictionary<string, double>> Reviews, Dictionary<string, HashSet<string>> HiddenTmdb);
+
+    /// <summary>
+    /// A computation's catalogue from the histories: titles (copies, effective date added), sagas, TMDb votes (Seerr detail
+    /// pages in cache, completed at the full computation), Seerr requests and watchlists, Jellyfin Enhanced hidden items and
     /// reviews. Without a Seerr client (calibration), nothing is asked of Seerr: only the cache serves. Modifies the histories.
     /// </summary>
-    private async Task<(Dictionary<string, Title> Titles, Dictionary<string, List<string>> Colls, Dictionary<string, string> TmdbOf,
-        Dictionary<string, Dictionary<string, double>> Reviews, Dictionary<string, HashSet<string>> HiddenTmdb)> Assemble(LibrarySnapshot lib,
+    private async Task<Catalogue> Assemble(LibrarySnapshot lib,
         Dictionary<string, Dictionary<string, Interaction>> hist, IReadOnlyList<User> users, SeerrSnapshot seerr, SeerrClient? cl, bool full,
         Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
@@ -80,182 +87,211 @@ public sealed partial class RecoService
             }
         }
 
-        var colls = lib.Collections.ToDictionary(kv => kv.Key, kv => kv.Value.ToList(), StringComparer.Ordinal);
-        var tmdbOf = lib.ByTmdb.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal);
+        var cat = new Catalogue(titles, lib.Collections.ToDictionary(kv => kv.Key, kv => kv.Value.ToList(), StringComparer.Ordinal),
+            lib.ByTmdb.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal),
+            new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal), new Dictionary<string, HashSet<string>>(StringComparer.Ordinal));
 
         // trust in the ratings: number of TMDb votes, read in the cached Seerr detail pages; at the full computation, at most
         // 150 missing pages are completed (the cache fills in a few nights, without loading Seerr)
         if (cfg.UseSeerrVotes)
         {
-            var keys = new List<(Title T, string Type, int Tmdb)>();
-            foreach (var (id, t) in titles)
-            {
-                if (!t.External && tmdbOf.TryGetValue(id, out var tk) && Exploration.TryTmdbKey(tk, out var type, out var tid))
-                {
-                    keys.Add((t, type, tid));
-                }
-            }
-
-            // at most 150 missing detail pages per full computation, asked in parallel
-            if (full && seerr.Ok && cl is not null)
-            {
-                await Task.WhenAll(keys.Where(k => _seerr.CachedDetails(k.Type, k.Tmdb)?.VoteCount is null).Take(150)
-                    .Select(k => _seerr.DetailsAsync(cl, k.Type, k.Tmdb, ct, requireVotes: true))).ConfigureAwait(false);
-                _seerr.SaveCache();
-            }
-
-            foreach (var (t, type, tmdb) in keys)
-            {
-                if (_seerr.CachedDetails(type, tmdb)?.VoteCount is int v)
-                {
-                    t.Votes = v;
-                }
-            }
+            await ReadVotes(cat, seerr, cl, full, ct).ConfigureAwait(false);
         }
 
         // Seerr requests → signal (title wanted); requested titles missing → external titles (profile only)
         if (seerr.Ok)
         {
-            // detail pages of the requested titles outside the library: loaded in parallel first (then read from the cache);
-            // without a client (calibration): the cache only
-            await Task.WhenAll(cl is null ? Array.Empty<Task>() : seerr.RequestsByUser.Where(kv => hist.ContainsKey(kv.Key)).SelectMany(kv => kv.Value)
-                .Where(r => r.RequestStatus != 3 && !lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
-                .DistinctBy(r => r.MediaType + ":" + r.TmdbId)
-                .Select(r => (Task)_seerr.DetailsAsync(cl, r.MediaType, r.TmdbId, ct)).ToArray()).ConfigureAwait(false);
-
-            foreach (var (jf, reqs) in seerr.RequestsByUser)
-            {
-                if (!hist.TryGetValue(jf, out var h))
-                {
-                    continue;
-                }
-
-                foreach (var r in reqs.Where(r => r.RequestStatus != 3)) // declined ones ignored
-                {
-                    var key = r.MediaType + ":" + r.TmdbId;
-                    string? id = lib.ByTmdb.TryGetValue(key, out var lid) ? lid : null;
-                    if (id is null)
-                    {
-                        var d = cl is null ? _seerr.CachedDetails(r.MediaType, r.TmdbId) : await _seerr.DetailsAsync(cl, r.MediaType, r.TmdbId, ct).ConfigureAwait(false);
-                        if (d is null || d.Adult)
-                        {
-                            continue;
-                        }
-
-                        id = "tmdb:" + key;
-                        if (!titles.ContainsKey(id))
-                        {
-                            titles[id] = ExternalTitle(d, id, colls);
-                        }
-                    }
-
-                    if (!h.TryGetValue(id, out var x))
-                    {
-                        h[id] = x = new Interaction { Title = id };
-                    }
-
-                    x.Requested = x.Requested > 0 ? Math.Min(x.Requested, Core.Unix(r.CreatedAt)) : Core.Unix(r.CreatedAt);   // the first request; 0 = none yet
-                }
-            }
-
-            // Seerr watchlist: an intention weaker than a request, same treatment (library titles, or external titles already
-            // known — Seerr is not queried for each followed title)
+            await AddRequests(cat, lib, hist, seerr, cl, ct).ConfigureAwait(false);
             if (cfg.UseSeerrWatchlist)
             {
-                foreach (var (jf, list) in seerr.WatchlistByUser)
-                {
-                    if (!hist.TryGetValue(jf, out var h))
-                    {
-                        continue;
-                    }
-
-                    foreach (var w in list)
-                    {
-                        var key = w.MediaType + ":" + w.TmdbId;
-                        string? id = lib.ByTmdb.TryGetValue(key, out var lid) ? lid : titles.ContainsKey("tmdb:" + key) ? "tmdb:" + key : null;
-                        if (id is null)
-                        {
-                            var d = _seerr.CachedDetails(w.MediaType, w.TmdbId);
-                            if (d is null || d.Adult)
-                            {
-                                continue;
-                            }
-
-                            id = "tmdb:" + key;
-                            titles[id] = ExternalTitle(d, id, colls);
-                        }
-
-                        if (!h.TryGetValue(id, out var x))
-                        {
-                            h[id] = x = new Interaction { Title = id };
-                        }
-
-                        double at = Core.Unix(w.CreatedAt);
-                        x.Watchlisted = x.Watchlisted > 0 ? Math.Min(x.Watchlisted, at) : at;   // the first date; 0 = none yet
-                    }
-                }
+                AddWatchlists(cat, lib, hist, seerr);
             }
         }
 
-        // a Jellyfin « Like » on a watchlist title not watched yet is not an opinion: it is the watchlist itself (which Seerr or
-        // Jellyfin Enhanced copy into Jellyfin); the intention already counts as such.
-        // Watched and still liked: an opinion. A rated review (below) stays an opinion.
-        foreach (var h in hist.Values)
-        {
-            foreach (var x in h.Values)
-            {
-                if (Core.LikeIsWatchlistIntent(x, titles.TryGetValue(x.Title, out var wt) ? wt.Kind : null))
-                {
-                    x.Rating = null;
-                }
-            }
-        }
+        LikesOnTheWatchlistAreIntentions(cat, hist);
 
         // Jellyfin Enhanced: « not interested » (hidden everywhere) and rated reviews — what the account said explicitly
-        var hiddenTmdb = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        var reviews = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
         if (cfg.UseJellyfinEnhanced)
         {
-            var fb = _je.ReadAll(users.Select(u => u.Id));
-            Status.JellyfinEnhanced = _je.State;
-            foreach (var (jf, f) in fb)
-            {
-                if (!hist.TryGetValue(jf, out var h))
-                {
-                    continue;
-                }
-
-                hiddenTmdb[jf] = f.HiddenTmdb;
-                Interaction Get(string id) => h.TryGetValue(id, out var x) ? x : h[id] = new Interaction { Title = id };
-                foreach (var id in f.HiddenItems.Where(titles.ContainsKey)
-                             .Concat(f.HiddenTmdb.Select(k => lib.ByTmdb.GetValueOrDefault(k)).OfType<string>()).Distinct())
-                {
-                    Get(id).Hidden = true;
-                }
-
-                foreach (var (k, stars) in f.Ratings)
-                {
-                    var id = lib.ByTmdb.TryGetValue(k, out var lid) ? lid : titles.ContainsKey("tmdb:" + k) ? "tmdb:" + k : null;
-                    if (id is not null)
-                    {
-                        Get(id).Rating = HistoryMath.ReviewRating(stars); // a review comes before the Jellyfin rating or thumb
-                        if (!reviews.TryGetValue(id, out var by))
-                        {
-                            reviews[id] = by = new Dictionary<string, double>(StringComparer.Ordinal);
-                        }
-
-                        by[jf] = stars;                                    // household reviews, for the other accounts
-                    }
-                }
-            }
+            AddJellyfinEnhanced(cat, lib, hist, users);
         }
         else
         {
             Status.JellyfinEnhanced = "disabled";
         }
 
-        return (titles, colls, tmdbOf, reviews, hiddenTmdb);
+        return cat;
     }
+
+    // the TMDb votes of the library titles, from the cached detail pages (150 missing ones completed at a full computation)
+    private async Task ReadVotes(Catalogue cat, SeerrSnapshot seerr, SeerrClient? cl, bool full, CancellationToken ct)
+    {
+        var keys = new List<(Title T, string Type, int Tmdb)>();
+        foreach (var (id, t) in cat.Titles)
+        {
+            if (!t.External && cat.TmdbOf.TryGetValue(id, out var tk) && Exploration.TryTmdbKey(tk, out var type, out var tid))
+            {
+                keys.Add((t, type, tid));
+            }
+        }
+
+        // at most 150 missing detail pages per full computation, asked in parallel
+        if (full && seerr.Ok && cl is not null)
+        {
+            await Task.WhenAll(keys.Where(k => _seerr.CachedDetails(k.Type, k.Tmdb)?.VoteCount is null).Take(150)
+                .Select(k => _seerr.DetailsAsync(cl, k.Type, k.Tmdb, ct, requireVotes: true))).ConfigureAwait(false);
+            _seerr.SaveCache();
+        }
+
+        foreach (var (t, type, tmdb) in keys)
+        {
+            if (_seerr.CachedDetails(type, tmdb)?.VoteCount is int v)
+            {
+                t.Votes = v;
+            }
+        }
+    }
+
+    // each account's Seerr requests: the title wanted (a requested title outside the library becomes an external title)
+    private async Task AddRequests(Catalogue cat, LibrarySnapshot lib, Dictionary<string, Dictionary<string, Interaction>> hist, SeerrSnapshot seerr,
+        SeerrClient? cl, CancellationToken ct)
+    {
+        // detail pages of the requested titles outside the library: loaded in parallel first (then read from the cache);
+        // without a client (calibration): the cache only
+        await Task.WhenAll(cl is null ? Array.Empty<Task>() : seerr.RequestsByUser.Where(kv => hist.ContainsKey(kv.Key)).SelectMany(kv => kv.Value)
+            .Where(r => r.RequestStatus != 3 && !lib.ByTmdb.ContainsKey(r.MediaType + ":" + r.TmdbId))
+            .DistinctBy(r => r.MediaType + ":" + r.TmdbId)
+            .Select(r => (Task)_seerr.DetailsAsync(cl, r.MediaType, r.TmdbId, ct)).ToArray()).ConfigureAwait(false);
+
+        foreach (var (jf, reqs) in seerr.RequestsByUser)
+        {
+            if (!hist.TryGetValue(jf, out var h))
+            {
+                continue;
+            }
+
+            foreach (var r in reqs.Where(r => r.RequestStatus != 3)) // declined ones ignored
+            {
+                var key = r.MediaType + ":" + r.TmdbId;
+                string? id = lib.ByTmdb.TryGetValue(key, out var lid) ? lid : null;
+                if (id is null)
+                {
+                    var d = cl is null ? _seerr.CachedDetails(r.MediaType, r.TmdbId) : await _seerr.DetailsAsync(cl, r.MediaType, r.TmdbId, ct).ConfigureAwait(false);
+                    if (d is null || d.Adult)
+                    {
+                        continue;
+                    }
+
+                    id = "tmdb:" + key;
+                    if (!cat.Titles.ContainsKey(id))
+                    {
+                        cat.Titles[id] = ExternalTitle(d, id, cat.Collections);
+                    }
+                }
+
+                if (!h.TryGetValue(id, out var x))
+                {
+                    h[id] = x = new Interaction { Title = id };
+                }
+
+                x.Requested = x.Requested > 0 ? Math.Min(x.Requested, Core.Unix(r.CreatedAt)) : Core.Unix(r.CreatedAt);   // the first request; 0 = none yet
+            }
+        }
+
+    }
+
+    // Seerr watchlist: an intention weaker than a request, same treatment (library titles, or external titles already known —
+    // Seerr is not queried for each followed title)
+    private void AddWatchlists(Catalogue cat, LibrarySnapshot lib, Dictionary<string, Dictionary<string, Interaction>> hist, SeerrSnapshot seerr)
+    {
+        foreach (var (jf, list) in seerr.WatchlistByUser)
+        {
+            if (!hist.TryGetValue(jf, out var h))
+            {
+                continue;
+            }
+
+            foreach (var w in list)
+            {
+                var key = w.MediaType + ":" + w.TmdbId;
+                string? id = lib.ByTmdb.TryGetValue(key, out var lid) ? lid : cat.Titles.ContainsKey("tmdb:" + key) ? "tmdb:" + key : null;
+                if (id is null)
+                {
+                    var d = _seerr.CachedDetails(w.MediaType, w.TmdbId);
+                    if (d is null || d.Adult)
+                    {
+                        continue;
+                    }
+
+                    id = "tmdb:" + key;
+                    cat.Titles[id] = ExternalTitle(d, id, cat.Collections);
+                }
+
+                if (!h.TryGetValue(id, out var x))
+                {
+                    h[id] = x = new Interaction { Title = id };
+                }
+
+                double at = Core.Unix(w.CreatedAt);
+                x.Watchlisted = x.Watchlisted > 0 ? Math.Min(x.Watchlisted, at) : at;   // the first date; 0 = none yet
+            }
+        }
+    }
+
+    // a Jellyfin « Like » on a watchlist title not watched yet is not an opinion: it is the watchlist itself (which Seerr or
+    // Jellyfin Enhanced copy into Jellyfin); the intention already counts as such. Watched and still liked: an opinion. A
+    // rated review stays an opinion.
+    private static void LikesOnTheWatchlistAreIntentions(Catalogue cat, Dictionary<string, Dictionary<string, Interaction>> hist)
+    {
+        foreach (var h in hist.Values)
+        {
+            foreach (var x in h.Values)
+            {
+                if (Core.LikeIsWatchlistIntent(x, cat.Titles.TryGetValue(x.Title, out var wt) ? wt.Kind : null))
+                {
+                    x.Rating = null;
+                }
+            }
+        }
+    }
+
+    // Jellyfin Enhanced: titles each account hid (« not interested ») and its rated reviews, also kept for the household
+    private void AddJellyfinEnhanced(Catalogue cat, LibrarySnapshot lib, Dictionary<string, Dictionary<string, Interaction>> hist, IReadOnlyList<User> users)
+    {
+        var fb = _je.ReadAll(users.Select(u => u.Id));
+        Status.JellyfinEnhanced = _je.State;
+        foreach (var (jf, f) in fb)
+        {
+            if (!hist.TryGetValue(jf, out var h))
+            {
+                continue;
+            }
+
+            cat.HiddenTmdb[jf] = f.HiddenTmdb;
+            Interaction Get(string id) => h.TryGetValue(id, out var x) ? x : h[id] = new Interaction { Title = id };
+            foreach (var id in f.HiddenItems.Where(cat.Titles.ContainsKey)
+                         .Concat(f.HiddenTmdb.Select(k => lib.ByTmdb.GetValueOrDefault(k)).OfType<string>()).Distinct())
+            {
+                Get(id).Hidden = true;
+            }
+
+            foreach (var (k, stars) in f.Ratings)
+            {
+                var id = lib.ByTmdb.TryGetValue(k, out var lid) ? lid : cat.Titles.ContainsKey("tmdb:" + k) ? "tmdb:" + k : null;
+                if (id is not null)
+                {
+                    Get(id).Rating = HistoryMath.ReviewRating(stars); // a review comes before the Jellyfin rating or thumb
+                    if (!cat.Reviews.TryGetValue(id, out var by))
+                    {
+                        cat.Reviews[id] = by = new Dictionary<string, double>(StringComparer.Ordinal);
+                    }
+
+                    by[jf] = stars;                                    // household reviews, for the other accounts
+                }
+            }
+        }
+    }
+
 
     /// <summary>
     /// Dataset for calibration: the same data as the computation (ignored accounts excluded, full histories, Seerr requests
@@ -276,18 +312,18 @@ public sealed partial class RecoService
         }
 
         var seerr = _seerr.Configured ? _seerr.Last : new SeerrSnapshot { Status = "disabled or not configured" };
-        var (titles, colls, tmdbOf, reviews, _) = await Assemble(lib, hist, users, seerr, null, false, cfg, ct).ConfigureAwait(false);
+        var cat = await Assemble(lib, hist, users, seerr, null, false, cfg, ct).ConfigureAwait(false);
         var ds = new Dataset
         {
-            Titles = titles,
+            Titles = cat.Titles,
             Users = hist,
-            Collections = colls,
-            Reviews = reviews,
+            Collections = cat.Collections,
+            Reviews = cat.Reviews,
             Now = Core.Unix(DateTime.UtcNow),
             LocalHour = LocalHourFunc(cfg),
             HomeOrigins = HomeOriginsOf(users, cfg),
         };
-        ApplySagas(ds, lib, tmdbOf);
+        ApplySagas(ds, lib, cat.TmdbOf);
         return ds;
     }
 

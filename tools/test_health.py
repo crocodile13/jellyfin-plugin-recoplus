@@ -16,6 +16,10 @@ class Measure(unittest.TestCase):
         # a class with a primary constructor is a type, not a function; its methods are measured
         typed = 'class A\n{\n    private sealed class B(int x)\n    {\n        public int M()\n        {\n            return x;\n        }\n    }\n}\n'
         self.assertEqual([("M", 4)], health.functions_cs(typed))
+        # a tuple return type spanning lines was not seen (a 193-line method escaped the check)
+        tuple_cs = ('class A\n{\n    private async Task<(Dictionary<string, int> A,\n        List<int> B)> Assemble(int x,\n'
+                    '        int y)\n    {\n        return default;\n    }\n}\n')
+        self.assertEqual([("Assemble", 6)], health.functions_cs(tuple_cs))
         js = "function a() {\n  var r = /[}]/g; // }\n  return '}';\n}\nfunction b() { return `${1}`; }\n"
         self.assertEqual([("a", 4), ("b", 1)], health.functions_js(js))
 
