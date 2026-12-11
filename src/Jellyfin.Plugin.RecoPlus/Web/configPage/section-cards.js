@@ -3,7 +3,7 @@ import { G } from './greying.js';
 import { LANG, t, tf } from './i18n.js';
 import { levelHints } from './modes.js';
 import { BULK, bulkPick, renderBulk } from './section-bulk.js';
-import { PRESETS, SAVED_KIND, SECS, SEC_GROUPS, SEC_REBUILD, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, facets, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, setSecs, sfShows, sfWhy } from './sections.js';
+import { PRESETS, SAVED_KIND, SECS, SEC_GROUPS, SEC_REBUILD, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, TITLES, facets, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, setSecs, sfShows, sfWhy } from './sections.js';
 import { genres, tokenField } from './tokens.js';
 import { $, copy, el, numberOf, page } from './util.js';
 
@@ -49,7 +49,7 @@ function secField(c, f, pairLabel) {
         if (key === 'Title') { ph = secDefaultTitle(c); }
         var noneIfZero = key === 'YearMin' || key === 'YearMax' || key === 'MinRating' || key === 'Size';   // 0 = none / the shared size: empty field, said as a placeholder
         if (noneIfZero) { ph = key === 'Size' ? t('shared size') : t('none|feminine'); }
-        if (key === 'TitleMovies' || key === 'TitleSeries') { ph = c.Id === 'Suite' ? t(key === 'TitleMovies' ? 'Movies for you' : 'Series for you') : tf(key === 'TitleMovies' ? '{0}: movies' : '{0}: series', (c.Title || '').trim() || secDefaultTitle(c)); }
+        if (key === 'TitleMovies' || key === 'TitleSeries') { ph = c.Id === 'Suite' ? t(key === 'TitleMovies' ? TITLES.Movies : TITLES.Series) : tf(key === 'TitleMovies' ? '{0}: movies' : '{0}: series', (c.Title || '').trim() || secDefaultTitle(c)); }
         if (ph) { inp.placeholder = ph; }
         inp.value = c[key] === undefined || c[key] === null || (noneIfZero && !c[key]) ? '' : String(c[key]);
         inp.addEventListener('input', function () {

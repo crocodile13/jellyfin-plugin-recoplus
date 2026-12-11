@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
-import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS } from './configpage.harness.mjs';
+import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS, FACETS } from './configpage.harness.mjs';
 
 await test('help bubble: on hover or by keyboard only, never held by the focus of a mouse click', async () => {
     assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);
@@ -220,7 +220,6 @@ await test('calibration: method saved on change, warning if the history is not e
     assert.ok([...sel.options].some((o) => o.value === 'Neural'), 'réseau de neurones proposé');
 });
 
-const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }, { id: 'lib2', name: 'Anime' }], genres: ['Animation', 'Drame'], countries: ['Japan', 'France'], languages: ['ja', 'fr'], studios: ['Studio Ghibli'], tags: ['witch'] } };
 
 
 // ---- home sections (1.5.0): every row is an ordinary section, one card each
@@ -846,15 +845,6 @@ await test('country: several countries as tokens, a single country as a drop-dow
     assert.equal(saved[1].RegionFallback, 'BE');
 });
 
-await test('status: the home rows tile says their number, the whole list on hover', async () => {
-    const hss = '12 rangées déclarées (Pour toi · Tendances · Populaires) — à choisir et ordonner dans la configuration de Home Screen Sections';
-    const { d } = await open(cfg, { '/RecoPlus/Status': { ...status, hss } });
-    await wait(50);
-    const tile = [...d.querySelectorAll('.rp-kpi')].find((x) => x.querySelector('span').textContent === 'Rangées d\'accueil');
-    assert.equal(tile.querySelector('b').textContent, '12 rangées déclarées');
-    assert.equal(tile.querySelector('b').getAttribute('title'), hss);
-});
-
 
 // French texts of the page: text nodes and HTML attributes, F fields, t('…') / tf('…') literals, label tables
 // settings of a section (the script's SF table): key, label, type, help, group, level, default shown
@@ -1032,31 +1022,6 @@ await test('language: page in German (dictionary completed with English by the s
     assert.ok(calls.filter((u) => !u.startsWith('/RecoPlus/I18n')).every((u) => /[?&]lang=de(&|$)/.test(u)), calls.join(' '));
 });
 
-await test('status: effect of the recommendations (rates per row and per place, share of plays, without hindsight)', async () => {
-    const c = (p7, s7, p30, f30) => ({ Proposed7: p7, Started7: s7, Proposed30: p30, Finished30: f30, StartRate: p7 ? s7 / p7 : null, FinishRate: p30 ? f30 / p30 : null });
-    const Measure = { All: c(40, 6, 10, 2), ByRow: { PourToi: c(30, 5, 10, 2), ParceQue: c(10, 1, 0, 0), Perso9: c(0, 0, 0, 0) }, ByPosition: { '1-5': c(20, 4, 5, 1), '21+': c(20, 2, 5, 1) }, RecentStarts: 8, RecentFromReco: 3, RecentShare: 0.375, Days: 35.5 };
-    const st = { ...status, engine: { UsersWithRecs: 1, Measure } };
-    const { d } = await open(cfg, { '/RecoPlus/Status': st });
-    await wait(50);
-    const rows = [...d.querySelectorAll('#rpMeasure tr')].map((tr) => [...tr.children].map((x) => x.textContent));
-    assert.deepEqual(rows[0], ['Groupe', 'Commencés sous 7 j', 'Finis sous 30 j']);
-    assert.deepEqual(rows[1], ['Toutes rangées', '15,0 % (40)', '20,0 % (10)']);
-    assert.deepEqual(rows.slice(2).map((r) => r[0]), ['Pour toi', 'Parce que tu as aimé …', 'section supprimée (Perso9)', 'Places 1-5', 'Places 21+']);
-    assert.equal(rows[3][2], '—');                                     // no 30-day hindsight yet
-    assert.match(d.getElementById('rpMeasure').textContent, /: 8, dont 3 proposées peu avant \(37,5 %\)\. Recul : 35,5 j/);
-
-    const en = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} }, '/RecoPlus/Status': st });
-    await wait(50);
-    assert.match(en.d.getElementById('rpMeasure').textContent, /All rows.*15\.0 ?% \(40\).*Because you liked …/);
-
-    const empty = await open(cfg, { '/RecoPlus/Status': { ...status, engine: { Measure: { All: c(0, 0, 0, 0), ByRow: {}, ByPosition: {}, RecentStarts: 0, RecentFromReco: 0, RecentShare: null, Days: 2 } } } });
-    await wait(50);
-    assert.match(empty.d.getElementById('rpMeasure').textContent, /Pas encore assez de recul \(2 j\)/);
-    const none = await open(cfg);
-    await wait(50);
-    assert.equal(none.d.getElementById('rpMeasure').textContent, 'Disponible après le prochain calcul.');
-});
-
 await test('language: without a dictionary (server unreachable or French), the page stays in French', async () => {
     const { d } = await open(cfg, { '/RecoPlus/I18n': { lang: 'fr', dict: FR } });
     assert.equal(d.querySelector('.rp-tab[data-tab="general"]').textContent, 'Général');
@@ -1199,90 +1164,6 @@ await test('levels: essential by default, advanced and expert reveal their setti
     d.getElementById('rpForm').requestSubmit();
     await wait(50);
     assert.equal(saved[0].Engine.GateTop, 77, 'un réglage caché garde sa valeur');
-});
-
-await test('getting started: what is missing is said and done in one click (HSS rows, first computation, Seerr)', async () => {
-    const posted = [];
-    const st = { ...status, engine: { UsersWithRecs: 0 }, hssSetup: { Present: true, Enabled: false, InTable: 0, Declared: 7 }, seerrEnabled: false, seerrOk: false, checks: [] };
-    const { d } = await open(cfg, { '/RecoPlus/Status': st, '/RecoPlus/HomeSections/Setup': (o) => { posted.push(o.url); return { added: 7, message: '7 rangées Reco+ ajoutées à Home Screen Sections' }; },
-        '/RecoPlus/Recompute': (o) => { posted.push(o.url); return {}; } });
-    await wait(80);
-    assert.match(d.getElementById('rpHealthHead').textContent, /2 point\(s\) à regarder/);
-    const steps = [...d.querySelectorAll('#rpSteps li')];
-    const hss = steps.find((li) => /Home Screen Sections/.test(li.textContent));
-    assert.match(hss.textContent, /rien n'apparaît sur l'accueil/);
-    hss.querySelector('button').click();
-    await wait(30);
-    assert.ok(posted.some((u) => u.includes('HomeSections/Setup')));
-    assert.match(hss.textContent, /7 rangées Reco\+ ajoutées/);
-    steps.find((li) => /premier calcul/.test(li.textContent)).querySelector('button').click();
-    await wait(30);
-    assert.ok(posted.some((u) => u.includes('Recompute')));
-    assert.ok(steps.some((li) => /Seerr non relié/.test(li.textContent) && li.querySelector('button')), 'Seerr : facultatif, avec un lien');
-
-    const ok = await open(cfg, { '/RecoPlus/Status': { ...status, engine: { UsersWithRecs: 2 }, hssSetup: { Present: true, Enabled: true, InTable: 7, Declared: 7 }, seerrEnabled: true, seerrOk: true, checks: [] } });
-    await wait(80);
-    assert.equal(ok.d.getElementById('rpHealthHead').textContent, 'Tout fonctionne');
-    assert.ok(!ok.d.getElementById('rpHealth').classList.contains('warn'));
-});
-
-await test('missing plugins: a large warning at the top of each tab; separate row without HSS', async () => {
-    const dependencies = [{ Key: 'hss', Title: 'Home Screen Sections n\'est pas installé', Message: 'Les sections de l\'onglet Accueil n\'apparaissent pas.' }];
-    const st = { ...status, dependencies, alerts: [{ Title: 'Seerr', Message: 'injoignable' }], hssSetup: { Present: false, Declared: 7 } };
-    const { d } = await open({ ...cfg, ExtendedEnabled: true, StandaloneRow: false }, { '/RecoPlus/Status': st });
-    await wait(80);
-    const boxes = [...d.querySelectorAll('#rpAlerts .rp-alert')];
-    assert.equal(boxes.length, 2);
-    assert.ok(boxes[0].classList.contains('rp-alert-big'), 'le plugin manquant d\'abord, en grand');
-    assert.match(boxes[0].textContent, /Home Screen Sections n'est pas installé/);
-    assert.ok(!boxes[1].classList.contains('rp-alert-big'), 'les alertes du serveur ensuite, à leur taille');
-    assert.ok(!d.getElementById('rpAlerts').closest('.rp-pane'), 'hors des onglets : visible de chacun');
-    const hss = [...d.querySelectorAll('#rpSteps li')].find((li) => /Home Screen Sections/.test(li.textContent));
-    assert.equal(hss.querySelector('b').textContent, '⚠', 'HSS absent : un point à regarder, plus une simple information');
-    // separate row off (new installation): its title is greyed with the reason, and comes back on with it
-    const title = d.getElementById('rp_c_ExtendedTitle').closest('.rp-field');
-    assert.ok(title.classList.contains('rp-off'));
-    assert.match(title.querySelector('.rp-why').textContent, /rangée à part coupée/);
-    const sw = d.getElementById('rp_c_StandaloneRow');
-    assert.equal(sw.checked, false);
-    sw.checked = true;
-    sw.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.ok(!title.classList.contains('rp-off'));
-});
-
-await test('after Save: recompute and see the preview, shown at the end of the computation', async () => {
-    let last = '2026-01-01T00:00:00Z', running = false;
-    const previews = [];
-    const { d } = await open(cfg, {
-        '/RecoPlus/Status': () => ({ ...status, engine: { UsersWithRecs: 1, LastFullRun: last, Running: running } }),
-        '/RecoPlus/Recompute': () => { running = true; return {}; },
-        '/RecoPlus/Preview': (o) => { previews.push(o.url); return { items: ['Spirited Away'], rows: {}, extended: [] }; },
-    });
-    await wait(50);
-    d.getElementById('rpForm').requestSubmit();
-    await wait(50);
-    const bar = d.getElementById('rpSaved');
-    assert.ok(!bar.classList.contains('rp-hidden'), 'bandeau après enregistrement');
-    d.getElementById('rpSavedRecompute').click();
-    await wait(30);
-    assert.ok(d.querySelector('.rp-pane[data-pane="apercu"]').classList.contains('on'));
-    assert.ok(!d.getElementById('rpPreviewWait').classList.contains('rp-hidden'), 'calcul en cours annoncé');
-    assert.equal(previews.length, 0);
-    running = false; last = '2026-01-02T00:00:00Z';
-    await wait(5600);   // the next status (every 5 s) sees the end of the computation
-    assert.ok(d.getElementById('rpPreviewWait').classList.contains('rp-hidden'));
-    assert.equal(previews.length, 1, 'aperçu affiché une fois le calcul fini');
-});
-
-await test('status read every 5 s: the token fields are not redone when nothing changed', async () => {
-    // an open idle page took a whole core on a real library (each reread rebuilt the suggestion list of every filter of
-    // every section)
-    const { d } = await open(cfg, { ...FACETS, '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
-    await wait(100);
-    let calls = 0;
-    d.querySelectorAll('.rp-tokens').forEach((x) => { const f = x.__refresh; x.__refresh = () => { calls++; f(); }; });
-    await wait(5300);
-    assert.equal(calls, 0, 'aucun champ à jetons refait par la relecture de l\'état');
 });
 
 await test('phone: no grid column wider than its container, section card header wraps', async () => {

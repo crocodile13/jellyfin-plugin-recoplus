@@ -1027,12 +1027,15 @@
       // src/Jellyfin.Plugin.RecoPlus/Web/configPage/status.js
       var users = [];
       var COUNTRIES = null;
-      var ROW_NAMES = { PourToi: "For you", Tendances: "Trending", Populaires: "Most popular of all time", Meilleurs: "Best rated of all time", Sorties: "New releases", AVenir: "Upcoming", Suite: "More for you", Films: "Movies", Series: "Series", Nouveautes: "New arrivals", ParceQue: "Because you liked {0}" };
+      var HALVES = { Films: "Movies", Series: "Series" };
       function sectionName(id) {
         var sc = SECS.filter(function(x) {
           return x.Id === id;
-        })[0];
-        return sc ? secTitle(sc) : ROW_NAMES[id] ? tf(ROW_NAMES[id], "…") : tf("deleted section ({0})", id);
+        })[0] || preset(id) || (id === "ParceQue" ? { Anchored: true } : null);
+        if (HALVES[id]) {
+          return t(TITLES[HALVES[id]]);
+        }
+        return sc ? secTitle(sc) : tf("deleted section ({0})", id);
       }
       function renderMeasure(m) {
         var box = $("#rpMeasure");
@@ -1469,6 +1472,15 @@
         Ranking: ["Tmdb", "Blend"]
       };
       var SEC_LISTS = ["Genres", "ExcludeGenres", "People", "ExcludePeople", "Studios", "ExcludeStudios", "Tags", "ExcludeTags", "Countries", "ExcludeCountries", "Languages", "ExcludeLanguages", "Libraries", "ExcludeLibraries"];
+      var TITLES = {
+        PourToi: "For you",
+        Suite: "More for you",
+        Because: "Because you liked {title}",
+        New: "Recently added for you",
+        Custom: "My selection",
+        Movies: "Movies for you",
+        Series: "Series for you"
+      };
       var LIST_NAMES = { Tendances: "Trending", Populaires: "Most popular of all time", Meilleurs: "Best rated of all time", Sorties: "New releases", AVenir: "Upcoming" };
       var SF = [
         ["Source", "Source of titles", "enum:Ranking=account's ranking,List=current list (TMDb),New=library's new arrivals", "Account ranking: all its possible titles, from most to least to its taste. Current list: a TMDb list read through Seerr (cached 6 hours), ordered by its taste. New arrivals: titles recently added to the library.", 0, 0, 0, "src", "1", "account's ranking"],
@@ -1569,19 +1581,16 @@
         return c;
       }
       function secDefaultTitle(c) {
-        if (c.Id === "PourToi") {
-          return t("For you");
-        }
-        if (c.Id === "Suite") {
-          return t("More for you");
+        if (c.Id === "PourToi" || c.Id === "Suite") {
+          return t(TITLES[c.Id]);
         }
         if (c.Anchored) {
-          return t("Because you liked {title}");
+          return t(TITLES.Because);
         }
         if (c.Source === "List") {
-          return t(LIST_NAMES[c.List] || "Trending");
+          return t(LIST_NAMES[c.List] || LIST_NAMES.AVenir);
         }
-        return c.Source === "New" ? t("Recently added for you") : t("My selection");
+        return t(c.Source === "New" ? TITLES.New : TITLES.Custom);
       }
       function secTitle(c) {
         return String((c.Title || "").trim() || secDefaultTitle(c)).replace(/\s*\{(titre|title)\}/i, "…");
@@ -1601,7 +1610,7 @@
         return Math.min(5, Math.max(1, Math.round(+c.AnchorRows || 1)));
       }
       function secChips(c) {
-        var src2 = c.Source === "List" ? tf("list: {0}", t(LIST_NAMES[c.List] || "Trending")) : c.Source === "New" ? t("new arrivals") : t("ranking");
+        var src2 = c.Source === "List" ? tf("list: {0}", t(LIST_NAMES[c.List] || LIST_NAMES.AVenir)) : c.Source === "New" ? t("new arrivals") : t("ranking");
         if (c.Pins && c.Source === "Ranking" && !c.Anchored) {
           src2 += " · " + t("pinned on top");
         }
@@ -2119,7 +2128,7 @@
             ph = key === "Size" ? t("shared size") : t("none|feminine");
           }
           if (key === "TitleMovies" || key === "TitleSeries") {
-            ph = c.Id === "Suite" ? t(key === "TitleMovies" ? "Movies for you" : "Series for you") : tf(key === "TitleMovies" ? "{0}: movies" : "{0}: series", (c.Title || "").trim() || secDefaultTitle(c));
+            ph = c.Id === "Suite" ? t(key === "TitleMovies" ? TITLES.Movies : TITLES.Series) : tf(key === "TitleMovies" ? "{0}: movies" : "{0}: series", (c.Title || "").trim() || secDefaultTitle(c));
           }
           if (ph) {
             inp.placeholder = ph;
