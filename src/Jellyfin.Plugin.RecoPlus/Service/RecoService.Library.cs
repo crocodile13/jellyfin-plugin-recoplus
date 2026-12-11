@@ -243,15 +243,11 @@ public sealed partial class RecoService
     // rated review stays an opinion.
     private static void LikesOnTheWatchlistAreIntentions(Catalogue cat, Dictionary<string, Dictionary<string, Interaction>> hist)
     {
-        foreach (var h in hist.Values)
+        var intents = hist.Values.SelectMany(h => h.Values)
+            .Where(x => Core.LikeIsWatchlistIntent(x, cat.Titles.TryGetValue(x.Title, out var wt) ? wt.Kind : null)).ToList();
+        foreach (var x in intents)
         {
-            foreach (var x in h.Values)
-            {
-                if (Core.LikeIsWatchlistIntent(x, cat.Titles.TryGetValue(x.Title, out var wt) ? wt.Kind : null))
-                {
-                    x.Rating = null;
-                }
-            }
+            x.Rating = null;
         }
     }
 
