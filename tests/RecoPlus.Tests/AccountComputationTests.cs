@@ -20,7 +20,7 @@ public class AccountComputationTests
 
     private static (RecoService.Run Run, RecoService.Job Job, HashSet<string> Watched) Snapshot(bool extended = false, string? hidden = null)
     {
-        var (ctx, vec, _, _) = HomeRowsTests.Setup();
+        var (ctx, _, _, _) = HomeRowsTests.Setup();
         var ds = ctx.Ds;
         var user = new User("u", "DefaultAuthenticationProvider", "DefaultPasswordResetProvider");
         var key = user.Id.ToString("N");
@@ -44,7 +44,7 @@ public class AccountComputationTests
         }
 
         var c = new Context(ds, ds.Now, ds.Users, new EngineSettings());
-        vec = Core.BuildVectors(ds.Titles, new EngineSettings());   // the titles outside the library have theirs, as in a computation
+        var vec = Core.BuildVectors(ds.Titles, new EngineSettings());   // the titles outside the library have theirs, as in a computation
         var cfg = new PluginConfiguration();
         cfg.AddNewPresets(fresh: true);
         var sections = cfg.Sections();
