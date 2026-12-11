@@ -155,22 +155,22 @@ public sealed partial class RecoService
     /// Previous exploration reused: its titles outside the library are put back in the dataset, except those no longer to
     /// offer (arrived in the library, requested, watched or marked since).
     /// </summary>
-    private static ExtCandidates Reuse(ExtCandidates c, IReadOnlyDictionary<string, Interaction>? h, LibrarySnapshot lib, SeerrSnapshot seerr,
-        HashSet<string> wished, Dictionary<string, Title> titles, Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg)
+    private static ExtCandidates Reuse(ExtCandidates c, Corpus corpus, string key)
     {
-        h ??= new Dictionary<string, Interaction>();
+        var h = corpus.Histories.GetValueOrDefault(key) ?? new Dictionary<string, Interaction>();
+        var wished = corpus.Seerr.Wished(key);
         var ids = new List<string>();
         foreach (var id in c.Ids)
         {
             var k = id[5..];
-            if (!c.Details.TryGetValue(id, out var d) || lib.ByTmdb.ContainsKey(k) || seerr.Requested.Contains(k) || wished.Contains(k) || HistoryRules.Known(h, id, cfg.ProposeMarked))
+            if (!c.Details.TryGetValue(id, out var d) || corpus.Library.ByTmdb.ContainsKey(k) || corpus.Seerr.Requested.Contains(k) || wished.Contains(k) || HistoryRules.Known(h, id, corpus.Cfg.ProposeMarked))
             {
                 continue;
             }
 
-            if (!titles.ContainsKey(id))
+            if (!corpus.Titles.ContainsKey(id))
             {
-                titles[id] = ExternalTitle(d, id, colls);
+                corpus.Titles[id] = ExternalTitle(d, id, corpus.Collections);
             }
 
             ids.Add(id);

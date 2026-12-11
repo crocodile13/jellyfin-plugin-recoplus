@@ -34,6 +34,9 @@ public sealed partial class RecoService
     private sealed class Leads(LibrarySnapshot lib, SeerrSnapshot seerr, Dictionary<string, Interaction> seen, HashSet<string> wished,
         bool proposeMarked, int minVotesAll)
     {
+        /// <summary>Fewest TMDb votes a title outside the library needs, from any source.</summary>
+        public int MinVotesAll => minVotesAll;
+
         /// <summary>Leads per source: title → (score in the source, reason); the best lead of a title in a source is kept.</summary>
         public Dictionary<string, Dictionary<string, (double Score, string Reason)>> BySource { get; } = new(StringComparer.Ordinal);
 
@@ -94,27 +97,24 @@ public sealed partial class RecoService
     /// by the chance of the day. Only the titles kept get detailed information; the engine then ranks them all the same
     /// way.
     /// </summary>
-    private async Task<ExtCandidates> ExtendedCandidates(
-        User u, Context ctx, LibrarySnapshot lib, Dictionary<string, string> tmdbOf, SeerrSnapshot seerr, SeerrClient cl,
-        Dictionary<string, Title> titles, Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, CancellationToken ct)
+    private async Task<ExtCandidates> ExtendedCandidates(User u, Corpus corpus, SeerrClient cl, CancellationToken ct)
     {
+        var cfg = corpus.Cfg;
         var key = u.Id.ToString("N");
-        var day = Exploration.Day(DateTime.UtcNow);
-        var sig = ctx.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
+        var day = Exploration.Day(corpus.At);
+        var sig = corpus.Context.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
         var anchors = sig.Where(e => e.Value > 0).OrderByDescending(e => e.Value)
-            .Select(e => (Id: e.Key, Tmdb: tmdbOf.GetValueOrDefault(e.Key) ?? (e.Key.StartsWith("tmdb:", StringComparison.Ordinal) ? e.Key[5..] : null), Weight: e.Value))
+            .Select(e => (Id: e.Key, Tmdb: corpus.TmdbOf.GetValueOrDefault(e.Key) ?? (e.Key.StartsWith("tmdb:", StringComparison.Ordinal) ? e.Key[5..] : null), Weight: e.Value))
             .Where(a => a.Tmdb is not null)
             .Take(Math.Clamp(cfg.ExtendedAnchors, 1, 500))
             .ToList();
-        var seen = ctx.Hist.GetValueOrDefault(key) ?? new Dictionary<string, Interaction>();
+        var seen = corpus.Context.Hist.GetValueOrDefault(key) ?? new Dictionary<string, Interaction>();
         // every source: a TMDb rating means nothing with a handful of votes (short films, previews, titles not released yet
         // rated by a few fans)
         int minVotesAll = Math.Clamp(cfg.ExtendedMinVotesAll, 0, 1_000_000);
-        int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);
-        string today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var wished = seerr.Wished(key);   // requests and watchlist: the account already wants them (details cached or not)
-        var leads = new Leads(lib, seerr, seen, wished, cfg.ProposeMarked, minVotesAll);
-        await RelatedLeads(leads, cl, anchors, seen, titles, cfg, ct).ConfigureAwait(false);
+        var wished = corpus.Seerr.Wished(key);   // requests and watchlist: the account already wants them (details cached or not)
+        var leads = new Leads(corpus.Library, corpus.Seerr, seen, wished, cfg.ProposeMarked, minVotesAll);
+        await RelatedLeads(leads, cl, anchors, seen, corpus.Titles, cfg, ct).ConfigureAwait(false);
 
         // 2) details of the liked titles: their genres, themes, authors, studios, language and saga orient the exploration
         bool needLiked = cfg.ExtendedByGenre || cfg.ExtendedByKeyword || cfg.ExtendedCrossings || cfg.ExtendedGems || cfg.ExtendedSagas || cfg.ExtendedByPeople || cfg.ExtendedByStudio || cfg.ExtendedByLanguage;
@@ -149,9 +149,9 @@ public sealed partial class RecoService
         PlanGems(leads, profile, liked, cfg);
         PlanStudiosAndLanguages(leads, profile, liked, cfg);
         await RunDiscovery(leads, cl, key, day, depth, ct).ConfigureAwait(false);
-        await SagaLeads(leads, cl, liked, titles, cfg, ct).ConfigureAwait(false);
+        await SagaLeads(leads, cl, liked, corpus.Titles, cfg, ct).ConfigureAwait(false);
         await PeopleLeads(leads, cl, liked, cfg, ct).ConfigureAwait(false);
-        return await Detailed(u, leads, cl, anchors.Count, titles, colls, cfg, minVotesAll, minRuntime, today, ct).ConfigureAwait(false);
+        return await Detailed(u, leads, cl, anchors.Count, corpus, ct).ConfigureAwait(false);
     }
 
     /// <summary>Leads 1: TMDb recommendations and similar titles of the liked titles, counted per liked title that cites them.</summary>
@@ -394,10 +394,11 @@ public sealed partial class RecoService
     }
 
     /// <summary>Balanced merge of the sources, detail pages within the budget, and the titles kept (allowed, released, long enough).</summary>
-    private async Task<ExtCandidates> Detailed(User u, Leads leads, SeerrClient cl, int anchorCount, Dictionary<string, Title> titles,
-        Dictionary<string, List<string>> colls, Configuration.PluginConfiguration cfg, int minVotesAll, int minRuntime, string today,
-        CancellationToken ct)
+    private async Task<ExtCandidates> Detailed(User u, Leads leads, SeerrClient cl, int anchorCount, Corpus corpus, CancellationToken ct)
     {
+        var cfg = corpus.Cfg;
+        int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);   // short films dismissed
+        string today = corpus.At.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         // merge in balanced shares (no source takes everything), then detailed information for the budget only
         static IReadOnlyList<string> Ordered(Dictionary<string, (double Score, string Reason)>? m)
             => m is null ? Array.Empty<string>() : m.OrderByDescending(kv => kv.Value.Score).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).ToList();
@@ -432,7 +433,7 @@ public sealed partial class RecoService
             var (k, source) = merged[i];
             var d = details[i];
             if (d is null || SeerrMedia.Handled(d.MediaStatus) || !ParentalAllowed(_loc.GetRatingScore, policy, d, country)
-                || (d.VoteCount ?? 0) < minVotesAll
+                || (d.VoteCount ?? 0) < leads.MinVotesAll
                 || (minRuntime > 0 && d.Runtime is int rt && rt < minRuntime)   // short film (unknown duration: kept)
                 || Exploration.IsReEdit(d.KeywordRefs.Select(x => x.Name))     // a re-edit of existing films
                 || d.ReleaseDate is null || string.CompareOrdinal(d.ReleaseDate, today) > 0)   // not released yet
@@ -441,9 +442,9 @@ public sealed partial class RecoService
             }
 
             var id = "tmdb:" + k;
-            if (!titles.ContainsKey(id))
+            if (!corpus.Titles.ContainsKey(id))
             {
-                titles[id] = ExternalTitle(d, id, colls);
+                corpus.Titles[id] = ExternalTitle(d, id, corpus.Collections);
             }
 
             ids.Add(id);

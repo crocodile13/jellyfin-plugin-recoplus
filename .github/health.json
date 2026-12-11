@@ -21,7 +21,7 @@
   "src/Jellyfin.Plugin.RecoPlus/Data/CalibrationExport.cs::Write": 116,
   "src/Jellyfin.Plugin.RecoPlus/Data/JellyfinEnhancedReader.cs::ReadAll": 84,
   "src/Jellyfin.Plugin.RecoPlus/Data/LibraryIndex.cs::Build": 215,
-  "src/Jellyfin.Plugin.RecoPlus/Data/UserHistory.cs::Build": 148,
+  "src/Jellyfin.Plugin.RecoPlus/Data/UserHistory.cs::Build": 141,
   "src/Jellyfin.Plugin.RecoPlus/Integration/CompatibilityGuard.cs::RunChecks": 95,
   "src/Jellyfin.Plugin.RecoPlus/Integration/SimilarItemsManagerDecorator.cs::MovieRecommendations": 85,
   "src/Jellyfin.Plugin.RecoPlus/Plugin.cs::Migrate": 88,

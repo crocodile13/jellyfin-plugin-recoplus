@@ -58,14 +58,15 @@ public sealed partial class RecoService
             HomeOrigins = HomeOriginsOf(users, cfg),
         };
         var ctx = new Context(ds, now, hist, s);
+        var corpus = new Corpus(cfg, s, lib, tmdbOf, seerr, titles, colls, hist, ctx, now);
         progress?.Report(40);
 
         // extended mode: TMDb candidates of the liked titles of each targeted account
         var targets = only is null ? users : users.Where(u => u.Id == only).ToList();
-        var extCands = await ExploreAccounts(only, targets, cl, ctx, lib, tmdbOf, seerr, titles, colls, hist, now, cfg, progress, ct).ConfigureAwait(false);
+        var extCands = await ExploreAccounts(only, targets, cl, corpus, progress, ct).ConfigureAwait(false);
 
         // TMDb agreement for the library: TMDb recommendations of liked titles (cache shared with the extended mode)
-        var libAgree = await AgreementOf(targets, cl, ctx, lib, tmdbOf, seerr, s, cfg, ct).ConfigureAwait(false);
+        var libAgree = await AgreementOf(targets, cl, corpus, ct).ConfigureAwait(false);
 
         Status.ExternalTitles = titles.Values.Count(t => t.External);
         ApplySagas(ds, lib, tmdbOf);
@@ -180,11 +181,10 @@ public sealed partial class RecoService
     }
 
     /// <summary>Extended mode: TMDb candidates of each targeted account's liked titles (only accounts due, within a time budget).</summary>
-    private async Task<Dictionary<string, ExtCandidates>> ExploreAccounts(Guid? only, List<User> targets, SeerrClient? cl, Context ctx,
-        LibrarySnapshot lib, Dictionary<string, string> tmdbOf, SeerrSnapshot seerr, Dictionary<string, Title> titles,
-        Dictionary<string, List<string>> colls, Dictionary<string, Dictionary<string, Interaction>> hist, double now,
-        Configuration.PluginConfiguration cfg, IProgress<double>? progress, CancellationToken ct)
+    private async Task<Dictionary<string, ExtCandidates>> ExploreAccounts(Guid? only, List<User> targets, SeerrClient? cl, Corpus corpus,
+        IProgress<double>? progress, CancellationToken ct)
     {
+        var cfg = corpus.Cfg;
         var extCands = new Dictionary<string, ExtCandidates>(StringComparer.Ordinal);
         if (cfg.ExtendedEnabled && cl is not null)
         {
@@ -199,9 +199,9 @@ public sealed partial class RecoService
                     return true;
                 }
 
-                double lastPlay = hist.TryGetValue(k, out var h) && h.Count > 0 ? h.Values.Max(x => Math.Max(x.Last, x.Start)) : 0;
+                double lastPlay = corpus.Histories.TryGetValue(k, out var h) && h.Count > 0 ? h.Values.Max(x => Math.Max(x.Last, x.Start)) : 0;
                 return Exploration.Due(prev.Extended.Count, prev.Extended.Any(e => e.Row.Length > 0) || !cfg.AnyExternalRow(),
-                    prev.ExtendedAt is { } at ? Core.Unix(at) : null, u.LastActivityDate is { } la ? Core.Unix(la) : null, lastPlay, now,
+                    prev.ExtendedAt is { } at ? Core.Unix(at) : null, u.LastActivityDate is { } la ? Core.Unix(la) : null, lastPlay, corpus.Now,
                     activeDays, ExtendedRefresh.TotalDays);
             }
 
@@ -227,11 +227,11 @@ public sealed partial class RecoService
                 var uk = extTargets[i].Id.ToString("N");
                 if (only is not null && _extMemo.TryGetValue(uk, out var memo) && DateTime.UtcNow - memo.At < ExtMemoTtl)
                 {
-                    extCands[uk] = Reuse(memo.C, hist.GetValueOrDefault(uk), lib, seerr, seerr.Wished(uk), titles, colls, cfg);
+                    extCands[uk] = Reuse(memo.C, corpus, uk);
                     continue;
                 }
 
-                var explored = await ExtendedCandidates(extTargets[i], ctx, lib, tmdbOf, seerr, cl, titles, colls, cfg, ct).ConfigureAwait(false);
+                var explored = await ExtendedCandidates(extTargets[i], corpus, cl, ct).ConfigureAwait(false);
                 if (_seerr.Down)
                 {
                     _log.LogWarning("Reco+: Seerr went down during exploration; {N} account(s) keep their previous titles outside the library", extTargets.Count - i);
@@ -250,18 +250,17 @@ public sealed partial class RecoService
     }
 
     /// <summary>TMDb agreement for the library: TMDb recommendations of liked titles (cache shared with the extended mode).</summary>
-    private async Task<Dictionary<string, Dictionary<string, double>>> AgreementOf(List<User> targets, SeerrClient? cl, Context ctx,
-        LibrarySnapshot lib, Dictionary<string, string> tmdbOf, SeerrSnapshot seerr, EngineSettings s, Configuration.PluginConfiguration cfg,
-        CancellationToken ct)
+    private async Task<Dictionary<string, Dictionary<string, double>>> AgreementOf(List<User> targets, SeerrClient? cl, Corpus corpus, CancellationToken ct)
     {
+        var cfg = corpus.Cfg;
         var libAgree = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
-        if (cfg.UseTmdbLibrarySignal && cl is not null && s.WTmdbAgreement > 0)
+        if (cfg.UseTmdbLibrarySignal && cl is not null && corpus.Settings.WTmdbAgreement > 0)
         {
-            libAgree = await LibraryAgreement(targets, ctx, lib, tmdbOf, cl, cfg, ct).ConfigureAwait(false);
+            libAgree = await LibraryAgreement(targets, corpus, cl, ct).ConfigureAwait(false);
         }
         else
         {
-            Status.TmdbLibrary = !cfg.UseTmdbLibrarySignal ? "disabled" : !seerr.Ok ? "Seerr unavailable" : "zero weight (Engine tab)";
+            Status.TmdbLibrary = !cfg.UseTmdbLibrarySignal ? "disabled" : !corpus.Seerr.Ok ? "Seerr unavailable" : "zero weight (Engine tab)";
         }
 
         return libAgree;
@@ -319,6 +318,20 @@ public sealed partial class RecoService
     }
 
     /// <summary>
+    /// What the computation knows of the household before exploring: the library and the TMDb identifier of each title, the
+    /// accounts' histories, the titles and sagas (those outside the library added as the exploration reads them), Seerr's
+    /// snapshot, the shared context, the configuration, the engine settings and the time. The input of the exploration and
+    /// of the library's TMDb agreement.
+    /// </summary>
+    private sealed record Corpus(Configuration.PluginConfiguration Cfg, EngineSettings Settings, LibrarySnapshot Library,
+        Dictionary<string, string> TmdbOf, SeerrSnapshot Seerr, Dictionary<string, Title> Titles, Dictionary<string, List<string>> Collections,
+        Dictionary<string, Dictionary<string, Interaction>> Histories, Context Context, double Now)
+    {
+        /// <summary>The same time as a date (the exploration's day and « released by today »).</summary>
+        public DateTime At => Core.Utc(Now);
+    }
+
+    /// <summary>
     /// What one computation shares, read-only, with every account it computes (the steps of
     /// <see cref="ComputeAccount"/> read it; nothing in it is written during the parallel loop).
     /// </summary>
@@ -358,7 +371,7 @@ public sealed partial class RecoService
         public required double Now { get; init; }
 
         /// <summary>The same time as a date: every seed and date of an account's computation comes from it, never from the clock.</summary>
-        public DateTime At => DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(Now * 1000)).UtcDateTime;
+        public DateTime At => Core.Utc(Now);
 
         /// <summary>The engine's dataset.</summary>
         public required Dataset Dataset { get; init; }

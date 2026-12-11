@@ -296,24 +296,24 @@ public sealed partial class RecoService
     /// titles of its most liked titles, read through Seerr (3-day cache shared with the extended mode, at Seerr's bounded
     /// pace), brought back to the library titles. Seerr unreachable: empty lists, nothing changes.
     /// </summary>
-    private async Task<Dictionary<string, Dictionary<string, double>>> LibraryAgreement(IReadOnlyList<User> targets, Context ctx,
-        LibrarySnapshot lib, Dictionary<string, string> tmdbOf, SeerrClient cl, Configuration.PluginConfiguration cfg, CancellationToken ct)
+    private async Task<Dictionary<string, Dictionary<string, double>>> LibraryAgreement(IReadOnlyList<User> targets, Corpus corpus, SeerrClient cl,
+        CancellationToken ct)
     {
-        int pages = Math.Clamp(cfg.ExtendedPages, 1, 10);
-        int n = Math.Clamp(cfg.TmdbLibraryAnchors, 1, 200);
+        int pages = Math.Clamp(corpus.Cfg.ExtendedPages, 1, 10);
+        int n = Math.Clamp(corpus.Cfg.TmdbLibraryAnchors, 1, 200);
         var anchorsOf = new Dictionary<string, List<(double W, string Key)>>(StringComparer.Ordinal);
         foreach (var u in targets)
         {
             var key = u.Id.ToString("N");
-            var sig = ctx.Sig.GetValueOrDefault(key);
+            var sig = corpus.Context.Sig.GetValueOrDefault(key);
             if (sig is null)
             {
                 continue;
             }
 
-            anchorsOf[key] = sig.Where(e => e.Value > 0 && ctx.Ds.Titles.TryGetValue(e.Key, out var t) && !t.External && tmdbOf.ContainsKey(e.Key))
+            anchorsOf[key] = sig.Where(e => e.Value > 0 && corpus.Context.Ds.Titles.TryGetValue(e.Key, out var t) && !t.External && corpus.TmdbOf.ContainsKey(e.Key))
                 .OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).Take(n)
-                .Select(e => (e.Value, tmdbOf[e.Key])).ToList();
+                .Select(e => (e.Value, corpus.TmdbOf[e.Key])).ToList();
         }
 
         var keys = anchorsOf.Values.SelectMany(l => l.Select(a => a.Key)).Distinct(StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToList();
@@ -327,7 +327,7 @@ public sealed partial class RecoService
         var lists = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         for (int i = 0; i < keys.Count; i++)
         {
-            lists[keys[i]] = fetched[i].Select(r => lib.ByTmdb.GetValueOrDefault(r.MediaType + ":" + r.TmdbId)).OfType<string>()
+            lists[keys[i]] = fetched[i].Select(r => corpus.Library.ByTmdb.GetValueOrDefault(r.MediaType + ":" + r.TmdbId)).OfType<string>()
                 .Distinct(StringComparer.Ordinal).ToList();
         }
 
