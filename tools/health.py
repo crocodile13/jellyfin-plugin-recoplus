@@ -77,7 +77,8 @@ def line_of(code: str, i: int) -> int:
 # a method (not a type: a class or record with a primary constructor also has a name followed by « ( »)
 CS_MEMBER = re.compile(r"^[ \t]+(?![^(\n]*\b(?:class|record|struct|interface)\s)"
                        r"(?:(?:public|private|internal|protected|static|async|override|virtual|sealed|unsafe|new)\s+)+"
-                       r"[\w<>\[\],.?() ]+?\s(\w+)\s*(?:<[^>]*>)?\s*\(", re.M)
+                       # the return type: names, generics, arrays, nullables, or a tuple « ( … ) », which may span lines
+                       r"(?:[\w<>\[\],.?]|\([^()]*\))(?:[\w<>\[\],.? ]|\([^()]*\))*?\s(\w+)\s*(?:<[^>]*>)?\s*\(", re.M)
 JS_FUNC = re.compile(r"\bfunction\s+(\w+)\s*\(")
 
 

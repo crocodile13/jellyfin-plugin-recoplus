@@ -9,7 +9,7 @@
   "src/RecoPlus.Engine/HomeRows.cs": 853,
   "src/RecoPlus.Engine/Recommender.cs": 1055,
   "tests/client/client.test.mjs": 603,
-  "tests/client/configpage.test.mjs": 1724,
+  "tests/client/configpage.test.mjs": 1605,
   "tests/integration/sim.py": 3137
  },
  "functions": {
