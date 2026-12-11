@@ -334,9 +334,8 @@ public sealed partial class RecoService
         int pages = Math.Clamp(corpus.Cfg.ExtendedPages, 1, 10);
         int n = Math.Clamp(corpus.Cfg.TmdbLibraryAnchors, 1, 200);
         var anchorsOf = new Dictionary<string, List<(double W, string Key)>>(StringComparer.Ordinal);
-        foreach (var u in targets)
+        foreach (var key in targets.Select(u => u.Id.ToString("N")))
         {
-            var key = u.Id.ToString("N");
             var sig = corpus.Context.Sig.GetValueOrDefault(key);
             if (sig is null)
             {
