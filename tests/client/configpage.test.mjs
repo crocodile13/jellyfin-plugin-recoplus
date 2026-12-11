@@ -4,12 +4,12 @@ import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
 import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS } from './configpage.harness.mjs';
 
-await test('bulle d\'aide : au survol ou au clavier seulement, jamais retenue par le focus d\'un clic de souris', async () => {
+await test('help bubble: on hover or by keyboard only, never held by the focus of a mouse click', async () => {
     assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);
     assert.doesNotMatch(HTML, /\.rp-tip:focus \.rp-bubble/, 'le focus d\'un clic gardait la bulle ouverte');
 });
 
-await test('chaque réglage de la page existe côté serveur (aucune faute de nom)', async () => {
+await test('each setting of the page exists on the server (no name typo)', async () => {
     const f = fieldsOf(SRC);
     assert.ok(f.length > 60, 'champs lus : ' + f.length);
     const missing = f.filter((x) => !['note', 'sep', 'blank'].includes(x.type) && !PROPS[x.target].has(x.key)).map((x) => x.target + ':' + x.key);
@@ -18,7 +18,7 @@ await test('chaque réglage de la page existe côté serveur (aucune faute de no
     assert.deepEqual(dup, []);
 });
 
-await test('chaque réglage a une aide au survol', async () => {
+await test('each setting has a hover help', async () => {
     const { d } = await open(cfg);
     await wait(50);
     const f = fieldsOf(SRC).filter((x) => !['users', 'sep', 'blank'].includes(x.type));
@@ -33,7 +33,7 @@ await test('chaque réglage a une aide au survol', async () => {
     }
 });
 
-await test('chaque groupe de champs a sa place dans la page, et les onglets réglables affichent Enregistrer', async () => {
+await test('each group of fields has its place in the page, and the settable tabs show Save', async () => {
     const { d, w } = await open(cfg);
     const groups = new Set(fieldsOf(SRC).map((x) => x.group));
     for (const g of groups) { assert.ok(d.querySelector(`[data-fields="${g}"]`), 'groupe sans place : ' + g); }
@@ -50,7 +50,7 @@ await test('chaque groupe de champs a sa place dans la page, et les onglets rég
 // display level of a setting: the highest of the data-level around it (1 = essential)
 const levelOf = (e) => { let l = 1; for (let x = e; x; x = x.parentElement) { l = Math.max(l, +(x.getAttribute && x.getAttribute('data-level') || 1)); } return l; };
 
-await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque réglage fin à son niveau, à côté de ce qu\'il règle', async () => {
+await test('levels: nothing folded (the level selector is enough), each fine setting at its level, next to what it sets', async () => {
     const { d } = await open(cfg);
     assert.equal(d.querySelectorAll('details').length, 0, 'plus de menus dépliants : ils doublaient le sélecteur de niveau');
     assert.equal(levelOf(sec(d, 'PourToi', 'TopRandomPercent')), 2);
@@ -77,7 +77,7 @@ await test('niveaux : rien de replié (le sélecteur de niveau suffit), chaque r
     for (const b of d.querySelectorAll('#rpForm .rp-box')) { assert.ok(b.querySelector('h3'), 'boîte sans titre : ' + b.innerHTML.slice(0, 80)); }
 });
 
-await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages de liste', async () => {
+await test('round trip: ignored accounts, excluded genres, new list settings', async () => {
     const { d, w, saved } = await open(cfg);
     await wait(50);
     // ignored accounts: a token field; the stored account (identifier with dashes) is shown by its name
@@ -108,7 +108,7 @@ await test('aller-retour : comptes ignorés, genres exclus, nouveaux réglages d
     assert.equal(s.Engine.Mmr, 0.3, 'facteur inchangé');
 });
 
-await test('facteurs : toujours dans un conteneur à leur largeur, jamais dans une grille de trois colonnes', async () => {
+await test('factors: always in a container of their width, never in a three-column grid', async () => {
     // a three-column grid is narrower than a factor's line (box, slider, value, help): its « ? » spilled onto the next
     // cell (gallery of December 7, 2026, country detection and safeguard)
     const { d } = await open(cfg);
@@ -118,7 +118,7 @@ await test('facteurs : toujours dans un conteneur à leur largeur, jamais dans u
     assert.deepEqual(astray, [], 'facteurs hors de .rp-factors');
 });
 
-await test('facteurs : interrupteur + force, enregistrés comme poids (coupé = 0)', async () => {
+await test('factors: switch + strength, saved as weights (off = 0)', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c.Engine, { WMaxSim: 2, WCollab: 0, RequestWeight: 1.2, WFresh: 4, FeatActor: 0.7 });
     const { d, saved } = await open(c);
@@ -148,7 +148,7 @@ await test('facteurs : interrupteur + force, enregistrés comme poids (coupé = 
     assert.equal(e.FeatActor, 0.7);
 });
 
-await test('valeur hors curseur (calibrage) : affichée en entier et jamais modifiée sans action', async () => {
+await test('value off the slider (calibration): shown in full and never changed without an action', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c.Engine, { WCollab: 1.0, WRelease: 0, FeatLanguage: 0.75, FavEpisodeShare: 0.3 });
     const { d, saved } = await open(c);
@@ -170,7 +170,7 @@ await test('valeur hors curseur (calibrage) : affichée en entier et jamais modi
     assert.equal(saved[1].Engine.WRelease, 1);
 });
 
-await test('1.0.5 : rangées, diversité, affichages — aller-retour', async () => {
+await test('1.0.5: rows, diversity, impressions — round trip', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c, { RowSize: 20, TrackImpressions: true });
     Object.assign(c.Engine, { Diversity: 'Personalized', WImpression: 0.4, WShortTerm: 0, CalibrationStrength: 0.5 });
@@ -192,7 +192,7 @@ await test('1.0.5 : rangées, diversité, affichages — aller-retour', async ()
     assert.equal(s.TrackImpressions, true);
 });
 
-await test('chaque onglet de réglages a des réglages fins, cachés au niveau essentiel', async () => {
+await test('each settings tab has fine settings, hidden at the essential level', async () => {
     const { d } = await open(cfg);
     await wait(50);
     const panes = [...d.querySelectorAll('#rpForm .rp-pane')];
@@ -200,7 +200,7 @@ await test('chaque onglet de réglages a des réglages fins, cachés au niveau e
     assert.ok(withFine.length >= 4, 'onglets avec réglages experts : ' + withFine.length);
 });
 
-await test('calibrage : méthode enregistrée au changement, avertissement si l\'historique ne suffit pas', async () => {
+await test('calibration: method saved on change, warning if the history is not enough', async () => {
     const { w, d, saved } = await open({ ...cfg, CalibrationMethod: 'Auto' });
     const data = { cases: 70, methods: { Auto: { level: 'limite', message: '70 cas…' }, ChoiceModel: { level: 'limite', message: '70 cas pour 10 réglages' }, Coordinate: { level: 'insuffisant', message: '70 cas pour 36 réglages : pas assez' } } };
     const ajax = w.ApiClient.ajax;
@@ -225,7 +225,7 @@ const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }
 
 // ---- home sections (1.5.0): every row is an ordinary section, one card each
 const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
-await test('sections par défaut : celles du serveur (identifiants historiques, dans l\'ordre), mêmes réglages que la page connaît', async () => {
+await test('default sections: the server\'s (historical identifiers, in order), the same settings the page knows', async () => {
     const homeRows = repoText('src/RecoPlus.Engine/HomeRows.cs');
     assert.match(homeRows, /PresetIds = \{ PourToi, Tendances, Populaires, Meilleurs, Sorties, AVenir, Nouveautes, ParceQue \+ 1, ParceQue \+ 2, ParceQue \+ 3, Suite \}/);
     assert.deepEqual(PRESETS.map((x) => x.Id), ['PourToi', 'Tendances', 'Populaires', 'Meilleurs', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue1', 'ParceQue2', 'ParceQue3', 'Suite']);
@@ -237,7 +237,7 @@ await test('sections par défaut : celles du serveur (identifiants historiques, 
     assert.deepEqual(sf.filter((k) => !props.has(k)), []);
 });
 
-await test('onglet Accueil : ce que Reco+ remplit, réglages communs, puis une carte par section dans l\'ordre de priorité', async () => {
+await test('Home tab: what Reco+ fills, common settings, then one card per section in priority order', async () => {
     const { d } = await open(cfg);
     await wait(50);
     const pane = d.querySelector('[data-pane="accueil"]');
@@ -263,7 +263,7 @@ await test('onglet Accueil : ce que Reco+ remplit, réglages communs, puis une c
     assert.ok(!pane.textContent.includes('n\'apparaît jamais dans deux'), 'reprises possibles : plus de promesse fausse');
 });
 
-await test('cartes : ↑↓ changent la priorité, une section coupée est grisée et enregistrée, rien d\'autre ne change', async () => {
+await test('cards: ↑↓ change the priority, a section switched off is greyed and saved, nothing else changes', async () => {
     const { w, d, saved } = await open(cfg);
     await wait(50);
     d.querySelector('#rpSections .rp-section[data-id="PourToi"] button[data-move="1"]').click();
@@ -279,7 +279,7 @@ await test('cartes : ↑↓ changent la priorité, une section coupée est gris�
     assert.deepEqual({ ...s[0], Enabled: true }, PRESETS[1], 'réglages gardés tels quels');
 });
 
-await test('enregistrer sans rien toucher ne change aucune section (valeurs inconnues gardées)', async () => {
+await test('saving without touching anything changes no section (unknown values kept)', async () => {
     const stored = { ...cfg, HomeSections: [...PRESETS.map((x) => ({ ...x })), { Id: 'Perso4', Source: 2, List: 'Populaires', Kind: 'Split', Content: 2, OrderBy: 4, TasteShare: 0.63, Futur: 42, Genres: ['Animation'] }], NextCustomId: 5 };
     const { d, saved } = await open(stored, FACETS);
     await wait(50);
@@ -293,7 +293,7 @@ await test('enregistrer sans rien toucher ne change aucune section (valeurs inco
     assert.equal(s.NextCustomId, 5);
 });
 
-await test('ajouter depuis un modèle, dupliquer, supprimer, remettre par défaut ; un identifiant n\'est jamais réutilisé', async () => {
+await test('add from a template, duplicate, delete, reset to default; an identifier is never reused', async () => {
     const { w, d, saved } = await open({ ...cfg, NextCustomId: 3 }, FACETS);
     await wait(50);
     assert.ok([...d.getElementById('rpSectionFrom').options].length >= 8, 'un modèle par sorte de section par défaut');
@@ -324,7 +324,7 @@ await test('ajouter depuis un modèle, dupliquer, supprimer, remettre par défau
     void w;
 });
 
-await test('mêmes réglages possibles pour toute section ; ceux de la source sous elle, montrés seulement quand ils existent', async () => {
+await test('the same possible settings for every section; the source\'s under it, shown only when they exist', async () => {
     const { d } = await open(cfg, FACETS);
     await wait(50);
     const has = (id, k) => !!sec(d, id, k);
@@ -356,7 +356,7 @@ await test('mêmes réglages possibles pour toute section ; ceux de la source so
     assert.match(card.querySelector('.rp-splitnote').textContent, /À l'enregistrement : deux rangées dans Home Screen Sections/);
 });
 
-await test('ancrage (« Parce que tu as aimé … ») : un réglage de toute section ; ressemblance et goûts font alors l\'ordre', async () => {
+await test('anchor (« Because you liked … »): a setting of any section; similarity and taste then make the order', async () => {
     const { w, d, saved } = await open(cfg);
     await wait(50);
     const off = (id, k) => sec(d, id, k).closest('.rp-field').classList.contains('rp-off');
@@ -370,7 +370,7 @@ await test('ancrage (« Parce que tu as aimé … ») : un réglage de toute sec
     assert.equal(saved.at(-1).HomeSections.find((x) => x.Id === 'Tendances').Anchored, true);
 });
 
-await test('usages : une section, sinon leurs valeurs propres ou Jellyfin ; une section supprimée laisse Jellyfin répondre, et c\'est dit', async () => {
+await test('uses: a section, otherwise their own values or Jellyfin; a deleted section lets Jellyfin answer, and it is said', async () => {
     const { w, d, saved } = await open({ ...cfg, SuggestionsSection: 'Suite' });
     await wait(50);
     const sugg = d.getElementById('rp_c_SuggestionsSection'), recs = d.getElementById('rp_c_MovieRecsSection');
@@ -408,7 +408,7 @@ await test('usages : une section, sinon leurs valeurs propres ou Jellyfin ; une 
     void w;
 });
 
-await test('cartes : réglages sans effet grisés avec la raison (Seerr, contenu, mélange, reprises)', async () => {
+await test('cards: settings without effect greyed with the reason (Seerr, content, mix, repeats)', async () => {
     const { w, d } = await open({ ...cfg, SeerrEnabled: false, RowRepeatMax: 1 });
     await wait(50);
     const why = (id, k) => { const f = sec(d, id, k).closest('.rp-field'); return f.classList.contains('rp-off') ? f.querySelector('.rp-why').textContent : ''; };
@@ -431,7 +431,7 @@ await test('cartes : réglages sans effet grisés avec la raison (Seerr, contenu
     assert.equal(sec(d, 'Sorties', 'MinVotesSeries').value, '25', 'votes des séries visibles (le quart d\'avant)');
 });
 
-await test('cartes : charte (curseurs pour les parts, listes triées, libellés visibles) et niveaux d\'affichage', async () => {
+await test('cards: charter (sliders for shares, sorted lists, visible labels) and display levels', async () => {
     const { d } = await open(cfg, FACETS);
     await wait(50);
     for (const k of ['TasteShare', 'Rotation', 'SimilarityShare', 'TasteFloor', 'NewTopPercent', 'RepeatPercent']) {
@@ -451,7 +451,7 @@ await test('cartes : charte (curseurs pour les parts, listes triées, libellés 
     assert.equal(levelOf(d.getElementById('rp_c_RowRepeatMax')), 2);
 });
 
-await test('le nom de la section principale ({ROW}) suit le titre saisi, partout', async () => {
+await test('the main section\'s name ({ROW}) follows the typed title, everywhere', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     c.HomeSections[0].Title = 'Contenu que vous devriez aimer';
     const { d } = await open(c);
@@ -464,7 +464,7 @@ await test('le nom de la section principale ({ROW}) suit le titre saisi, partout
     assert.ok([...ui.querySelectorAll('.rp-tip')].every((t) => !t.getAttribute('aria-label').includes('{ROW}')));
 });
 
-await test('réglages sans objet masqués selon le mode, valeurs gardées', async () => {
+await test('settings without purpose hidden by mode, values kept', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c, { ExtendedHomeRow: true });
     Object.assign(c.Engine, { Diversity: 'Personalized', CalibrationStrength: 0.5, Weighting: 'TfIdf', WShortTerm: 0, SeriesByTime: true });
@@ -481,7 +481,7 @@ await test('réglages sans objet masqués selon le mode, valeurs gardées', asyn
     assert.equal(saved[0].Engine.Mmr, 0.3);
 });
 
-await test('réglages sans effet : grisés, désactivés, avec la raison (une fois par boîte si elle est commune)', async () => {
+await test('settings without effect: greyed, disabled, with the reason (once per box if it is shared)', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c, { SeerrEnabled: false, TrackImpressions: true });
     Object.assign(c.Engine, { WImpression: 0.5, WShortTerm: 0, ShortTermTitles: 5 });
@@ -517,7 +517,7 @@ await test('réglages sans effet : grisés, désactivés, avec la raison (une fo
     assert.equal(saved[0].HomeSections[0].Content, 'Mix');
 });
 
-await test('export du jeu de calibrage : téléchargé avec la session, en JSON', async () => {
+await test('export of the calibration dataset: downloaded with the session, as JSON', async () => {
     const calls = [];
     const { w, d } = await open(cfg, { '/RecoPlus/Calibration/Export': (o) => { calls.push(o); return '{"format":"reco-plus-calibration-1"}'; } });
     const made = [];
@@ -537,7 +537,7 @@ await test('export du jeu de calibrage : téléchargé avec la session, en JSON'
     assert.match(d.getElementById('rpCalExportState').textContent, /téléchargé/);
 });
 
-await test('réglages du calibrage : 0 = automatique, enregistrés aussitôt (eux seuls), grisés selon la méthode', async () => {
+await test('calibration settings: 0 = automatic, saved at once (only them), greyed by method', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c, { CalibrationMethod: 'ChoiceModel', CalibrationFolds: 0, CalibrationPrudence: 'Auto', ListSize: 200 });
     const { d, saved } = await open(c);
@@ -560,7 +560,7 @@ await test('réglages du calibrage : 0 = automatique, enregistrés aussitôt (eu
     assert.equal(d.getElementById('rpCalOptState').textContent, 'enregistré');
 });
 
-await test('fils d\'exécution réglables (0 = automatique)', async () => {
+await test('settable execution threads (0 = automatic)', async () => {
     const { d, saved } = await open({ ...cfg, Threads: 6 });
     await wait(50);
     const i = d.getElementById('rp_c_Threads');
@@ -572,7 +572,7 @@ await test('fils d\'exécution réglables (0 = automatique)', async () => {
     assert.equal(saved[0].Threads, 0);
 });
 
-await test('mode étendu : sources dans « Où chercher », réglages d\'une source masqués quand elle est coupée', async () => {
+await test('extended mode: sources in « Where to look », a source\'s settings hidden when it is off', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c, { ExtendedByGenre: false, ExtendedByPeople: true, ExtendedGenres: 7, ExtendedNoise: 0.3 });
     const { d, saved } = await open(c);
@@ -592,7 +592,7 @@ await test('mode étendu : sources dans « Où chercher », réglages d\'une sou
     assert.equal(saved[0].ExtendedByGenre, true);
 });
 
-await test('mode étendu : réglages des pépites et croisements masqués quand la source est coupée', async () => {
+await test('extended mode: gems and crossings settings hidden when the source is off', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     Object.assign(c, { ExtendedGems: false, ExtendedCrossings: true, ExtendedByLanguage: false, ExtendedGemMaxVotes: 300 });
     const { d, saved } = await open(c);
@@ -610,7 +610,7 @@ await test('mode étendu : réglages des pépites et croisements masqués quand 
     assert.equal(saved[0].ExtendedGems, true);
 });
 
-await test('aperçu : tableau des sources, dans l\'ordre, « — » sans mélange libre, masqué sans exploration', async () => {
+await test('preview: table of sources, in order, « — » without free mix, hidden without exploration', async () => {
     const preview = { items: ['A'], extended: ['X (2001) — Pépite peu connue'], rows: {}, sources: {
         top: { Found: 40, Detailed: 10, Proposed: 1, Placed: null },
         related: { Found: 300, Detailed: 60, Proposed: 9, Placed: null },
@@ -631,7 +631,7 @@ await test('aperçu : tableau des sources, dans l\'ordre, « — » sans mélang
     assert.ok(!d.getElementById('rpPreviewSourcesBox').classList.contains('rp-hidden'));
 });
 
-await test('aperçu visuel : rangées dans l\'ordre, affiches, hors bibliothèque et tête marqués, raisons, rien d\'injecté', async () => {
+await test('visual preview: rows in order, posters, outside the library and top marked, reasons, nothing injected', async () => {
     const cards = [
         { Id: 'PourToi', Title: 'Pour toi', Cards: [
             { ItemId: 'aaa', Name: 'Spirited Away', Year: 2001, Series: false, External: false, Poster: null, Reason: 'Parce que tu as aimé Ponyo', Pinned: true },
@@ -664,7 +664,7 @@ await test('aperçu visuel : rangées dans l\'ordre, affiches, hors bibliothèqu
     assert.ok(host.textContent.includes('vide (pas assez de titres)'), 'rangée vide annoncée');
 });
 
-await test('mode développeur : Journal et détail par source cachés par défaut ; Moteur et Calibrage au niveau avancé', async () => {
+await test('developer mode: Log and per-source detail hidden by default; Engine and Calibration at the advanced level', async () => {
     const { d, w } = await open(cfg);
     await wait(50);
     const page = d.getElementById('RecoPlusConfigPage');
@@ -693,7 +693,7 @@ await test('mode développeur : Journal et détail par source cachés par défau
     assert.ok(shown('.rp-tab[data-tab="general"]'));
 });
 
-await test('journal : entrées ajoutées en texte brut, curseur suivi, filtre de niveau', async () => {
+await test('log: entries added as plain text, cursor followed, level filter', async () => {
     const calls = [];
     const chunks = [
         { cursor: 'log_1.log|10', file: 'log_1.log', entries: [
@@ -723,7 +723,7 @@ await test('journal : entrées ajoutées en texte brut, curseur suivi, filtre de
     assert.ok(calls[1].includes('cursor=log_1.log%7C10'), 'curseur renvoyé');
 });
 
-await test('calibrage : chemin de chaque méthode (historique / validation croisée), étape retenue marquée', async () => {
+await test('calibration: path of each method (history / cross-validation), retained step marked', async () => {
     const st = JSON.parse(JSON.stringify(status));
     st.calibration = { running: false, progress: 100, at: '2026-10-21T12:00:00Z', report: {
         current: { gain: 0.25, hit10: 0.2, hit20: 0.3, events: 144, accounts: 15 }, proposed: { gain: 0.25, hit10: 0.2, hit20: 0.3 },
@@ -743,7 +743,7 @@ await test('calibrage : chemin de chaque méthode (historique / validation crois
     assert.deepEqual(rows, [['Étape', 'Sur l\'historique', 'Validation croisée'], ['actuel ◀', '+0,0 %', '+0,0 %'], ['1', '+4,0 %', '-0,8 %'], ['2', '+12,0 %', '-3,2 %']]);
 });
 
-await test('calibrage : écarts en %, méthode sans changement signalée, application non recommandée confirmée à part', async () => {
+await test('calibration: gaps in %, method without change reported, non-recommended application confirmed apart', async () => {
     const st = JSON.parse(JSON.stringify(status));
     st.calibration = { running: true, progress: 21.6, at: '2026-10-20T12:00:00Z', report: {
         current: { gain: 0.25, hit10: 0.2, hit20: 0.3, events: 155, accounts: 13 }, proposed: { gain: 0.251, hit10: 0.2, hit20: 0.3 },
@@ -762,7 +762,7 @@ await test('calibrage : écarts en %, méthode sans changement signalée, applic
     assert.ok(!/\+0\.0008/.test(t), 'pas de valeur brute');
 });
 
-await test('charte CSS : aucune couleur en dur hors des variables --rp-* et des replis du thème, tout est préfixé', async () => {
+await test('CSS charter: no hard-coded colour outside the --rp-* variables and the theme\'s fallbacks, everything prefixed', async () => {
     // the page's stylesheet and ui.js's shared one (palette, token field), prefixed by one page or the other
     const css = (new JSDOM(HTML).window.document.querySelector('style').textContent + '\n' + new JSDOM('', { runScripts: 'outside-only' }).window.eval(UI_SCRIPT + ';window.RecoPlusUi.css'))
         .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -780,7 +780,7 @@ await test('charte CSS : aucune couleur en dur hors des variables --rp-* et des 
     assert.equal((css.match(/@media/g) || []).length, 1, 'une seule requête @media');
 });
 
-await test('le choix de niveau est un menu de Jellyfin comme les autres (couleurs du thème, liste ouverte comprise)', async () => {
+await test('the level choice is a Jellyfin menu like the others (theme colours, open list included)', async () => {
     // bare menu: options white on white (1.1.1), then system colours that clashed with the dark theme (1.1.2)
     const { d } = await open(cfg);
     const sel = d.getElementById('rpLevel');
@@ -789,7 +789,7 @@ await test('le choix de niveau est un menu de Jellyfin comme les autres (couleur
     assert.doesNotMatch(HTML, /CanvasText/);
 });
 
-await test('pays des comptes : code inconnu signalé sans griser le champ ; sans Seerr ni origine des titres, réglages de pays grisés avec la raison', async () => {
+await test('accounts\' country: unknown code reported without greying the field; without Seerr nor titles\' origin, country settings greyed with the reason', async () => {
     const { d } = await open({ ...cfg, Engine: { ...cfg.Engine, WOrigin: 0.1, OriginPrior: 2 } }, { '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
     await wait(50);
     const region = d.getElementById('rp_c_Region');
@@ -811,7 +811,7 @@ await test('pays des comptes : code inconnu signalé sans griser le champ ; sans
     assert.match(region.closest('.rp-field').querySelector('.rp-why').textContent, /Origine du titre/);
 });
 
-await test('pays : plusieurs pays en jetons, un seul pays en liste déroulante ; la notation reçue gardée tant qu\'on n\'y touche pas', async () => {
+await test('country: several countries as tokens, a single country as a drop-down list; the received notation kept until touched', async () => {
     const { d, saved } = await open({ ...cfg, Region: 'FR, be', RegionFallback: 'gb', RatingCountry: 'XX' }, { '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
     await wait(50);
     // the codes received become named tokens; « international » is offered
@@ -846,7 +846,7 @@ await test('pays : plusieurs pays en jetons, un seul pays en liste déroulante ;
     assert.equal(saved[1].RegionFallback, 'BE');
 });
 
-await test('état : la tuile des rangées d\'accueil dit leur nombre, la liste entière au survol', async () => {
+await test('status: the home rows tile says their number, the whole list on hover', async () => {
     const hss = '12 rangées déclarées (Pour toi · Tendances · Populaires) — à choisir et ordonner dans la configuration de Home Screen Sections';
     const { d } = await open(cfg, { '/RecoPlus/Status': { ...status, hss } });
     await wait(50);
@@ -886,7 +886,7 @@ function pageTexts() {
     return keys;
 }
 
-await test('par défaut, chaque section mélange bibliothèque et Seerr (À venir : hors bibliothèque), serveur et page d\'accord', async () => {
+await test('by default, each section mixes library and Seerr (Upcoming: outside the library), server and page agree', async () => {
     const cs = repoText('src/RecoPlus.Engine/HomeSection.Presets.cs');
     assert.match(cs, /var s = new HomeSection \{ Id = id, Content = RowSource\.Mix \};/);
     assert.match(cs, /case HomeRows\.AVenir:[\s\S]{0,120}s\.Content = RowSource\.Seerr;/);
@@ -894,7 +894,7 @@ await test('par défaut, chaque section mélange bibliothèque et Seerr (À veni
     assert.match(SRC, /\['Content', 'Content', [^\n]*'ext', '1', 'mix'\]/);
 });
 
-await test('calibrage : méthode par défaut = modèle de choix appris (rapide), pas automatique', async () => {
+await test('calibration: default method = learned choice model (fast), not automatic', async () => {
     const cs = repoText('src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs');
     assert.match(cs, /CalibrationMethod CalibrationMethod \{ get; set; \} = CalibrationMethod\.ChoiceModel;/);
     const c = JSON.parse(JSON.stringify(cfg)); delete c.CalibrationMethod;
@@ -904,7 +904,7 @@ await test('calibrage : méthode par défaut = modèle de choix appris (rapide),
     assert.equal(d.getElementById('rpCalMethod').options[0].value, 'ChoiceModel');
 });
 
-await test('langue : chaque texte de la page a sa traduction française, allemande et espagnole (mêmes paramètres)', async () => {
+await test('language: each text of the page has its French, German and Spanish translation (same parameters)', async () => {
     const keys = pageTexts();
     assert.ok(keys.size > 400, 'textes trouvés : ' + keys.size);
     for (const [name, dict] of [['fr', FR], ['de', DE], ['es', ES]]) {
@@ -961,7 +961,7 @@ if (process.env.RP_SNAPSHOT) {
     });
 }
 
-await test('liens du projet en tête de page : documentation dans la langue de la page, nouvel onglet', async () => {
+await test('project links at the top of the page: documentation in the page\'s language, new tab', async () => {
     const R = 'https://github.com/crocodile13/jellyfin-plugin-recoplus';
     const fr = await open(cfg);
     await wait(50);
@@ -975,7 +975,7 @@ await test('liens du projet en tête de page : documentation dans la langue de l
         [['Documentation', R + '/wiki'], ['Report a problem', R + '/issues/new?template=bug_report.yml'], ['GitHub', R]]);
 });
 
-await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du serveur demandés en anglais', async () => {
+await test('language: page in English (setting or Jellyfin\'s language), server texts asked in English', async () => {
     // status texts: rendered by the server in the language asked
     const st = { ...status, secrets: { seerrApiKey: 'not set', webhookUrl: 'not set', webhookToken: 'not set' } };
     const { d, calls } = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} }, '/RecoPlus/Status': st });
@@ -1006,7 +1006,7 @@ await test('langue : page en anglais (réglage ou langue de Jellyfin), textes du
     assert.ok(calls.filter((u) => !u.startsWith('/RecoPlus/I18n')).every((u) => /[?&]lang=en(&|$)/.test(u)), calls.join(' '));
 });
 
-await test('langue : page en allemand (dictionnaire complété par l\'anglais côté serveur), virgule décimale, rien d\'anglais ni de français', async () => {
+await test('language: page in German (dictionary completed with English by the server), decimal comma, nothing English nor French', async () => {
     const dict = DE;
     const st = { ...status, secrets: { seerrApiKey: 'nicht gesetzt', webhookUrl: 'nicht gesetzt', webhookToken: 'nicht gesetzt' } };
     const { d, calls } = await open({ ...cfg, Language: 'German' }, { '/RecoPlus/I18n': { lang: 'de', dict }, '/RecoPlus/Status': st });
@@ -1032,7 +1032,7 @@ await test('langue : page en allemand (dictionnaire complété par l\'anglais c�
     assert.ok(calls.filter((u) => !u.startsWith('/RecoPlus/I18n')).every((u) => /[?&]lang=de(&|$)/.test(u)), calls.join(' '));
 });
 
-await test('état : effet des recommandations (taux par rangée et par place, part des lectures, sans recul)', async () => {
+await test('status: effect of the recommendations (rates per row and per place, share of plays, without hindsight)', async () => {
     const c = (p7, s7, p30, f30) => ({ Proposed7: p7, Started7: s7, Proposed30: p30, Finished30: f30, StartRate: p7 ? s7 / p7 : null, FinishRate: p30 ? f30 / p30 : null });
     const Measure = { All: c(40, 6, 10, 2), ByRow: { PourToi: c(30, 5, 10, 2), ParceQue: c(10, 1, 0, 0), Perso9: c(0, 0, 0, 0) }, ByPosition: { '1-5': c(20, 4, 5, 1), '21+': c(20, 2, 5, 1) }, RecentStarts: 8, RecentFromReco: 3, RecentShare: 0.375, Days: 35.5 };
     const st = { ...status, engine: { UsersWithRecs: 1, Measure } };
@@ -1057,13 +1057,13 @@ await test('état : effet des recommandations (taux par rangée et par place, pa
     assert.equal(none.d.getElementById('rpMeasure').textContent, 'Disponible après le prochain calcul.');
 });
 
-await test('langue : sans dictionnaire (serveur injoignable ou français), la page reste en français', async () => {
+await test('language: without a dictionary (server unreachable or French), the page stays in French', async () => {
     const { d } = await open(cfg, { '/RecoPlus/I18n': { lang: 'fr', dict: FR } });
     assert.equal(d.querySelector('.rp-tab[data-tab="general"]').textContent, 'Général');
     assert.equal(d.getElementById('rp_s_PourToi_Title').getAttribute('placeholder'), 'Pour toi');
 });
 
-await test('audace des découvertes : le curseur règle les filtres de l\'exploration, « réglée à la main » sinon', async () => {
+await test('boldness of discoveries: the slider sets the exploration\'s filters, « set by hand » otherwise', async () => {
     const base = { ...cfg, ExtendedBoldness: 50, ExtendedMinVotes: 500, ExtendedMinRating: 7.5, ExtendedGemGenres: 3, ExtendedNoise: 0.3 };
     const { d, saved } = await open(base);
     await wait(50);
@@ -1091,7 +1091,7 @@ await test('audace des découvertes : le curseur règle les filtres de l\'explor
     assert.equal(saved[0].ExtendedNoise, 0.45);
 });
 
-await test('enregistrer : un champ réactivé ou écrit par le calibrage ne bloque jamais (ticket #44)', async () => {
+await test('save: a field enabled again or written by the calibration never blocks (issue #44)', async () => {
     // configuration as the server sends it: new titles outside the library at 365 d, extended mode off; then engine values
     // written by the slider search (off the fields' step)
     const base = { ...cfg, ExtendedEnabled: false, Engine: { ...cfg.Engine, HalfLifeDays: 54.04, GateTop: 32, RecencyFloor: 0.137 } };
@@ -1110,7 +1110,7 @@ await test('enregistrer : un champ réactivé ou écrit par le calibrage ne bloq
     assert.equal(saved[0].Engine.GateTop, 32);
 });
 
-await test('chaque valeur par défaut d\'un champ numérique respecte ses bornes et son pas', async () => {
+await test('each default value of a numeric field respects its bounds and its step', async () => {
     const F = (0, eval)(SRC.match(/var F = (\[[\s\S]*?\n\s*\]);/)[1]);
     const defaults = {};
     for (const file of ['src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs', 'src/RecoPlus.Engine/Settings.cs', 'src/RecoPlus.Engine/ListPolicy.cs']) {
@@ -1129,7 +1129,7 @@ await test('chaque valeur par défaut d\'un champ numérique respecte ses bornes
     assert.deepEqual(bad, []);
 });
 
-await test('charte : une forme par sorte de réglage (part = curseur, nombre = champ), libellés visibles, listes triées', async () => {
+await test('charter: one form per kind of setting (share = slider, number = field), visible labels, sorted lists', async () => {
     const users3 = [{ id: 'c'.repeat(32), name: 'Zoé', ready: true }, { id: 'a'.repeat(32), name: 'alice', ready: true }, { id: 'b'.repeat(32), name: 'Émile', ready: true }];
     const { d } = await open({ ...cfg, ExcludedUsers: [] }, { '/RecoPlus/Status': { ...status, users: users3 } });
     await wait(80);
@@ -1155,7 +1155,7 @@ await test('charte : une forme par sorte de réglage (part = curseur, nombre = c
     assert.ok(!d.getElementById('rpDev').closest('.rp-tabs'));
 });
 
-await test('charte : les réglages fins d\'un facteur sont sous lui et se grisent avec lui ; un curseur garde sa valeur tant qu\'on n\'y touche pas', async () => {
+await test('charter: a factor\'s fine settings are under it and grey with it; a slider keeps its value until touched', async () => {
     const { d, w, saved } = await open({ ...cfg, Engine: { ...cfg.Engine, WCollab: 0.5, Shrink: 20, MinCommon: 2, RecencyFloor: 0.137 } });
     await wait(80);
     const cell = d.getElementById('rp_e_WCollab').closest('.rp-factorcell');
@@ -1173,7 +1173,7 @@ await test('charte : les réglages fins d\'un facteur sont sous lui et se grisen
     assert.equal(saved.at(-1).Engine.Shrink, 20);
 });
 
-await test('niveaux : essentiel par défaut, avancé et expert dévoilent leurs réglages, valeurs cachées gardées à l\'enregistrement', async () => {
+await test('levels: essential by default, advanced and expert reveal their settings, hidden values kept on save', async () => {
     const { d, w, saved } = await open({ ...cfg, Engine: { ...cfg.Engine, GateTop: 77 } });
     await wait(50);
     const page = d.getElementById('RecoPlusConfigPage');
@@ -1201,7 +1201,7 @@ await test('niveaux : essentiel par défaut, avancé et expert dévoilent leurs 
     assert.equal(saved[0].Engine.GateTop, 77, 'un réglage caché garde sa valeur');
 });
 
-await test('mise en route : ce qui manque est dit et se fait d\'un clic (rangées HSS, premier calcul, Seerr)', async () => {
+await test('getting started: what is missing is said and done in one click (HSS rows, first computation, Seerr)', async () => {
     const posted = [];
     const st = { ...status, engine: { UsersWithRecs: 0 }, hssSetup: { Present: true, Enabled: false, InTable: 0, Declared: 7 }, seerrEnabled: false, seerrOk: false, checks: [] };
     const { d } = await open(cfg, { '/RecoPlus/Status': st, '/RecoPlus/HomeSections/Setup': (o) => { posted.push(o.url); return { added: 7, message: '7 rangées Reco+ ajoutées à Home Screen Sections' }; },
@@ -1226,7 +1226,7 @@ await test('mise en route : ce qui manque est dit et se fait d\'un clic (rangée
     assert.ok(!ok.d.getElementById('rpHealth').classList.contains('warn'));
 });
 
-await test('plugins manquants : un avertissement en grand en tête de chaque onglet ; rangée à part sans HSS', async () => {
+await test('missing plugins: a large warning at the top of each tab; separate row without HSS', async () => {
     const dependencies = [{ Key: 'hss', Title: 'Home Screen Sections n\'est pas installé', Message: 'Les sections de l\'onglet Accueil n\'apparaissent pas.' }];
     const st = { ...status, dependencies, alerts: [{ Title: 'Seerr', Message: 'injoignable' }], hssSetup: { Present: false, Declared: 7 } };
     const { d } = await open({ ...cfg, ExtendedEnabled: true, StandaloneRow: false }, { '/RecoPlus/Status': st });
@@ -1250,7 +1250,7 @@ await test('plugins manquants : un avertissement en grand en tête de chaque ong
     assert.ok(!title.classList.contains('rp-off'));
 });
 
-await test('après Enregistrer : recalculer et voir l\'aperçu, qui s\'affiche à la fin du calcul', async () => {
+await test('after Save: recompute and see the preview, shown at the end of the computation', async () => {
     let last = '2026-01-01T00:00:00Z', running = false;
     const previews = [];
     const { d } = await open(cfg, {
@@ -1274,7 +1274,7 @@ await test('après Enregistrer : recalculer et voir l\'aperçu, qui s\'affiche �
     assert.equal(previews.length, 1, 'aperçu affiché une fois le calcul fini');
 });
 
-await test('état relu toutes les 5 s : les champs à jetons ne sont pas refaits quand rien n\'a changé', async () => {
+await test('status read every 5 s: the token fields are not redone when nothing changed', async () => {
     // an open idle page took a whole core on a real library (each reread rebuilt the suggestion list of every filter of
     // every section)
     const { d } = await open(cfg, { ...FACETS, '/RecoPlus/Status': { ...status, countries: ['BE', 'FR', 'GB'] } });
@@ -1297,7 +1297,7 @@ await test('phone: no grid column wider than its container, section card header 
 });
 
 // ---- token fields (several free or suggested values): one component for every list filter
-await test('jetons : frappe caractère par caractère puis Entrée, propositions, retrait par clic et Retour arrière, valeur inconnue gardée', async () => {
+await test('tokens: typing character by character then Enter, suggestions, removal by click and Backspace, unknown value kept', async () => {
     const { d, w, saved } = await open(cfg, FACETS);
     await wait(50);
     const id = 'rp_s_PourToi_Genres';
@@ -1354,7 +1354,7 @@ await test('jetons : frappe caractère par caractère puis Entrée, propositions
     assert.deepEqual(chipsOf(again.d, 'rp_l_ExcludedTags'), ['zombie']);
 });
 
-await test('jetons : chaque filtre de liste a « Inclure » et « Exclure », nommés avec leur filtre, dans chaque carte', async () => {
+await test('tokens: each list filter has « Include » and « Exclude », named with their filter, in each card', async () => {
     const { d } = await open(cfg, FACETS);
     await wait(50);
     const pairs = [['Genres', 'ExcludeGenres', 'Genres'], ['Tags', 'ExcludeTags', 'Étiquettes et mots-clés'], ['Libraries', 'ExcludeLibraries', 'Bibliothèques'],
@@ -1376,7 +1376,7 @@ await test('jetons : chaque filtre de liste a « Inclure » et « Exclure », no
     assert.deepEqual([...d.querySelectorAll('#rp_s_PourToi_Languages_dl option')].map((x) => x.value).length, 2, 'langues proposées');
 });
 
-await test('jetons : page anglaise (libellés, bouton de retrait)', async () => {
+await test('tokens: English page (labels, removal button)', async () => {
     const { d } = await open({ ...cfg, Language: 'English' }, { ...FACETS, '/RecoPlus/I18n': { lang: 'en', dict: {} } });
     await wait(50);
     assert.equal(d.querySelector('label[for="rp_s_PourToi_Genres"]').textContent, EN['Inclure (au moins un)']);
@@ -1386,7 +1386,7 @@ await test('jetons : page anglaise (libellés, bouton de retrait)', async () => 
     assert.equal(x.getAttribute('aria-label'), EN['Retirer {0}'].replace('{0}', 'Documentaire'));
 });
 
-await test('cartes : un cadre par groupe, un par sous-ensemble et par filtre ; modèle vierge ; réglages en plus selon le niveau', async () => {
+await test('cards: a frame per group, one per subset and per filter; blank template; more settings by level', async () => {
     const { d, w, saved } = await open(cfg);
     await wait(50);
     // which field relates to what: each setting in its group's frame, the subsets in theirs
@@ -1425,7 +1425,7 @@ await test('cartes : un cadre par groupe, un par sous-ensemble et par filtre ; m
     assert.ok(!blank.Pins && !blank.Anchored && !blank.Genres.length, 'rien de particulier');
 });
 
-await test('boîtes : repliables par leur titre (un bouton), dépliées par défaut, repliage retenu par le navigateur', async () => {
+await test('boxes: foldable by their title (a button), unfolded by default, folding remembered by the browser', async () => {
     const url = 'http://localhost/web/#/configurationpage?name=RecoPlus';
     const first = await open(cfg, { __url: url });
     const d = first.d;
@@ -1455,7 +1455,7 @@ await test('boîtes : repliables par leur titre (un bouton), dépliées par déf
     assert.ok(!box2.classList.contains('rp-folded'));
 });
 
-await test('activité de l\'accueil : coupée par défaut (réglages grisés), effacement de comptes choisis, tableau de l\'onglet État', async () => {
+await test('home activity: off by default (settings greyed), erasing chosen accounts, State tab table', async () => {
     const erased = [];
     const activity = { All: { Shown: 40, Opened: 6, Requested: 1, Started: 3, Finished: 1, OpenRate: 0.15 }, BySection: { Tendances: { Shown: 40, Opened: 6, Requested: 1, Started: 3, Finished: 1, OpenRate: 0.15 } },
         ByPosition: { '1-5': { Shown: 20, Opened: 5, Requested: 1, Started: 3, Finished: 1, OpenRate: 0.25 } }, BySettings: { 'Tendances · 1a2b3c4d': { Shown: 40, Opened: 6, Requested: 1, Started: 3, Finished: 1, OpenRate: 0.15 } }, Accounts: 2, Days: 12 };
@@ -1486,7 +1486,7 @@ await test('activité de l\'accueil : coupée par défaut (réglages grisés), e
     assert.equal(saved[0].TrackActivity, false);
 });
 
-await test('diversité dans chaque section : coupée par défaut (force de chaque section grisée), rallumée par le réglage commun, sauf là où le goût ne fait pas l\'ordre', async () => {
+await test('diversity in each section: off by default (each section\'s strength greyed), on again through the common setting, except where taste does not make the order', async () => {
     const { d, w, saved } = await open(cfg);
     await wait(50);
     const field = (id) => sec(d, id, 'DiversityPercent').closest('.rp-field');
@@ -1508,7 +1508,7 @@ await test('diversité dans chaque section : coupée par défaut (force de chaqu
     void w;
 });
 
-await test('réglages expérimentaux : une pastille à côté du libellé, la raison dans la bulle, rien d\'autre de marqué', async () => {
+await test('experimental settings: a badge next to the label, the reason in the bubble, nothing else marked', async () => {
     const { d } = await open(cfg);
     await wait(50);
     const marked = (input) => { const f = input.closest('.rp-field'); return !!f.querySelector('.rp-exp') && /Expérimental : .+\./.test(f.querySelector('.rp-tip').getAttribute('aria-label')); };
@@ -1523,7 +1523,7 @@ await test('réglages expérimentaux : une pastille à côté du libellé, la ra
     assert.ok(!d.getElementById('rp_e_WCollab').closest('.rp-field').querySelector('.rp-exp'));
 });
 
-await test('mode expérimental : réglages et options expérimentaux masqués par défaut, visibles avec la case de la boîte Diagnostic', async () => {
+await test('experimental mode: experimental settings and options hidden by default, visible with the Diagnosis box checkbox', async () => {
     const { d, w } = await open({ ...cfg, CalibrationMethod: 'ChoiceModel' });
     await wait(50);
     const page = d.getElementById('RecoPlusConfigPage');
@@ -1552,7 +1552,7 @@ await test('mode expérimental : réglages et options expérimentaux masqués pa
     assert.ok(!shown(cellOf(d.getElementById('rp_e_WOrigin'))));
 });
 
-await test('correction de l\'époque : sous les listes de tous les temps seulement (plusieurs listes pour un même réglage)', async () => {
+await test('era correction: under the all-time lists only (several lists for one setting)', async () => {
     const { d, w } = await open(cfg);
     await wait(50);
     assert.ok(sec(d, 'Populaires', 'EraCorrection') && sec(d, 'Meilleurs', 'EraCorrection'));
@@ -1561,7 +1561,7 @@ await test('correction de l\'époque : sous les listes de tous les temps seuleme
     void w;
 });
 
-await test('films ou séries : une section d\'une seule sorte grise les minimums et les votes de l\'autre, et les rallume', async () => {
+await test('films or series: a section of a single kind greys the other\'s minimums and votes, and turns them back on', async () => {
     const { d, w } = await open(cfg);
     await wait(50);
     const off = (k) => sec(d, 'PourToi', k).closest('.rp-field').classList.contains('rp-off');
@@ -1579,7 +1579,7 @@ await test('films ou séries : une section d\'une seule sorte grise les minimums
     void w;
 });
 
-await test('classement d\'une liste : ordre de TMDb par défaut (part de la note et part gardée grisées), public et note mêlés les rallume ; à venir : sans objet', async () => {
+await test('order of a list: TMDb\'s order by default (rating share and kept share greyed), audience and rating mixed turn them on; upcoming: not applicable', async () => {
     const { d, w, saved } = await open(cfg);
     await wait(50);
     const field = (id, k) => sec(d, id, k).closest('.rp-field');
@@ -1596,7 +1596,7 @@ await test('classement d\'une liste : ordre de TMDb par défaut (part de la note
     void w;
 });
 
-await test('cartes repliées : une ligne de résumé, dépliées par un bouton, retenues par le navigateur, jamais enregistrées', async () => {
+await test('folded cards: a one-line summary, unfolded by a button, remembered by the browser, never saved', async () => {
     const { d, w, saved } = await open(cfg, { __url: 'http://localhost/web/' });
     await wait(50);
     // folded by default: a one-line header (↑ ↓, switch and title, summary, Duplicate, Delete, unfold)
@@ -1636,7 +1636,7 @@ await test('cartes repliées : une ligne de résumé, dépliées par un bouton, 
     assert.ok(!JSON.stringify(saved[0]).includes('recoplus.sections.open') && !('Open' in saved[0].HomeSections[0]) && !('Expanded' in saved[0].HomeSections[0]));
 });
 
-await test('cartes toutes repliées : enregistrer ne change aucune valeur, ni de section ni d\'ailleurs', async () => {
+await test('all cards folded: saving changes no value, neither of a section nor elsewhere', async () => {
     const stored = JSON.parse(JSON.stringify(cfg));
     stored.HomeSections[0].Genres = ['Animation'];
     stored.HomeSections[0].YearMin = 1990;
@@ -1650,7 +1650,7 @@ await test('cartes toutes repliées : enregistrer ne change aucune valeur, ni de
     assert.deepEqual(saved[0].HomeSections, stored.HomeSections);
 });
 
-await test('libellés des cartes clairs hors contexte : taille, minimum, 0 = aucune en filigrane', async () => {
+await test('card labels clear out of context: size, minimum, 0 = none as a placeholder', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     c.HomeSections[0].YearMax = 2010;
     const { d, saved } = await open(c);
@@ -1671,7 +1671,7 @@ await test('libellés des cartes clairs hors contexte : taille, minimum, 0 = auc
 
 // a change within one card rebuilds that card alone: rebuilding them all (1.7.1) lagged and, as Jellyfin upgraded the
 // components of the cards above, scrolled the page once the lag was over ("Source of titles", 2026-12-09)
-await test('cartes de section : un changement ne reconstruit que sa carte, le reste mis à jour en place', async () => {
+await test('section cards: a change rebuilds only its card, the rest updated in place', async () => {
     const { d } = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} } });
     await wait(30);
     const nodes = () => new Map([...d.querySelectorAll('#rpSections .rp-section')].map((c) => [c.getAttribute('data-id'), c]));
@@ -1702,7 +1702,7 @@ await test('cartes de section : un changement ne reconstruit que sa carte, le re
 
 // common settings greyed by what the sections hold: a change within a card re-greys them too (the targeted refresh of a
 // card must not forget them)
-await test('réglages communs grisés selon les sections : suivent un changement dans une carte', async () => {
+await test('common settings greyed by the sections: follow a change in a card', async () => {
     const { d } = await open({ ...cfg, ExtendedEnabled: true, SeerrEnabled: true });
     await wait(30);
     const off = (k) => d.getElementById('rp_c_' + k).closest('.rp-field').classList.contains('rp-off');

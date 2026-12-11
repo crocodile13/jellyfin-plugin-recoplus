@@ -41,7 +41,7 @@ async function open(me, opts) {
     return { w, d: w.document, posts };
 }
 
-await test('pays : automatique avec la raison, puis la liste des pays ; le choix et la case s\'enregistrent', async () => {
+await test('country: automatic with the reason, then the list of countries; the choice and the box are saved', async () => {
     const { d, posts } = await open(ME);
     assert.equal(d.getElementById('rpuRegionBox').hidden, false);
     assert.equal(d.getElementById('rpuClosed').hidden, true);
@@ -68,7 +68,7 @@ await test('pays : automatique avec la raison, puis la liste des pays ; le choix
     assert.deepEqual(posts[1].body, { Region: null, Extended: null });
 });
 
-await test('pays : international et plusieurs pays (liste saisie, relue au chargement)', async () => {
+await test('country: international and several countries (typed list, read back on load)', async () => {
     const { d, posts } = await open({ ...ME, region: { ...ME.region, chosen: 'FR,BE', current: 'FR,BE' } });
     assert.equal(d.getElementById('rpuRegion').value, 'custom');
     assert.equal(d.getElementById('rpuCustomBox').hidden, false);
@@ -93,7 +93,7 @@ await test('pays : international et plusieurs pays (liste saisie, relue au charg
     assert.deepEqual(posts[1].body, { Region: '*', Extended: null });
 });
 
-await test('activité de l\'accueil : la case n\'apparaît que si l\'administrateur la mesure et laisse le choix ; décochée, le refus est envoyé', async () => {
+await test('home activity: the box appears only if the administrator measures it and leaves the choice; unticked, the refusal is sent', async () => {
     const off = await open(ME);
     assert.equal(off.d.getElementById('rpuActBox').hidden, true, 'mesure coupée (défaut) : rien à choisir');
     const { d, posts } = await open({ ...ME, activity: { canSet: true, mine: true } });
@@ -105,7 +105,7 @@ await test('activité de l\'accueil : la case n\'apparaît que si l\'administrat
     assert.equal(posts[0].body.Activity, false);
 });
 
-await test('réglages fermés : seulement le message, rien à enregistrer', async () => {
+await test('settings closed: only the message, nothing to save', async () => {
     const { d } = await open({ ...ME, open: false, region: { ...ME.region, canSet: false }, extended: { ...ME.extended, canSet: false } });
     assert.equal(d.getElementById('rpuClosed').hidden, false);
     assert.equal(d.getElementById('rpuRegionBox').hidden, true);
@@ -113,13 +113,13 @@ await test('réglages fermés : seulement le message, rien à enregistrer', asyn
     assert.equal(d.getElementById('rpuSaveBox').hidden, true);
 });
 
-await test('sans Seerr ou sans le droit : la case des titres hors bibliothèque n\'apparaît pas ; pays fixé par l\'administrateur dit', async () => {
+await test('without Seerr or without the right: the box of titles outside the library does not appear; country set by the administrator said', async () => {
     const { d } = await open({ ...ME, region: { ...ME.region, server: 'CH', auto: 'CH', detected: false }, extended: { canSet: false, server: false, mine: null } });
     assert.equal(d.getElementById('rpuExtBox').hidden, true);
     assert.match(d.getElementById('rpuRegionWhy').textContent, /fixé par l'administrateur/);
 });
 
-await test('en anglais : les textes sources, sans dictionnaire', async () => {
+await test('in English: the source texts, without a dictionary', async () => {
     const { d } = await open(ME, { lang: 'en', i18n: { lang: 'en', dict: {} } });
     assert.equal(d.querySelector('h2').textContent, 'Reco+: my settings');
     assert.match(d.getElementById('rpuRegionWhy').textContent, /^Automatic: .*browser time zone/);
@@ -131,7 +131,7 @@ await test('country names follow the page\'s language: a browser in a language t
     assert.deepEqual(names, ['Belgium', 'Canada', 'France']);
 });
 
-await test('langue : chaque texte de la page a sa traduction française, allemande et espagnole (mêmes paramètres)', async () => {
+await test('language: each text of the page has its French, German and Spanish translation (same parameters)', async () => {
     const texts = new Set();
     for (const m of HTML.matchAll(/data-t="([^"]+)"/g)) { texts.add(m[1].replace(/&amp;/g, '&')); }
     for (const m of HTML.matchAll(/\btrf?\('((?:[^'\\]|\\.)*)'/g)) { texts.add(m[1].replace(/\\'/g, '\'')); }
@@ -146,7 +146,7 @@ await test('langue : chaque texte de la page a sa traduction française, alleman
     }
 });
 
-await test('aucun texte venu du serveur n\'est inséré comme du HTML', async () => {
+await test('no text from the server is inserted as HTML', async () => {
     const { d } = await open({ ...ME, countries: ['<img src=x onerror=alert(1)>'] });
     assert.equal(d.querySelectorAll('#RecoPlusUserPage img').length, 0);
     assert.doesNotMatch(HTML, /innerHTML|insertAdjacentHTML|document\.write/);
