@@ -96,7 +96,7 @@ function inter(size, items, every = 3) {
 const pour = (layout) => ({ RecoPlusPourToi: layout });
 const base = { enabled: true, homeRow: true, hss: true, rowSize: 6, canRequest: true, title: 'À découvrir', seerrUrl: 'https://seerr.example', items: ext(8), layouts: pour(inter(6, ext(8))) };
 
-await test('composition : bibliothèque et hors bibliothèque dans l\'ordre du serveur, taille gardée', async () => {
+await test('composition: library and outside the library in the server\'s order, size kept', async () => {
     const { w } = page({ data: { ...base, layouts: {} } });
     const c = (lib, layout, have, size) => Array.from(w.__recoPlusCompose(lib, layout, Object.fromEntries(have.map((k) => [k, 'E:' + k])), size));
     const lib = ['L0', 'L1', 'L2', 'L3', 'L4'];
@@ -107,7 +107,7 @@ await test('composition : bibliothèque et hors bibliothèque dans l\'ordre du s
     assert.deepEqual(c(lib, ['', '', '', '', '', 'a'], ['a'], 3), ['L0', 'L1', 'L2'], 'jamais plus que la taille');
 });
 
-await test('HSS + Jellyfin Enhanced : cartes JE mélangées, titres demandés/disponibles écartés', async () => {
+await test('HSS + Jellyfin Enhanced: JE cards mixed in, requested/available titles dismissed', async () => {
     const items = ext(8);
     const p = page({ hssCards: 10, data: { ...base, rowSize: 10, layouts: pour(inter(10, items, 2)) }, je: jeStub({ status: { 1001: 2, 1004: 5 } }) });
     await wait(700);
@@ -124,7 +124,7 @@ await test('HSS + Jellyfin Enhanced : cartes JE mélangées, titres demandés/di
     assert.equal(p.w.JellyfinEnhanced.jellyseerrAPI.fetched, 5, 'seulement les titres de la rangée');
 });
 
-await test('aucun doublon quand la page change, réinsertion quand HSS recharge la rangée', async () => {
+await test('no duplicate when the page changes, reinsertion when HSS reloads the row', async () => {
     const p = page({ hssCards: 6, data: base, je: jeStub() });
     await wait(700);
     const n1 = p.sections.querySelectorAll('.recoplus-ext').length;
@@ -140,7 +140,7 @@ await test('aucun doublon quand la page change, réinsertion quand HSS recharge 
     assert.equal(p.calls.getJSON, 1, 'réponse serveur gardée en cache');
 });
 
-await test('mélange libre : chaque titre à la place décidée par le serveur, la rangée garde sa taille', async () => {
+await test('free mix: each title at the place the server decided, the row keeps its size', async () => {
     const p = page({ hssCards: 6, data: { ...base, layouts: pour(['', 'movie:1000', '', '', '', 'movie:1001']) }, je: jeStub() });
     await wait(700);
     assert.deepEqual(p.row(), ['L', 'E:1000', 'L', 'L', 'L', 'E:1001']);
@@ -149,7 +149,7 @@ await test('mélange libre : chaque titre à la place décidée par le serveur, 
     assert.equal(p.sections.querySelectorAll('.recoplus-ext').length, 2, 'pas de doublon');
 });
 
-await test('rien à montrer : la rangée n\'est plus retraitée à chaque changement de page', async () => {
+await test('nothing to show: the row is no longer processed again at each page change', async () => {
     const items = ext(2);
     const p = page({ hssCards: 4, data: { ...base, items, layouts: pour(['', '', 'movie:1000', 'movie:1001']) }, je: jeStub({ status: { 1000: 5, 1001: 5 } }) });
     await wait(700);
@@ -167,13 +167,13 @@ await test('rien à montrer : la rangée n\'est plus retraitée à chaque change
     assert.equal(p.row().length, 4, 'bibliothèque intacte');
 });
 
-await test('demandes arrivées en tête : jamais précédées d\'un titre hors bibliothèque', async () => {
+await test('arrived requests on top: never preceded by a title outside the library', async () => {
     const p = page({ hssCards: 6, data: { ...base, layouts: pour(['', '', '', '', 'movie:1000', '']) }, je: jeStub() });
     await wait(700);
     assert.deepEqual(p.row(), ['L', 'L', 'L', 'L', 'E:1000', 'L']);
 });
 
-await test('plusieurs rangées : chacune reçoit ses titres, Seerr seul remplace la bibliothèque', async () => {
+await test('several rows: each gets its titles, Seerr only replaces the library', async () => {
     const items = ext(6);
     const layouts = {
         RecoPlusPourToi: ['', 'movie:1000', '', ''],
@@ -193,7 +193,7 @@ await test('plusieurs rangées : chacune reçoit ses titres, Seerr seul remplace
     assert.equal(p.sections.querySelectorAll('.recoplus-ext').length, 6, 'chaque titre une seule fois');
 });
 
-await test('rangée sans aucun titre de la bibliothèque (À venir, tendance déjà vue) : remplie hors bibliothèque, démasquée, à la forme des autres', async () => {
+await test('row without any library title (Upcoming, trending already watched): filled outside the library, unhidden, shaped like the others', async () => {
     const items = ext(4);
     const layouts = { RecoPlusPourToi: ['', '', ''], RecoPlusAVenir: ['movie:1000', 'movie:1001'], RecoPlusTendances: [] };
     const p = page({ hssCards: 3, shape: 'Backdrop', data: { ...base, rowSize: 3, items, layouts } });
@@ -222,7 +222,7 @@ await test('rangée sans aucun titre de la bibliothèque (À venir, tendance dé
     assert.equal(avenir.classList.contains('hide'), false, 'démasquée au retour');
 });
 
-await test('cartes tout de suite : celles de Reco+ d\'abord, puis chacune remplacée à sa place par Jellyfin Enhanced dès que sa fiche arrive', async () => {
+await test('cards at once: Reco+\'s first, then each replaced in place by Jellyfin Enhanced\'s as soon as its page arrives', async () => {
     // pages arriving out of order and slowly (the second before the first)
     let release = {};
     const slow = (w) => {
@@ -246,14 +246,14 @@ await test('cartes tout de suite : celles de Reco+ d\'abord, puis chacune rempla
     assert.equal(p.sections.querySelectorAll('.recoplus-own').length, 0);
 });
 
-await test('Seerr seul sans aucun titre montrable : la rangée garde la bibliothèque', async () => {
+await test('Seerr only without any title to show: the row keeps the library', async () => {
     const items = ext(2);
     const p = page({ hssCards: 3, data: { ...base, items, layouts: pour(['movie:1000', 'movie:1001']) }, je: jeStub({ status: { 1000: 5, 1001: 2 } }) });
     await wait(700);
     assert.deepEqual(p.row(), ['L', 'L', 'L']);
 });
 
-await test('sans Jellyfin Enhanced : cartes Reco+ avec bouton Demander', async () => {
+await test('without Jellyfin Enhanced: Reco+ cards with a Request button', async () => {
     const p = page({ hssCards: 4, data: { ...base, layouts: pour(inter(4, ext(8), 2)) } });
     await wait(700);
     const cards = p.sections.querySelectorAll('.RecoPlusPourToi .recoplus-ext');
@@ -267,7 +267,7 @@ await test('sans Jellyfin Enhanced : cartes Reco+ avec bouton Demander', async (
     assert.equal(btn.textContent, '✓ requested');
 });
 
-await test('Jellyfin Enhanced non relié à Seerr : cartes Reco+', async () => {
+await test('Jellyfin Enhanced not linked to Seerr: Reco+ cards', async () => {
     const p = page({ hssCards: 4, data: { ...base, layouts: pour(inter(4, ext(8), 2)) }, je: jeStub({ active: false }) });
     await wait(700);
     const cards = p.sections.querySelectorAll('.RecoPlusPourToi .recoplus-ext');
@@ -276,7 +276,7 @@ await test('Jellyfin Enhanced non relié à Seerr : cartes Reco+', async () => {
     assert.equal(p.w.JellyfinEnhanced.jellyseerrUI.created.length, 0);
 });
 
-await test('sans Home Screen Sections : une seule rangée à part, sous la première', async () => {
+await test('without Home Screen Sections: a single separate row, under the first one', async () => {
     const p = page({ data: { ...base, hss: false, layouts: {} } });
     await wait(700);
     p.sections.appendChild(p.w.document.createElement('div'));
@@ -303,7 +303,7 @@ await test('sans Home Screen Sections : une seule rangée à part, sous la premi
 function jellyfinPause(sections) { for (const e of sections.querySelectorAll('.itemsContainer')) { e.pause(); } }
 function jellyfinResume(sections) { for (const e of sections.querySelectorAll('.itemsContainer')) { if (e.resume) { e.resume({}); } } }
 
-await test('contrat jellyfin-web : quitter l\'accueil puis y revenir, avec et sans Home Screen Sections', async () => {
+await test('jellyfin-web contract: leave the home screen then come back, with and without Home Screen Sections', async () => {
     for (const data of [{ ...base, hss: false, layouts: {} }, base]) {
         const p = page({ hssCards: data.hss ? 6 : 0, data });
         await wait(700);
@@ -318,7 +318,7 @@ await test('contrat jellyfin-web : quitter l\'accueil puis y revenir, avec et sa
     }
 });
 
-await test('affiche d\'une carte Reco+ : toujours un lien, vers la page Seerr, sinon vers celle de TMDb', async () => {
+await test('poster of a Reco+ card: always a link, to the Seerr page, otherwise to TMDb\'s', async () => {
     const poster = async (data) => {
         const p = page({ data: { ...base, hss: false, layouts: {}, ...data } });
         await wait(700);
@@ -340,7 +340,7 @@ await test('affiche d\'une carte Reco+ : toujours un lien, vers la page Seerr, s
     }
 });
 
-await test('aucune rangée avec des titres hors bibliothèque : rien n\'est ajouté', async () => {
+await test('no row with titles outside the library: nothing is added', async () => {
     const p = page({ hssCards: 6, data: { ...base, homeRow: false, layouts: {} }, je: jeStub() });
     await wait(700);
     assert.equal(p.sections.querySelectorAll('.recoplus-ext').length, 0);
@@ -349,7 +349,7 @@ await test('aucune rangée avec des titres hors bibliothèque : rien n\'est ajou
     assert.equal(q.sections.querySelectorAll('#recoplus-extended-row').length, 0, 'pas de rangée à part non plus');
 });
 
-await test('affiche refusée si le chemin n\'est pas un chemin TMDb', async () => {
+await test('poster refused if the path is not a TMDb path', async () => {
     const items = [{ ...ext(1)[0], PosterPath: '/x.jpg") ; background:url(https://evil' }];
     const p = page({ hssCards: 3, data: { ...base, items, layouts: pour(inter(3, items, 2)) } });
     await wait(700);
@@ -371,7 +371,7 @@ function ioStub() {
     return IO;
 }
 
-await test('rangées « Parce que tu as aimé … » renommées pour le compte', async () => {
+await test('« Because you liked … » rows renamed for the account', async () => {
     const p = page({ data: { ...base, homeRow: false, rowTitles: { RecoPlusParceQue1: 'Parce que tu as aimé Dune', 'bad id': 'x' } } });
     const s = p.w.document.createElement('div');
     s.className = 'verticalSection RecoPlusParceQue1 section2';
@@ -382,7 +382,7 @@ await test('rangées « Parce que tu as aimé … » renommées pour le compte',
     assert.equal(s.querySelector('.sectionTitle').children.length, 0, 'texte seul, aucun HTML');
 });
 
-await test('affichages : carte visible au moins 1 s dans une rangée Reco+, une fois par jour ; ouverte = remise à zéro', async () => {
+await test('impressions: card visible at least 1 s in a Reco+ row, once a day; opened = reset', async () => {
     const IO = ioStub();
     const p = page({ hssCards: 3, data: { ...base, homeRow: false, layouts: {}, track: true }, io: IO });
     await wait(700);
@@ -405,7 +405,7 @@ await test('affichages : carte visible au moins 1 s dans une rangée Reco+, une 
     assert.deepEqual(JSON.parse(posts[0].data), { Shown: ['a'.repeat(31) + '0'], Opened: ['a'.repeat(31) + '2'], Events: [] }, 'mesure de l\'activité coupée : aucun événement');
 });
 
-await test('activité de l\'accueil (mesure active) : la rangée, la place et la sorte de chaque carte vue ou ouverte, sans les titres montrés si ceux-ci sont coupés', async () => {
+await test('home activity (measurement on): the row, place and kind of each card seen or opened, without the titles shown if those are off', async () => {
     const IO = ioStub();
     const p = page({ hssCards: 3, data: { ...base, homeRow: false, layouts: {}, track: false, activity: ['open', 'shown'] }, io: IO });
     await wait(700);
@@ -424,7 +424,7 @@ await test('activité de l\'accueil (mesure active) : la rangée, la place et la
     ]);
 });
 
-await test('affichages coupés : rien n\'est observé ni envoyé', async () => {
+await test('impressions off: nothing is observed nor sent', async () => {
     const IO = ioStub();
     const p = page({ hssCards: 3, data: { ...base, homeRow: false, layouts: {}, track: false }, io: IO });
     await wait(700);
@@ -434,7 +434,7 @@ await test('affichages coupés : rien n\'est observé ni envoyé', async () => {
     assert.equal(p.calls.posts.length, 0);
 });
 
-await test('identifiants de carte : Jellyfin (avec ou sans tirets) et TMDb seulement', async () => {
+await test('card identifiers: Jellyfin (with or without dashes) and TMDb only', async () => {
     const p = page({ data: { ...base, homeRow: false } });
     const mk = (attrs) => { const c = p.w.document.createElement('div'); Object.entries(attrs).forEach(([k, v]) => c.setAttribute(k, v)); return c; };
     assert.equal(p.w.__recoPlusCardId(mk({ 'data-id': '0123456789ABCDEF0123456789abcdef' })), '0123456789abcdef0123456789abcdef');
@@ -443,7 +443,7 @@ await test('identifiants de carte : Jellyfin (avec ou sans tirets) et TMDb seule
     assert.equal(p.w.__recoPlusCardId(mk({ 'data-id': '../../x' })), null);
 });
 
-await test('rangée en paysage (HSS) : cartes Jellyfin Enhanced au même format, avec l\'image de fond', async () => {
+await test('landscape row (HSS): Jellyfin Enhanced cards in the same format, with the background image', async () => {
     const p = page({ hssCards: 6, data: base, je: jeStub(), shape: 'Backdrop' });
     await wait(700);
     const ext = [...p.sections.querySelectorAll('.RecoPlusPourToi .recoplus-ext')];
@@ -455,7 +455,7 @@ await test('rangée en paysage (HSS) : cartes Jellyfin Enhanced au même format,
     });
 });
 
-await test('rangée en paysage sans Jellyfin Enhanced : cartes Reco+ au format de la rangée', async () => {
+await test('landscape row without Jellyfin Enhanced: Reco+ cards in the row\'s format', async () => {
     const items = ext(2).map((x, i) => ({ ...x, BackdropPath: i === 0 ? '/bd.jpg' : null }));
     const p = page({ hssCards: 6, data: { ...base, items, layouts: pour(inter(6, items)) }, shape: 'Backdrop' });
     await wait(700);
@@ -466,7 +466,7 @@ await test('rangée en paysage sans Jellyfin Enhanced : cartes Reco+ au format d
     assert.ok(c[1].querySelector('.cardImageContainer').classList.contains('recoplus-whole'), 'sans image de fond : affiche entière');
 });
 
-await test('Jellyfin Enhanced chargé après coup : ses cartes remplacent celles de Reco+', async () => {
+await test('Jellyfin Enhanced loaded afterwards: its cards replace Reco+\'s', async () => {
     const p = page({ hssCards: 6, data: base, jeWait: 300 });
     await wait(1000);
     assert.ok(p.sections.querySelector('.RecoPlusPourToi .recoplus-own'), 'd\'abord les cartes de secours');
@@ -477,7 +477,7 @@ await test('Jellyfin Enhanced chargé après coup : ses cartes remplacent celles
     assert.ok(p.sections.querySelectorAll('.RecoPlusPourToi .jellyseerr-card').length > 0);
 });
 
-await test('Jellyfin Enhanced 12.17 : son module Seerr demandé à son chargeur, puis ses cartes', async () => {
+await test('Jellyfin Enhanced 12.17: its Seerr module asked from its loader, then its cards', async () => {
     const full = jeStub();
     const lazy = (w) => {
         const asked = [];
@@ -491,7 +491,7 @@ await test('Jellyfin Enhanced 12.17 : son module Seerr demandé à son chargeur,
     assert.ok(p.sections.querySelectorAll('.RecoPlusPourToi .jellyseerr-card').length > 0);
 });
 
-await test('Jellyfin Enhanced sans Seerr : rien demandé à son chargeur, cartes Reco+', async () => {
+await test('Jellyfin Enhanced without Seerr: nothing asked from its loader, Reco+ cards', async () => {
     let asked = 0;
     const p = page({ hssCards: 6, data: base, je: () => ({ pluginConfig: { JellyseerrEnabled: false }, loader: { ensure() { asked++; return Promise.resolve(); } } }), jeWait: 300 });
     await wait(1000);
@@ -499,7 +499,7 @@ await test('Jellyfin Enhanced sans Seerr : rien demandé à son chargeur, cartes
     assert.ok(p.sections.querySelector('.RecoPlusPourToi .recoplus-own'));
 });
 
-await test('Jellyfin Enhanced attendu quelques instants avant de se rabattre sur les cartes Reco+', async () => {
+await test('Jellyfin Enhanced awaited a few moments before falling back on Reco+ cards', async () => {
     const p = page({ hssCards: 6, data: base, jeWait: 2000 });
     setTimeout(() => { p.w.JellyfinEnhanced = jeStub()(p.w); }, 500);
     await wait(1500);
@@ -507,7 +507,7 @@ await test('Jellyfin Enhanced attendu quelques instants avant de se rabattre sur
     assert.ok(p.sections.querySelectorAll('.RecoPlusPourToi .jellyseerr-card').length > 0);
 });
 
-await test('Jellyfin Enhanced refuse toutes les fiches Seerr (403) : cartes Reco+ à leur place, sans boucle', async () => {
+await test('Jellyfin Enhanced refuses every Seerr page (403): Reco+ cards in their place, without a loop', async () => {
     const fail = Object.fromEntries(ext(8).map((x, i) => [x.TmdbId, i % 2 ? 'reject' : 'null']));
     const items = ext(8);
     const p = page({ hssCards: 6, data: { ...base, items, layouts: pour(['', 'movie:1000', 'movie:1001', '', '', '']) }, je: jeStub({ fail }) });
@@ -521,7 +521,7 @@ await test('Jellyfin Enhanced refuse toutes les fiches Seerr (403) : cartes Reco
     assert.equal(p.sections.querySelectorAll('.recoplus-ext').length, 2);
 });
 
-await test('fiche refusée au compte par Jellyfin Enhanced (403, contrôle parental) : titre écarté, pas de carte Reco+', async () => {
+await test('page refused to the account by Jellyfin Enhanced (403, parental control): title dismissed, no Reco+ card', async () => {
     const fail = { 1000: 'null', 1001: 'null', 1002: 'reject' };
     const p = page({ hssCards: 10, data: { ...base, rowSize: 10, items: ext(4), layouts: pour(inter(10, ext(4), 2)) }, je: jeStub({ fail }), jeHttp: { 1000: 403, 1001: 504, 1002: 403 } });
     await wait(700);
@@ -531,7 +531,7 @@ await test('fiche refusée au compte par Jellyfin Enhanced (403, contrôle paren
     assert.equal(p.calls.je.length, 3, 'raison du refus lue seulement pour les fiches manquantes');
 });
 
-await test('raison affichée : celle du serveur, sinon « Because you liked … » (textes par défaut en anglais)', async () => {
+await test('reason shown: the server\'s, otherwise « Because you liked … » (default texts in English)', async () => {
     const items = ext(2).map((it, i) => ({ ...it, Reason: i === 0 ? 'De Hayao Miyazaki' : '' }));
     const p = page({ hssCards: 4, data: { ...base, items, layouts: pour(inter(4, items, 2)) } });
     await wait(700);
@@ -540,7 +540,7 @@ await test('raison affichée : celle du serveur, sinon « Because you liked … 
     assert.equal(imgs[1].title, 'Because you liked Aimé 1');
 });
 
-await test('langue : celle de l\'interface Jellyfin envoyée au serveur, textes du serveur utilisés', async () => {
+await test('language: the Jellyfin interface\'s sent to the server, the server\'s texts used', async () => {
     const texts = { request: 'Request', requested: '✓ requested', failed: 'Request failed', series: 'series', because: 'Because you liked {0}', title: 'Discover for you' };
     const items = ext(3).map((it) => ({ ...it, Reason: '' }));
     const p = page({ hssCards: 4, data: { ...base, texts, items, layouts: pour(inter(4, items, 2)) } });
@@ -554,7 +554,7 @@ await test('langue : celle de l\'interface Jellyfin envoyée au serveur, textes 
     assert.equal(cards[0].querySelector('button').textContent, '✓ requested');
 });
 
-await test('menu du tableau de bord : l\'entrée Reco+ garde l\'icône Material « style » de Jellyfin, intacte', async () => {
+await test('dashboard menu: the Reco+ entry keeps Jellyfin\'s Material « style » icon, intact', async () => {
     const p = page({ hssCards: 0, data: { ...base } });
     const d = p.w.document;
     const nav = d.createElement('nav');
@@ -567,7 +567,7 @@ await test('menu du tableau de bord : l\'entrée Reco+ garde l\'icône Material 
     assert.ok(![...d.querySelectorAll('style')].some((x) => /icon\.svg|mask:/.test(x.textContent)), 'aucune règle qui remplace l\'icône');
 });
 
-await test('fiche d\'un titre ouvert depuis une rangée Reco+ : une ligne discrète dit pourquoi ; rien venant d\'ailleurs, rien sur les cartes', async () => {
+await test('page of a title opened from a Reco+ row: a discreet line says why; nothing from elsewhere, nothing on the cards', async () => {
     const id = 'a'.repeat(31) + '0', other = 'c'.repeat(32);
     const dom = new JSDOM('<!doctype html><html><body><div id="indexPage"><div id="homeTab" class="tabContent" data-index="0"><div class="sections">'
         + '<div class="verticalSection RecoPlusPourToi section1"><div class="itemsContainer"><div class="card" data-id="' + id + '"><span>Kiki</span></div></div></div>'

@@ -53,7 +53,7 @@ dotnet test tests/RecoPlus.Tests -c Release
 cd tests/client && npm install --no-save jsdom@24.1.3 && for f in *.test.mjs; do node "$f" || break; done
 npx --yes eslint@9.17.0 src/Jellyfin.Plugin.RecoPlus/Web/configPage tests/client   # unused or undefined names
 python3 tools/web.py build                                     # settings page: generated from Web/configPage/ (template + ES modules)
-TEST_ONLY='^pays' node configpage.test.mjs                     # only the tests whose name matches
+TEST_ONLY='^country' node configpage.test.mjs                  # only the tests whose name matches
 npx --yes jscpd@4.0.5 --config .jscpd.json                     # repeated code (CI fails if there is any)
 cd prototype && python golden.py ../tests/RecoPlus.Tests/golden.json
 cd tools/reco-export && python test_reco_export.py
