@@ -96,8 +96,6 @@ var SEC_SUB = { TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top
     YearMin: 'years', YearMax: 'years', MinRating: 'years', MinVotesMovies: 'tmdb', MinVotesSeries: 'tmdb', MinTmdbRating: 'tmdb', MinPopularity: 'tmdb', TasteFloor: 'tmdb' };
 var SEC_SUB_NAMES = { top: 'Top of the list', anchor: 'Anchoring', years: 'Years and audience rating', tmdb: 'Thresholds for titles outside the library' };
 var SEC_GROUPS = [['src', 'Source'], ['kind', 'Shape'], ['show', 'Display'], ['order', 'Order and anchoring'], ['filter', 'Filters (empty: none)'], ['ext', 'Titles outside the library']];
-// a change that alters the settings shown (source, shape, anchoring, content) rebuilds the card
-var SEC_REBUILD = ['Source', 'List', 'Kind', 'Anchored', 'Content', 'MixMode', 'Enabled', 'Pins', 'LibraryThresholds'];
 function enumName(v, names) { return typeof v === 'number' ? (names[v] || names[0]) : (names.indexOf(v) >= 0 ? v : names[0]); }
 function secNormalize(c) {
     Object.keys(SEC_ENUMS).forEach(function (k) { c[k] = enumName(c[k], SEC_ENUMS[k]); });
@@ -242,4 +240,4 @@ function sectionsRead(cfg) {
     cfg.NextCustomId = NEXT;
 }
 
-export { PRESETS, SAVED_KIND, SECS, TITLES, SEC_GROUPS, SEC_REBUILD, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, facets, foldBoxes, loadBlank, loadFacets, loadPresets, mainSection, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, sectionsFill, sectionsRead, setSecs, sfShows, sfWhy };
+export { PRESETS, SAVED_KIND, SECS, TITLES, SEC_GROUPS, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, facets, foldBoxes, loadBlank, loadFacets, loadPresets, mainSection, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, sectionsFill, sectionsRead, setSecs, sfShows, sfWhy };
