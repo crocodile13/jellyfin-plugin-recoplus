@@ -190,14 +190,9 @@ public static partial class HomeRows
                         continue;
                     }
 
-                    string? first = null;
-                    foreach (var p in _ctx.Ds.Collections[f.Id].Where(_candidates.Contains))
-                    {
-                        if (first is null || Sagas.Order(_titles[p], _titles[first]) < 0)
-                        {
-                            first = p;
-                        }
-                    }
+                    // the saga's first candidate in the saga's order (the earlier one on a tie)
+                    var parts = _ctx.Ds.Collections[f.Id].Where(_candidates.Contains).ToList();
+                    string? first = parts.Count == 0 ? null : parts.Aggregate((a, b) => Sagas.Order(_titles[b], _titles[a]) < 0 ? b : a);
 
                     if (first is not null && first != id)
                     {
