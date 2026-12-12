@@ -3,7 +3,7 @@ import { G } from './greying.js';
 import { LANG, t, tf } from './i18n.js';
 import { levelHints } from './modes.js';
 import { BULK, bulkPick, renderBulk } from './section-bulk.js';
-import { PRESETS, SAVED_KIND, SECS, SEC_GROUPS, SEC_REBUILD, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, TITLES, facets, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, setSecs, sfShows, sfWhy } from './sections.js';
+import { PRESETS, SAVED_KIND, SECS, SEC_GROUPS, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, TITLES, facets, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, setSecs, sfShows, sfWhy } from './sections.js';
 import { genres, tokenField } from './tokens.js';
 import { $, copy, el, numberOf, page } from './util.js';
 
@@ -21,18 +21,18 @@ function secField(c, f, pairLabel) {
     var attrs = { 'class': 'rp-field', 'data-key': key }, inner;
     if (f[8] !== '1') { attrs['data-level'] = f[8]; }   // display level of the setting in the card
     var wrap = el('div', attrs);
-    var changed = function (rebuild) { secChanged(c, rebuild); };
+    var changed = function () { secChanged(c); };
     var ctl = type === 'tokens' ? null : control(f, id);
     if (type === 'bool') {
         inner = ctl.box;
         var cb = ctl.input;
         cb.checked = !!c[key];
-        cb.addEventListener('change', function () { c[key] = cb.checked; changed(SEC_REBUILD.indexOf(key) >= 0); });
+        cb.addEventListener('change', function () { c[key] = cb.checked; changed(); });
     } else if (type.indexOf('enum:') === 0) {
         inner = ctl.box;
         var sel = ctl.input;
         sel.value = String(c[key]);
-        sel.addEventListener('change', function () { c[key] = sel.value; changed(SEC_REBUILD.indexOf(key) >= 0); });
+        sel.addEventListener('change', function () { c[key] = sel.value; changed(); });
     } else if (type === 'share' || type === 'pct') {
         inner = ctl.box;
         var out = ctl.out, range = ctl.input;
@@ -46,10 +46,9 @@ function secField(c, f, pairLabel) {
     } else {
         inner = ctl.box;
         var inp = ctl.input, ph = '';
-        if (key === 'Title') { ph = secDefaultTitle(c); }
+        if (TITLE_KEYS.indexOf(key) >= 0) { ph = titlePlaceholder(c, key); }
         var noneIfZero = key === 'YearMin' || key === 'YearMax' || key === 'MinRating' || key === 'Size';   // 0 = none / the shared size: empty field, said as a placeholder
         if (noneIfZero) { ph = key === 'Size' ? t('shared size') : t('none|feminine'); }
-        if (key === 'TitleMovies' || key === 'TitleSeries') { ph = c.Id === 'Suite' ? t(key === 'TitleMovies' ? TITLES.Movies : TITLES.Series) : tf(key === 'TitleMovies' ? '{0}: movies' : '{0}: series', (c.Title || '').trim() || secDefaultTitle(c)); }
         if (ph) { inp.placeholder = ph; }
         inp.value = c[key] === undefined || c[key] === null || (noneIfZero && !c[key]) ? '' : String(c[key]);
         inp.addEventListener('input', function () {
@@ -62,15 +61,25 @@ function secField(c, f, pairLabel) {
     if (f[3]) { wrap.appendChild(tip(f)); }
     return wrap;
 }
+// the placeholder of a title field: the default title, which follows the section's other settings (anchoring, list,
+// typed title for the halves): refreshed in place with the card's header
+var TITLE_KEYS = ['Title', 'TitleMovies', 'TitleSeries'];
+function titlePlaceholder(c, key) {
+    if (key === 'Title') { return secDefaultTitle(c); }
+    return c.Id === 'Suite' ? t(key === 'TitleMovies' ? TITLES.Movies : TITLES.Series) : tf(key === 'TitleMovies' ? '{0}: movies' : '{0}: series', (c.Title || '').trim() || secDefaultTitle(c));
+}
 function langName(code) { try { return new Intl.DisplayNames([LANG], { type: 'language' }).of(code) || code; } catch (e) { return code; } }
 
-// a change: the menus of the uses and the reasons follow; the card is only rebuilt for a choice that
-// changes its settings shown, never while typing
-// rebuild: 'all' when the cards changed (added, removed, duplicated), true when this card's settings shown changed
+// What a card shows, derived from its settings (nothing listed by hand): the settings that exist in it and the note of
+// a changed shape. Its greying, header and summary are updated in place; only a change of this rebuilds the card.
+function cardShape(c) { return SF.filter(function (f) { return sfShows(c, f); }).map(function (f) { return f[0]; }).join() + '|' + splitNote(c); }
+// a change: the menus of the uses and the reasons follow; the card is rebuilt only when what it shows changed (never while
+// typing: a text or number changes no setting shown); rebuild 'all' when the cards changed (added, removed, duplicated)
 function secChanged(c, rebuild) {
     if (c && c.__bulk) { c.__changed(); return; }   // editor of several sections: nothing changes before "Apply", it only says what will
     usageOptions();
-    if (rebuild === 'all') { renderSections(); } else if (rebuild) { renderSection(c); } else { refreshHeads(c); sectionsWhen(c); }
+    var card = c && $('#rpSections .rp-section[data-id="' + c.Id + '"]');
+    if (rebuild === 'all') { renderSections(); } else if (card && card.__shape !== cardShape(c)) { renderSection(c); } else { refreshHeads(c); sectionsWhen(c); }
     secsTouch();
     applyTpl();
 }
@@ -131,14 +140,11 @@ function secBody(c, body, shows) {
         });
         if (!grid.children.length) { grid.remove(); }
         body.appendChild(set);
-        if (g[0] === 'kind') {
+        if (g[0] === 'kind' && splitNote(c)) {
             // shape changed: what saving will change in Home Screen Sections
-            var was = SAVED_KIND[c.Id];
-            if (was && (was === 'Split') !== (c.Kind === 'Split')) {
-                body.appendChild(el('p', { 'class': 'rp-splitnote' }, c.Kind === 'Split'
-                    ? '⇉ ' + t('On save: two rows in Home Screen Sections (“…: movies” and “…: series”) in place of this one, for the accounts that showed it.')
-                    : '⇇ ' + t('On save: a single row in Home Screen Sections in place of the two, for the accounts that showed them.')));
-            }
+            body.appendChild(el('p', { 'class': 'rp-splitnote' }, c.Kind === 'Split'
+                ? '⇉ ' + t('On save: two rows in Home Screen Sections (“…: movies” and “…: series”) in place of this one, for the accounts that showed it.')
+                : '⇇ ' + t('On save: a single row in Home Screen Sections in place of the two, for the accounts that showed them.')));
         }
     });
     // settings of this section the display level hides: said discreetly, at the bottom of the unfolded card
@@ -149,6 +155,8 @@ function secBody(c, body, shows) {
     body.appendChild(hint);
     tagExp(body);
 }
+// the shape was changed since the last save (split ↔ single row): saving will change Home Screen Sections, said in the card
+function splitNote(c) { var was = SAVED_KIND[c.Id]; return !!was && (was === 'Split') !== (c.Kind === 'Split'); }
 // summary of a card's header; in choice mode, without its switch, a section turned off says so
 function headChips(c) { return secChips(c).concat(BULK && c.Enabled === false ? [t('off|feminine')] : []); }
 // Every card rebuilt: only when the structure changes (a card added, removed or duplicated, grouped editing switched,
@@ -192,6 +200,7 @@ function refreshHeads(only) {
         if (!c) { return; }
         var i = SECS.indexOf(c), name = secTitle(c);
         card.classList.toggle('rp-cs-off', c.Enabled === false);
+        TITLE_KEYS.forEach(function (k) { var inp = $('#rp_s_' + c.Id + '_' + k); if (inp) { inp.placeholder = titlePlaceholder(c, k); } });
         var chips = card.querySelector('.rp-section-chips');
         if (chips) {
             var want = headChips(c), have = Array.prototype.map.call(chips.children, function (x) { return x.textContent; });
@@ -243,7 +252,7 @@ function buildCard(c) {
         var on = el('label', { 'class': 'checkboxContainer' });
         var cb = el('input', { type: 'checkbox', is: 'emby-checkbox', id: 'rp_s_' + c.Id + '_Enabled', 'aria-label': tf('Enabled: {0}', secTitle(c)) });
         cb.checked = c.Enabled !== false;
-        cb.addEventListener('change', function () { c.Enabled = cb.checked; secChanged(c, true); });
+        cb.addEventListener('change', function () { c.Enabled = cb.checked; secChanged(c); });
         on.appendChild(cb);
         on.appendChild(el('span', { 'class': 'rp-section-name' }, secTitle(c)));
         // title then summary below, in one block that takes the free room of the header
@@ -284,6 +293,7 @@ function buildCard(c) {
         card.appendChild(el('p', { 'class': 'rp-why rp-section-why' }));
         card.appendChild(body);
         secBody(c, body, function (f) { return sfShows(c, f); });
+        card.__shape = cardShape(c);
         return card;
 }
 

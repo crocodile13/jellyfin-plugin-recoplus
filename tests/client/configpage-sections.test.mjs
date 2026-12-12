@@ -1,7 +1,7 @@
 // Section cards of the settings page: node tests/client/configpage-sections.test.mjs (jsdom required).
 import assert from 'node:assert/strict';
 import { test, wait, finish } from './harness.mjs';
-import { open, PRESETS, cfg, sec, setv, chipTexts, submit } from './configpage.harness.mjs';
+import { open, PRESETS, cfg, sec, setv, chipTexts, submit, cardIds } from './configpage.harness.mjs';
 
 const why = (d, id, key) => { const f = sec(d, id, key).closest('.rp-field'); return f.classList.contains('rp-off') ? f.querySelector('.rp-why').textContent : ''; };
 
@@ -59,6 +59,51 @@ await test('add a section: every template adds a card of its kind (the template 
         assert.equal(cards.length, before + 1, `template « ${id || 'blank'} » added no card`);
         if (id) { assert.ok(PRESETS.some((p) => p.Id === id), `template « ${id} » is not a preset`); }
     }
+});
+
+// a change within one card rebuilds that card alone: rebuilding them all (1.7.1) lagged and, as Jellyfin upgraded the
+// components of the cards above, scrolled the page once the lag was over ("Source of titles", 2026-12-09)
+await test('section cards: a change rebuilds only its card, the rest updated in place', async () => {
+    const { d } = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} } });
+    await wait(30);
+    const nodes = () => new Map([...d.querySelectorAll('#rpSections .rp-section')].map((c) => [c.getAttribute('data-id'), c]));
+    const before = nodes();
+    // a setting that changes the settings shown (source): its card only
+    setv(d, sec(d, 'Tendances', 'Source'), 'Ranking');
+    const after = nodes();
+    assert.notEqual(after.get('Tendances'), before.get('Tendances'), 'the changed card is rebuilt');
+    const rebuilt = [...before.keys()].filter((id) => id !== 'Tendances' && after.get(id) !== before.get(id));
+    assert.deepEqual(rebuilt, [], 'the other cards are the same nodes');
+    // a setting that only greys others (content, anchoring) or the switch: the card stays the same node, updated in place
+    // (what is rebuilt is derived from what the card shows, never from a hand list)
+    const pt = nodes().get('PourToi');
+    setv(d, sec(d, 'PourToi', 'Content'), 'Local');
+    const an = sec(d, 'PourToi', 'Anchored'); an.checked = true; an.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    const sw = d.getElementById('rp_s_PourToi_Enabled'); sw.checked = false; sw.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    assert.equal(nodes().get('PourToi'), pt, 'content, anchoring and the switch rebuild nothing');
+    assert.ok(pt.classList.contains('rp-cs-off'), 'switched off in place');
+    assert.ok(sec(d, 'PourToi', 'OrderBy').disabled, 'anchoring greys the order in place');
+    // a shape that shows other settings (split: the titles of the two halves): rebuilt
+    assert.equal(sec(d, 'PourToi', 'TitleMovies'), null);
+    setv(d, sec(d, 'PourToi', 'Kind'), 'Split');
+    assert.notEqual(nodes().get('PourToi'), pt, 'a split card shows its halves\' titles: rebuilt');
+    assert.ok(sec(d, 'PourToi', 'TitleMovies'));
+    // turning an anchored section off: the next ones' rank follows in their summary, their cards untouched
+    assert.ok(chipTexts(d, 'ParceQue2').includes('anchored: liked title #2'));
+    const pq2 = nodes().get('ParceQue2');
+    const on = d.getElementById('rp_s_ParceQue1_Enabled'); on.checked = false; on.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    assert.ok(chipTexts(d, 'ParceQue2').includes('anchored: liked title #1'), chipTexts(d, 'ParceQue2').join(' | '));
+    assert.equal(nodes().get('ParceQue2'), pq2);
+    // a move: the card passes its neighbor, nothing rebuilt; possible moves and anchored ranks follow
+    const ids = cardIds(d), kept = nodes();
+    d.querySelector('#rpSections .rp-section[data-id="ParceQue2"] button[data-move="-1"]').click();
+    const moved = cardIds(d), at = ids.indexOf('ParceQue2');
+    assert.deepEqual(moved.slice(at - 1, at + 1), ['ParceQue2', ids[at - 1]]);
+    assert.deepEqual([...nodes()].filter(([id, n]) => kept.get(id) !== n).map(([id]) => id), [], 'no card rebuilt by a move');
+    assert.ok(d.querySelector('#rpSections .rp-section[data-id="' + moved[0] + '"] button[data-move="-1"]').disabled, 'first card cannot move up');
+    assert.ok(!d.querySelector('#rpSections .rp-section[data-id="' + moved[1] + '"] button[data-move="-1"]').disabled);
+    const card = d.querySelector('#rpSections .rp-section[data-id="ParceQue2"]');
+    assert.equal(card.querySelector('button[data-move="-1"]').getAttribute('aria-label'), 'Move up: ' + card.querySelector('.rp-section-name').textContent);
 });
 
 finish();
