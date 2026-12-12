@@ -28,7 +28,8 @@ removed in the same commit as the change.
     `ComposesTop` / `Top(rowSize)` / `SameTop`, `Preset` / `Presets` = the default sections, historical identifiers),
     `SectionSpec` (ready for the allocation), `SectionOrder.Effective` (priority order from before 1.5.0, read once for
     the migration).
-  - `HomeRows.cs`: allocation without duplicates (`Allocate`: the sections in priority order, a single mechanism:
+  - `HomeRows.cs` and `HomeRows.Allocation.cs`: allocation without duplicates (`Allocate`, run by the `Allocation` class whose
+    state is the titles taken, the rows, the repeats and the anchors: the sections in priority order, a single mechanism:
     `DoPins` (ranking with pins: the presented list as is), `DoPlain` (source, filters, order, saga rule; a ranking
     section without a filter continues the ones with pins without taking their titles again), `DoAnchored` (liked
     titles taken in priority order, shared cursor, one saga at most); minimum titles, repeats per section; `fit`
