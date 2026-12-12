@@ -191,9 +191,9 @@ public static partial class HomeRows
                     }
 
                     string? first = null;
-                    foreach (var p in _ctx.Ds.Collections[f.Id])
+                    foreach (var p in _ctx.Ds.Collections[f.Id].Where(_candidates.Contains))
                     {
-                        if (_candidates.Contains(p) && (first is null || Sagas.Order(_titles[p], _titles[first]) < 0))
+                        if (first is null || Sagas.Order(_titles[p], _titles[first]) < 0)
                         {
                             first = p;
                         }
