@@ -52,7 +52,7 @@ public static partial class Recommender
                         continue;
                     }
 
-                    double m = (x.Start != 0 && Slot(ctx.Ds.HourOf(x.Start)) == slot ? 0.5 : 0) + (x.Last != 0 && x.Last <= ctx.Now && Slot(ctx.Ds.HourOf(x.Last)) == slot ? 0.5 : 0);
+                    double m = (x.Start > 0 && Slot(ctx.Ds.HourOf(x.Start)) == slot ? 0.5 : 0) + (x.Last > 0 && x.Last <= ctx.Now && Slot(ctx.Ds.HourOf(x.Last)) == slot ? 0.5 : 0);
                     if (m > 0)
                     {
                         inSlot.Add((sv * m, tv));
@@ -189,7 +189,7 @@ public static partial class Recommender
                 }
 
                 double n = Math.Sqrt(p.Values.Sum(x => x * x));
-                if (n == 0)
+                if (n <= 0)   // a norm: never negative
                 {
                     n = 1.0;
                 }
