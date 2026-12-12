@@ -1564,7 +1564,6 @@
       };
       var SEC_SUB_NAMES = { top: "Top of the list", anchor: "Anchoring", years: "Years and audience rating", tmdb: "Thresholds for titles outside the library" };
       var SEC_GROUPS = [["src", "Source"], ["kind", "Shape"], ["show", "Display"], ["order", "Order and anchoring"], ["filter", "Filters (empty: none)"], ["ext", "Titles outside the library"]];
-      var SEC_REBUILD = ["Source", "List", "Kind", "Anchored", "Content", "MixMode", "Enabled", "Pins", "LibraryThresholds"];
       function enumName(v2, names) {
         return typeof v2 === "number" ? names[v2] || names[0] : names.indexOf(v2) >= 0 ? v2 : names[0];
       }
@@ -2071,8 +2070,8 @@
           attrs["data-level"] = f[8];
         }
         var wrap = el("div", attrs);
-        var changed = function(rebuild) {
-          secChanged(c, rebuild);
+        var changed = function() {
+          secChanged(c);
         };
         var ctl = type === "tokens" ? null : control(f, id);
         if (type === "bool") {
@@ -2081,7 +2080,7 @@
           cb.checked = !!c[key];
           cb.addEventListener("change", function() {
             c[key] = cb.checked;
-            changed(SEC_REBUILD.indexOf(key) >= 0);
+            changed();
           });
         } else if (type.indexOf("enum:") === 0) {
           inner = ctl.box;
@@ -2089,7 +2088,7 @@
           sel.value = String(c[key]);
           sel.addEventListener("change", function() {
             c[key] = sel.value;
-            changed(SEC_REBUILD.indexOf(key) >= 0);
+            changed();
           });
         } else if (type === "share" || type === "pct") {
           inner = ctl.box;
@@ -2120,15 +2119,12 @@
         } else {
           inner = ctl.box;
           var inp = ctl.input, ph = "";
-          if (key === "Title") {
-            ph = secDefaultTitle(c);
+          if (TITLE_KEYS.indexOf(key) >= 0) {
+            ph = titlePlaceholder(c, key);
           }
           var noneIfZero = key === "YearMin" || key === "YearMax" || key === "MinRating" || key === "Size";
           if (noneIfZero) {
             ph = key === "Size" ? t("shared size") : t("none|feminine");
-          }
-          if (key === "TitleMovies" || key === "TitleSeries") {
-            ph = c.Id === "Suite" ? t(key === "TitleMovies" ? TITLES.Movies : TITLES.Series) : tf(key === "TitleMovies" ? "{0}: movies" : "{0}: series", (c.Title || "").trim() || secDefaultTitle(c));
           }
           if (ph) {
             inp.placeholder = ph;
@@ -2145,6 +2141,13 @@
         }
         return wrap;
       }
+      var TITLE_KEYS = ["Title", "TitleMovies", "TitleSeries"];
+      function titlePlaceholder(c, key) {
+        if (key === "Title") {
+          return secDefaultTitle(c);
+        }
+        return c.Id === "Suite" ? t(key === "TitleMovies" ? TITLES.Movies : TITLES.Series) : tf(key === "TitleMovies" ? "{0}: movies" : "{0}: series", (c.Title || "").trim() || secDefaultTitle(c));
+      }
       function langName(code) {
         try {
           return new Intl.DisplayNames([LANG], { type: "language" }).of(code) || code;
@@ -2152,15 +2155,23 @@
           return code;
         }
       }
+      function cardShape(c) {
+        return SF.filter(function(f) {
+          return sfShows(c, f);
+        }).map(function(f) {
+          return f[0];
+        }).join() + "|" + splitNote(c);
+      }
       function secChanged(c, rebuild) {
         if (c && c.__bulk) {
           c.__changed();
           return;
         }
         usageOptions();
+        var card = c && $('#rpSections .rp-section[data-id="' + c.Id + '"]');
         if (rebuild === "all") {
           renderSections();
-        } else if (rebuild) {
+        } else if (card && card.__shape !== cardShape(c)) {
           renderSection(c);
         } else {
           refreshHeads(c);
@@ -2249,11 +2260,8 @@
             grid.remove();
           }
           body.appendChild(set);
-          if (g[0] === "kind") {
-            var was = SAVED_KIND[c.Id];
-            if (was && was === "Split" !== (c.Kind === "Split")) {
-              body.appendChild(el("p", { "class": "rp-splitnote" }, c.Kind === "Split" ? "⇉ " + t("On save: two rows in Home Screen Sections (“…: movies” and “…: series”) in place of this one, for the accounts that showed it.") : "⇇ " + t("On save: a single row in Home Screen Sections in place of the two, for the accounts that showed them.")));
-            }
+          if (g[0] === "kind" && splitNote(c)) {
+            body.appendChild(el("p", { "class": "rp-splitnote" }, c.Kind === "Split" ? "⇉ " + t("On save: two rows in Home Screen Sections (“…: movies” and “…: series”) in place of this one, for the accounts that showed it.") : "⇇ " + t("On save: a single row in Home Screen Sections in place of the two, for the accounts that showed them.")));
           }
         });
         var shownHere = SF.filter(shows);
@@ -2266,6 +2274,10 @@
         }).length;
         body.appendChild(hint);
         tagExp(body);
+      }
+      function splitNote(c) {
+        var was = SAVED_KIND[c.Id];
+        return !!was && was === "Split" !== (c.Kind === "Split");
       }
       function headChips(c) {
         return secChips(c).concat(BULK && c.Enabled === false ? [t("off|feminine")] : []);
@@ -2322,6 +2334,12 @@
           }
           var i = SECS.indexOf(c), name = secTitle(c);
           card.classList.toggle("rp-cs-off", c.Enabled === false);
+          TITLE_KEYS.forEach(function(k) {
+            var inp = $("#rp_s_" + c.Id + "_" + k);
+            if (inp) {
+              inp.placeholder = titlePlaceholder(c, k);
+            }
+          });
           var chips = card.querySelector(".rp-section-chips");
           if (chips) {
             var want = headChips(c), have = Array.prototype.map.call(chips.children, function(x) {
@@ -2391,7 +2409,7 @@
         cb.checked = c.Enabled !== false;
         cb.addEventListener("change", function() {
           c.Enabled = cb.checked;
-          secChanged(c, true);
+          secChanged(c);
         });
         on2.appendChild(cb);
         on2.appendChild(el("span", { "class": "rp-section-name" }, secTitle(c)));
@@ -2444,6 +2462,7 @@
         secBody(c, body, function(f) {
           return sfShows(c, f);
         });
+        card.__shape = cardShape(c);
         return card;
       }
       function sectionsWhen(only) {

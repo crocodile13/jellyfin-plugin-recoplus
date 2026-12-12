@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
-import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS, FACETS } from './configpage.harness.mjs';
+import { HTML, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS, FACETS, cardIds } from './configpage.harness.mjs';
 
 await test('help bubble: on hover or by keyboard only, never held by the focus of a mouse click', async () => {
     assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);
@@ -223,7 +223,6 @@ await test('calibration: method saved on change, warning if the history is not e
 
 
 // ---- home sections (1.5.0): every row is an ordinary section, one card each
-const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
 await test('default sections: the server\'s (historical identifiers, in order), the same settings the page knows', async () => {
     const homeRows = repoText('src/RecoPlus.Engine/HomeRows.cs');
     assert.match(homeRows, /PresetIds = \{ PourToi, Tendances, Populaires, Meilleurs, Sorties, AVenir, Nouveautes, ParceQue \+ 1, ParceQue \+ 2, ParceQue \+ 3, Suite \}/);
@@ -1550,36 +1549,6 @@ await test('card labels clear out of context: size, minimum, 0 = none as a place
     assert.ok(sec(d, 'PourToi', 'Genres').closest('.rp-tokenzone').querySelector('.rp-chips'));
 });
 
-// a change within one card rebuilds that card alone: rebuilding them all (1.7.1) lagged and, as Jellyfin upgraded the
-// components of the cards above, scrolled the page once the lag was over ("Source of titles", 2026-12-09)
-await test('section cards: a change rebuilds only its card, the rest updated in place', async () => {
-    const { d } = await open({ ...cfg, Language: 'English' }, { '/RecoPlus/I18n': { lang: 'en', dict: {} } });
-    await wait(30);
-    const nodes = () => new Map([...d.querySelectorAll('#rpSections .rp-section')].map((c) => [c.getAttribute('data-id'), c]));
-    const before = nodes();
-    // a setting that changes the settings shown (source): its card only
-    setv(d, sec(d, 'Tendances', 'Source'), 'Ranking');
-    const after = nodes();
-    assert.notEqual(after.get('Tendances'), before.get('Tendances'), 'the changed card is rebuilt');
-    const rebuilt = [...before.keys()].filter((id) => id !== 'Tendances' && after.get(id) !== before.get(id));
-    assert.deepEqual(rebuilt, [], 'the other cards are the same nodes');
-    // turning an anchored section off: the next ones' rank follows in their summary, their cards untouched
-    assert.ok(chipTexts(d, 'ParceQue2').includes('anchored: liked title #2'));
-    const pq2 = nodes().get('ParceQue2');
-    const on = d.getElementById('rp_s_ParceQue1_Enabled'); on.checked = false; on.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
-    assert.ok(chipTexts(d, 'ParceQue2').includes('anchored: liked title #1'), chipTexts(d, 'ParceQue2').join(' | '));
-    assert.equal(nodes().get('ParceQue2'), pq2);
-    // a move: the card passes its neighbor, nothing rebuilt; possible moves and anchored ranks follow
-    const ids = cardIds(d), kept = nodes();
-    d.querySelector('#rpSections .rp-section[data-id="ParceQue2"] button[data-move="-1"]').click();
-    const moved = cardIds(d), at = ids.indexOf('ParceQue2');
-    assert.deepEqual(moved.slice(at - 1, at + 1), ['ParceQue2', ids[at - 1]]);
-    assert.deepEqual([...nodes()].filter(([id, n]) => kept.get(id) !== n).map(([id]) => id), [], 'no card rebuilt by a move');
-    assert.ok(d.querySelector('#rpSections .rp-section[data-id="' + moved[0] + '"] button[data-move="-1"]').disabled, 'first card cannot move up');
-    assert.ok(!d.querySelector('#rpSections .rp-section[data-id="' + moved[1] + '"] button[data-move="-1"]').disabled);
-    const card = d.querySelector('#rpSections .rp-section[data-id="ParceQue2"]');
-    assert.equal(card.querySelector('button[data-move="-1"]').getAttribute('aria-label'), 'Move up: ' + card.querySelector('.rp-section-name').textContent);
-});
 
 // common settings greyed by what the sections hold: a change within a card re-greys them too (the targeted refresh of a
 // card must not forget them)
