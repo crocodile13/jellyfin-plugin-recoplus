@@ -87,7 +87,7 @@ public sealed class Context
 public readonly record struct ScoreParts(double Taste, double Fresh, double Popularity, double Quality, double Tmdb, double Release = 0);
 
 /// <summary>Score and final list.</summary>
-public static class Recommender
+public static partial class Recommender
 {
     /// <summary>
     /// Rating out of 10 from the chosen source; missing = 6.5 (neutral). A zero rating counts as missing. The community
@@ -211,75 +211,7 @@ public static class Recommender
         var pos = sig.Where(e => e.Value > 0).ToList();
         var neg = sig.Where(e => e.Value < 0).Select(e => new KeyValuePair<string, double>(e.Key, -e.Value)).ToList();
 
-        static (Dictionary<string, double> V, double N) Profile(IEnumerable<(double S, SparseVector V)> plus, IEnumerable<(double S, SparseVector V)> minus)
-        {
-            var p = new Dictionary<string, double>(StringComparer.Ordinal);
-            foreach (var (s, v) in plus)
-            {
-                for (int i = 0; i < v.Keys.Length; i++)
-                {
-                    p[v.Keys[i]] = p.GetValueOrDefault(v.Keys[i]) + (s * v.Values[i]);
-                }
-            }
-
-            foreach (var (s, v) in minus)
-            {
-                for (int i = 0; i < v.Keys.Length; i++)
-                {
-                    p[v.Keys[i]] = p.GetValueOrDefault(v.Keys[i]) - (s * v.Values[i]);
-                }
-            }
-
-            double n = Math.Sqrt(p.Values.Sum(x => x * x));
-            if (n == 0)
-            {
-                n = 1.0;
-            }
-
-            foreach (var k in p.Keys.ToList())
-            {
-                p[k] /= n;
-            }
-
-            return (p, n);
-        }
-
-        var posVec = pos.Where(e => vec.ContainsKey(e.Key)).Select(e => (S: e.Value, V: vec[e.Key])).ToList();
-        var negVec = neg.Where(e => vec.ContainsKey(e.Key)).Select(e => (S: e.Value, V: vec[e.Key])).ToList();
-        var (prof, pn) = Profile(posVec, negVec.Select(e => (w.WNegative * e.S, e.V)));
-
-        // current taste: the ShortTermTitles latest liked titles (last activity), profile of the liked ones only
-        var hist = ctx.Hist.TryGetValue(user, out var hu) ? hu : null;
-        var shortIds = w.WShortTerm > 0
-            ? pos.Where(e => vec.ContainsKey(e.Key))
-                .OrderByDescending(e => hist is not null && hist.TryGetValue(e.Key, out var x) ? x.Last : 0)
-                .ThenBy(e => e.Key, StringComparer.Ordinal)
-                .Take(w.ShortTermTitles).ToList()
-            : new List<KeyValuePair<string, double>>();
-        var (stProf, stn) = Profile(shortIds.Select(e => (e.Value, vec[e.Key])), Enumerable.Empty<(double, SparseVector)>());
-
-        // time of day: liked titles watched in the same slot as now (start or last play)
-        var todProf = new Dictionary<string, double>(StringComparer.Ordinal);
-        if (w.WTimeOfDay > 0 && hist is not null)
-        {
-            int slot = ctx.CurrentSlot;
-            var inSlot = new List<(double, SparseVector)>();
-            foreach (var (t, sv) in pos)
-            {
-                if (!vec.TryGetValue(t, out var tv) || !hist.TryGetValue(t, out var x) || x.Backfill)
-                {
-                    continue;
-                }
-
-                double m = (x.Start != 0 && Slot(ctx.Ds.HourOf(x.Start)) == slot ? 0.5 : 0) + (x.Last != 0 && x.Last <= ctx.Now && Slot(ctx.Ds.HourOf(x.Last)) == slot ? 0.5 : 0);
-                if (m > 0)
-                {
-                    inSlot.Add((sv * m, tv));
-                }
-            }
-
-            todProf = Profile(inSlot, Enumerable.Empty<(double, SparseVector)>()).V;
-        }
+        var taste = new TasteProfile(ctx, vec, user, pos, neg, w, sim);
 
         double tot = pos.Sum(e => e.Value);
         if (tot == 0)
@@ -287,7 +219,6 @@ public static class Recommender
             tot = 1.0;
         }
 
-        double maxPos = pos.Count > 0 ? pos.Max(e => e.Value) : 1.0;
         var othersPop = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (u, s) in ctx.Pos)
         {
@@ -304,101 +235,13 @@ public static class Recommender
 
         int maxPop = othersPop.Count > 0 ? othersPop.Values.Max() : 1;
 
-        // with the index: same computations, dot products read from precomputed rows
-        (double S, double[] R)[]? posRows = null, negRows = null, stRows = null;
-        if (sim is not null && ReferenceEquals(sim.Vectors, vec))
-        {
-            posRows = pos.Where(e => vec.ContainsKey(e.Key)).Select(e => (e.Value, sim.Row(e.Key)!)).ToArray();
-            negRows = neg.Where(e => vec.ContainsKey(e.Key)).Select(e => (e.Value, sim.Row(e.Key)!)).ToArray();
-            stRows = shortIds.Select(e => (e.Value, sim.Row(e.Key)!)).ToArray();
-            if (posRows.Any(r => r.R is null) || negRows.Any(r => r.R is null) || stRows.Any(r => r.R is null))
-            {
-                posRows = negRows = stRows = null; // the index's memory budget reached: direct computation
-            }
-        }
-
         var c = new Components(cands.Count);
         for (int ci = 0; ci < cands.Count; ci++)
         {
             var id = cands[ci];
             var v = vec[id];
-            int col0 = sim?.Column(id) ?? -1;
-            double cen, ms = 0, negPen = 0, st = 0;
-            if (posRows is not null && negRows is not null && stRows is not null && col0 >= 0)
-            {
-                // prof·v = (Σ s·(t·v) − WNeg·Σ s·(n·v)) / |prof|
-                double dotv = 0;
-                foreach (var (s, r) in posRows)
-                {
-                    dotv += s * r[col0];
-                }
-
-                foreach (var (s, r) in negRows)
-                {
-                    dotv -= w.WNegative * s * r[col0];
-                }
-
-                cen = dotv / pn;
-                if (posRows.Length > 0)
-                {
-                    ms = double.NegativeInfinity;
-                    foreach (var (s, r) in posRows)
-                    {
-                        ms = Math.Max(ms, s * r[col0]);
-                    }
-
-                    ms /= maxPos;
-                }
-
-                if (negRows.Length > 0)
-                {
-                    negPen = double.NegativeInfinity;
-                    foreach (var (s, r) in negRows)
-                    {
-                        negPen = Math.Max(negPen, s * r[col0]);
-                    }
-                }
-
-                if (stRows.Length > 0)
-                {
-                    double d = 0;
-                    foreach (var (s, r) in stRows)
-                    {
-                        d += s * r[col0];
-                    }
-
-                    st = d / stn;
-                }
-            }
-            else
-            {
-                cen = v.Dot(prof);
-                if (posVec.Count > 0)
-                {
-                    ms = double.NegativeInfinity;
-                    foreach (var (s, pv) in posVec)
-                    {
-                        ms = Math.Max(ms, s * pv.Dot(v));
-                    }
-
-                    ms /= maxPos;
-                }
-
-                if (negVec.Count > 0)
-                {
-                    negPen = double.NegativeInfinity;
-                    foreach (var (s, nv) in negVec)
-                    {
-                        negPen = Math.Max(negPen, s * nv.Dot(v));
-                    }
-                }
-
-                if (shortIds.Count > 0)
-                {
-                    st = v.Dot(stProf);
-                }
-            }
-
+            int col0 = taste.Column(id);
+            var (cen, ms, negPen, st) = taste.Content(v, col0);
             double col = 0;
             foreach (var (t, s) in pos)
             {
@@ -414,7 +257,7 @@ public static class Recommender
             c.Col[ci] = col / tot;
             c.Neg[ci] = negPen;
             c.St[ci] = st;
-            c.Tod[ci] = todProf.Count > 0 ? v.Dot(todProf) : 0;
+            c.Tod[ci] = taste.TimeOfDay(v);
             // popularity: in the household, and TMDb trend of the moment (probabilistic OR: either can carry it alone)
             double house = Math.Log(1 + othersPop.GetValueOrDefault(id)) / Math.Log(1 + maxPop);
             double trend = ctx.Ds.Trending.TryGetValue(id, out var tr) ? Math.Clamp(tr, 0.0, 1.0) * Math.Clamp(w.TrendingShare, 0.0, 1.0) : 0.0;

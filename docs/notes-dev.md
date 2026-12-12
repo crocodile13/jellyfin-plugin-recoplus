@@ -11,7 +11,8 @@ removed in the same commit as the change.
   - `Model.cs`: `Title`, `Interaction` (what an account did with a title, with its dates), `Dataset`, `Exposure`.
   - `Core.cs`: signal of an interaction (`Signal`: watched, abandon, favorite, rewatched, rating, hidden, request),
     content vectors (TF-IDF / BM25, `SparseVector`), « watched together » (`ItemCooc`).
-  - `Recommender.cs`: `Context` (signals of every account at an instant), `Compute` (ingredients: overall taste, closest
+  - `Recommender.cs`: `Context` (signals of every account at an instant), `Compute` (its content terms read from the account's
+    `TasteProfile`, `Recommender.TasteProfile.cs`; ingredients: overall taste, closest
     liked title, watched together, gap to abandons, current taste, time of day, novelty, popularity, rating, release,
     household reviews), `Score` (taste + bonuses reserved to the first N by taste: the safeguard), `ScoreAll` (titles
     requested or on the watchlist scored without their own signal then set aside by `IntentFactor`), `Rank` (MMR /
