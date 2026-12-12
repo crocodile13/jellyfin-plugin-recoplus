@@ -6,7 +6,7 @@
   "src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs": 957,
   "src/Jellyfin.Plugin.RecoPlus/Web/client.js": 605,
   "src/RecoPlus.Engine/Calibrator.cs": 1256,
-  "src/RecoPlus.Engine/Recommender.cs": 1055,
+  "src/RecoPlus.Engine/Recommender.cs": 898,
   "tests/client/client.test.mjs": 603,
   "tests/client/configpage.test.mjs": 1605,
   "tests/integration/sim.py": 3137
@@ -33,7 +33,6 @@
   "src/RecoPlus.Engine/Core.cs::Signal": 95,
   "src/RecoPlus.Engine/Pins.cs::Select": 97,
   "src/RecoPlus.Engine/Reasons.cs::For": 83,
-  "src/RecoPlus.Engine/Recommender.cs::Compute": 234,
   "src/RecoPlus.Engine/Recommender.cs::Greedy": 84,
   "src/RecoPlus.Engine/Sagas.cs::Refine": 115,
   "tests/RecoPlus.Tests/Legacy140.cs::Allocate": 344,
