@@ -60,6 +60,7 @@ public class AccountComputationTests
             Lists = lists, ExtendedCandidates = explored, LibraryAgreement = new(), Vectors = vec, Similarities = new SimilarityIndex(vec, 1_000_000),
             Sections = sections.ToDictionary(x => x.Id, StringComparer.Ordinal), MainTop = cfg.MainTop(sections),
             MarkedOffered = sections.Any(x => x.Enabled && x.ProposeMarked), MarkedPresented = cfg.PresentedOffersMarked(sections),
+            OtherVersionsAsked = sections.Any(x => x.Enabled && x.OtherVersionPercent > 0),
             Details = (type, id) => details.GetValueOrDefault("tmdb:" + type + ":" + id), Rating = (_, _) => null,
         };
         var rows = RecoService.RowOptionsOf(cfg, null);

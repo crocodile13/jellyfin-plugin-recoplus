@@ -5,6 +5,7 @@ import random
 import sys
 
 import engine as EN
+import versions as VER
 from data import Dataset, Interaction, Title, mark_backfill
 
 DAY = 86400.0
@@ -142,6 +143,36 @@ def dump_ds(ds):
     }
 
 
+def versions_case():
+    """Other versions of watched titles (metadata shaped like TMDb's): remakes, reboots, new adaptations, and traps."""
+    def t(i, name, year, lang, kind="Movie", writers=(), creators=(), tags=()):
+        people = {r: list(v) for r, v in (("Writer", writers), ("Creator", creators)) if v}
+        return Title(i, kind, name, year, [], list(tags), [], people, None, None, language=lang)
+    watched = [t("dune84", "Dune", 1984, "en", writers=("Frank Herbert", "David Lynch")),
+               t("hxh99", "Hunter × Hunter", 1999, "ja", "Series", creators=("Yoshihiro Togashi",)),
+               t("saw08", "Spice and Wolf", 2008, "ja", "Series", writers=("Isuna Hasekura",)),
+               t("oldboy03", "Oldboy", 2003, "ko", writers=("Park Chan-wook",)),
+               t("crash96", "Crash", 1996, "en", writers=("David Cronenberg",)),
+               t("hal78", "Halloween", 1978, "en", writers=("John Carpenter",)),
+               t("follows", "It Follows", 2014, "en", writers=("David Robert Mitchell",)),
+               t("thing51", "The Thing from Another World", 1951, "en", writers=("Charles Lederer",))]
+    cands = [t("dune21", "Dune (2021)", 2021, "en", writers=("Frank Herbert", "Jon Spaihts")),
+             t("hxh11", "Hunter x Hunter", 2011, "ja", "Series", creators=("Yoshihiro Togashi",)),
+             t("saw24", "Spice and Wolf: Merchant Meets the Wise Wolf", 2024, "ja", "Series", tags=("based on light novel", "remake")),
+             t("oldboy13", "Oldboy", 2013, "en", writers=("Mark Protosevich",), tags=("remake",)),
+             t("thing82", "The Thing", 1982, "en", writers=("Bill Lancaster",), tags=("remake", "antarctica")),
+             t("crash04", "Crash", 2004, "en", writers=("Paul Haggis",)),
+             t("hal18", "Halloween", 2018, "en", writers=("John Carpenter", "Jeff Fradley")),
+             t("it17", "It", 2017, "en", writers=("Stephen King",), tags=("remake",))]
+    colls = {"dune": ["dune21"], "halloween": ["hal78", "hal18"]}
+    for c, ids in colls.items():
+        for i in ids:
+            next(x for x in watched + cands if x.id == i).colls.append(c)
+    ds = Dataset({x.id: x for x in watched + cands}, meta={"now": 0.0, "colls": colls})
+    found = VER.other_versions(ds.titles, [x.id for x in watched], [x.id for x in cands])
+    return {"dataset": dump_ds(ds), "watched": [x.id for x in watched], "candidates": [x.id for x in cands], "expected": found}
+
+
 if __name__ == "__main__":
     ds = synth()
     cases = []
@@ -197,5 +228,5 @@ if __name__ == "__main__":
         evs.append({"user": u, "target": target, "t0": t0, "hit10": 0 <= r < 10, "hit20": 0 <= r < 20})
     print("événements synthétiques :", len(evs), "hit10", sum(e["hit10"] for e in evs))
     with open(sys.argv[1], "w") as f:
-        json.dump({"dataset": dump_ds(ds), "cases": cases, "evaluation": evs}, f, ensure_ascii=False, sort_keys=True)   # sorted keys: same text at each run
+        json.dump({"dataset": dump_ds(ds), "cases": cases, "evaluation": evs, "other_versions": versions_case()}, f, ensure_ascii=False, sort_keys=True)   # sorted keys: same text at each run
     print("cas :", [c["name"] for c in cases])
