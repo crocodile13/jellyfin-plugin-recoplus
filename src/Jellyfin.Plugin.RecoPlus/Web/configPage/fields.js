@@ -36,6 +36,8 @@ var EXPERIMENTAL = {
     QualityShare: 'awaiting a second TMDb survey to confirm the gain',
     KeepShare: 'awaiting a second TMDb survey to confirm the gain',
     WOrigin: 'on with a cautious weight, measured only on simulated accounts; to be reviewed on real histories',
+    OtherVersionPercent: 'detection measured only on chosen cases (the test library has no remake); effect not yet measured on real histories',
+    OtherVersionUnlessBetter: 'detection measured only on chosen cases (the test library has no remake); effect not yet measured on real histories',
 };
 function markExp(f, at) {
     if (EXPERIMENTAL[f[0]] && at) { at.appendChild(el('span', { 'class': 'rp-exp' }, t('experimental'))); }

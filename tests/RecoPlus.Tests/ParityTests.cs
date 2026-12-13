@@ -119,6 +119,17 @@ public class ParityTests
         return ds;
     }
 
+    [Fact]
+    public void OtherVersionsFoundAsThePrototypeFindsThem()
+    {
+        var c = Golden.RootElement.GetProperty("other_versions");
+        var ds = LoadDataset(c.GetProperty("dataset"));
+        var found = OtherVersions.Of(ds.Titles, Strings(c, "watched"), Strings(c, "candidates"));
+        var expected = c.GetProperty("expected").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()!, StringComparer.Ordinal);
+        Assert.True(expected.Count >= 4, "a reference that finds nothing proves nothing");
+        Assert.Equal(expected.OrderBy(x => x.Key, StringComparer.Ordinal), found.OrderBy(x => x.Key, StringComparer.Ordinal));
+    }
+
     private static string[] Strings(JsonElement e, string name) => e.GetProperty(name).EnumerateArray().Select(x => x.GetString()!).ToArray();
 
     private static double? NumOrNull(JsonElement e, string name)

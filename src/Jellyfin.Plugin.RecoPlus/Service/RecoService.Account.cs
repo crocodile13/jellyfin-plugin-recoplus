@@ -16,7 +16,7 @@ public sealed partial class RecoService
     /// One account being computed (one thread): its inputs, then what each step of <see cref="ComputeAccount"/> adds, in
     /// order. Never shared between threads.
     /// </summary>
-    private sealed class Account(Job job, Context uc, string key, Dictionary<string, Interaction> h, UserRecs r, List<string> cands, HashSet<string> marked, List<string> pinned,
+    private sealed class Account(Job job, Context uc, string key, Dictionary<string, Interaction> h, UserRecs r, List<string> cands, HashSet<string> marked, Dictionary<string, string> versions, List<string> pinned,
         List<string> homePins, HashSet<string>? hid, HashSet<string> wished, Func<string, bool> nextPart)
     {
         public Job Job { get; } = job;
@@ -37,6 +37,9 @@ public sealed partial class RecoService
 
         /// <summary>Candidates the account marked (rated, favorite), offered only by the sections that offer them; empty when none does.</summary>
         public HashSet<string> Marked { get; } = marked;
+
+        /// <summary>Candidates that are another version of a title it watched → that title; empty when no section pushes them back.</summary>
+        public Dictionary<string, string> Versions { get; } = versions;
 
         public List<string> Pinned { get; } = pinned;
 
@@ -116,6 +119,8 @@ public sealed partial class RecoService
         bool Marked(string id) => HistoryRules.Known(h, id, false, intentAllowed: true)
             || (lib.Copies.TryGetValue(id, out var mc) && mc.Any(o => o != id && HistoryRules.Known(h, o, false)));
         var marked = run.MarkedOffered ? cands.Where(Marked).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
+        // other versions of the titles it watched (remake, reboot), looked for only when a section pushes them back
+        var versions = run.OtherVersionsAsked ? OtherVersions.Of(titles, h.Where(x => x.Value.Played).Select(x => x.Key), cands) : new Dictionary<string, string>(StringComparer.Ordinal);
         var r = new UserRecs { ComputedAt = run.At, SeerrUserId = seerr.UserMap.GetValueOrDefault(key) };
         // on top: the account's requests that just arrived, then what is new in what it follows (new episodes,
         // new season, next instalment of a saga), for a while
@@ -139,7 +144,7 @@ public sealed partial class RecoService
         var usig = uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
         bool SeenPart(string p) => (h.TryGetValue(p, out var px) && titles.TryGetValue(p, out var pt) && HomeRows.Watched(px, pt)) || usig.GetValueOrDefault(p) > 0;
         bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, SeenPart, s.SagaMax);
-        return new Account(job, uc, key, h, r, cands, marked, pinned, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart);
+        return new Account(job, uc, key, h, r, cands, marked, versions, pinned, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart);
     }
 
     /// <summary>The account's lists for each time slot: ranked, shaped, its home rows and the rows its uses read.</summary>
@@ -307,12 +312,12 @@ public sealed partial class RecoService
             var excluded = hs.ProposeMarked ? NoTitles : a.Marked;
             if (hs.Source != SectionSource.List)
             {
-                return SpecOf(hs, new SectionForAccount(null, accept, daySeed, rk.OwnTop(hs), feed, NoTitles, excluded));
+                return SpecOf(hs, new SectionForAccount(null, accept, daySeed, rk.OwnTop(hs), feed, NoTitles, excluded, a.Versions));
             }
 
             var tl = lists[sp.Id];
             var revivable = hs.LongAgoWatched ? tl.Ids.Where(LongAgoOf(run, a, hs.LongAgoYears)).ToHashSet(StringComparer.Ordinal) : NoTitles;
-            return SpecOf(hs, new SectionForAccount(ListOrder(hs, tl, revivable), accept, daySeed, rk.OwnTop(hs), feed, revivable, excluded));
+            return SpecOf(hs, new SectionForAccount(ListOrder(hs, tl, revivable), accept, daySeed, rk.OwnTop(hs), feed, revivable, excluded, a.Versions));
         }).ToList();
         ro.Sections = Complete(rowOpts, false);
         var home = HomeRows.Allocate(uc, vec, key, a.HomePins.Concat(rk.Shaped).ToList(), rk.Ordered, sc, ro);
