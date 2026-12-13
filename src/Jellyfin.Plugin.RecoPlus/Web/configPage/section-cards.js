@@ -39,10 +39,10 @@ function secField(c, f, pairLabel) {
         out.textContent = sliderText(f, c[key]);
         range.value = String(c[key]);
         // only a user action changes the saved value (the slider rounds to its step)
-        range.addEventListener('input', function () { c[key] = type === 'pct' ? Math.round(parseFloat(range.value)) : parseFloat(range.value); out.textContent = sliderText(f, range.value); changed(false); });
+        range.addEventListener('input', function () { c[key] = type === 'pct' ? Math.round(parseFloat(range.value)) : parseFloat(range.value); out.textContent = sliderText(f, range.value); changed(); });
     } else if (type === 'tokens') {
         inner = tokenField({ id: id, label: t(f[1]), labelledBy: pairLabel, group: f[11] ? t(f[11]) : '', values: c[key] || [], partial: c.__partial && c.__partial[key], options: function () { return secOptions(f); },
-            onChange: function (vs) { c[key] = vs; changed(false); } });
+            onChange: function (vs) { c[key] = vs; changed(); } });
     } else {
         inner = ctl.box;
         var inp = ctl.input, ph = '';
@@ -54,7 +54,7 @@ function secField(c, f, pairLabel) {
         inp.addEventListener('input', function () {
             c[key] = type === 'int' || type === 'num' ? numberOf(inp.value, type) : inp.value;
             // value kept without rebuilding the card: the field keeps what is being typed
-            changed(false);
+            changed();
         });
     }
     wrap.appendChild(inner);
