@@ -11,14 +11,16 @@ public sealed partial class RecoService
 {
     /// <summary>
     /// Section ready for the allocation: its settings, and for an account its titles of the list of the moment (in its
-    /// order), its filters and its seed of the day.
+    /// order), its filters, its seed of the day, its own order of the ranking (<paramref name="feed"/>: that of the uses)
+    /// and the titles watched long ago its list may show again.
     /// </summary>
     internal static SectionSpec SpecOf(HomeSection h, IReadOnlyList<string>? list = null, Func<string, bool>? accept = null, string seed = "",
-        IReadOnlyList<string>? presented = null, IReadOnlyList<string>? ordered = null, bool ownTop = false) => new()
+        OwnOrder? own = null, bool feed = false, IReadOnlySet<string>? revivable = null) => new()
     {
-        Presented = presented,
-        Ordered = ordered,
-        OwnTop = ownTop,
+        Presented = own?.Presented,
+        Ordered = feed ? own?.Feed : own?.Ordered,
+        OwnTop = own?.Composed ?? false,
+        Revivable = revivable ?? new HashSet<string>(StringComparer.Ordinal),
         Saga = h.Saga,
         Id = h.Id,
         Source = h.Source,

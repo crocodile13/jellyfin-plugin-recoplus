@@ -136,4 +136,24 @@ await test('saga rule per section: in its card with the already seen, saved for 
     assert.equal(maxOff(), '', 'a section applies it again: refreshed at once');
 });
 
+await test('watched long ago per section: only in the cards of a list of the moment, years greyed until it is on, saved for that section only', async () => {
+    const { d, saved } = await open(cfg);
+    await wait(50);
+    assert.equal(d.getElementById('rp_c_ListsLongAgoWatched'), null, 'no longer a common setting');
+    assert.equal(sec(d, 'PourToi', 'LongAgoWatched'), null, 'no list of the moment: no meaning, not shown');
+    const on = sec(d, 'Sorties', 'LongAgoWatched');
+    assert.ok(!on.checked, 'off by default, as before 1.8.0');
+    assert.equal(on.closest('.rp-subgroup'), sec(d, 'Sorties', 'Saga').closest('.rp-subgroup'), 'with the saga rule, in the already seen');
+    assert.match(why(d, 'Sorties', 'LongAgoYears'), /seulement si un titre vu peut revenir/);
+    on.checked = true;
+    on.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    await wait(10);
+    assert.equal(why(d, 'Sorties', 'LongAgoYears'), '', 'refreshed at once');
+    setv(d, sec(d, 'Sorties', 'LongAgoYears'), '6', 'input');
+    await submit(d);
+    const got = Object.fromEntries(saved.at(-1).HomeSections.map((x) => [x.Id, [x.LongAgoWatched, x.LongAgoYears]]));
+    assert.deepEqual(got.Sorties, [true, 6]);
+    assert.deepEqual(got.Tendances, [false, 3], 'another list keeps its own');
+});
+
 finish();

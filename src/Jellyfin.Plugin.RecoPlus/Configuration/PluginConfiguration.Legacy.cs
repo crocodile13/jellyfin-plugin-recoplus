@@ -280,9 +280,17 @@ public sealed partial class PluginConfiguration
     /// <summary>Old: where an arrived request goes in front (now a setting of the home screen and of each use).</summary>
     public ArrivedPlace? RequestArrivedWhere { get; set; }
 
+    /// <summary>Old (before 1.8.0): lists of the moment also offer a title watched very long ago, now each section's <see cref="HomeSection.LongAgoWatched"/>.</summary>
+    public bool? ListsLongAgoWatched { get; set; }
+
+    /// <summary>Old (before 1.8.0): « very long ago » in years, now each section's <see cref="HomeSection.LongAgoYears"/>.</summary>
+    public int? ListsLongAgoYears { get; set; }
+
     // an old property is written only while it has a value, hence never after the migration
 #pragma warning disable SA1600, CS1591
     public bool ShouldSerializeHssSectionTitle() => HssSectionTitle is not null;
+    public bool ShouldSerializeListsLongAgoWatched() => ListsLongAgoWatched.HasValue;
+    public bool ShouldSerializeListsLongAgoYears() => ListsLongAgoYears.HasValue;
     public bool ShouldSerializeRowRepeatPercent() => RowRepeatPercent.HasValue;
     public bool ShouldSerializeRowMoviesTitle() => RowMoviesTitle is not null;
     public bool ShouldSerializeRowSeriesTitle() => RowSeriesTitle is not null;

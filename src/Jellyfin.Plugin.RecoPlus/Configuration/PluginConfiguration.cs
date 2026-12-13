@@ -179,12 +179,6 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <summary>Repeats between sections: most rows in which one title appears (1 = no repeat).</summary>
     public int RowRepeatMax { get; set; } = 3;
 
-    /// <summary>Lists of the moment: also offer a title watched very long ago (off by default).</summary>
-    public bool ListsLongAgoWatched { get; set; }
-
-    /// <summary>Lists of the moment: « very long ago » = at least this many years since the last play.</summary>
-    public int ListsLongAgoYears { get; set; } = 3;
-
     /// <summary>List thresholds moved to the values of the TMDb survey (migration, only once; 0 = not yet).</summary>
     public int ListThresholdsVersion { get; set; }
 

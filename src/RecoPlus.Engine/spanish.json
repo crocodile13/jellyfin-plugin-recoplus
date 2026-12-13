@@ -56,7 +56,6 @@
   "A title started then left (after the grace period) counts negatively. Stronger: an abandon says “not for me” more. Off: abandons are ignored.": "Un título empezado y luego dejado (tras el plazo de gracia) cuenta en negativo. Más fuerte: un abandono dice más «no es para mí». Desactivado: se ignoran los abandonos.",
   "A title the account requested (Seerr) that has just arrived in the library goes on top for this number of days (sections that carry the pinned titles, and each use according to its own setting), then it is ranked like any title. 0 = never on top.": "Un título que la cuenta pidió (Seerr) y que acaba de llegar a la biblioteca pasa a la cabeza durante este número de días (secciones que llevan los fijados, y cada uso según su propio ajuste), después se clasifica como cualquier título. 0 = nunca en cabeza.",
   "A title the account requested that has just arrived goes on top (for “Arrived request: on top for”, shared section settings). With a section that carries the pinned titles, also what is new in what it follows.": "Un título que la cuenta pidió y que acaba de llegar pasa a la cabeza (durante «Petición llegada: en cabeza durante», ajustes comunes de las secciones). Con una sección que lleva los fijados, también las novedades de lo que sigue.",
-  "A title watched to the end a very long time ago can come back in the current-list sections (never an abandoned or hidden title; Home Screen Sections also has its own “Watch again” row).": "Un título visto hasta el final hace muchísimo tiempo puede volver a las secciones de listas del momento (nunca un título abandonado u oculto; Home Screen Sections también tiene su fila «Volver a ver»).",
   "A very old title never goes below this share of its weight (0-1).": "Un título muy antiguo nunca baja de esta parte de su peso (0-1).",
   "API key rejected": "Clave de API rechazada",
   "API key —": "Clave de API —",
@@ -921,7 +920,6 @@
   "Without Home Screen Sections, a single row of titles outside the library, chosen from each account's tastes, is added to the Jellyfin home screen (size of the main section, Home tab). The other sections and their settings are not shown: Home Screen Sections remains the real form of the Reco+ home screen. No effect with HSS. Off by default on a new installation.": "Sin Home Screen Sections, se añade a la pantalla de inicio de Jellyfin una sola fila de títulos fuera de la biblioteca, elegidos según los gustos de cada cuenta (tamaño de la sección principal, pestaña Inicio). Las demás secciones y sus ajustes no se muestran: Home Screen Sections sigue siendo la verdadera forma del inicio de Reco+. Sin efecto con HSS. Desactivada por defecto en una instalación nueva.",
   "Writers": "Guionistas",
   "Years and audience rating": "Años y nota del público",
-  "Years since the last play before a watched title can come back in the current-list sections.": "Años desde la última reproducción antes de que un título visto pueda volver a las secciones de listas del momento.",
   "You requested it: it just arrived": "Lo pediste: acaba de llegar",
   "account not linked to Seerr": "cuenta no vinculada a Seerr",
   "account ranking, pinned on top (like “For you”)": "clasificación de la cuenta, fijados en cabeza (como «Para ti»)",
@@ -1226,5 +1224,7 @@
   "✓ requested": "✓ solicitado",
   "One entry per saga in this section, and it's the first part not yet watched (not the 4th when you haven't seen the 1st). Off: every part comes as the source gives it (“New releases”: the new instalment is the subject). The first active ranking section (“For you” by default) also sets it for the followed new items, the titles outside the library and the calibration.": "Una sola entrada por saga en esta sección, y es la primera entrega aún no vista (no la 4.ª si no se ha visto la 1.ª). Desactivada: cada entrega llega como la da la fuente («Estrenos recientes»: la nueva entrega es el tema). La primera sección de clasificación activa («Para ti» por defecto) la fija también para las novedades seguidas, los títulos fuera de la biblioteca y la calibración.",
   "Already seen and sagas": "Ya visto y sagas",
-  "no section applies the saga rule": "ninguna sección aplica la regla de sagas"
+  "no section applies the saga rule": "ninguna sección aplica la regla de sagas",
+  "A title watched to the end a very long time ago can come back in this section's list (never an abandoned or hidden title; Home Screen Sections also has its own “Watch again” row).": "Un título visto hasta el final hace muchísimo tiempo puede volver a la lista de esta sección (nunca un título abandonado u oculto; Home Screen Sections también tiene su fila «Volver a ver»).",
+  "Years since the last play before a watched title can come back in this section's list.": "Años desde la última reproducción antes de que un título visto pueda volver a la lista de esta sección."
 }

@@ -188,13 +188,14 @@ public sealed partial class PluginConfiguration
     public int SectionRulesVersion { get; set; }
 
     /// <summary>
-    /// 1.8.0: the saga rule, a common setting before, becomes each section's: every section takes the value from before
-    /// (the home screen stays the same), and the common one goes back to its default (no longer read: see
-    /// <see cref="ComputationEngine"/>). A new installation only gets the marker.
+    /// 1.8.0: common settings that become each section's, every section taking the value from before (the home screen
+    /// stays the same): 1, the saga rule (the common one goes back to its default, no longer read: see
+    /// <see cref="ComputationEngine"/>); 2, « also offer a title watched a very long time ago » and its years (no longer
+    /// written). A new installation only gets the marker. Each step once.
     /// </summary>
     public bool MigrateSectionRules()
     {
-        if (SectionRulesVersion >= 1)
+        if (SectionRulesVersion >= 2)
         {
             return false;
         }
@@ -202,11 +203,22 @@ public sealed partial class PluginConfiguration
         Engine ??= new EngineSettings();
         foreach (var s in HomeSections ?? new List<HomeSection>())
         {
-            s.Saga = Engine.Saga;
+            if (SectionRulesVersion < 1)
+            {
+                s.Saga = Engine.Saga;
+            }
+
+            s.LongAgoWatched = ListsLongAgoWatched ?? false;
+            s.LongAgoYears = Math.Clamp(ListsLongAgoYears ?? 3, 1, 50);
         }
 
-        Engine.Saga = true;
-        SectionRulesVersion = 1;
+        if (SectionRulesVersion < 1)
+        {
+            Engine.Saga = true;
+        }
+
+        (ListsLongAgoWatched, ListsLongAgoYears) = (null, null);
+        SectionRulesVersion = 2;
         return true;
     }
 
