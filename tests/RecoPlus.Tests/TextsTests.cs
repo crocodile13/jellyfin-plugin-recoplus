@@ -28,9 +28,10 @@ public class TextsTests
     [Fact]
     public void FrenchGermanAndSpanishCoverEveryTextWithTheSamePlaceholders()
     {
-        var ph = new Regex(@"\{[\w:]+\}");
+        // a plural block (« {0, plural, … } ») counts as its parameter
+        var ph = new Regex(@"\{[\w:]+\}|\{\d{1,2}(?=, plural,)");
         // {titre} and {title} name the same liked title (both accepted in a row title)
-        static List<string> Of(Regex r, string t) => r.Matches(t).Select(m => m.Value == "{titre}" ? "{title}" : m.Value).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+        static List<string> Of(Regex r, string t) => r.Matches(t).Select(m => m.Value == "{titre}" ? "{title}" : m.Value.TrimEnd('}') + "}").Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
         var keys = Texts.Keys.ToHashSet(StringComparer.Ordinal);
         Assert.True(keys.Count > 1000, "keys: " + keys.Count);
         foreach (var lang in new[] { "fr", "de", "es" })
@@ -50,6 +51,19 @@ public class TextsTests
         Assert.Equal("Discovery boldness", Texts.T("Discovery boldness", "en"));
         Assert.Equal("Audace des découvertes", Texts.T("Discovery boldness", "fr"));
         Assert.NotEqual("Discovery boldness", Texts.T("Discovery boldness", "de"));
+    }
+
+    [Fact]
+    public void APluralTakesTheFormOfItsNumberInEachLanguage()
+    {
+        const string Accounts = "{0, plural, one {# account} other {# accounts}}";
+        Assert.Equal(("0 accounts", "1 account", "2 accounts"), (Texts.T(Accounts, "en", 0), Texts.T(Accounts, "en", 1), Texts.T(Accounts, "en", 2)));
+        Assert.Equal(("0 compte", "1 compte", "2 comptes"), (Texts.T(Accounts, "fr", 0), Texts.T(Accounts, "fr", 1), Texts.T(Accounts, "fr", 2)));   // French: 0 singular
+        Assert.Equal(("0 Konten", "1 Konto"), (Texts.T(Accounts, "de", 0), Texts.T(Accounts, "de", 1)));
+        Assert.Equal("1.5 accounts", Texts.T(Accounts, "en", 1.5));
+        // a packed message (notification, status) takes it when rendered, in the reader's language
+        var ready = Texts.Pack("Recommendations ready: {0, plural, one {# account} other {# accounts}} out of {1}.", 1, 3);
+        Assert.Equal(("Recommendations ready: 1 account out of 3.", "Recommandations prêtes : 1 compte sur 3."), (Texts.Render(ready, "en"), Texts.Render(ready, "fr")));
     }
 
     [Fact]
