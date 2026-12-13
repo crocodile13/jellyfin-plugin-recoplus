@@ -32,17 +32,18 @@ public class SectionDiversityTests
     public void OnTheSectionIsRankedOnItsOwnFreeTitlesAtItsStrength()
     {
         var ctx = HomeRowsTests.Setup().Ctx;
-        var calls = new List<(List<string> Ids, double Factor, int N)>();
+        var calls = new List<(List<string> Ids, double Factor, int N, bool Saga)>();
         var o = new RowOptions
         {
             Size = 6,
             Sections = { new SectionSpec { Id = HomeRows.PourToi, Pins = true, Size = 6 }, Animation(ctx, diversity: 0.5) },
             // test ranking: the reverse order, to see that it is followed
-            Diversify = (ids, f, n) => { calls.Add((ids.ToList(), f, n)); return ids.Reverse().Take(n).ToList(); },
+            Diversify = (ids, f, n, saga) => { calls.Add((ids.ToList(), f, n, saga)); return ids.Reverse().Take(n).ToList(); },
         };
         var (r, _, _) = Run(o);
         var call = Assert.Single(calls);
         Assert.Equal(0.5, call.Factor);
+        Assert.True(call.Saga);                                                             // the section's saga rule
         Assert.All(call.Ids, id => Assert.Contains("Animation", ctx.Ds.Titles[id].Genres));
         Assert.Empty(call.Ids.Intersect(r.Rows[HomeRows.PourToi]));                         // only its free titles
         Assert.Equal(call.Ids.AsEnumerable().Reverse().Take(r.Rows["Perso1"].Count), r.Rows["Perso1"]);
@@ -53,7 +54,7 @@ public class SectionDiversityTests
     {
         var ctx = HomeRowsTests.Setup().Ctx;
         int calls = 0;
-        List<string> Count(IReadOnlyList<string> ids, double f, int n) { calls++; return ids.Take(n).ToList(); }
+        List<string> Count(IReadOnlyList<string> ids, double f, int n, bool saga) { calls++; return ids.Take(n).ToList(); }
         foreach (var spec in new[] { Animation(ctx, SectionOrderBy.Added), Animation(ctx, anchored: true) })
         {
             Run(new RowOptions { Size = 6, Sections = { spec }, Diversify = Count });

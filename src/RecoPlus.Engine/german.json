@@ -540,7 +540,6 @@
   "Only arrivals within this share of the top of the account's ranking: otherwise everything that arrives fills the row, even unrelated to its taste. 100% = all.": "Nur Neuzugänge in diesem Anteil des oberen Teils der Rangliste des Kontos: sonst füllt alles Eintreffende die Reihe, auch ohne Bezug zu seinem Geschmack. 100 % = alle.",
   "Only exists after an applied “Neural network” calibration: small non-linear correction added to the score. Off: the engine ignores the correction (without deleting it). Without a learned correction, this setting has no effect.": "Existiert erst nach einer übernommenen Kalibrierung „Neuronales Netz“: kleine nichtlineare Korrektur, zur Bewertung addiert. Aus: Die Engine ignoriert die Korrektur (ohne sie zu löschen). Ohne gelernte Korrektur hat diese Einstellung keine Wirkung.",
   "Only if the weight isn't counted in time: below that, the weight grows with the episodes watched.": "Nur wenn das Gewicht nicht nach Zeit gezählt wird: Darunter wächst das Gewicht mit den gesehenen Folgen.",
-  "Only one entry per saga, and it's the first part not yet watched (not the 4th when you haven't seen the 1st).": "Nur ein Eintrag pro Filmreihe, und zwar der erste noch nicht gesehene Teil (nicht der 4., wenn man den 1. nicht gesehen hat).",
   "Only the top of its ranking": "Nur der obere Teil seiner Rangliste",
   "Only titles added to the library within this number of days.": "Nur Titel, die seit so vielen Tagen in der Bibliothek sind.",
   "Only titles released that year or earlier. 0 or empty = none.": "Nur Titel, die in diesem Jahr oder früher erschienen sind. 0 oder leer = keine.",
@@ -1117,7 +1116,6 @@
   "row “{0}”": "Reihe „{0}“",
   "running: {0}": "läuft: {0}",
   "running…": "läuft…",
-  "saga rule off": "Filmreihen-Regel aus",
   "saved": "gespeichert",
   "saving failed": "Speichern fehlgeschlagen",
   "section not anchored": "Abschnitt nicht verankert",
@@ -1225,5 +1223,8 @@
   "… and less than this share of the series": "… und weniger als dieser Anteil der Serie",
   "… and “finished” if the title is watched in full within this delay.": "… und „beendet“, wenn der Titel innerhalb dieser Frist ganz gesehen wird.",
   "… in a series of at least … episodes": "… in einer Serie mit mindestens … Folgen",
-  "✓ requested": "✓ angefragt"
+  "✓ requested": "✓ angefragt",
+  "One entry per saga in this section, and it's the first part not yet watched (not the 4th when you haven't seen the 1st). Off: every part comes as the source gives it (“New releases”: the new instalment is the subject). The first active ranking section (“For you” by default) also sets it for the followed new items, the titles outside the library and the calibration.": "Nur ein Eintrag pro Filmreihe in dieser Sektion, und zwar der erste noch nicht gesehene Teil (nicht der 4., wenn man den 1. nicht gesehen hat). Aus: jeder Teil kommt so, wie die Quelle ihn liefert („Neuerscheinungen“: der neue Teil ist das Thema). Die erste aktive Ranking-Sektion (standardmäßig „Für dich“) legt sie auch für verfolgte Neuheiten, Titel außerhalb der Bibliothek und die Kalibrierung fest.",
+  "Already seen and sagas": "Bereits gesehen und Filmreihen",
+  "no section applies the saga rule": "keine Sektion wendet die Filmreihen-Regel an"
 }

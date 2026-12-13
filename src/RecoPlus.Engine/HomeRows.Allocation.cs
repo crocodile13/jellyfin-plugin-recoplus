@@ -158,12 +158,12 @@ public static partial class HomeRows
             return l;
         }
 
-        // saga rule of a row: a single part per saga, and never a part with an earlier one not yet watched — the first unwatched
-        // part replaces it if it is free and goes in the row (substitute), otherwise the title is set aside; a sequel whose
-        // beginning is missing from the library goes after the rest
-        private IEnumerable<string> Sagaed(IEnumerable<string> src, Func<string, bool>? substitute)
+        // saga rule of a row (the section's setting): a single part per saga, and never a part with an earlier one not yet
+        // watched — the first unwatched part replaces it if it is free and goes in the row (substitute), otherwise the title is
+        // set aside; a sequel whose beginning is missing from the library goes after the rest
+        private IEnumerable<string> Sagaed(SectionSpec s, IEnumerable<string> src, Func<string, bool>? substitute)
         {
-            if (!_options.Saga)
+            if (!s.Saga)
             {
                 foreach (var id in src)
                 {
@@ -232,25 +232,25 @@ public static partial class HomeRows
             IEnumerable<string> pool = s.Source switch
             {
                 SectionSource.List => s.List.Where(id => _candidates.Contains(id) || _options.Revivable.Contains(id)),
-                SectionSource.New => Arrivals(s),
+                SectionSource.New => Arrivals(s, s.Ordered ?? _ordered),
                 _ => s.Ordered ?? _ordered,
             };
             return s.Accept is null ? pool : pool.Where(s.Accept);
         }
 
-        private IEnumerable<string> Arrivals(SectionSpec s)
+        private IEnumerable<string> Arrivals(SectionSpec s, IReadOnlyList<string> ordered)
         {
             double cut = _ctx.Now - (Math.Clamp(s.NewDays, 1, 3650) * Core.Day);
             if (s.NewTopShare >= 1)
             {
-                return _ordered.Where(x => (_titles[x].Added ?? 0) >= cut);
+                return ordered.Where(x => (_titles[x].Added ?? 0) >= cut);
             }
 
             // only those at the top of the taste ranking: otherwise everything that arrives fills the row, even with no link at all
             // to the account (few titles arrive in a month)
             var desc = _scores.Values.OrderByDescending(v => v).ToList();
             double bar = desc.Count > 0 ? desc[Math.Min(desc.Count - 1, (int)(Math.Clamp(s.NewTopShare, 0, 1) * desc.Count))] : double.NegativeInfinity;
-            return _ordered.Where(x => (_titles[x].Added ?? 0) >= cut && _scores.GetValueOrDefault(x, double.NegativeInfinity) >= bar);
+            return ordered.Where(x => (_titles[x].Added ?? 0) >= cut && _scores.GetValueOrDefault(x, double.NegativeInfinity) >= bar);
         }
 
         private List<string> Ordered(SectionSpec s, IEnumerable<string> pool) => s.OrderBy switch
@@ -264,12 +264,12 @@ public static partial class HomeRows
         };
 
         // diversity within the section (common setting): its titles still free, after its filters, ranked with diversity at
-        // its strength; those already taken or forbidden follow in their order. Only where taste makes the order and the section
-        // has no presented list of its own (composition of the top of the list): neither a list of the moment (trend × taste
+        // its strength and with its saga rule; those already taken or forbidden follow in their order. Only where taste makes
+        // the order and the section does not compose its top of the list otherwise: neither a list of the moment (trend × taste
         // order), nor an anchored section (likeness to the liked title is wanted). Memoized per kind: Emit reads twice.
         private IEnumerable<string> Diverse(SectionSpec s, KindFilter k, IEnumerable<string> src)
         {
-            if (_options.Diversify is null || s.OrderBy != SectionOrderBy.Taste || s.Anchored || s.Source == SectionSource.List || s.Ordered is not null)
+            if (_options.Diversify is null || s.OrderBy != SectionOrderBy.Taste || s.Anchored || s.Source == SectionSource.List || s.OwnTop)
             {
                 return src;
             }
@@ -279,7 +279,7 @@ public static partial class HomeRows
                 var all = src.ToList();
                 var free = all.Where(id => !_used.Contains(id) && !_forbid.Contains(id)).ToList();
                 int n = 2 * s.RowSize(_options.Size);
-                var head = free.Count == 0 ? new List<string>() : _options.Diversify(free, s.Diversity, Math.Min(n, free.Count));
+                var head = free.Count == 0 ? new List<string>() : _options.Diversify(free, s.Diversity, Math.Min(n, free.Count), s.Saga);
                 var inHead = new HashSet<string>(head, StringComparer.Ordinal);
                 _diverse[(s.Id, k)] = res = head.Concat(all.Where(id => !inHead.Contains(id))).ToList();
             }
@@ -339,7 +339,7 @@ public static partial class HomeRows
 
             // new titles: a part that arrived recently is not replaced by an older one (that is not new)
             Func<KindFilter, Func<string, bool>?> substitute = k => s.Source == SectionSource.New ? null : id => Kind(k, id) && Accepted(s, id);
-            Emit(s, null, k => Sagaed(Diverse(s, k, list.Where(id => Kind(k, id))), substitute(k)));
+            Emit(s, null, k => Sagaed(s, Diverse(s, k, list.Where(id => Kind(k, id))), substitute(k)));
             _forbid = Array.Empty<string>();
         }
 
@@ -374,7 +374,7 @@ public static partial class HomeRows
                     .Select(id => (Id: id, Sim: _vec.TryGetValue(id, out var iv) ? av.Dot(iv) : 0)).ToList();
                 double best = free.Where(x => !_used.Contains(x.Id)).Select(x => x.Sim).DefaultIfEmpty(0).Max();
                 double floor = Math.Max(MinSimilarity, RelativeSimilarity * best);
-                var near = Sagaed(free
+                var near = Sagaed(s, free
                     .Where(x => x.Sim >= floor)
                     .OrderByDescending(x => (ws * x.Sim) + (wt * (_scSpan > 0 ? (_scores.GetValueOrDefault(x.Id, _scMin) - _scMin) / _scSpan : 0)))
                     .ThenBy(x => x.Id, StringComparer.Ordinal)

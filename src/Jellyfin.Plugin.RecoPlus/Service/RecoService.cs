@@ -177,7 +177,7 @@ public sealed partial class RecoService : IDisposable
 
     private static string CachePath => Path.Join(Plugin.Instance!.DataFolderPath, "recommandations.json");
 
-    private static EngineSettings Settings => (Plugin.Instance?.Configuration.Engine ?? new EngineSettings()).Sanitized();
+    private static EngineSettings Settings => (Plugin.Instance?.Configuration ?? new Configuration.PluginConfiguration()).ComputationEngine();
 
     /// <summary>Ready result for an account (null otherwise).</summary>
     public UserRecs? For(Guid user)

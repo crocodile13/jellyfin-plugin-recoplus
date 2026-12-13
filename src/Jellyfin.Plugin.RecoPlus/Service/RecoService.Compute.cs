@@ -283,7 +283,7 @@ public sealed partial class RecoService
         var prep = targets.Select(JobOf).ToList();
         foreach (var p in prep)
         {
-            (p.Rows.Saga, p.Rows.SagaMax) = (s.Saga, s.SagaMax);
+            p.Rows.SagaMax = s.SagaMax;
         }
 
         return prep;

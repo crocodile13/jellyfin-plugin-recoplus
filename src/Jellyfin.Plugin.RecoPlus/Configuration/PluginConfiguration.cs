@@ -164,21 +164,6 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     public bool ReadsRankedList(string feed) => Section(feed) is { Source: SectionSource.Ranking, Pins: true, Anchored: false, Filtered: false, OrderBy: SectionOrderBy.Taste } s
         && s.Kind is KindFilter.Both or KindFilter.Split && HomeSection.SameTop(s.Top(RowSize), MainTop());
 
-    /// <summary>
-    /// Composition of the top of the account's presented list (<c>UserRecs.Ranked</c>): that of the first active section, in
-    /// priority order, the composition concerns (<see cref="HomeSection.ComposesTop"/>: « For you » by default), otherwise
-    /// of the first it concerns, otherwise none. It also orders the titles of the sections that follow the ranking without
-    /// one of their own (new titles, sections sorted by taste); a ranking section of another composition has its own
-    /// presented list.
-    /// </summary>
-    /// <param name="sections">Bounded sections already read for a computation (null: those of the configuration).</param>
-    public ListOptions MainTop(IReadOnlyList<HomeSection>? sections = null)
-    {
-        var all = (sections ?? Sections()).Where(x => x.ComposesTop).ToList();
-        var main = all.FirstOrDefault(x => x.Enabled) ?? all.FirstOrDefault();
-        return main?.Top(RowSize) ?? new ListOptions().Sanitized(RowSize);
-    }
-
     /// <summary>Every pinned title in front of the use (section that carries them, liked titles); otherwise arrived requests only.</summary>
     public bool PinsWholeList(string feed) => feed is BecauseFeed or AnchoredFeed || Section(feed) is { Source: SectionSource.Ranking, Pins: true };
 

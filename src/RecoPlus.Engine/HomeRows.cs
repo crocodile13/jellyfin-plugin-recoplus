@@ -10,9 +10,6 @@ public sealed class RowOptions
     /// <summary>Titles per row (default size of a section).</summary>
     public int Size { get; set; } = 20;
 
-    /// <summary>Saga rule in each row (one part per saga, the first not yet watched).</summary>
-    public bool Saga { get; set; } = true;
-
     /// <summary>Beyond this size, a collection is a thematic grouping (see EngineSettings.SagaMax).</summary>
     public int SagaMax { get; set; } = 12;
 
@@ -33,9 +30,10 @@ public sealed class RowOptions
 
     /// <summary>
     /// Diversity applied in each section, after its filters (null = only that of the account's list, as before 1.7.0):
-    /// (the section's free titles, relative strength, number to rank) → those titles ranked with diversity.
+    /// (the section's free titles, relative strength, number to rank, the section's saga rule) → those titles ranked with
+    /// diversity.
     /// </summary>
-    public Func<IReadOnlyList<string>, double, int, List<string>>? Diversify { get; set; }
+    public Func<IReadOnlyList<string>, double, int, bool, List<string>>? Diversify { get; set; }
 
     /// <summary>Section of a base row, or null.</summary>
     public SectionSpec? Section(string baseRow) => Sections.FirstOrDefault(s => s.Id == baseRow);

@@ -540,7 +540,6 @@
   "Only arrivals within this share of the top of the account's ranking: otherwise everything that arrives fills the row, even unrelated to its taste. 100% = all.": "Seules les arrivées qui figurent dans cette part du haut du classement du compte : sans cela, tout ce qui arrive remplit la rangée, même sans rapport avec ses goûts. 100 % = toutes.",
   "Only exists after an applied “Neural network” calibration: small non-linear correction added to the score. Off: the engine ignores the correction (without deleting it). Without a learned correction, this setting has no effect.": "N'existe qu'après un calibrage « Réseau de neurones » appliqué : petite correction non linéaire ajoutée au score. Coupé : le moteur ignore la correction (sans l'effacer). Sans correction apprise, ce réglage n'a aucun effet.",
   "Only if the weight isn't counted in time: below that, the weight grows with the episodes watched.": "Seulement si le poids n'est pas compté en temps : en dessous, le poids croît avec les épisodes vus.",
-  "Only one entry per saga, and it's the first part not yet watched (not the 4th when you haven't seen the 1st).": "Une seule entrée par saga, et c'est le premier volet pas encore vu (pas le 4ᵉ quand on n'a pas vu le 1ᵉʳ).",
   "Only the top of its ranking": "Seulement le haut de son classement",
   "Only titles added to the library within this number of days.": "Seuls les titres ajoutés à la bibliothèque depuis ce nombre de jours.",
   "Only titles released that year or earlier. 0 or empty = none.": "Seulement les titres sortis cette année-là ou avant. 0 ou vide = aucune.",
@@ -1117,7 +1116,6 @@
   "row “{0}”": "rangée « {0} »",
   "running: {0}": "en cours : {0}",
   "running…": "en cours…",
-  "saga rule off": "règle de saga coupée",
   "saved": "enregistré",
   "saving failed": "échec de l'enregistrement",
   "section not anchored": "section non ancrée",
@@ -1225,5 +1223,8 @@
   "… and less than this share of the series": "… et moins de cette part de la série",
   "… and “finished” if the title is watched in full within this delay.": "… et « fini » si le titre est vu en entier dans ce délai.",
   "… in a series of at least … episodes": "… dans une série d'au moins … épisodes",
-  "✓ requested": "✓ demandé"
+  "✓ requested": "✓ demandé",
+  "One entry per saga in this section, and it's the first part not yet watched (not the 4th when you haven't seen the 1st). Off: every part comes as the source gives it (“New releases”: the new instalment is the subject). The first active ranking section (“For you” by default) also sets it for the followed new items, the titles outside the library and the calibration.": "Une seule entrée par saga dans cette section, et c'est le premier volet pas encore vu (pas le 4ᵉ quand on n'a pas vu le 1ᵉʳ). Coupée : chaque volet vient comme la source le donne (« Nouvelles sorties » : le nouveau volet est le sujet). La première section de classement active (« Pour toi » par défaut) la fixe aussi pour les nouveautés suivies, les titres hors bibliothèque et le calibrage.",
+  "Already seen and sagas": "Déjà vu et sagas",
+  "no section applies the saga rule": "aucune section n'applique la règle de saga"
 }

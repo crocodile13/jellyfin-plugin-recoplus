@@ -138,7 +138,7 @@ each one changed in turn.
 | RowRepeatMax | Enabled, the sections |
 | RowSize | Enabled |
 | Saga | Enabled |
-| SagaMax | Enabled, Saga |
+| SagaMax | Enabled, the sections |
 | SectionDiversity | Enabled |
 | SeerrEnabled | Enabled |
 | SeerrLanguage | Enabled |

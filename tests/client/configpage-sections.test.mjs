@@ -106,4 +106,34 @@ await test('section cards: a change rebuilds only its card, the rest updated in 
     assert.equal(card.querySelector('button[data-move="-1"]').getAttribute('aria-label'), 'Move up: ' + card.querySelector('.rp-section-name').textContent);
 });
 
+await test('saga rule per section: in its card with the already seen, saved for that section only; the grouping size greyed when no section applies it', async () => {
+    const { d, saved } = await open(cfg);
+    await wait(50);
+    const cb = sec(d, 'Sorties', 'Saga');
+    assert.ok(cb.checked, 'on by default, as before 1.8.0');
+    assert.equal(cb.closest('.rp-field').getAttribute('data-level'), '3', 'expert, as the common setting was');
+    const sub = cb.closest('.rp-subgroup');
+    assert.equal(d.getElementById(sub.getAttribute('aria-labelledby')).textContent, 'Déjà vu et sagas');
+    assert.equal(d.getElementById('rp_e_Saga'), null, 'no longer a common setting (Engine tab)');
+    // off in « New releases » only: saved there, the other sections keep it
+    cb.checked = false;
+    cb.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    await submit(d);
+    const got = Object.fromEntries(saved.at(-1).HomeSections.map((x) => [x.Id, x.Saga]));
+    assert.equal(got.Sorties, false);
+    assert.ok(Object.entries(got).filter(([id]) => id !== 'Sorties').every(([, v]) => v !== false), JSON.stringify(got));
+    // the thematic grouping size has an effect while an active section applies the rule
+    const max = () => { const f = d.getElementById('rp_e_SagaMax').closest('.rp-field'); return f.classList.contains('rp-off') ? f.querySelector('.rp-why').textContent : ''; };
+    assert.equal(max(), '');
+    const off = await open({ ...cfg, HomeSections: PRESETS.map((x) => ({ ...x, Saga: x.Enabled === false })) });
+    await wait(50);
+    const maxOff = () => { const f = off.d.getElementById('rp_e_SagaMax').closest('.rp-field'); return f.classList.contains('rp-off') ? f.querySelector('.rp-why').textContent : ''; };
+    assert.match(maxOff(), /aucune section n'applique la règle de saga/, 'only sections switched off apply it: no effect');
+    const one = sec(off.d, 'PourToi', 'Saga');
+    one.checked = true;
+    one.dispatchEvent(new off.d.defaultView.Event('change', { bubbles: true }));
+    await wait(10);
+    assert.equal(maxOff(), '', 'a section applies it again: refreshed at once');
+});
+
 finish();

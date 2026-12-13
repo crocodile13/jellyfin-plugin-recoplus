@@ -197,6 +197,34 @@ public class SagasTests
         Assert.Equal(new[] { "h2", "h1", "z" }, off.Rows[HomeRows.Films]);
     }
 
+    [Fact]
+    public void EachSectionHasItsOwnSagaRule()
+    {
+        // « New releases » (a list) shows the new instalment when its rule is off, while the ranking above keeps the 1st part
+        var t = Ts(M("h1", "Harry 1", 2001), M("h2", "Harry 2", 2002), M("z", "Z", 2003), M("y", "Y", 2004));
+        var ds = Dataset(t, Sagas.Refine(t, new Dictionary<string, List<string>> { ["hp"] = new() { "h1", "h2" } }, new Dictionary<string, int>()));
+        var s = new EngineSettings();
+        var ctx = new Context(ds, Now, ds.Users, s);
+        var vec = Core.BuildVectors(t, s);
+        var sc = new Dictionary<string, double> { ["h2"] = 4, ["h1"] = 3, ["z"] = 2, ["y"] = 1 };
+        var ordered = new List<string> { "h2", "h1", "z", "y" };
+        HomeRows.Result Run(bool listSaga) => HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, new RowOptions
+        {
+            Size = 5,
+            Sections =
+            {
+                new SectionSpec { Id = HomeRows.PourToi },
+                new SectionSpec { Id = HomeRows.Sorties, Source = SectionSource.List, List = new[] { "h2", "z" }, Saga = listSaga },
+            },
+        });
+        var on = Run(true);
+        var off = Run(false);
+        Assert.Equal(new[] { "h1", "z", "y" }, on.Rows[HomeRows.PourToi]);   // the ranking's rule: the 1st part, not the 2nd
+        Assert.Equal(new[] { "h1", "z", "y" }, off.Rows[HomeRows.PourToi]);
+        Assert.Empty(on.Rows.GetValueOrDefault(HomeRows.Sorties) ?? new List<string>()); // rule on: the 2nd part waits for the 1st, taken above
+        Assert.Equal(new[] { "h2" }, off.Rows[HomeRows.Sorties]);           // rule off: the new instalment is the subject
+    }
+
     private static Dataset Dataset(Dictionary<string, Title> t, Sagas.Result r)
     {
         var ds = new Dataset

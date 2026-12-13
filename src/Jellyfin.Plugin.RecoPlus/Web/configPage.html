@@ -338,7 +338,7 @@
                         <div data-level="2">
                             <h4 class="rp-h4">Diversity and sagas</h4>
                             <p class="rp-sub">Personalized (default, best evaluated): the list is as varied as what the account watches. Calibrated: each genre's share follows its share in the history. Fixed: the same diversity strength for everyone.</p>
-                            <div class="rp-grid" data-fields="diversmode"></div><div class="rp-factors" data-fields="divers"></div><div class="rp-grid" data-fields="sagas"></div><div class="rp-grid" data-level="3" data-fields="diversadv"></div>
+                            <div class="rp-grid" data-fields="diversmode"></div><div class="rp-factors" data-fields="divers"></div><div class="rp-grid" data-level="3" data-fields="diversadv"></div>
                             <h4 class="rp-h4">Rows</h4>
                             <div class="rp-grid" data-fields="common"></div>
                             <h4 class="rp-h4">At the top of the ranking sections that carry the pinned titles</h4>
@@ -787,7 +787,6 @@
         ["MinYear", "Minimum release year", "int", "Before this year, never suggested. A title without a year passes. 0 = no filter.", 1, 0, 2100, "filters", "l", "0"],
         ["ExcludedGenres", "Genres excluded everywhere", "tokens", "A title of one of these genres is offered nowhere. Type to search the library's genres, Enter to add; an unknown value is kept as typed.", 0, 0, 0, "excl", "l", "none"],
         ["ExcludedTags", "Tags and keywords excluded everywhere", "tokens", "A title carrying one of these tags (Jellyfin) or keywords (TMDb) is offered nowhere. Independent of genres.", 0, 0, 0, "excl", "l", "none"],
-        ["Saga", "Saga rule", "bool", "Only one entry per saga, and it's the first part not yet watched (not the 4th when you haven't seen the 1st).", 0, 0, 0, "sagas", "e", "on|feminine"],
         ["ProposeMarked", "Also suggest what the account has already marked", "bool", "Rated titles (review, thumbs), favorites, watchlisted or requested, but not played on this server. Off by default: a rating or a favorite means a title already seen; a watchlist is already a list. These marks always count for tastes.", 0, 0, 0, "filters", "c", "off"],
         ["HomeArrivedFirst", "Arrived request on top of the home screen", "bool", "In the ranking sections that carry the pinned titles (“For you”). Off: only what is new in what the account follows; each use has its own setting.", 0, 0, 0, "pins", "c", "on"],
         ["NewEpisodesPinned", "New in what the account follows", "int", "Maximum number of titles placed first: new episodes of a series watched on this server and caught up on, or liked and recently aired; the next part of a saga whose earlier parts were watched. 0 = never.", 1, 0, 20, "pins", "c", "3"],
@@ -1515,6 +1514,7 @@
         ["DiversityPercent", "Diversity strength", "pct", "Pushes back a title too close to those already placed above in this section, as a share of the common strength: 100 % = the same, 0 = pure taste order, 300 % at most.", 10, 0, 300, "order", "2", "100 %"],
         ["Anchored", "Anchored on a title the account liked", "bool", "The section is built around a title the account liked (“Because you liked …”): the titles of its source that most resemble it. Anchored sections take the liked titles in card order (the first the most significant, the next the following one), never the same one nor two from the same saga.", 0, 0, 0, "order", "2", "off"],
         ["SimilarityShare", "Share of similarity", "share", "Anchored section: similarity to the liked title versus the account's taste. 1 = similarity alone.", 0.05, 0, 1, "order", "2", "70%"],
+        ["Saga", "Saga rule", "bool", "One entry per saga in this section, and it's the first part not yet watched (not the 4th when you haven't seen the 1st). Off: every part comes as the source gives it (“New releases”: the new instalment is the subject). The first active ranking section (“For you” by default) also sets it for the followed new items, the titles outside the library and the calibration.", 0, 0, 0, "order", "3", "on|feminine"],
         ["AnchorRows", "Number of rows", "int", "Rows this anchored section gives on the home screen, each around the next liked title, in place of duplicating the section. Default 1, at most 5. Without effect for a section that is not anchored.", 1, 1, 5, "order", "1", "1"],
         ["Genres", "Include (at least one)", "tokens", "Only titles that have at least one of them. Empty: all. The library's genres are suggested as you type.", 0, 0, 0, "filter", "2", "all", "", "Genres"],
         ["ExcludeGenres", "Exclude", "tokens", "No title that has one of them. Empty: none. An unknown value is kept as typed.", 0, 0, 0, "filter", "2", "none", "", "Genres"],
@@ -1546,6 +1546,7 @@
         ["TasteFloor", "Minimum taste", "share", "A title outside the library must rank, for this account, at least as well as this share of its library: 0 = no minimum, 0.5 = better than half its titles.", 0.05, 0, 1, "ext", "3", "0"]
       ];
       var SEC_SUB = {
+        Saga: "seen",
         TopRandomPercent: "top",
         TopMinMovies: "top",
         TopMinSeries: "top",
@@ -1562,7 +1563,7 @@
         MinPopularity: "tmdb",
         TasteFloor: "tmdb"
       };
-      var SEC_SUB_NAMES = { top: "Top of the list", anchor: "Anchoring", years: "Years and audience rating", tmdb: "Thresholds for titles outside the library" };
+      var SEC_SUB_NAMES = { top: "Top of the list", anchor: "Anchoring", seen: "Already seen and sagas", years: "Years and audience rating", tmdb: "Thresholds for titles outside the library" };
       var SEC_GROUPS = [["src", "Source"], ["kind", "Shape"], ["show", "Display"], ["order", "Order and anchoring"], ["filter", "Filters (empty: none)"], ["ext", "Titles outside the library"]];
       function enumName(v2, names) {
         return typeof v2 === "number" ? names[v2] || names[0] : names.indexOf(v2) >= 0 ? v2 : names[0];
@@ -1576,6 +1577,9 @@
         });
         if (c.Enabled === void 0 || c.Enabled === null) {
           c.Enabled = true;
+        }
+        if (c.Saga === void 0 || c.Saga === null) {
+          c.Saga = true;
         }
         return c;
       }
@@ -2732,7 +2736,9 @@
           return num("NewEpisodesPinned") > 0 ? "" : t("nothing placed first");
         },
         SagaMax: function() {
-          return sw("Saga") ? "" : t("saga rule off");
+          return secsRead().some(function(c) {
+            return c.Enabled !== false && c.Saga !== false;
+          }) ? "" : t("no section applies the saga rule");
         },
         CalibrationPasses: function() {
           return /^(ChoiceModel|Neural)$/.test(v("rpCalMethod") || "") ? t("no slider search with the chosen method") : "";

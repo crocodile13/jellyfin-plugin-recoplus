@@ -40,6 +40,14 @@ removed in the same commit as the change.
     `SIM_SECTION_DIVERSITY` on a `sim-*` branch), placement of titles outside the library (`PlaceRow`, `FitRow`,
     `FreePlaces`, `CapPlaces`, `ForcePlaces`), `RowSource`, `MixOptions.Of`. `PresetIds`: default sections;
     `SectionOf`: a row's section (« ParceQue2Films » → « ParceQue2 », « Films » → « Suite »).
+  - Saga rule per section (1.8.0, `HomeSection.Saga`, migrated from `Engine.Saga` by `MigrateSectionRules` on a real
+    1.7.1 XML): the allocation applies the section's rule in its row (`Sagaed`) and in its diversity (`Diversify(…,
+    saga)`); a section that follows the ranking (`FollowsRanking`: ranking or new arrivals, by taste, not anchored) with
+    another rule than the section composing the presented list gets its own order (`SlotRanking.OwnTop`, keyed by
+    composition and rule; the ranking with the other rule computed once per account and slot, only when asked). The
+    rest that has a single ranking (presented list, followed new items, titles outside the library, calibration) takes
+    the rule of the section composing the presented list: `PluginConfiguration.ComputationEngine`, the only source of
+    the engine's settings for a computation; `Engine.Saga` stored is no longer read.
   - `Regions.cs`: an account's country (dates of new releases, starting preference of the titles' origin): notation
     « » automatic, « * » international, « FR » or « FR,BE,CH » list (`ParseSpec`, `NormalizeSpec`, at most 12 known
     countries); `RegionGuess` (`Spec`, `Country`). Weighted clues: browser time zone 3, browser language with a region 2
