@@ -26,5 +26,6 @@
   <ItemGroup>
     <None Include="golden.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="config-1.4.0.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="config-1.7.1.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

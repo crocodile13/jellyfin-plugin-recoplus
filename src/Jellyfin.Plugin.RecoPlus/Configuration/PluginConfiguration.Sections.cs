@@ -160,6 +160,57 @@ public sealed partial class PluginConfiguration
     public RowSource SourceOf(string row) => Section(row)?.Content ?? RowSource.Local;
 
     /// <summary>
+    /// Composition of the top of the account's presented list (<c>UserRecs.Ranked</c>): that of the first active section, in
+    /// priority order, the composition concerns (<see cref="HomeSection.ComposesTop"/>: « For you » by default), otherwise
+    /// of the first it concerns, otherwise none. It also orders the titles of the sections that follow the ranking without
+    /// one of their own (new titles, sections sorted by taste); a ranking section of another composition has its own
+    /// presented list.
+    /// </summary>
+    /// <param name="sections">Bounded sections already read for a computation (null: those of the configuration).</param>
+    public ListOptions MainTop(IReadOnlyList<HomeSection>? sections = null)
+        => PresentingSection(sections)?.Top(RowSize) ?? new ListOptions().Sanitized(RowSize);
+
+    // the section composing the presented list (see MainTop); null without a section the composition concerns
+    private HomeSection? PresentingSection(IReadOnlyList<HomeSection>? sections)
+    {
+        var all = (sections ?? Sections()).Where(x => x.ComposesTop).ToList();
+        return all.FirstOrDefault(x => x.Enabled) ?? all.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The engine's settings for a computation or a calibration: those of the page, bounded, with the saga rule of the
+    /// section composing the presented list (the ranking, the followed new items, the titles outside the library and the
+    /// calibration follow it; each section applies its own in its row).
+    /// </summary>
+    public EngineSettings ComputationEngine() => Engine.Sanitized().WithSaga(PresentingSection(null)?.Saga ?? true);
+
+    /// <summary>Marker of the settings moved into each section, each move applied once (<see cref="MigrateSectionRules"/>).</summary>
+    public int SectionRulesVersion { get; set; }
+
+    /// <summary>
+    /// 1.8.0: the saga rule, a common setting before, becomes each section's: every section takes the value from before
+    /// (the home screen stays the same), and the common one goes back to its default (no longer read: see
+    /// <see cref="ComputationEngine"/>). A new installation only gets the marker.
+    /// </summary>
+    public bool MigrateSectionRules()
+    {
+        if (SectionRulesVersion >= 1)
+        {
+            return false;
+        }
+
+        Engine ??= new EngineSettings();
+        foreach (var s in HomeSections ?? new List<HomeSection>())
+        {
+            s.Saga = Engine.Saga;
+        }
+
+        Engine.Saga = true;
+        SectionRulesVersion = 1;
+        return true;
+    }
+
+    /// <summary>
     /// Main section: the first active ranking section that carries the pinned titles, otherwise the first active ranking
     /// section. Without Home Screen Sections, its content decides the separate row of titles outside the library.
     /// </summary>

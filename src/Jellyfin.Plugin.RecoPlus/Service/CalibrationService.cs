@@ -75,7 +75,7 @@ public sealed class CalibrationService
         {
             progress.Report(1);
             var ds = await _reco.BuildCalibrationDatasetAsync(ct).ConfigureAwait(false);
-            var cur = Plugin.Instance!.Configuration.Engine;
+            var cur = Plugin.Instance!.Configuration.ComputationEngine();
             Cpu.Threads = Plugin.Instance.Configuration.Threads;
             var method = Plugin.Instance.Configuration.CalibrationMethod;
             var options = Plugin.Instance.Configuration.BuildCalibrationOptions();

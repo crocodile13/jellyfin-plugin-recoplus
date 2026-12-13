@@ -268,6 +268,13 @@ public sealed partial class HomeSection
     /// </summary>
     public int AnchorRows { get; set; } = 1;
 
+    /// <summary>
+    /// Saga rule in this section: a single part per saga, the first one not yet watched rather than a part further on (a
+    /// sequel whose beginning is missing from the library goes after the rest). Off: every part comes as its source and
+    /// order give it (« New releases »: the new instalment is the subject).
+    /// </summary>
+    public bool Saga { get; set; } = true;
+
     /// <summary>Most rows of one anchored section.</summary>
     public const int MaxAnchorRows = 5;
 
@@ -381,6 +388,7 @@ public sealed partial class HomeSection
         Anchored = Anchored,
         SimilarityShare = Unit(SimilarityShare),
         AnchorRows = Math.Clamp(AnchorRows, 1, MaxAnchorRows),
+        Saga = Saga,
         TopWindow = Math.Clamp(TopWindow, 0, 100),
         TopRandomPercent = double.IsFinite(TopRandomPercent) ? Math.Clamp(TopRandomPercent, 0, 50) : 0,
         TopMinMovies = Math.Clamp(TopMinMovies, 0, 100),
@@ -454,6 +462,13 @@ public sealed partial class HomeSection
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool ComposesTop => Source == SectionSource.Ranking && !Anchored && OrderBy == SectionOrderBy.Taste;
+
+    /// <summary>
+    /// Its titles come in the order of the account's ranking (its ranking or its new arrivals, by taste, not anchored): the
+    /// saga rule of that ranking shapes it; another order or an anchoring reorders every title.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool FollowsRanking => Source is SectionSource.Ranking or SectionSource.New && !Anchored && OrderBy == SectionOrderBy.Taste;
 
     /// <summary>
     /// Composition of the section's top of the list, bounded (<see cref="ListOptions.Sanitized"/>); automatic top of the

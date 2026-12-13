@@ -60,14 +60,14 @@ await test('levels: nothing folded (the level selector is enough), each fine set
     const box = (id) => d.getElementById(id).closest('.rp-box');
     const card0 = (e) => e.closest('.rp-section');
     assert.equal(card0(sec(d, 'PourToi', 'TopWindow')), card0(sec(d, 'PourToi', 'TopRandomPercent')), 'taille du haut de liste avec sa composition');
-    assert.equal(box('rp_e_SagaMax'), box('rp_e_Saga'), 'regroupement thématique avec la règle de saga');
+    assert.equal(box('rp_e_SagaMax'), box('rp_e_Diversity'), 'thematic grouping with the diversity (the saga rule: in each section card)');
     assert.equal(levelOf(sec(d, 'PourToi', 'TopWindow')), 3);
     // common filters: essential, at the top of the common settings; diversity and sagas: advanced, at the same place
     for (const id of ['rp_l_MinCommunityRating', 'rp_l_MinYear', 'rp_c_ProposeMarked', 'rp_l_ExcludedGenres', 'rp_l_ExcludedTags']) {
         assert.ok(d.getElementById(id).closest('.rp-common'), id);
         assert.equal(levelOf(d.getElementById(id)), 1, id);
     }
-    for (const id of ['rp_e_Diversity', 'rp_e_Saga']) { assert.ok(d.getElementById(id).closest('.rp-common'), id); assert.equal(levelOf(d.getElementById(id)), 2, id); }
+    const diversity = d.getElementById('rp_e_Diversity'); assert.ok(diversity.closest('.rp-common')); assert.equal(levelOf(diversity), 2);
     assert.equal(levelOf(d.getElementById('rp_e_CalibrationStrength')), 3);
     assert.equal(d.getElementById('rp_c_ExtendedGemMinVotes').closest('.rp-src'), d.getElementById('rp_c_ExtendedGems').closest('.rp-src'), 'pépites : réglages sous leur source');
     assert.equal(levelOf(d.getElementById('rp_c_ExtendedGemMinVotes')), 3);

@@ -59,6 +59,9 @@ MIGRATED_PATHS |= {"HomeSections.Tendances.MinVotesMovies", "HomeSections.Tendan
                    "HomeSections.AVenir.MinPopularity"}
 # 1.7.0: 80 titles read for the most popular of all time (survey of December 6, 2026 compared with the real rankings)
 MIGRATED_PATHS |= {"HomeSections.Populaires.ListCount"}
+# 1.8.0: the saga rule, common before (Engine.Saga), becomes each section's: turned off by the old version, it is off in
+# every section after the update and the common value goes back to its default (no longer read)
+MIGRATED_PATHS |= {"Engine.Saga"}
 # where each setting changed by the old version must be found after the conversion into sections
 IN_SECTIONS = {"HssSectionTitle": ("PourToi", "Title"), "RowNewTitle": ("Nouveautes", "Title"), "RowNewDays": ("Nouveautes", "NewDays"),
                "KindNouveautes": ("Nouveautes", "Kind"), "TitleNouveautesFilms": ("Nouveautes", "TitleMovies")}
@@ -131,6 +134,32 @@ def served(users, label):
     return out
 
 
+def saga_off(cfg: dict, report: dict):
+    """The common saga rule turned off by the old version (1.8.0 moves it into each section)."""
+    if isinstance(cfg.get("Engine"), dict) and "Saga" in cfg["Engine"]:
+        cfg["Engine"]["Saga"] = False
+        report["réglages changés"]["Engine.Saga"] = False
+
+
+def saga_kept(old_cfg: dict, new_cfg: dict):
+    """The saga rule turned off before is off in every section (the home screen, compared after, stays the same)."""
+    if (old_cfg.get("Engine") or {}).get("Saga") is False:
+        still_on = [x.get("Id") for x in new_cfg.get("HomeSections") or [] if x.get("Saga") is not False]
+        if still_on:
+            sim.problems.append(f"update from {FROM}: saga rule off before, still on in the sections {still_on[:6]}")
+
+
+def hss_kept(old_hss: list, new_hss: list):
+    """The Home Screen Sections table changed by the administrator stays as it was: each row, none gone."""
+    hss_old = {x["SectionId"]: x for x in old_hss}
+    for x in new_hss:
+        o = hss_old.get(x["SectionId"])
+        if o and sim.config_diff(o, x):
+            sim.problems.append(f"mise à jour : tableau HSS, {x['SectionId']} changé {sim.config_diff(o, x)[:4]}")
+    if set(hss_old) - {x["SectionId"] for x in new_hss}:
+        sim.problems.append(f"mise à jour : rangées sorties du tableau HSS {sorted(set(hss_old) - {x['SectionId'] for x in new_hss})}")
+
+
 def main() -> int:
     sim.OUT.mkdir(parents=True, exist_ok=True)
     report = {"depuis": FROM}
@@ -148,6 +177,7 @@ def main() -> int:
     if isinstance(cfg.get("Lists"), dict) and not cfg.get("SectionsVersion"):
         cfg["Lists"].update(TOP_TWEAKS)
         report["réglages changés"]["Lists"] = TOP_TWEAKS
+    saga_off(cfg, report)
     sim.call("POST", f"/Plugins/{pid}/Configuration", cfg)
     sim.setup_hss()
     # HSS table changed by the administrator: one row switched off, another moved
@@ -217,6 +247,7 @@ def main() -> int:
         missing = [i for i in ("PourToi", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite") if i not in secs]
         if missing:
             sim.problems.append(f"mise à jour : sections d'avant absentes {missing}")
+    saga_kept(old["config"], new_cfg)
     # a save (like the page's) no longer writes the old switches
     sim.call("POST", f"/Plugins/{pid}/Configuration", new_cfg)
     xml = xml_text()
@@ -227,13 +258,7 @@ def main() -> int:
         sim.problems.append(f"mise à jour : anciens réglages des rangées encore écrits après un enregistrement {old_rows}")
     sim.recompute()
     new = snapshot(users)
-    hss_old = {x["SectionId"]: x for x in old["hss"]}
-    for x in new["hss"]:
-        o = hss_old.get(x["SectionId"])
-        if o and sim.config_diff(o, x):
-            sim.problems.append(f"mise à jour : tableau HSS, {x['SectionId']} changé {sim.config_diff(o, x)[:4]}")
-    if set(hss_old) - {x["SectionId"] for x in new["hss"]}:
-        sim.problems.append(f"mise à jour : rangées sorties du tableau HSS {sorted(set(hss_old) - {x['SectionId'] for x in new['hss']})}")
+    hss_kept(old["hss"], new["hss"])
     # before 1.1.3, Reco+ did not remember what it offered: the first pass (once) happens after the update
     if new["potter"] != old["potter"] and sim.version_key(FROM) >= (1, 1, 3):
         sim.problems.append(f"mise à jour : choix propre du compte changé {sorted(set(old['potter']) ^ set(new['potter']))}")

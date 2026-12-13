@@ -69,33 +69,8 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         // 1.4.0: the old « Suggestions » and « Movie recommendations » switches become the choice of a section
         changed |= c.MigrateFeeds();
 
-        // thresholds of the lists of the moment left at the old default values (before 1.2.1, far too lenient: 20 votes say
-        // almost nothing): the new ones, drawn from the TMDb survey; a value set by hand stays
-        if (c.ListThresholdsVersion < 1)
-        {
-            if (c.TrendingMinVotes == 50)
-            {
-                c.TrendingMinVotes = 300;
-            }
-
-            if (c.PopularMinVotes == 50)
-            {
-                c.PopularMinVotes = 1000;
-            }
-
-            if (c.ReleasesMinVotes == 20)
-            {
-                c.ReleasesMinVotes = 100;
-            }
-
-            if (c.ReleasesMinRating == 6)
-            {
-                c.ReleasesMinRating = 6.5;
-            }
-
-            c.ListThresholdsVersion = 1;
-            changed = true;
-        }
+        // 1.2.1: thresholds of the lists of the moment left at the old default values
+        changed |= c.MigrateOldListThresholds();
 
         // 1.5.0: home rows become sections (once, after the migrations of the old settings they take over); valid and unique
         // identifiers, next number never reused
@@ -106,6 +81,9 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
         // 1.7.0: new default sections (on for a new installation, off otherwise)
         changed |= c.AddNewPresets(fresh);
+
+        // 1.8.0: the saga rule becomes each section's (after the sections above exist: each one takes the value from before)
+        changed |= c.MigrateSectionRules();
 
         // 1.7.0: separate row without Home Screen Sections, off on a new installation, kept otherwise
         changed |= c.MigrateStandaloneRow(fresh);

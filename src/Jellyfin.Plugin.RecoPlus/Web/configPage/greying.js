@@ -55,7 +55,7 @@ var WHY = {
     RatingPriorVotes: function () { return sw('SeerrEnabled') && sw('UseSeerrVotes') ? '' : t('number of TMDb votes not read (Seerr)'); },
     RowRepeatMax: function () { return secsRead().some(function (c) { return c.Enabled !== false && c.RepeatPercent > 0; }) ? '' : t('no section repeats titles already shown'); },
     NewEpisodesMaxDays: function () { return num('NewEpisodesPinned') > 0 ? '' : t('nothing placed first'); },
-    SagaMax: function () { return sw('Saga') ? '' : t('saga rule off'); },
+    SagaMax: function () { return secsRead().some(function (c) { return c.Enabled !== false && c.Saga !== false; }) ? '' : t('no section applies the saga rule'); },
     CalibrationPasses: function () { return /^(ChoiceModel|Neural)$/.test(v('rpCalMethod') || '') ? t('no slider search with the chosen method') : ''; },
     CalibrationRefine: function () { return /^(ChoiceModel|Neural)$/.test(v('rpCalMethod') || '') ? t('no slider search with the chosen method') : ''; },
     CalibrationSlowFolds: function () { return v('rpCalMethod') === 'ChoiceModel' ? t('neither slider search nor network with the chosen method') : ''; },

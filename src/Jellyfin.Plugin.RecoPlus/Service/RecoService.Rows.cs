@@ -14,10 +14,12 @@ public sealed partial class RecoService
     /// order), its filters and its seed of the day.
     /// </summary>
     internal static SectionSpec SpecOf(HomeSection h, IReadOnlyList<string>? list = null, Func<string, bool>? accept = null, string seed = "",
-        IReadOnlyList<string>? presented = null, IReadOnlyList<string>? ordered = null) => new()
+        IReadOnlyList<string>? presented = null, IReadOnlyList<string>? ordered = null, bool ownTop = false) => new()
     {
         Presented = presented,
         Ordered = ordered,
+        OwnTop = ownTop,
+        Saga = h.Saga,
         Id = h.Id,
         Source = h.Source,
         Kind = h.Kind,
@@ -38,9 +40,10 @@ public sealed partial class RecoService
 
     /// <summary>
     /// Diversity in each section (common setting « Diversity in each section »): the engine's ranking on the section's free
-    /// titles, at its relative strength (settings of one strength kept, one account at a time); null = off.
+    /// titles, at its relative strength and with its saga rule (settings of one strength and rule kept, one account at a
+    /// time); null = off.
     /// </summary>
-    internal static Func<IReadOnlyList<string>, double, int, List<string>>? SectionDiversify(Context ctx, IReadOnlyDictionary<string, SparseVector> vec,
+    internal static Func<IReadOnlyList<string>, double, int, bool, List<string>>? SectionDiversify(Context ctx, IReadOnlyDictionary<string, SparseVector> vec,
         IReadOnlyDictionary<string, double> sc, EngineSettings s, string user, SimilarityIndex sim)
     {
         if (!s.SectionDiversity)
@@ -48,12 +51,12 @@ public sealed partial class RecoService
             return null;
         }
 
-        var byForce = new Dictionary<double, EngineSettings>();
-        return (ids, factor, n) =>
+        var byForce = new Dictionary<(double, bool), EngineSettings>();
+        return (ids, factor, n, saga) =>
         {
-            if (!byForce.TryGetValue(factor, out var w))
+            if (!byForce.TryGetValue((factor, saga), out var w))
             {
-                byForce[factor] = w = s.WithDiversity(factor);
+                byForce[(factor, saga)] = w = s.WithDiversity(factor).WithSaga(saga);
             }
 
             return Recommender.Rank(ctx, vec, ids, sc, n, w, user, sim);

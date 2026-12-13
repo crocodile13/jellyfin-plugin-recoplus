@@ -55,15 +55,21 @@ public sealed class SectionSpec
     /// <summary>Anchored section: share of likeness to the liked title in the order.</summary>
     public double SimilarityShare { get; init; } = 0.7;
 
+    /// <summary>Saga rule in the section (<see cref="HomeSection.Saga"/>).</summary>
+    public bool Saga { get; init; } = true;
+
     /// <summary>Seed of the chance of the day (account and day).</summary>
     public string Seed { get; init; } = string.Empty;
 
     /// <summary>
-    /// Ranking section with its own composition of the top of the list: its presented list (pinned titles first); null = the
-    /// account's, received by <see cref="HomeRows.Allocate"/>.
+    /// Section following the ranking with a composition of the top of the list or a saga rule of its own: its presented list
+    /// (pinned titles first); null = the account's, received by <see cref="HomeRows.Allocate"/>.
     /// </summary>
     public IReadOnlyList<string>? Presented { get; init; }
 
     /// <summary>Same case: its order of the library titles (its presented list then the rest by score); null = the account's.</summary>
     public IReadOnlyList<string>? Ordered { get; init; }
+
+    /// <summary>Its presented list composes the top of the list otherwise than the account's: kept as composed, without the section's diversity.</summary>
+    public bool OwnTop { get; init; }
 }

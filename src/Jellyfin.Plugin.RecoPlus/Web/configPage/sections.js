@@ -61,6 +61,7 @@ var SF = [
     ['DiversityPercent', 'Diversity strength', 'pct', 'Pushes back a title too close to those already placed above in this section, as a share of the common strength: 100 % = the same, 0 = pure taste order, 300 % at most.', 10, 0, 300, 'order', '2', '100 %'],
     ['Anchored', 'Anchored on a title the account liked', 'bool', 'The section is built around a title the account liked (“Because you liked …”): the titles of its source that most resemble it. Anchored sections take the liked titles in card order (the first the most significant, the next the following one), never the same one nor two from the same saga.', 0, 0, 0, 'order', '2', 'off'],
     ['SimilarityShare', 'Share of similarity', 'share', 'Anchored section: similarity to the liked title versus the account\'s taste. 1 = similarity alone.', 0.05, 0, 1, 'order', '2', '70%'],
+    ['Saga', 'Saga rule', 'bool', 'One entry per saga in this section, and it\'s the first part not yet watched (not the 4th when you haven\'t seen the 1st). Off: every part comes as the source gives it (“New releases”: the new instalment is the subject). The first active ranking section (“For you” by default) also sets it for the followed new items, the titles outside the library and the calibration.', 0, 0, 0, 'order', '3', 'on|feminine'],
     ['AnchorRows', 'Number of rows', 'int', 'Rows this anchored section gives on the home screen, each around the next liked title, in place of duplicating the section. Default 1, at most 5. Without effect for a section that is not anchored.', 1, 1, 5, 'order', '1', '1'],
     ['Genres', 'Include (at least one)', 'tokens', 'Only titles that have at least one of them. Empty: all. The library\'s genres are suggested as you type.', 0, 0, 0, 'filter', '2', 'all', '', 'Genres'],
     ['ExcludeGenres', 'Exclude', 'tokens', 'No title that has one of them. Empty: none. An unknown value is kept as typed.', 0, 0, 0, 'filter', '2', 'none', '', 'Genres'],
@@ -92,15 +93,16 @@ var SF = [
     ['TasteFloor', 'Minimum taste', 'share', 'A title outside the library must rank, for this account, at least as well as this share of its library: 0 = no minimum, 0.5 = better than half its titles.', 0.05, 0, 1, 'ext', '3', '0']
 ];
 // subsets of a group, each in its frame under the group's settings
-var SEC_SUB = { TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top', TopWindow: 'top', Anchored: 'anchor', SimilarityShare: 'anchor', AnchorRows: 'anchor',
+var SEC_SUB = { Saga: 'seen', TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top', TopWindow: 'top', Anchored: 'anchor', SimilarityShare: 'anchor', AnchorRows: 'anchor',
     YearMin: 'years', YearMax: 'years', MinRating: 'years', MinVotesMovies: 'tmdb', MinVotesSeries: 'tmdb', MinTmdbRating: 'tmdb', MinPopularity: 'tmdb', TasteFloor: 'tmdb' };
-var SEC_SUB_NAMES = { top: 'Top of the list', anchor: 'Anchoring', years: 'Years and audience rating', tmdb: 'Thresholds for titles outside the library' };
+var SEC_SUB_NAMES = { top: 'Top of the list', anchor: 'Anchoring', seen: 'Already seen and sagas', years: 'Years and audience rating', tmdb: 'Thresholds for titles outside the library' };
 var SEC_GROUPS = [['src', 'Source'], ['kind', 'Shape'], ['show', 'Display'], ['order', 'Order and anchoring'], ['filter', 'Filters (empty: none)'], ['ext', 'Titles outside the library']];
 function enumName(v, names) { return typeof v === 'number' ? (names[v] || names[0]) : (names.indexOf(v) >= 0 ? v : names[0]); }
 function secNormalize(c) {
     Object.keys(SEC_ENUMS).forEach(function (k) { c[k] = enumName(c[k], SEC_ENUMS[k]); });
     SEC_LISTS.forEach(function (k) { c[k] = Array.isArray(c[k]) ? c[k] : []; });
     if (c.Enabled === undefined || c.Enabled === null) { c.Enabled = true; }
+    if (c.Saga === undefined || c.Saga === null) { c.Saga = true; }   // the server's default (HomeSection.Saga)
     return c;
 }
 // default title (same rule as the server, HomeScreenSectionsIntegration.DefaultTitle)

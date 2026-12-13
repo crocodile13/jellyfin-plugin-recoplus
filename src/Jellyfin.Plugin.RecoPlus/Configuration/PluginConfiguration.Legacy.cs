@@ -546,4 +546,40 @@ public sealed partial class PluginConfiguration
             return true;
         }
     }
+
+    /// <summary>
+    /// 1.2.1: thresholds of the lists of the moment left at the old default values (far too lenient: 20 votes say almost
+    /// nothing): the new ones, drawn from the TMDb survey; a value set by hand stays. Once.
+    /// </summary>
+    /// <returns>The configuration changed.</returns>
+    public bool MigrateOldListThresholds()
+    {
+        if (ListThresholdsVersion >= 1)
+        {
+            return false;
+        }
+
+        if (TrendingMinVotes == 50)
+        {
+            TrendingMinVotes = 300;
+        }
+
+        if (PopularMinVotes == 50)
+        {
+            PopularMinVotes = 1000;
+        }
+
+        if (ReleasesMinVotes == 20)
+        {
+            ReleasesMinVotes = 100;
+        }
+
+        if (ReleasesMinRating is double rating && Math.Abs(rating - 6) < 1e-9)   // the old default, stored as written
+        {
+            ReleasesMinRating = 6.5;
+        }
+
+        ListThresholdsVersion = 1;
+        return true;
+    }
 }

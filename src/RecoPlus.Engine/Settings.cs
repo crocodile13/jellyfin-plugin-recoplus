@@ -325,7 +325,10 @@ public sealed class EngineSettings
     /// <summary>A larger collection is a thematic grouping, not a saga.</summary>
     public int SagaMax { get; set; } = 12;
 
-    /// <summary>Saga rule on.</summary>
+    /// <summary>
+    /// Saga rule in the ranking. Each home section has its own (<see cref="HomeSection.Saga"/>): for a computation, the
+    /// plugin sets here that of the section composing the presented list.
+    /// </summary>
     public bool Saga { get; set; } = true;
 
     /// <summary>
@@ -341,6 +344,14 @@ public sealed class EngineSettings
         var c = Clone();
         c.Mmr = Mmr * factor;
         c.CalibrationStrength = Math.Clamp(CalibrationStrength * factor, 0, 1);
+        return c;
+    }
+
+    /// <summary>The same settings with the saga rule <paramref name="on"/> (a section's own rule).</summary>
+    public EngineSettings WithSaga(bool on)
+    {
+        var c = Clone();
+        c.Saga = on;
         return c;
     }
 

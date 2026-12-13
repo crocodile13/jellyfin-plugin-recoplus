@@ -102,7 +102,7 @@ public sealed class LegacyRowOptions
             double top = 1, int min = 0) => new()
         {
             Id = id, Source = src, Kind = kind, List = list ?? Array.Empty<string>(), Pins = pins, Anchored = anchored, NewDays = NewDays,
-            NewTopShare = top, MinTitles = min, RepeatShare = RepeatShare,
+            NewTopShare = top, MinTitles = min, RepeatShare = RepeatShare, Saga = Saga,
         };
         foreach (var b in SectionOrder.Effective(Order, SectionOrder.LegacyRows, Custom.Select(c => c.Id).ToList()))
         {
@@ -142,7 +142,7 @@ public sealed class LegacyRowOptions
                     specs.Add(new SectionSpec
                     {
                         Id = c.Id, Source = c.Source, List = c.List, NewDays = c.NewDays, Accept = c.Accept, OrderBy = c.OrderBy, Size = c.Size, Seed = c.Seed,
-                        Kind = Kinds.TryGetValue(c.Id, out var ck) ? ck : KindFilter.Both, RepeatShare = RepeatShare,
+                        Kind = Kinds.TryGetValue(c.Id, out var ck) ? ck : KindFilter.Both, RepeatShare = RepeatShare, Saga = Saga,
                     });
                     break;
             }
@@ -156,7 +156,8 @@ public sealed class LegacyRowOptions
                 .Where(x => x != (Movies ? HomeRows.Series : HomeRows.Films)).ToHashSet(StringComparer.Ordinal);
         }
 
-        return new RowOptions { Size = Size, Saga = Saga, SagaMax = SagaMax, RepeatMax = RepeatMax, Shown = shown, Revivable = Revivable, Sections = specs };
+        // the saga rule, one for every row then, is now each section's
+        return new RowOptions { Size = Size, SagaMax = SagaMax, RepeatMax = RepeatMax, Shown = shown, Revivable = Revivable, Sections = specs };
     }
 
     /// <summary>The tests written with the options from before pass as they are.</summary>

@@ -157,8 +157,9 @@ public sealed partial class RecoService
 
     /// <summary>
     /// An account's ranking for one time slot: scores, ranked list, the presented list (chance of the day, minimum movies
-    /// and series), the full order of the library titles, and the presented lists of the sections that compose their top
-    /// of the list otherwise (one per composition, shared between the sections that have the same).
+    /// and series), the full order of the library titles, and the presented lists of the sections that follow the ranking
+    /// with a composition of the top of the list or a saga rule of their own (one per composition and rule, shared between
+    /// the sections that have the same; the ranking with the other saga rule computed once, when a section asks for it).
     /// </summary>
     private sealed class SlotRanking
     {
@@ -166,19 +167,20 @@ public sealed partial class RecoService
         private readonly Account _a;
         private readonly ulong _topSeed;
         private readonly bool _pinsAhead;
-        private readonly List<(ListOptions Top, List<string> Presented, List<string> Ordered, List<string> Feed)> _tops = new();
+        private readonly List<(ListOptions Top, bool Saga, List<string> Presented, List<string> Ordered, List<string> Feed)> _tops = new();
+        private List<string>? _rankedOther;
 
         public SlotRanking(Run run, Account a)
         {
             (_run, _a) = (run, a);
-            var (cfg, s) = (run.Cfg, run.Settings);
+            var s = run.Settings;
             Scores = Recommender.ScoreAll(a.Uc, run.Vectors, a.Key, a.Cands, s, tmdbAgreement: run.LibraryAgreement.GetValueOrDefault(a.Key), exposure: a.Expo);
-            Ranked = Recommender.Rank(a.Uc, run.Vectors, a.Cands, Scores, Math.Clamp(cfg.ListSize, 20, 1000), s, a.Key, run.Similarities).Where(id => !a.Pinned.Contains(id)).ToList();
+            Ranked = Rank(s);
 
             // presentation: chance of the day and minimum movies/series (the taste ranking stays intact for the categories)
             Pool = a.Cands.Where(id => !a.Pinned.Contains(id)).ToList();
             _topSeed = ListPolicy.Seed(a.Key, run.At);
-            Shaped = Shape(run.MainTop);
+            Shaped = Shape(run.MainTop, Ranked);
             _pinsAhead = PinsAhead(a.RowOpts);
             Ordered = OrderOf(Shaped, false);
             FeedOrdered = OrderOf(Shaped, true);
@@ -202,8 +204,15 @@ public sealed partial class RecoService
         /// <summary>The same order for the uses (their ranking, without pins in front).</summary>
         public List<string> FeedOrdered { get; }
 
-        /// <summary>The ranking with a composition of the top of the list.</summary>
-        public List<string> Shape(ListOptions top) => ListPolicy.Shape(Ranked, Pool, id => _run.Titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, _topSeed);
+        // a ranking with a composition of the top of the list
+        private List<string> Shape(ListOptions top, List<string> ranked) => ListPolicy.Shape(ranked, Pool, id => _run.Titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, _topSeed);
+
+        // the library titles ranked with these settings, without the pins
+        private List<string> Rank(EngineSettings s) => Recommender.Rank(_a.Uc, _run.Vectors, _a.Cands, Scores, Math.Clamp(_run.Cfg.ListSize, 20, 1000), s, _a.Key, _run.Similarities)
+            .Where(id => !_a.Pinned.Contains(id)).ToList();
+
+        // the ranking with a saga rule: the account's (that of the section composing the presented list), or the other one
+        private List<string> RankedWith(bool saga) => saga == _run.Settings.Saga ? Ranked : _rankedOther ??= Rank(_run.Settings.WithSaga(saga));
 
         // order of the library titles: the presented list, then the rest by score; the uses do not depend on
         // what HSS shows the account (feed: their ranking, without pins in front)
@@ -214,26 +223,37 @@ public sealed partial class RecoService
             return !feed && _pinsAhead ? _a.HomePins.Where(id => !shownSet.Contains(id)).Concat(o).ToList() : o;
         }
 
-        /// <summary>A ranking section composing its top of the list otherwise: its own presented list and orders; null for the main composition.</summary>
-        public (List<string> Presented, List<string> Ordered, List<string> Feed)? OwnTop(HomeSection hs)
+        /// <summary>
+        /// A section following the ranking with a composition of the top of the list or a saga rule of its own: its presented
+        /// list and orders; null when it follows the account's.
+        /// </summary>
+        public OwnOrder? OwnTop(HomeSection hs)
         {
             var cfg = _run.Cfg;
-            if (!hs.ComposesTop || HomeSection.SameTop(hs.Top(cfg.RowSize), _run.MainTop))
+            bool composes = hs.ComposesTop && !HomeSection.SameTop(hs.Top(cfg.RowSize), _run.MainTop);
+            if (!composes && !(hs.FollowsRanking && hs.Saga != _run.Settings.Saga))
             {
                 return null;
             }
 
-            var top = hs.Top(cfg.RowSize);
-            foreach (var x in _tops.Where(x => HomeSection.SameTop(x.Top, top)))
+            var top = composes ? hs.Top(cfg.RowSize) : _run.MainTop;
+            int i = _tops.FindIndex(x => x.Saga == hs.Saga && HomeSection.SameTop(x.Top, top));
+            if (i < 0)
             {
-                return (x.Presented, x.Ordered, x.Feed);
+                var sh = Shape(top, RankedWith(hs.Saga));
+                _tops.Add((top, hs.Saga, _a.HomePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
+                i = _tops.Count - 1;
             }
 
-            var sh = Shape(top);
-            _tops.Add((top, _a.HomePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
-            return (_tops[^1].Presented, _tops[^1].Ordered, _tops[^1].Feed);
+            return new OwnOrder(_tops[i].Presented, _tops[i].Ordered, _tops[i].Feed, composes);
         }
     }
+
+    /// <summary>
+    /// A section's own order of the library titles: its presented list (pinned titles first), its orders for the home screen
+    /// and for the uses, and whether it composes its top of the list otherwise (or only follows another saga rule).
+    /// </summary>
+    private sealed record OwnOrder(List<string> Presented, List<string> Ordered, List<string> Feed, bool Composed);
 
     /// <summary>What is computed for one time slot: the home rows (and their options), the rows the uses read, the anchored categories.</summary>
     private sealed record SlotRows(RowOptions Opts, HomeRows.Result Home, Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored);
@@ -265,7 +285,7 @@ public sealed partial class RecoService
             var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
             Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
             var own = rk.OwnTop(hs);
-            return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed, own?.Presented, feed ? own?.Feed : own?.Ordered);
+            return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed, own?.Presented, feed ? own?.Feed : own?.Ordered, own?.Composed ?? false);
         }).ToList();
         ro.Sections = Complete(rowOpts, false);
         var home = HomeRows.Allocate(uc, vec, key, a.HomePins.Concat(rk.Shaped).ToList(), rk.Ordered, sc, ro);
@@ -304,7 +324,6 @@ public sealed partial class RecoService
             var fo = FeedOptions(cfg, fs);
             fo.Revivable = ro.Revivable;
             fo.Diversify = ro.Diversify;
-            fo.Saga = ro.Saga;          // saga rule of the setting, as on the home screen
             fo.SagaMax = ro.SagaMax;
             fo.Sections = complete(fo, true);
             var alone = HomeRows.Allocate(uc, vec, key, homePins.Concat(rk.Shaped).ToList(), rk.FeedOrdered, rk.Scores, fo);
