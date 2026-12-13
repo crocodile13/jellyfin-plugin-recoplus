@@ -62,9 +62,10 @@ MIGRATED_PATHS |= {"HomeSections.Populaires.ListCount"}
 # 1.8.0: the saga rule, common before (Engine.Saga), becomes each section's: turned off by the old version, it is off in
 # every section after the update and the common value goes back to its default (no longer read)
 MIGRATED_PATHS |= {"Engine.Saga"}
-# 1.8.0: « watched long ago » and its years, common before, become each section's (no longer written)
-MIGRATED |= {"ListsLongAgoWatched", "ListsLongAgoYears"}
-LONG_AGO = {"ListsLongAgoWatched": True, "ListsLongAgoYears": 5}
+# 1.8.0: « watched long ago » and its years, « also suggest what the account has already marked », common before,
+# become each section's (no longer written): the old setting → the section's
+MIGRATED |= {"ListsLongAgoWatched", "ListsLongAgoYears", "ProposeMarked"}
+SEEN_RULES = {"ListsLongAgoWatched": ("LongAgoWatched", True), "ListsLongAgoYears": ("LongAgoYears", 5), "ProposeMarked": ("ProposeMarked", True)}
 # where each setting changed by the old version must be found after the conversion into sections
 IN_SECTIONS = {"HssSectionTitle": ("PourToi", "Title"), "RowNewTitle": ("Nouveautes", "Title"), "RowNewDays": ("Nouveautes", "NewDays"),
                "KindNouveautes": ("Nouveautes", "Kind"), "TitleNouveautesFilms": ("Nouveautes", "TitleMovies")}
@@ -142,7 +143,7 @@ def seen_rules_set(cfg: dict, report: dict):
     if isinstance(cfg.get("Engine"), dict) and "Saga" in cfg["Engine"]:
         cfg["Engine"]["Saga"] = False
         report["réglages changés"]["Engine.Saga"] = False
-    for k, v in LONG_AGO.items():
+    for k, (_, v) in SEEN_RULES.items():
         if k in cfg:
             cfg[k] = v
             report["réglages changés"][k] = v
@@ -154,10 +155,10 @@ def seen_rules_kept(old_cfg: dict, new_cfg: dict):
         still_on = [x.get("Id") for x in new_cfg.get("HomeSections") or [] if x.get("Saga") is not False]
         if still_on:
             sim.problems.append(f"update from {FROM}: saga rule off before, still on in the sections {still_on[:6]}")
-    if all(old_cfg.get(k) == v for k, v in LONG_AGO.items()):
-        lost = [x.get("Id") for x in new_cfg.get("HomeSections") or [] if (x.get("LongAgoWatched"), x.get("LongAgoYears")) != (True, 5)]
+    for k, (field, v) in SEEN_RULES.items():
+        lost = [x.get("Id") for x in new_cfg.get("HomeSections") or [] if x.get(field) != v] if old_cfg.get(k) == v else []
         if lost:
-            sim.problems.append(f"update from {FROM}: « watched long ago » (5 years) before, not in the sections {lost[:6]}")
+            sim.problems.append(f"update from {FROM}: {k} = {v} before, {field} not in the sections {lost[:6]}")
 
 
 def hss_kept(old_hss: list, new_hss: list):

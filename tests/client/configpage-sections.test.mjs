@@ -156,4 +156,22 @@ await test('watched long ago per section: only in the cards of a list of the mom
     assert.deepEqual(got.Tendances, [false, 3], 'another list keeps its own');
 });
 
+await test('marked titles per section: in every card with the already seen, basic level, saved for that section only', async () => {
+    const { d, saved } = await open(cfg);
+    await wait(50);
+    assert.equal(d.getElementById('rp_c_ProposeMarked'), null, 'no longer a common setting');
+    for (const id of ['PourToi', 'Sorties', 'ParceQue1']) {
+        const cb = sec(d, id, 'ProposeMarked');
+        assert.ok(cb && !cb.checked, id + ': off by default, as before 1.8.0');
+        assert.ok(!cb.closest('.rp-field').hasAttribute('data-level'), id + ': basic level');
+        assert.equal(cb.closest('.rp-subgroup'), sec(d, id, 'Saga').closest('.rp-subgroup'), id + ': with the already seen');
+    }
+    const cb = sec(d, 'Suite', 'ProposeMarked');
+    cb.checked = true;
+    cb.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    await submit(d);
+    const on = saved.at(-1).HomeSections.filter((x) => x.ProposeMarked).map((x) => x.Id);
+    assert.deepEqual(on, ['Suite']);
+});
+
 finish();

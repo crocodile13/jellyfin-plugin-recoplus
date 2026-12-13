@@ -18,7 +18,8 @@ public class AccountComputationTests
     private static readonly string[] InTrending = { "tmdb:movie:9001", "tmdb:movie:9002", "tmdb:movie:9003" };
     private const string Explored = "tmdb:movie:9004";
 
-    private static (RecoService.Run Run, RecoService.Job Job, HashSet<string> Watched) Snapshot(bool extended = false, string? hidden = null)
+    private static (RecoService.Run Run, RecoService.Job Job, HashSet<string> Watched) Snapshot(bool extended = false, string? hidden = null,
+        Action<PluginConfiguration>? settings = null)
     {
         var (ctx, _, _, _) = HomeRowsTests.Setup();
         var ds = ctx.Ds;
@@ -47,6 +48,7 @@ public class AccountComputationTests
         var vec = Core.BuildVectors(ds.Titles, new EngineSettings());   // the titles outside the library have theirs, as in a computation
         var cfg = new PluginConfiguration();
         cfg.AddNewPresets(fresh: true);
+        settings?.Invoke(cfg);
         var sections = cfg.Sections();
 
         var run = new RecoService.Run
@@ -57,6 +59,7 @@ public class AccountComputationTests
             HiddenTmdb = hidden is null ? new() : new() { [key] = new HashSet<string>(StringComparer.Ordinal) { hidden[5..] } },
             Lists = lists, ExtendedCandidates = explored, LibraryAgreement = new(), Vectors = vec, Similarities = new SimilarityIndex(vec, 1_000_000),
             Sections = sections.ToDictionary(x => x.Id, StringComparer.Ordinal), MainTop = cfg.MainTop(sections),
+            MarkedOffered = sections.Any(x => x.Enabled && x.ProposeMarked), MarkedPresented = cfg.PresentedOffersMarked(sections),
             Details = (type, id) => details.GetValueOrDefault("tmdb:" + type + ":" + id), Rating = (_, _) => null,
         };
         var rows = RecoService.RowOptionsOf(cfg, null);
@@ -94,6 +97,40 @@ public class AccountComputationTests
         // the time is the snapshot's, never the clock's: a computation crossing midnight keeps one day for every account
         Assert.Equal(run1.At, a.ComputedAt);
         Assert.Equal(a.Rows.OrderBy(x => x.Key).Select(x => x.Key + ":" + string.Join(",", x.Value)), b.Rows.OrderBy(x => x.Key).Select(x => x.Key + ":" + string.Join(",", x.Value)));
+    }
+
+    [Fact]
+    public void AMarkedTitleComesOnlyWhereASectionOffersIt()
+    {
+        // a library title the account rated without playing it here: marked
+        string marked = "";
+        void Mark(PluginConfiguration c, string? offering)
+        {
+            foreach (var s in c.HomeSections)
+            {
+                s.ProposeMarked = s.Id == offering;
+            }
+        }
+
+        UserRecs Recs(string? offering)
+        {
+            var (run, job, watched) = Snapshot(settings: c => Mark(c, offering));
+            var h = run.Histories[job.User.Id.ToString("N")];
+            marked = job.Accessible.Where(id => !watched.Contains(id)).OrderBy(id => id, StringComparer.Ordinal).First();
+            h[marked] = new Interaction { Title = marked, Rating = 1.0 };
+            return RecoService.AccountRecs(run, job);
+        }
+
+        bool InRows(UserRecs r, Func<string, bool> section) => r.Rows.Any(x => section(HomeRows.SectionOf(x.Key)) && x.Value.Contains(marked));
+        var none = Recs(null);
+        Assert.DoesNotContain(marked, none.Ranked);                          // as before 1.8.0: no section offers it
+        Assert.False(InRows(none, _ => true));
+        var suite = Recs(HomeRows.Suite);
+        Assert.DoesNotContain(marked, suite.Ranked);                         // the presented list follows « For you »
+        Assert.False(InRows(suite, id => id != HomeRows.Suite));             // shown nowhere else
+        var main = Recs(HomeRows.PourToi);
+        Assert.Contains(marked, main.Ranked);                                // « For you » offers it: in its list
+        Assert.False(InRows(main, id => id != HomeRows.PourToi));
     }
 
     [Fact]

@@ -184,18 +184,26 @@ public sealed partial class PluginConfiguration
     /// </summary>
     public EngineSettings ComputationEngine() => Engine.Sanitized().WithSaga(PresentingSection(null)?.Saga ?? true);
 
+    /// <summary>
+    /// The section composing the presented list offers the titles the account marked (<see cref="HomeSection.ProposeMarked"/>):
+    /// the presented list includes them, and so do the titles outside the library (Seerr, exploration), which have a single
+    /// ranking.
+    /// </summary>
+    /// <param name="sections">Bounded sections already read for a computation (null: those of the configuration).</param>
+    public bool PresentedOffersMarked(IReadOnlyList<HomeSection>? sections = null) => PresentingSection(sections)?.ProposeMarked ?? false;
+
     /// <summary>Marker of the settings moved into each section, each move applied once (<see cref="MigrateSectionRules"/>).</summary>
     public int SectionRulesVersion { get; set; }
 
     /// <summary>
     /// 1.8.0: common settings that become each section's, every section taking the value from before (the home screen
     /// stays the same): 1, the saga rule (the common one goes back to its default, no longer read: see
-    /// <see cref="ComputationEngine"/>); 2, « also offer a title watched a very long time ago » and its years (no longer
-    /// written). A new installation only gets the marker. Each step once.
+    /// <see cref="ComputationEngine"/>); 2, « also offer a title watched a very long time ago » and its years; 3, « also
+    /// offer what the account already marked » (no longer written). A new installation only gets the marker. Each step once.
     /// </summary>
     public bool MigrateSectionRules()
     {
-        if (SectionRulesVersion >= 2)
+        if (SectionRulesVersion >= 3)
         {
             return false;
         }
@@ -208,8 +216,13 @@ public sealed partial class PluginConfiguration
                 s.Saga = Engine.Saga;
             }
 
-            s.LongAgoWatched = ListsLongAgoWatched ?? false;
-            s.LongAgoYears = Math.Clamp(ListsLongAgoYears ?? 3, 1, 50);
+            if (SectionRulesVersion < 2)
+            {
+                s.LongAgoWatched = ListsLongAgoWatched ?? false;
+                s.LongAgoYears = Math.Clamp(ListsLongAgoYears ?? 3, 1, 50);
+            }
+
+            s.ProposeMarked = ProposeMarked ?? false;
         }
 
         if (SectionRulesVersion < 1)
@@ -217,8 +230,8 @@ public sealed partial class PluginConfiguration
             Engine.Saga = true;
         }
 
-        (ListsLongAgoWatched, ListsLongAgoYears) = (null, null);
-        SectionRulesVersion = 2;
+        (ListsLongAgoWatched, ListsLongAgoYears, ProposeMarked) = (null, null, null);
+        SectionRulesVersion = 3;
         return true;
     }
 
