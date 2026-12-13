@@ -214,7 +214,7 @@ public static partial class Recommender
         var taste = new TasteProfile(ctx, vec, user, pos, neg, w, sim);
 
         double tot = pos.Sum(e => e.Value);
-        if (tot == 0)
+        if (tot <= 0)
         {
             tot = 1.0;
         }
