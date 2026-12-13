@@ -253,7 +253,7 @@ public sealed partial class RecoService
     /// A section's own order of the library titles: its presented list (pinned titles first), its orders for the home screen
     /// and for the uses, and whether it composes its top of the list otherwise (or only follows another saga rule).
     /// </summary>
-    private sealed record OwnOrder(List<string> Presented, List<string> Ordered, List<string> Feed, bool Composed);
+    internal sealed record OwnOrder(List<string> Presented, List<string> Ordered, List<string> Feed, bool Composed);
 
     /// <summary>What is computed for one time slot: the home rows (and their options), the rows the uses read, the anchored categories.</summary>
     private sealed record SlotRows(RowOptions Opts, HomeRows.Result Home, Dictionary<string, List<string>> Feeds, List<AnchorCategory> Anchored);
@@ -261,7 +261,7 @@ public sealed partial class RecoService
     /// <summary>The account's list for one time slot: scored, ranked, shaped; its home rows; the rows its uses read.</summary>
     private static void SlotView(Run run, Account a, int? slot)
     {
-        var (cfg, s, lib, titles, lists, now) = (run.Cfg, run.Settings, run.Library, run.Titles, run.Lists, run.Now);
+        var (s, lib, titles, lists, now) = (run.Settings, run.Library, run.Titles, run.Lists, run.Now);
         var (vec, simIdx, secs) = (run.Vectors, run.Similarities, run.Sections);
         var (uc, key, cands, rowOpts, region) = (a.Uc, a.Key, a.Cands, a.RowOpts, a.Region);
         var rk = new SlotRanking(run, a);
@@ -271,12 +271,11 @@ public sealed partial class RecoService
         var ro = rowOpts.Clone();
         ro.Diversify = SectionDiversify(uc, vec, sc, s, key, simIdx);
         var candSet = cands.ToHashSet(StringComparer.Ordinal);
-        var longAgo = LongAgoOf(run, a);
         string daySeed = key + "|" + Exploration.Day(run.At);
         // same draw of the day for every section reading the same list (seed: the list, not the section)
-        IReadOnlyList<string> ListOrder(HomeSection hs, TmdbList tl) => Trending.Order(CapPerKind(hs, tl.Ids.Where(id => (candSet.Contains(id) || longAgo(id)) && tl.NewIn(id, region, now, hs.ReleasedDays)), titles),
+        IReadOnlyList<string> ListOrder(HomeSection hs, TmdbList tl, IReadOnlySet<string> revivable) => Trending.Order(CapPerKind(hs,
+            tl.Ids.Where(id => (candSet.Contains(id) || revivable.Contains(id)) && tl.NewIn(id, region, now, hs.ReleasedDays)), titles),
             tl.Score, sc, hs.TasteShare, hs.Rotation, daySeed + "|" + hs.List);
-        ro.Revivable = cfg.ListsLongAgoWatched ? lists.Values.SelectMany(tl => tl.Ids).Where(longAgo).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
         // a section of a list of the moment exists only if its list was read (Seerr); its filters on the library titles
         // (unknown libraries, read impossible: that filter has no effect rather than dismissing everything);
         // a section added during the computation waits for the next one
@@ -284,8 +283,14 @@ public sealed partial class RecoService
         {
             var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
             Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
-            var own = rk.OwnTop(hs);
-            return SpecOf(hs, hs.Source == SectionSource.List ? ListOrder(hs, lists[sp.Id]) : null, accept, daySeed, own?.Presented, feed ? own?.Feed : own?.Ordered, own?.Composed ?? false);
+            if (hs.Source != SectionSource.List)
+            {
+                return SpecOf(hs, null, accept, daySeed, rk.OwnTop(hs), feed);
+            }
+
+            var tl = lists[sp.Id];
+            var revivable = hs.LongAgoWatched ? tl.Ids.Where(LongAgoOf(run, a, hs.LongAgoYears)).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
+            return SpecOf(hs, ListOrder(hs, tl, revivable), accept, daySeed, rk.OwnTop(hs), feed, revivable);
         }).ToList();
         ro.Sections = Complete(rowOpts, false);
         var home = HomeRows.Allocate(uc, vec, key, a.HomePins.Concat(rk.Shaped).ToList(), rk.Ordered, sc, ro);
@@ -294,15 +299,15 @@ public sealed partial class RecoService
     }
 
     /// <summary>
-    /// Whether a title watched very long ago may come back in the account's lists (setting, off by default): watched to
-    /// the end, never abandoned nor hidden, last play old enough, still allowed.
+    /// Whether a title watched very long ago may come back in a section's list of the moment (its setting, off by default):
+    /// watched to the end, never abandoned nor hidden, last play at least <paramref name="years"/> ago, still allowed.
     /// </summary>
-    private static Func<string, bool> LongAgoOf(Run run, Account a)
+    private static Func<string, bool> LongAgoOf(Run run, Account a, int years)
     {
-        var (cfg, lo, titles, now) = (run.Cfg, run.ListOptions, run.Titles, run.Now);
+        var (lo, titles, now) = (run.ListOptions, run.Titles, run.Now);
         var (uc, key, h, accessible) = (a.Uc, a.Key, a.H, a.Accessible);
-        double oldCut = now - (Math.Clamp(cfg.ListsLongAgoYears, 1, 50) * 365.25 * Core.Day);
-        return id => cfg.ListsLongAgoWatched && h.TryGetValue(id, out var ox) && !ox.Hidden && ox.Played && ox.Last > 0 && ox.Last < oldCut
+        double oldCut = now - (Math.Clamp(years, 1, 50) * 365.25 * Core.Day);
+        return id => h.TryGetValue(id, out var ox) && !ox.Hidden && ox.Played && ox.Last > 0 && ox.Last < oldCut
             && uc.Sig.GetValueOrDefault(key)?.GetValueOrDefault(id) >= 0 && accessible.Contains(id) && titles.TryGetValue(id, out var otl) && ListPolicy.Allows(otl, lo);
     }
 
@@ -322,7 +327,6 @@ public sealed partial class RecoService
         foreach (var fs in FeedSections(cfg))
         {
             var fo = FeedOptions(cfg, fs);
-            fo.Revivable = ro.Revivable;
             fo.Diversify = ro.Diversify;
             fo.SagaMax = ro.SagaMax;
             fo.Sections = complete(fo, true);

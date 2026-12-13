@@ -55,6 +55,12 @@ public sealed class SectionSpec
     /// <summary>Anchored section: share of likeness to the liked title in the order.</summary>
     public double SimilarityShare { get; init; } = 0.7;
 
+    /// <summary>
+    /// Titles watched a very long time ago its list of the moment may show although they are no longer candidates
+    /// (<see cref="HomeSection.LongAgoWatched"/>); empty = none.
+    /// </summary>
+    public IReadOnlySet<string> Revivable { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>Saga rule in the section (<see cref="HomeSection.Saga"/>).</summary>
     public bool Saga { get; init; } = true;
 

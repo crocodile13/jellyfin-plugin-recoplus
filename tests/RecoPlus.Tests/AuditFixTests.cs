@@ -79,6 +79,18 @@ public class AuditFixTests
         o.Revivable = new HashSet<string> { "101" };
         var with = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, o);
         Assert.Equal("101", with.Rows[HomeRows.Tendances][0]);
+        // each section its own: the same list read by two sections, only the one that allows it shows the title again
+        var both = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, new RowOptions
+        {
+            Size = 5, RepeatMax = 2,
+            Sections =
+            {
+                new SectionSpec { Id = HomeRows.Tendances, Source = SectionSource.List, List = list },
+                new SectionSpec { Id = HomeRows.Populaires, Source = SectionSource.List, List = list, Revivable = new HashSet<string> { "101" } },
+            },
+        });
+        Assert.DoesNotContain("101", both.Rows[HomeRows.Tendances]);
+        Assert.Equal("101", both.Rows[HomeRows.Populaires][0]);
     }
 
     [Fact]
