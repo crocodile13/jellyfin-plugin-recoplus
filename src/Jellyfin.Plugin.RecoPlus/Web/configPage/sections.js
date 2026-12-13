@@ -63,6 +63,8 @@ var SF = [
     ['SimilarityShare', 'Share of similarity', 'share', 'Anchored section: similarity to the liked title versus the account\'s taste. 1 = similarity alone.', 0.05, 0, 1, 'order', '2', '70%'],
     ['Saga', 'Saga rule', 'bool', 'One entry per saga in this section, and it\'s the first part not yet watched (not the 4th when you haven\'t seen the 1st). Off: every part comes as the source gives it (“New releases”: the new instalment is the subject). The first active ranking section (“For you” by default) also sets it for the followed new items, the titles outside the library and the calibration.', 0, 0, 0, 'order', '3', 'on|feminine'],
     ['ProposeMarked', 'Also suggest what the account has already marked', 'bool', 'Titles this account rated (review, thumbs) or put in its favorites, but has not played on this server, may appear in this section. Off by default: a rating or a favorite means a title already seen. These marks always count for its tastes. The first active ranking section (“For you” by default) also sets it for the titles outside the library.', 0, 0, 0, 'order', '1', 'off'],
+    ['OtherVersionPercent', 'Another version of a title already watched: pushed back', 'pct', 'A remake, a reboot or a new adaptation of a title this account watched (the same title, another year, a writer or creator in common or the TMDb keyword “remake” or “reboot”) moves down this section\'s row by this share of its size; 100 % sets it aside. 0 % (default): like any title. A sequel is not another version (saga rule).', 10, 0, 100, 'order', '2', '0 %'],
+    ['OtherVersionUnlessBetter', 'Unless better rated or more popular than the version watched', 'bool', 'That other version keeps its place when its rating or its number of votes is higher than the version the account watched (Hunter × Hunter of 2011 after the 1999 series). Default: on.', 0, 0, 0, 'order', '2', 'on'],
     ['LongAgoWatched', 'Also offer a title watched a very long time ago', 'bool', 'A title watched to the end a very long time ago can come back in this section\'s list (never an abandoned or hidden title; Home Screen Sections also has its own “Watch again” row).', 0, 0, 0, 'order', '2', 'off', 'List'],
     ['LongAgoYears', 'Watched at least (years) ago', 'int', 'Years since the last play before a watched title can come back in this section\'s list.', 1, 1, 50, 'order', '2', '3', 'List'],
     ['AnchorRows', 'Number of rows', 'int', 'Rows this anchored section gives on the home screen, each around the next liked title, in place of duplicating the section. Default 1, at most 5. Without effect for a section that is not anchored.', 1, 1, 5, 'order', '1', '1'],
@@ -96,7 +98,7 @@ var SF = [
     ['TasteFloor', 'Minimum taste', 'share', 'A title outside the library must rank, for this account, at least as well as this share of its library: 0 = no minimum, 0.5 = better than half its titles.', 0.05, 0, 1, 'ext', '3', '0']
 ];
 // subsets of a group, each in its frame under the group's settings
-var SEC_SUB = { ProposeMarked: 'seen', Saga: 'seen', LongAgoWatched: 'seen', LongAgoYears: 'seen', TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top', TopWindow: 'top', Anchored: 'anchor', SimilarityShare: 'anchor', AnchorRows: 'anchor',
+var SEC_SUB = { ProposeMarked: 'seen', OtherVersionPercent: 'seen', OtherVersionUnlessBetter: 'seen', Saga: 'seen', LongAgoWatched: 'seen', LongAgoYears: 'seen', TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top', TopWindow: 'top', Anchored: 'anchor', SimilarityShare: 'anchor', AnchorRows: 'anchor',
     YearMin: 'years', YearMax: 'years', MinRating: 'years', MinVotesMovies: 'tmdb', MinVotesSeries: 'tmdb', MinTmdbRating: 'tmdb', MinPopularity: 'tmdb', TasteFloor: 'tmdb' };
 var SEC_SUB_NAMES = { top: 'Top of the list', anchor: 'Anchoring', seen: 'Already seen and sagas', years: 'Years and audience rating', tmdb: 'Thresholds for titles outside the library' };
 var SEC_GROUPS = [['src', 'Source'], ['kind', 'Shape'], ['show', 'Display'], ['order', 'Order and anchoring'], ['filter', 'Filters (empty: none)'], ['ext', 'Titles outside the library']];
@@ -194,6 +196,7 @@ function sfWhy(c, k) {
         case 'OrderBy': return c.Anchored ? t('anchored section: similarity and taste make the order') : '';
         case 'TopRandomPercent': case 'TopMinMovies': case 'TopMinSeries': case 'TopWindow':
             return c.Anchored ? t('anchored section: similarity and taste make the order') : c.OrderBy !== 'Taste' ? t('another order chosen') : kindOff(c, k);
+        case 'OtherVersionUnlessBetter': return c.OtherVersionPercent > 0 ? '' : t('no other version pushed back (0 %)');
         case 'LongAgoYears': return c.LongAgoWatched ? '' : t('only if a watched title can come back');
         case 'SimilarityShare':
         case 'AnchorRows': return c.Anchored ? '' : t('section not anchored');

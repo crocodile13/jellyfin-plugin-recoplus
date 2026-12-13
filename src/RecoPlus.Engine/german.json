@@ -1226,5 +1226,11 @@
   "read: {0} hidden titles, {1} star reviews, {2, plural, one {# unreadable file} other {# unreadable files}}": "gelesen: {0} ausgeblendete Titel, {1} Sternebewertungen, {2, plural, one {# nicht lesbare Datei} other {# nicht lesbare Dateien}}",
   "{0, plural, one {# account} other {# accounts}}": "{0, plural, one {# Konto} other {# Konten}}",
   "{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.": "{0, plural, one {# Andockpunkt} other {# Andockpunkte}} anzusehen: siehe „Kompatibilität und Abhängigkeiten“ unten.",
-  "{0, plural, one {# point} other {# points}} to look at": "{0, plural, one {# Punkt} other {# Punkte}} anzusehen"
+  "{0, plural, one {# point} other {# points}} to look at": "{0, plural, one {# Punkt} other {# Punkte}} anzusehen",
+  "Another version of a title already watched: pushed back": "Andere Fassung eines bereits gesehenen Titels: nach hinten",
+  "A remake, a reboot or a new adaptation of a title this account watched (the same title, another year, a writer or creator in common or the TMDb keyword “remake” or “reboot”) moves down this section's row by this share of its size; 100 % sets it aside. 0 % (default): like any title. A sequel is not another version (saga rule).": "Ein Remake, ein Reboot oder eine neue Adaption eines Titels, den dieses Konto gesehen hat (gleicher Titel, anderes Jahr, ein gemeinsamer Drehbuchautor oder Schöpfer oder das TMDb-Schlüsselwort „remake“ oder „reboot“), rückt in der Reihe dieses Abschnitts um diesen Anteil ihrer Größe nach hinten; 100 % lässt ihn weg. 0 % (Standard): wie jeder Titel. Eine Fortsetzung ist keine andere Fassung (Filmreihen-Regel).",
+  "Unless better rated or more popular than the version watched": "Außer besser bewertet oder beliebter als die gesehene Fassung",
+  "That other version keeps its place when its rating or its number of votes is higher than the version the account watched (Hunter × Hunter of 2011 after the 1999 series). Default: on.": "Diese andere Fassung behält ihren Platz, wenn ihre Bewertung oder ihre Stimmenzahl höher ist als die der gesehenen Fassung (Hunter × Hunter von 2011 nach der Serie von 1999). Standard: an.",
+  "no other version pushed back (0 %)": "keine andere Fassung nach hinten (0 %)",
+  "detection measured only on chosen cases (the test library has no remake); effect not yet measured on real histories": "Erkennung nur an ausgewählten Fällen gemessen (die Testbibliothek hat kein Remake); Wirkung noch nicht an echten Verläufen gemessen"
 }

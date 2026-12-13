@@ -1226,5 +1226,11 @@
   "read: {0} hidden titles, {1} star reviews, {2, plural, one {# unreadable file} other {# unreadable files}}": "lu : {0} titres masqués, {1} avis notés, {2, plural, one {# fichier illisible} other {# fichiers illisibles}}",
   "{0, plural, one {# account} other {# accounts}}": "{0, plural, one {# compte} other {# comptes}}",
   "{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.": "{0, plural, one {# point d'accroche} other {# points d'accroche}} à regarder : voir « Compatibilité et dépendances » plus bas.",
-  "{0, plural, one {# point} other {# points}} to look at": "{0, plural, one {# point} other {# points}} à regarder"
+  "{0, plural, one {# point} other {# points}} to look at": "{0, plural, one {# point} other {# points}} à regarder",
+  "Another version of a title already watched: pushed back": "Autre version d'un titre déjà vu : reculée",
+  "A remake, a reboot or a new adaptation of a title this account watched (the same title, another year, a writer or creator in common or the TMDb keyword “remake” or “reboot”) moves down this section's row by this share of its size; 100 % sets it aside. 0 % (default): like any title. A sequel is not another version (saga rule).": "Un remake, un reboot ou une nouvelle adaptation d'un titre que ce compte a vu (même titre, autre année, un scénariste ou créateur en commun ou le mot-clé TMDb « remake » ou « reboot ») descend dans la rangée de cette section de cette part de sa taille ; 100 % l'écarte. 0 % (défaut) : comme n'importe quel titre. Une suite n'est pas une autre version (règle de saga).",
+  "Unless better rated or more popular than the version watched": "Sauf si mieux notée ou plus populaire que la version vue",
+  "That other version keeps its place when its rating or its number of votes is higher than the version the account watched (Hunter × Hunter of 2011 after the 1999 series). Default: on.": "Cette autre version garde sa place quand sa note ou son nombre de votes dépasse ceux de la version que le compte a vue (Hunter × Hunter de 2011 après la série de 1999). Défaut : activé.",
+  "no other version pushed back (0 %)": "aucune autre version reculée (0 %)",
+  "detection measured only on chosen cases (the test library has no remake); effect not yet measured on real histories": "détection mesurée seulement sur des cas choisis (la bibliothèque de test n'a pas de remake) ; effet pas encore mesuré sur de vrais historiques"
 }

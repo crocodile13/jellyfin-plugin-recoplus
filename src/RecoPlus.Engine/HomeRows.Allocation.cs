@@ -324,9 +324,35 @@ public static partial class HomeRows
                 list = Ordered(s, list);
             }
 
-            Emit(s, null, k => list.Where(id => Kind(k, id)));
+            Emit(s, null, k => Versioned(s, list.Where(id => Kind(k, id))));
             _pinRows.AddRange(Expand(s.Id, s.Kind).Where(_rows.ContainsKey));
         }
+
+        // another version of a watched title (the section's setting), after its order and diversity: pushed back by its share of
+        // the row's size (a continuous shift: 50 % of a row of 20, ten places further), set aside at 100 %; unless better rated
+        // or more popular than the version watched, if the section says so
+        private IEnumerable<string> Versioned(SectionSpec s, IEnumerable<string> src)
+        {
+            if (s.OtherVersionShare <= 0 || s.OtherVersions.Count == 0)
+            {
+                return src;
+            }
+
+            bool Pushed(string id) => s.OtherVersions.TryGetValue(id, out var w) && !(s.OtherVersionUnlessBetter && Better(id, w));
+            var list = src.ToList();
+            if (s.OtherVersionShare >= 1)
+            {
+                return list.Where(id => !Pushed(id)).ToList();
+            }
+
+            double shift = s.OtherVersionShare * s.RowSize(_options.Size);
+            return list.Select((id, i) => (Id: id, Key: i + (Pushed(id) ? shift : 0))).OrderBy(x => x.Key).Select(x => x.Id).ToList();
+        }
+
+        // better rated or more popular than the version watched
+        private bool Better(string id, string watched)
+            => _titles.TryGetValue(id, out var c) && _titles.TryGetValue(watched, out var w)
+               && ((c.Community ?? 0) > (w.Community ?? 0) || (c.Votes ?? 0) > (w.Votes ?? 0));
 
         // other section: its source, its filters, its order, the saga rule. A ranking section without a filter or another order
         // continues the sections with pinned titles: it never takes their titles again (they are its best)
@@ -341,7 +367,7 @@ public static partial class HomeRows
 
             // new titles: a part that arrived recently is not replaced by an older one (that is not new)
             Func<KindFilter, Func<string, bool>?> substitute = k => s.Source == SectionSource.New ? null : id => Kind(k, id) && Accepted(s, id);
-            Emit(s, null, k => Sagaed(s, Diverse(s, k, list.Where(id => Kind(k, id))), substitute(k)));
+            Emit(s, null, k => Sagaed(s, Versioned(s, Diverse(s, k, list.Where(id => Kind(k, id)))), substitute(k)));
             _forbid = Array.Empty<string>();
         }
 
@@ -376,11 +402,11 @@ public static partial class HomeRows
                     .Select(id => (Id: id, Sim: _vec.TryGetValue(id, out var iv) ? av.Dot(iv) : 0)).ToList();
                 double best = free.Where(x => !_used.Contains(x.Id)).Select(x => x.Sim).DefaultIfEmpty(0).Max();
                 double floor = Math.Max(MinSimilarity, RelativeSimilarity * best);
-                var near = Sagaed(s, free
+                var near = Sagaed(s, Versioned(s, free
                     .Where(x => x.Sim >= floor)
                     .OrderByDescending(x => (ws * x.Sim) + (wt * (_scSpan > 0 ? (_scores.GetValueOrDefault(x.Id, _scMin) - _scMin) / _scSpan : 0)))
                     .ThenBy(x => x.Id, StringComparer.Ordinal)
-                    .Select(x => x.Id), null).ToList();
+                    .Select(x => x.Id)), null).ToList();
                 // titles the row would show: free, or repeated (among its first, not in the row above)
                 if (near.Where((x, i) => !_used.Contains(x) || (i < strong && _seen.GetValueOrDefault(x) < _maxRows && !_above.Contains(x))).Count() < s.MinTitles)
                 {
