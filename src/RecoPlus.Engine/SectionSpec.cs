@@ -67,6 +67,15 @@ public sealed class SectionSpec
     /// </summary>
     public IReadOnlySet<string> Excluded { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>Other versions of titles the account watched: candidate → the version watched (<see cref="OtherVersions.Of"/>); empty = none.</summary>
+    public IReadOnlyDictionary<string, string> OtherVersions { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>How far such a version is pushed back in the row (<see cref="HomeSection.OtherVersionPercent"/>): 0 not at all, 1 set aside.</summary>
+    public double OtherVersionShare { get; init; }
+
+    /// <summary>Unless it is better rated or more popular than the version watched (<see cref="HomeSection.OtherVersionUnlessBetter"/>).</summary>
+    public bool OtherVersionUnlessBetter { get; init; } = true;
+
     /// <summary>Saga rule in the section (<see cref="HomeSection.Saga"/>).</summary>
     public bool Saga { get; init; } = true;
 
