@@ -2098,7 +2098,7 @@
           range.addEventListener("input", function() {
             c[key] = type === "pct" ? Math.round(parseFloat(range.value)) : parseFloat(range.value);
             out.textContent = sliderText(f, range.value);
-            changed(false);
+            changed();
           });
         } else if (type === "tokens") {
           inner = tokenField({
@@ -2113,7 +2113,7 @@
             },
             onChange: function(vs) {
               c[key] = vs;
-              changed(false);
+              changed();
             }
           });
         } else {
@@ -2132,7 +2132,7 @@
           inp.value = c[key] === void 0 || c[key] === null || noneIfZero && !c[key] ? "" : String(c[key]);
           inp.addEventListener("input", function() {
             c[key] = type === "int" || type === "num" ? numberOf(inp.value, type) : inp.value;
-            changed(false);
+            changed();
           });
         }
         wrap.appendChild(inner);
