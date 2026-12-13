@@ -55,7 +55,13 @@ async function open(cfg, extra) {
                 : u === '/RecoPlus/Sections/Blank' ? JSON.parse(JSON.stringify(BASE)) : {});
         },
         getPluginConfiguration: () => Promise.resolve(JSON.parse(JSON.stringify(store))),
-        updatePluginConfiguration: (id, c) => { saved.push(JSON.parse(JSON.stringify(c))); return Promise.resolve({}); },
+        // as Jellyfin: what is saved is what the next read gives (a setting saved on its own, then the form, keeps it)
+        updatePluginConfiguration: (id, c) => {
+            saved.push(JSON.parse(JSON.stringify(c)));
+            Object.keys(store).forEach((k) => delete store[k]);
+            Object.assign(store, JSON.parse(JSON.stringify(c)));
+            return Promise.resolve({});
+        },
     };
     w.confirm = () => true;
     // extra.__noUi: ui.js is not there and its loading fails (server unreachable)

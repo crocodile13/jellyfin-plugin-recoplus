@@ -27,7 +27,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 | Rule | Check |
 |---|---|
 | Shared state has one owner; others change it only through the owner's functions. | **partly**: enforced by the language in the settings page (ES modules: an import cannot be reassigned); by convention elsewhere |
-| What depends on what is derived from the code (signals), never listed by hand; a change refreshes only what depends on it, the rest is updated in place. | **partly**: common settings' greying runs on signals; section cards next; then the dependency map and its tests generated from the signals graph |
+| What depends on what is derived from the code (signals), never listed by hand; a change refreshes only what depends on it, the rest is updated in place. | **checked**: greying of the common settings runs on signals, section cards are rebuilt from what they show (#258); `tests/client/page-dependencies.check.mjs` (own CI job) changes every setting a greying rule reads and compares the page with one loaded with the same settings, and keeps the map `docs/page-dependencies.md` up to date |
 | A cache says what invalidates it; memory is bounded everywhere. | review |
 
 ## The outside is hostile
