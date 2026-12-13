@@ -135,7 +135,6 @@ each one changed in turn.
 | RewatchBoost | Enabled |
 | RowRepeatMax | Enabled, the sections |
 | RowSize | Enabled |
-| Saga | Enabled |
 | SagaMax | Enabled, the sections |
 | SectionDiversity | Enabled |
 | SeerrEnabled | Enabled |
