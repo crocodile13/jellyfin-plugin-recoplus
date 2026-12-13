@@ -275,6 +275,15 @@ public sealed partial class HomeSection
     /// </summary>
     public bool Saga { get; set; } = true;
 
+    /// <summary>
+    /// List of the moment: a title the account watched to the end a very long time ago may come back (never an abandoned
+    /// nor a hidden one); off by default.
+    /// </summary>
+    public bool LongAgoWatched { get; set; }
+
+    /// <summary>« A very long time ago »: at least this many years since the last play (1 to 50).</summary>
+    public int LongAgoYears { get; set; } = 3;
+
     /// <summary>Most rows of one anchored section.</summary>
     public const int MaxAnchorRows = 5;
 
@@ -389,6 +398,8 @@ public sealed partial class HomeSection
         SimilarityShare = Unit(SimilarityShare),
         AnchorRows = Math.Clamp(AnchorRows, 1, MaxAnchorRows),
         Saga = Saga,
+        LongAgoWatched = LongAgoWatched,
+        LongAgoYears = Math.Clamp(LongAgoYears, 1, 50),
         TopWindow = Math.Clamp(TopWindow, 0, 100),
         TopRandomPercent = double.IsFinite(TopRandomPercent) ? Math.Clamp(TopRandomPercent, 0, 50) : 0,
         TopMinMovies = Math.Clamp(TopMinMovies, 0, 100),

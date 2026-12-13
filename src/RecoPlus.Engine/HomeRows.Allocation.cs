@@ -231,7 +231,7 @@ public static partial class HomeRows
         {
             IEnumerable<string> pool = s.Source switch
             {
-                SectionSource.List => s.List.Where(id => _candidates.Contains(id) || _options.Revivable.Contains(id)),
+                SectionSource.List => s.List.Where(id => _candidates.Contains(id) || s.Revivable.Contains(id)),
                 SectionSource.New => Arrivals(s, s.Ordered ?? _ordered),
                 _ => s.Ordered ?? _ordered,
             };

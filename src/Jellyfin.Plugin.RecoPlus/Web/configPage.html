@@ -737,8 +737,6 @@
         ["MovieRecsArrivedFirst", "Arrived request on top", "bool", "A movie the account requested that has just arrived goes on top (for “Arrived request: on top for”, shared section settings). With the categories or a section that carries the pinned titles, also what is new in what it follows.", 0, 0, 0, "u_recs", "c", "on"],
         ["SuggestionsSection", "Section read", "enum:ParceQue=anchored sections (“Because you liked …” in turn),Jellyfin=Jellyfin (normal behaviour)", "The library titles of this section, computed for this use alone (60 titles), even if it is switched off or hidden on the home screen: it keeps its filters and order. Anchored sections: their titles in turn. Jellyfin: random titles, as without the plugin.", 0, 0, 0, "u_sugg", "c", "For you"],
         ["OverrideSimilar", "Replaced by Reco+", "bool", "Jellyfin: overlap of genres and people for movies, random series. Reco+: content similarity, a little of the account's taste, and the next part of a saga first. Also read by Media Bar Enhanced with “Personalized Recommendations”.", 0, 0, 0, "u_similar", "c", "on"],
-        ["ListsLongAgoWatched", "Also offer a title watched a very long time ago", "bool", "A title watched to the end a very long time ago can come back in the current-list sections (never an abandoned or hidden title; Home Screen Sections also has its own “Watch again” row).", 0, 0, 0, "common", "c", "off"],
-        ["ListsLongAgoYears", "Watched at least (years) ago", "int", "Years since the last play before a watched title can come back in the current-list sections.", 1, 1, 50, "common", "c", "3"],
         ["StandaloneRow", "Standalone row without Home Screen Sections", "bool", "Without Home Screen Sections, a single row of titles outside the library, chosen from each account's tastes, is added to the Jellyfin home screen (size of the main section, Home tab). The other sections and their settings are not shown: Home Screen Sections remains the real form of the Reco+ home screen. No effect with HSS. Off by default on a new installation.", 0, 0, 0, "xalone", "c", "off|feminine"],
         ["ExtendedTitle", "Title of the separate row (without Home Screen Sections)", "text", "Only without Home Screen Sections: titles outside the library then get their own row, below the first home row (if the main section receives some: its content, Home tab). With HSS, they go into the Reco+ rows and this title is unused.", 0, 0, 0, "xalone", "c", "Discover for you"],
         ["RowSize", "Titles per row", "int", "Size of a section that has none of its own (and of each half of a split section).", 1, 5, 60, "common", "c", "20"],
@@ -1515,6 +1513,8 @@
         ["Anchored", "Anchored on a title the account liked", "bool", "The section is built around a title the account liked (“Because you liked …”): the titles of its source that most resemble it. Anchored sections take the liked titles in card order (the first the most significant, the next the following one), never the same one nor two from the same saga.", 0, 0, 0, "order", "2", "off"],
         ["SimilarityShare", "Share of similarity", "share", "Anchored section: similarity to the liked title versus the account's taste. 1 = similarity alone.", 0.05, 0, 1, "order", "2", "70%"],
         ["Saga", "Saga rule", "bool", "One entry per saga in this section, and it's the first part not yet watched (not the 4th when you haven't seen the 1st). Off: every part comes as the source gives it (“New releases”: the new instalment is the subject). The first active ranking section (“For you” by default) also sets it for the followed new items, the titles outside the library and the calibration.", 0, 0, 0, "order", "3", "on|feminine"],
+        ["LongAgoWatched", "Also offer a title watched a very long time ago", "bool", "A title watched to the end a very long time ago can come back in this section's list (never an abandoned or hidden title; Home Screen Sections also has its own “Watch again” row).", 0, 0, 0, "order", "2", "off", "List"],
+        ["LongAgoYears", "Watched at least (years) ago", "int", "Years since the last play before a watched title can come back in this section's list.", 1, 1, 50, "order", "2", "3", "List"],
         ["AnchorRows", "Number of rows", "int", "Rows this anchored section gives on the home screen, each around the next liked title, in place of duplicating the section. Default 1, at most 5. Without effect for a section that is not anchored.", 1, 1, 5, "order", "1", "1"],
         ["Genres", "Include (at least one)", "tokens", "Only titles that have at least one of them. Empty: all. The library's genres are suggested as you type.", 0, 0, 0, "filter", "2", "all", "", "Genres"],
         ["ExcludeGenres", "Exclude", "tokens", "No title that has one of them. Empty: none. An unknown value is kept as typed.", 0, 0, 0, "filter", "2", "none", "", "Genres"],
@@ -1547,6 +1547,8 @@
       ];
       var SEC_SUB = {
         Saga: "seen",
+        LongAgoWatched: "seen",
+        LongAgoYears: "seen",
         TopRandomPercent: "top",
         TopMinMovies: "top",
         TopMinSeries: "top",
@@ -1714,6 +1716,8 @@
           case "TopMinSeries":
           case "TopWindow":
             return c.Anchored ? t("anchored section: similarity and taste make the order") : c.OrderBy !== "Taste" ? t("another order chosen") : kindOff(c, k);
+          case "LongAgoYears":
+            return c.LongAgoWatched ? "" : t("only if a watched title can come back");
           case "SimilarityShare":
           case "AnchorRows":
             return c.Anchored ? "" : t("section not anchored");
@@ -2714,9 +2718,6 @@
         },
         SimilarPersonalization: function() {
           return sw("OverrideSimilar") ? "" : t("“More like this” left to Jellyfin");
-        },
-        ListsLongAgoYears: function() {
-          return sw("ListsLongAgoWatched") ? "" : t("only if a watched title can come back");
         },
         WatchlistWeight: function() {
           return sw("UseSeerrWatchlist") ? "" : t("Seerr watchlists not read (General tab)");

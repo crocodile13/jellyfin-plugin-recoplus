@@ -100,8 +100,6 @@ each one changed in turn.
 | Language | Enabled |
 | LikedUnseen | Enabled |
 | ListSize | Enabled |
-| ListsLongAgoWatched | Enabled |
-| ListsLongAgoYears | Enabled, ListsLongAgoWatched |
 | MinCommon | Enabled, WCollab (on) |
 | MinCommunityRating | Enabled |
 | MinYear | Enabled |

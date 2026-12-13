@@ -19,12 +19,6 @@ public sealed class RowOptions
     /// <summary>Rows Home Screen Sections shows to the account (full identifiers); null = all.</summary>
     public HashSet<string>? Shown { get; set; }
 
-    /// <summary>
-    /// Titles watched very long ago that may come back in the lists of the moment (setting « watched long ago »): accepted
-    /// in the sections that read a list, although they are no longer candidates.
-    /// </summary>
-    public HashSet<string> Revivable { get; set; } = new(StringComparer.Ordinal);
-
     /// <summary>Active sections, in priority order: each takes its titles from those the previous ones left.</summary>
     public List<SectionSpec> Sections { get; set; } = new();
 

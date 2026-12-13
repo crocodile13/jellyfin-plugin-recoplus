@@ -40,14 +40,33 @@ public class SectionRulesMigrationTests
     }
 
     [Fact]
+    public void TheLongAgoWatchedSettingOf171GoesIntoEverySectionAndIsNoLongerWritten()
+    {
+        const string Off = "<ListsLongAgoWatched>false</ListsLongAgoWatched>", Years = "<ListsLongAgoYears>3</ListsLongAgoYears>";
+        Assert.Contains(Off, Xml171, StringComparison.Ordinal);
+        Assert.Contains(Years, Xml171, StringComparison.Ordinal);
+        foreach (var (on, years) in new[] { (false, 3), (true, 7) })
+        {
+            var c = Read(Xml171.Replace(Off, $"<ListsLongAgoWatched>{(on ? "true" : "false")}</ListsLongAgoWatched>", StringComparison.Ordinal)
+                .Replace(Years, $"<ListsLongAgoYears>{years}</ListsLongAgoYears>", StringComparison.Ordinal));
+            Assert.True(c.MigrateSectionRules());
+            Assert.All(c.HomeSections, s => Assert.Equal((on, years), (s.LongAgoWatched, s.LongAgoYears)));
+            // no longer a common setting: not written any more, and read back the sections keep it
+            var xml = Write(c);
+            Assert.DoesNotContain("<ListsLongAgo", xml, StringComparison.Ordinal);
+            Assert.All(Read(xml).HomeSections, s => Assert.Equal((on, years), (s.LongAgoWatched, s.LongAgoYears)));
+        }
+    }
+
+    [Fact]
     public void ANewInstallationHasTheRuleOnEverywhere()
     {
         var c = new PluginConfiguration();
         c.RepairSections();
         c.AddNewPresets(fresh: true);
         Assert.True(c.MigrateSectionRules());
-        Assert.Equal(1, c.SectionRulesVersion);
-        Assert.All(c.HomeSections, s => Assert.True(s.Saga));
+        Assert.Equal(2, c.SectionRulesVersion);
+        Assert.All(c.HomeSections, s => Assert.Equal((true, false, 3), (s.Saga, s.LongAgoWatched, s.LongAgoYears)));
         Assert.True(c.ComputationEngine().Saga);
     }
 

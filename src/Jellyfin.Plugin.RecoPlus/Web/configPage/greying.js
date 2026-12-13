@@ -49,7 +49,6 @@ var WHY = {
     HouseholdPrior: function () { return factorOff('WHousehold'); },
     OriginPrior: function () { return factorOff('WOrigin'); },
     SimilarPersonalization: function () { return sw('OverrideSimilar') ? '' : t('“More like this” left to Jellyfin'); },
-    ListsLongAgoYears: function () { return sw('ListsLongAgoWatched') ? '' : t('only if a watched title can come back'); },
     WatchlistWeight: function () { return sw('UseSeerrWatchlist') ? '' : t('Seerr watchlists not read (General tab)'); },
     HiddenWeight: function () { return sw('UseJellyfinEnhanced') ? '' : t('Jellyfin Enhanced not read (General tab)'); },
     RatingPriorVotes: function () { return sw('SeerrEnabled') && sw('UseSeerrVotes') ? '' : t('number of TMDb votes not read (Seerr)'); },

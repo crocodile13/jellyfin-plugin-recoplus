@@ -267,8 +267,8 @@ removed in the same commit as the change.
 - Lists of the moment: « Most popular of all time » (`Populaires`) = Seerr discovery sorted by `vote_count.desc` (the
   popularity of the moment duplicated Trending). Daily renewal per list (`…Rotation`, `Trending.Daily`: key in logarithm
   + Gumbel(account, day, row, title) × renewal, same seed in `Trending.Order` and `PlaceExternals`); wider pool read
-  (× (1 + 2 r)). `ListsLongAgoWatched` / `ListsLongAgoYears`: a title watched very long ago may come back in the lists
-  (off by default). **Seerr trap**: on `/discover/movies` and `/discover/tv`, the `language` parameter is the ORIGINAL
+  (× (1 + 2 r)). `HomeSection.LongAgoWatched` / `LongAgoYears` (per section since 1.8.0, `SectionSpec.Revivable`
+  built from its own list): a title watched very long ago may come back in that section's list (off by default). **Seerr trap**: on `/discover/movies` and `/discover/tv`, the `language` parameter is the ORIGINAL
   language filter (the display language is the Seerr account's): always `language=all` (`SeerrClient.ListAsync`,
   exploration); with the server's language, a French server had only French series.
 - Arrived request (`Pins.Arrived`, `RequestArrivedDays` 3; home and each use: their own checkbox): in front for a few
@@ -337,8 +337,8 @@ removed in the same commit as the change.
   installation), its value goes to the new setting, then it is set to null and no longer written (`ShouldSerialize…`);
   a test reads back a real XML of the old version (`SectionFeedTests`). A new setting defaults to the behavior from before.
 - Home tab: « What Reco+ fills » (a small card per use, its settings under it), « Settings common to every section »
-  (filters and excluded everywhere, basic; diversity and sagas, size, most rows per title, watched long ago, pins,
-  advanced), then one card per section (`#rpSections`, `renderSections`) in priority order, **folded by default**: header
+  (filters and excluded everywhere, basic; diversity, size, most rows per title, pins, advanced; the saga rule and
+  « watched long ago » are each section's, box « Already seen and sagas »), then one card per section (`#rpSections`, `renderSections`) in priority order, **folded by default**: header
   on one line (↑↓, switch and title, summary `secChips`: source · kinds · content · anchored, Duplicate, Delete, unfold
   button `aria-expanded`); unfolding remembered per browser (`recoplus.sections.open`, never in the configuration; a card
   added or duplicated opens unfolded); saving reads the `SECS` model, not the DOM: a folded card keeps everything. Body:

@@ -62,6 +62,9 @@ MIGRATED_PATHS |= {"HomeSections.Populaires.ListCount"}
 # 1.8.0: the saga rule, common before (Engine.Saga), becomes each section's: turned off by the old version, it is off in
 # every section after the update and the common value goes back to its default (no longer read)
 MIGRATED_PATHS |= {"Engine.Saga"}
+# 1.8.0: « watched long ago » and its years, common before, become each section's (no longer written)
+MIGRATED |= {"ListsLongAgoWatched", "ListsLongAgoYears"}
+LONG_AGO = {"ListsLongAgoWatched": True, "ListsLongAgoYears": 5}
 # where each setting changed by the old version must be found after the conversion into sections
 IN_SECTIONS = {"HssSectionTitle": ("PourToi", "Title"), "RowNewTitle": ("Nouveautes", "Title"), "RowNewDays": ("Nouveautes", "NewDays"),
                "KindNouveautes": ("Nouveautes", "Kind"), "TitleNouveautesFilms": ("Nouveautes", "TitleMovies")}
@@ -134,19 +137,27 @@ def served(users, label):
     return out
 
 
-def saga_off(cfg: dict, report: dict):
-    """The common saga rule turned off by the old version (1.8.0 moves it into each section)."""
+def seen_rules_set(cfg: dict, report: dict):
+    """The common saga rule turned off and « watched long ago » turned on by the old version (1.8.0 moves them into each section)."""
     if isinstance(cfg.get("Engine"), dict) and "Saga" in cfg["Engine"]:
         cfg["Engine"]["Saga"] = False
         report["réglages changés"]["Engine.Saga"] = False
+    for k, v in LONG_AGO.items():
+        if k in cfg:
+            cfg[k] = v
+            report["réglages changés"][k] = v
 
 
-def saga_kept(old_cfg: dict, new_cfg: dict):
-    """The saga rule turned off before is off in every section (the home screen, compared after, stays the same)."""
+def seen_rules_kept(old_cfg: dict, new_cfg: dict):
+    """What the old version set for the already seen is in every section (the home screen, compared after, stays the same)."""
     if (old_cfg.get("Engine") or {}).get("Saga") is False:
         still_on = [x.get("Id") for x in new_cfg.get("HomeSections") or [] if x.get("Saga") is not False]
         if still_on:
             sim.problems.append(f"update from {FROM}: saga rule off before, still on in the sections {still_on[:6]}")
+    if all(old_cfg.get(k) == v for k, v in LONG_AGO.items()):
+        lost = [x.get("Id") for x in new_cfg.get("HomeSections") or [] if (x.get("LongAgoWatched"), x.get("LongAgoYears")) != (True, 5)]
+        if lost:
+            sim.problems.append(f"update from {FROM}: « watched long ago » (5 years) before, not in the sections {lost[:6]}")
 
 
 def hss_kept(old_hss: list, new_hss: list):
@@ -177,7 +188,7 @@ def main() -> int:
     if isinstance(cfg.get("Lists"), dict) and not cfg.get("SectionsVersion"):
         cfg["Lists"].update(TOP_TWEAKS)
         report["réglages changés"]["Lists"] = TOP_TWEAKS
-    saga_off(cfg, report)
+    seen_rules_set(cfg, report)
     sim.call("POST", f"/Plugins/{pid}/Configuration", cfg)
     sim.setup_hss()
     # HSS table changed by the administrator: one row switched off, another moved
@@ -247,7 +258,7 @@ def main() -> int:
         missing = [i for i in ("PourToi", "Nouveautes", "ParceQue1", "ParceQue2", "ParceQue3", "Suite") if i not in secs]
         if missing:
             sim.problems.append(f"mise à jour : sections d'avant absentes {missing}")
-    saga_kept(old["config"], new_cfg)
+    seen_rules_kept(old["config"], new_cfg)
     # a save (like the page's) no longer writes the old switches
     sim.call("POST", f"/Plugins/{pid}/Configuration", new_cfg)
     xml = xml_text()
