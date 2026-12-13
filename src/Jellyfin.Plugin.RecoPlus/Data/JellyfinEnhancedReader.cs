@@ -125,7 +125,7 @@ public sealed class JellyfinEnhancedReader
         }
 
         State = errors > 0
-            ? Texts.Pack("read: {0} hidden titles, {1} star reviews, {2} unreadable file(s)", hidden, ratings, errors)
+            ? Texts.Pack("read: {0} hidden titles, {1} star reviews, {2, plural, one {# unreadable file} other {# unreadable files}}", hidden, ratings, errors)
             : Texts.Pack("read: {0} hidden titles, {1} star reviews", hidden, ratings);
         return res;
     }
