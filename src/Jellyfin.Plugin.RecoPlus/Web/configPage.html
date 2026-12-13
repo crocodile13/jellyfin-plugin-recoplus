@@ -662,9 +662,19 @@
       function t(s) {
         return Object.prototype.hasOwnProperty.call(DICT, s) && DICT[s] ? DICT[s] : String(s).replace(/\|[a-z-]+$/, "");
       }
+      function plural(s, a) {
+        return s.replace(/\{(\d{1,2}), plural, one \{([^{}]{0,200})\} other \{([^{}]{0,200})\}\}/g, function(m, i, one, other) {
+          var x = a[+i + 1];
+          if (x === void 0) {
+            return m;
+          }
+          var n = Number(x), single = LANG === "fr" ? n === 0 || n === 1 : n === 1;
+          return (single ? one : other).replace(/#/g, String(x));
+        });
+      }
       function tf(s) {
         var a = arguments;
-        return t(s).replace(/\{(\d+)\}/g, function(m, i) {
+        return plural(t(s), a).replace(/\{(\d+)\}/g, function(m, i) {
           var x = a[+i + 1];
           return x === void 0 ? m : String(x);
         });
@@ -1330,7 +1340,7 @@
             });
           });
         } else {
-          warn += step(list, "ok", tf("Recommendations ready: {0} account(s) out of {1}.", ready2, total));
+          warn += step(list, "ok", tf("Recommendations ready: {0, plural, one {# account} other {# accounts}} out of {1}.", ready2, total));
         }
         if (e.LastError) {
           warn += step(list, "warn", t("The last computation failed: see “Last computation error” above."));
@@ -1339,7 +1349,7 @@
         var bad = (s.checks || []).filter(function(c) {
           return !c.ok && !optional.test(c.check);
         }).length + Object.keys(s.disabled || {}).length;
-        warn += bad ? step(list, "warn", tf("{0} hook(s) to look at: see “Compatibility and dependencies” below.", bad)) : step(list, "ok", t("Every Jellyfin hook is in place."));
+        warn += bad ? step(list, "warn", tf("{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.", bad)) : step(list, "ok", t("Every Jellyfin hook is in place."));
         var h = s.hssSetup || {};
         var addRows = function(b, out) {
           b.disabled = true;
@@ -1372,7 +1382,7 @@
           warn += step(list, "ok", t("Seerr connected."));
         }
         $("#rpHealth").classList.toggle("warn", warn > 0);
-        $("#rpHealthHead").textContent = warn ? tf("{0} point(s) to look at", warn) : t("Everything works");
+        $("#rpHealthHead").textContent = warn ? tf("{0, plural, one {# point} other {# points}} to look at", warn) : t("Everything works");
       }
       function recomputeAndPreview() {
         waitPreview = { last: lastStatus && lastStatus.engine ? lastStatus.engine.LastFullRun : null };
@@ -3638,7 +3648,7 @@
             st.textContent = t("Choose accounts and at least one kind of data.");
             return;
           }
-          var who = all.checked ? t("all accounts") : tf("{0} account(s)", ids.length);
+          var who = all.checked ? t("all accounts") : tf("{0, plural, one {# account} other {# accounts}}", ids.length);
           if (!window.confirm(tf("Erase this data for {0}? It cannot be undone.", who))) {
             return;
           }

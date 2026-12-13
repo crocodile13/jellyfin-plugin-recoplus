@@ -8,7 +8,7 @@
   "src/RecoPlus.Engine/Calibrator.cs": 1256,
   "src/RecoPlus.Engine/Recommender.cs": 898,
   "tests/client/client.test.mjs": 603,
-  "tests/client/configpage.test.mjs": 1605,
+  "tests/client/configpage.test.mjs": 1574,
   "tests/integration/sim.py": 3137
  },
  "functions": {

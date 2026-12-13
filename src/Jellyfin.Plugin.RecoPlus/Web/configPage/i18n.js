@@ -8,7 +8,17 @@ var CLIENT_LANG = document.documentElement.getAttribute('lang') || navigator.lan
 var LOCALE = 'en-US';
 function t(s) { return Object.prototype.hasOwnProperty.call(DICT, s) && DICT[s] ? DICT[s] : String(s).replace(/\|[a-z-]+$/, ''); }
 // template translated then filled: tf('… {0} …', x)
-function tf(s) { var a = arguments; return t(s).replace(/\{(\d+)\}/g, function (m, i) { var x = a[+i + 1]; return x === undefined ? m : String(x); }); }
+// a plural of ICU form « {0, plural, one {# account} other {# accounts}} »: French 0 and 1 singular, the others 1 only;
+// # = the number (the same rule as the server, Texts.Plurals)
+function plural(s, a) {
+    return s.replace(/\{(\d{1,2}), plural, one \{([^{}]{0,200})\} other \{([^{}]{0,200})\}\}/g, function (m, i, one, other) {
+        var x = a[+i + 1];
+        if (x === undefined) { return m; }
+        var n = Number(x), single = LANG === 'fr' ? n === 0 || n === 1 : n === 1;
+        return (single ? one : other).replace(/#/g, String(x));
+    });
+}
+function tf(s) { var a = arguments; return plural(t(s), a).replace(/\{(\d+)\}/g, function (m, i) { var x = a[+i + 1]; return x === undefined ? m : String(x); }); }
 // numbers: decimal comma and "50 %" in French, German and Spanish; point and "50%" in English
 function comma() { return LANG !== 'en'; }
 function dec(s) { return comma() ? String(s) : String(s).replace(/(\d),(\d)/g, '$1.$2'); }
