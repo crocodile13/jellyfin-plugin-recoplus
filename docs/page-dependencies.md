@@ -112,7 +112,6 @@ each one changed in turn.
 | OriginPrior | Enabled, WOrigin (on) |
 | OverrideSimilar | Enabled |
 | PlaybackReportingDbPath | Enabled |
-| ProposeMarked | Enabled |
 | Rating | Enabled |
 | RatingCountry | Enabled |
 | RatingPriorVotes | Enabled, SeerrEnabled, UseSeerrVotes, WQuality (on) |

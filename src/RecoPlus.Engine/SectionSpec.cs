@@ -61,6 +61,12 @@ public sealed class SectionSpec
     /// </summary>
     public IReadOnlySet<string> Revivable { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Candidates it never shows: those the account already marked, when it does not offer them
+    /// (<see cref="HomeSection.ProposeMarked"/>) while another section does; empty = none.
+    /// </summary>
+    public IReadOnlySet<string> Excluded { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>Saga rule in the section (<see cref="HomeSection.Saga"/>).</summary>
     public bool Saga { get; init; } = true;
 

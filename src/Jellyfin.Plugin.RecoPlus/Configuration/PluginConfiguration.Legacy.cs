@@ -286,11 +286,15 @@ public sealed partial class PluginConfiguration
     /// <summary>Old (before 1.8.0): « very long ago » in years, now each section's <see cref="HomeSection.LongAgoYears"/>.</summary>
     public int? ListsLongAgoYears { get; set; }
 
+    /// <summary>Old (before 1.8.0): also offer what the account already marked, now each section's <see cref="HomeSection.ProposeMarked"/>.</summary>
+    public bool? ProposeMarked { get; set; }
+
     // an old property is written only while it has a value, hence never after the migration
 #pragma warning disable SA1600, CS1591
     public bool ShouldSerializeHssSectionTitle() => HssSectionTitle is not null;
     public bool ShouldSerializeListsLongAgoWatched() => ListsLongAgoWatched.HasValue;
     public bool ShouldSerializeListsLongAgoYears() => ListsLongAgoYears.HasValue;
+    public bool ShouldSerializeProposeMarked() => ProposeMarked.HasValue;
     public bool ShouldSerializeRowRepeatPercent() => RowRepeatPercent.HasValue;
     public bool ShouldSerializeRowMoviesTitle() => RowMoviesTitle is not null;
     public bool ShouldSerializeRowSeriesTitle() => RowSeriesTitle is not null;

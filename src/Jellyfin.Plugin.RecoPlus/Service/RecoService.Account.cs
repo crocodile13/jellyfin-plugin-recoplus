@@ -16,7 +16,7 @@ public sealed partial class RecoService
     /// One account being computed (one thread): its inputs, then what each step of <see cref="ComputeAccount"/> adds, in
     /// order. Never shared between threads.
     /// </summary>
-    private sealed class Account(Job job, Context uc, string key, Dictionary<string, Interaction> h, UserRecs r, List<string> cands, List<string> pinned,
+    private sealed class Account(Job job, Context uc, string key, Dictionary<string, Interaction> h, UserRecs r, List<string> cands, HashSet<string> marked, List<string> pinned,
         List<string> homePins, HashSet<string>? hid, HashSet<string> wished, Func<string, bool> nextPart)
     {
         public Job Job { get; } = job;
@@ -34,6 +34,9 @@ public sealed partial class RecoService
         public UserRecs R { get; } = r;
 
         public List<string> Cands { get; } = cands;
+
+        /// <summary>Candidates the account marked (rated, favorite), offered only by the sections that offer them; empty when none does.</summary>
+        public HashSet<string> Marked { get; } = marked;
 
         public List<string> Pinned { get; } = pinned;
 
@@ -104,11 +107,15 @@ public sealed partial class RecoService
         var accessible = job.Accessible;
         // a requested or set-aside title is offered nowhere while it is « held » (less than a half-life since the
         // request or the arrival): the account already knows it wants it
-        var cands = accessible.Where(id => titles.TryGetValue(id, out var ct0) && !HistoryRules.Known(h, id, cfg.ProposeMarked, intentAllowed: true) && ListPolicy.Allows(ct0, lo)
+        var cands = accessible.Where(id => titles.TryGetValue(id, out var ct0) && !HistoryRules.Known(h, id, run.MarkedOffered, intentAllowed: true) && ListPolicy.Allows(ct0, lo)
                 && !Recommender.HeldBack(h.GetValueOrDefault(id), ct0, now, s)
                 // title duplicated in the library: a single copy offered, none if one of them is already watched
-                && !(lib.Copies.TryGetValue(id, out var cp) && (cp.TakeWhile(o => o != id).Any(accessible.Contains) || cp.Any(o => o != id && HistoryRules.Known(h, o, cfg.ProposeMarked)))))
+                && !(lib.Copies.TryGetValue(id, out var cp) && (cp.TakeWhile(o => o != id).Any(accessible.Contains) || cp.Any(o => o != id && HistoryRules.Known(h, o, run.MarkedOffered)))))
             .OrderBy(id => id, StringComparer.Ordinal).ToList();
+        // candidates only because a section offers the marked titles: marked themselves, or a copy of a marked one
+        bool Marked(string id) => HistoryRules.Known(h, id, false, intentAllowed: true)
+            || (lib.Copies.TryGetValue(id, out var mc) && mc.Any(o => o != id && HistoryRules.Known(h, o, false)));
+        var marked = run.MarkedOffered ? cands.Where(Marked).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
         var r = new UserRecs { ComputedAt = run.At, SeerrUserId = seerr.UserMap.GetValueOrDefault(key) };
         // on top: the account's requests that just arrived, then what is new in what it follows (new episodes,
         // new season, next instalment of a saga), for a while
@@ -132,7 +139,7 @@ public sealed partial class RecoService
         var usig = uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
         bool SeenPart(string p) => (h.TryGetValue(p, out var px) && titles.TryGetValue(p, out var pt) && HomeRows.Watched(px, pt)) || usig.GetValueOrDefault(p) > 0;
         bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, SeenPart, s.SagaMax);
-        return new Account(job, uc, key, h, r, cands, pinned, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart);
+        return new Account(job, uc, key, h, r, cands, marked, pinned, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart);
     }
 
     /// <summary>The account's lists for each time slot: ranked, shaped, its home rows and the rows its uses read.</summary>
@@ -158,8 +165,9 @@ public sealed partial class RecoService
     /// <summary>
     /// An account's ranking for one time slot: scores, ranked list, the presented list (chance of the day, minimum movies
     /// and series), the full order of the library titles, and the presented lists of the sections that follow the ranking
-    /// with a composition of the top of the list or a saga rule of their own (one per composition and rule, shared between
-    /// the sections that have the same; the ranking with the other saga rule computed once, when a section asks for it).
+    /// with a composition of the top of the list, a saga rule or a choice of the marked titles of their own (one per
+    /// composition and rules, shared between the sections that have the same; each other ranking computed once, when a
+    /// section asks for it).
     /// </summary>
     private sealed class SlotRanking
     {
@@ -167,20 +175,23 @@ public sealed partial class RecoService
         private readonly Account _a;
         private readonly ulong _topSeed;
         private readonly bool _pinsAhead;
-        private readonly List<(ListOptions Top, bool Saga, List<string> Presented, List<string> Ordered, List<string> Feed)> _tops = new();
-        private List<string>? _rankedOther;
+        private readonly List<(ListOptions Top, (bool Saga, bool Marked) Rules, List<string> Presented, List<string> Ordered, List<string> Feed)> _tops = new();
+        private readonly Dictionary<(bool Saga, bool Marked), List<string>> _ranked = new();
+        private readonly (bool Saga, bool Marked) _main;
 
         public SlotRanking(Run run, Account a)
         {
             (_run, _a) = (run, a);
             var s = run.Settings;
             Scores = Recommender.ScoreAll(a.Uc, run.Vectors, a.Key, a.Cands, s, tmdbAgreement: run.LibraryAgreement.GetValueOrDefault(a.Key), exposure: a.Expo);
-            Ranked = Rank(s);
+            // the rules of the section composing the presented list (without a marked candidate, offering them changes nothing)
+            _main = (s.Saga, run.MarkedPresented || a.Marked.Count == 0);
+            Ranked = RankedWith(_main);
 
             // presentation: chance of the day and minimum movies/series (the taste ranking stays intact for the categories)
             Pool = a.Cands.Where(id => !a.Pinned.Contains(id)).ToList();
             _topSeed = ListPolicy.Seed(a.Key, run.At);
-            Shaped = Shape(run.MainTop, Ranked);
+            Shaped = Shape(run.MainTop, _main);
             _pinsAhead = PinsAhead(a.RowOpts);
             Ordered = OrderOf(Shaped, false);
             FeedOrdered = OrderOf(Shaped, true);
@@ -192,7 +203,7 @@ public sealed partial class RecoService
         /// <summary>Ranked library titles, without the pins.</summary>
         public List<string> Ranked { get; }
 
-        /// <summary>Candidates without the pins.</summary>
+        /// <summary>Candidates without the pins (the marked ones included when a section offers them).</summary>
         public List<string> Pool { get; }
 
         /// <summary>The presented list (top of the list composed by the main ranking section).</summary>
@@ -204,15 +215,23 @@ public sealed partial class RecoService
         /// <summary>The same order for the uses (their ranking, without pins in front).</summary>
         public List<string> FeedOrdered { get; }
 
-        // a ranking with a composition of the top of the list
-        private List<string> Shape(ListOptions top, List<string> ranked) => ListPolicy.Shape(ranked, Pool, id => _run.Titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, _topSeed);
+        // the ranking with these rules and a composition of the top of the list (its chance of the day drawn from the titles
+        // those rules offer)
+        private List<string> Shape(ListOptions top, (bool Saga, bool Marked) rules) => ListPolicy.Shape(RankedWith(rules), rules.Marked ? Pool : Pool.Where(id => !_a.Marked.Contains(id)).ToList(),
+            id => _run.Titles.TryGetValue(id, out var kt) ? (TitleKind?)kt.Kind : null, top, _topSeed);
 
-        // the library titles ranked with these settings, without the pins
-        private List<string> Rank(EngineSettings s) => Recommender.Rank(_a.Uc, _run.Vectors, _a.Cands, Scores, Math.Clamp(_run.Cfg.ListSize, 20, 1000), s, _a.Key, _run.Similarities)
-            .Where(id => !_a.Pinned.Contains(id)).ToList();
+        // the library titles ranked with a saga rule, with or without the marked ones, without the pins; once per rules
+        private List<string> RankedWith((bool Saga, bool Marked) rules)
+        {
+            if (!_ranked.TryGetValue(rules, out var r))
+            {
+                var cands = rules.Marked ? _a.Cands : _a.Cands.Where(id => !_a.Marked.Contains(id)).ToList();
+                _ranked[rules] = r = Recommender.Rank(_a.Uc, _run.Vectors, cands, Scores, Math.Clamp(_run.Cfg.ListSize, 20, 1000), _run.Settings.WithSaga(rules.Saga), _a.Key,
+                    _run.Similarities).Where(id => !_a.Pinned.Contains(id)).ToList();
+            }
 
-        // the ranking with a saga rule: the account's (that of the section composing the presented list), or the other one
-        private List<string> RankedWith(bool saga) => saga == _run.Settings.Saga ? Ranked : _rankedOther ??= Rank(_run.Settings.WithSaga(saga));
+            return r;
+        }
 
         // order of the library titles: the presented list, then the rest by score; the uses do not depend on
         // what HSS shows the account (feed: their ranking, without pins in front)
@@ -224,24 +243,25 @@ public sealed partial class RecoService
         }
 
         /// <summary>
-        /// A section following the ranking with a composition of the top of the list or a saga rule of its own: its presented
-        /// list and orders; null when it follows the account's.
+        /// A section following the ranking with a composition of the top of the list, a saga rule or a choice of the marked
+        /// titles of its own: its presented list and orders; null when it follows the account's.
         /// </summary>
         public OwnOrder? OwnTop(HomeSection hs)
         {
             var cfg = _run.Cfg;
             bool composes = hs.ComposesTop && !HomeSection.SameTop(hs.Top(cfg.RowSize), _run.MainTop);
-            if (!composes && !(hs.FollowsRanking && hs.Saga != _run.Settings.Saga))
+            var rules = (hs.Saga, hs.ProposeMarked || _a.Marked.Count == 0);
+            if (!composes && !(hs.FollowsRanking && rules != _main))
             {
                 return null;
             }
 
             var top = composes ? hs.Top(cfg.RowSize) : _run.MainTop;
-            int i = _tops.FindIndex(x => x.Saga == hs.Saga && HomeSection.SameTop(x.Top, top));
+            int i = _tops.FindIndex(x => x.Rules == rules && HomeSection.SameTop(x.Top, top));
             if (i < 0)
             {
-                var sh = Shape(top, RankedWith(hs.Saga));
-                _tops.Add((top, hs.Saga, _a.HomePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
+                var sh = Shape(top, rules);
+                _tops.Add((top, rules, _a.HomePins.Concat(sh).ToList(), OrderOf(sh, false), OrderOf(sh, true)));
                 i = _tops.Count - 1;
             }
 
@@ -283,14 +303,16 @@ public sealed partial class RecoService
         {
             var hs = lib.Libraries.Count == 0 ? secs[sp.Id].WithoutLibraries() : secs[sp.Id];
             Func<string, bool>? accept = hs.Filtered ? id => titles.TryGetValue(id, out var ct) && hs.Accepts(ct, lib.Libraries.GetValueOrDefault(id) ?? Array.Empty<string>()) : null;
+            // the titles the account marked: only in the sections that offer them
+            var excluded = hs.ProposeMarked ? NoTitles : a.Marked;
             if (hs.Source != SectionSource.List)
             {
-                return SpecOf(hs, null, accept, daySeed, rk.OwnTop(hs), feed);
+                return SpecOf(hs, new SectionForAccount(null, accept, daySeed, rk.OwnTop(hs), feed, NoTitles, excluded));
             }
 
             var tl = lists[sp.Id];
-            var revivable = hs.LongAgoWatched ? tl.Ids.Where(LongAgoOf(run, a, hs.LongAgoYears)).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
-            return SpecOf(hs, ListOrder(hs, tl, revivable), accept, daySeed, rk.OwnTop(hs), feed, revivable);
+            var revivable = hs.LongAgoWatched ? tl.Ids.Where(LongAgoOf(run, a, hs.LongAgoYears)).ToHashSet(StringComparer.Ordinal) : NoTitles;
+            return SpecOf(hs, new SectionForAccount(ListOrder(hs, tl, revivable), accept, daySeed, rk.OwnTop(hs), feed, revivable, excluded));
         }).ToList();
         ro.Sections = Complete(rowOpts, false);
         var home = HomeRows.Allocate(uc, vec, key, a.HomePins.Concat(rk.Shaped).ToList(), rk.Ordered, sc, ro);
@@ -487,7 +509,7 @@ public sealed partial class RecoService
             {
                 var k = e.MediaType + ":" + e.TmdbId;
                 var d = run.Details(e.MediaType, e.TmdbId);
-                return !HistoryRules.Known(h, "tmdb:" + k, cfg.ProposeMarked) && !lib.ByTmdb.ContainsKey(k) && !seerr.Requested.Contains(k) && !wished.Contains(k) && hid?.Contains(k) != true
+                return !HistoryRules.Known(h, "tmdb:" + k, run.MarkedPresented) && !lib.ByTmdb.ContainsKey(k) && !seerr.Requested.Contains(k) && !wished.Contains(k) && hid?.Contains(k) != true
                        && (d is null || (!SeerrMedia.Handled(d.MediaStatus) && ParentalAllowed(run.Rating, policy, d, country)));
             }).Select(e => e.Copy()).ToList();   // copies: the previous list is still served during the computation
             r.Sources = prevRecs.Sources;
