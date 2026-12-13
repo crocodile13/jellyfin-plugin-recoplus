@@ -15,10 +15,10 @@ public sealed partial class RecoService
     /// <summary>
     /// What an account adds to a section for the allocation: its titles of the list of the moment (in its order), its
     /// filters, its seed of the day, its own order of the ranking (<see cref="Feed"/>: that of the uses), the titles watched
-    /// long ago its list may show again and the marked ones it does not offer.
+    /// long ago its list may show again, the marked ones it does not offer and the other versions of titles it watched.
     /// </summary>
     internal sealed record SectionForAccount(IReadOnlyList<string>? List, Func<string, bool>? Accept, string Seed, OwnOrder? Own, bool Feed,
-        IReadOnlySet<string> Revivable, IReadOnlySet<string> Excluded);
+        IReadOnlySet<string> Revivable, IReadOnlySet<string> Excluded, IReadOnlyDictionary<string, string> OtherVersions);
 
     /// <summary>Section ready for the allocation: its settings, and what an account adds to it (none: the settings alone).</summary>
     internal static SectionSpec SpecOf(HomeSection h, SectionForAccount? acc = null) => new()
@@ -28,6 +28,9 @@ public sealed partial class RecoService
         OwnTop = acc?.Own?.Composed ?? false,
         Revivable = acc?.Revivable ?? NoTitles,
         Excluded = acc?.Excluded ?? NoTitles,
+        OtherVersions = acc?.OtherVersions ?? new Dictionary<string, string>(StringComparer.Ordinal),
+        OtherVersionShare = h.OtherVersionPercent / 100.0,
+        OtherVersionUnlessBetter = h.OtherVersionUnlessBetter,
         Saga = h.Saga,
         Id = h.Id,
         Source = h.Source,
