@@ -121,3 +121,19 @@ jobs:
           name: RecoPlus-build
           path: out/
           retention-days: 14
+
+  # what greys each setting of the settings page, checked against a page loaded with the same settings for every cause,
+  # and its map (docs/page-dependencies.md): two pages per setting, too long for the jsdom loop of build-and-test, so beside it
+  page-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Page dependencies (jsdom)
+        run: cd tests/client && npm install --no-save --no-package-lock --silent jsdom@24.1.3 && node page-dependencies.check.mjs
