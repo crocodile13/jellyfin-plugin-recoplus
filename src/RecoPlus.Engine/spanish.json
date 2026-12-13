@@ -1227,5 +1227,11 @@
   "{0, plural, one {# account} other {# accounts}}": "{0, plural, one {# cuenta} other {# cuentas}}",
   "{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.": "{0, plural, one {# punto de enganche} other {# puntos de enganche}} que revisar: ver «Compatibilidad y dependencias» abajo.",
   "{0, plural, one {# point} other {# points}} to look at": "{0, plural, one {# punto} other {# puntos}} que revisar",
-  "Reco+ settings": "Ajustes de Reco+"
+  "Reco+ settings": "Ajustes de Reco+",
+  "Another version of a title already watched: pushed back": "Otra versión de un título ya visto: retrasada",
+  "A remake, a reboot or a new adaptation of a title this account watched (the same title, another year, a writer or creator in common or the TMDb keyword “remake” or “reboot”) moves down this section's row by this share of its size; 100 % sets it aside. 0 % (default): like any title. A sequel is not another version (saga rule).": "Un remake, un reboot o una nueva adaptación de un título que esta cuenta ha visto (mismo título, otro año, un guionista o creador en común o la palabra clave de TMDb «remake» o «reboot») baja en la fila de esta sección esta parte de su tamaño; 100 % lo aparta. 0 % (por defecto): como cualquier título. Una secuela no es otra versión (regla de sagas).",
+  "Unless better rated or more popular than the version watched": "Salvo si está mejor valorada o es más popular que la versión vista",
+  "That other version keeps its place when its rating or its number of votes is higher than the version the account watched (Hunter × Hunter of 2011 after the 1999 series). Default: on.": "Esa otra versión conserva su lugar cuando su valoración o su número de votos supera los de la versión que la cuenta vio (Hunter × Hunter de 2011 tras la serie de 1999). Por defecto: activado.",
+  "no other version pushed back (0 %)": "ninguna otra versión retrasada (0 %)",
+  "detection measured only on chosen cases (the test library has no remake); effect not yet measured on real histories": "detección medida solo en casos elegidos (la biblioteca de prueba no tiene remakes); efecto aún no medido en historiales reales"
 }

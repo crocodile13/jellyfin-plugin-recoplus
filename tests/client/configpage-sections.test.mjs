@@ -174,4 +174,22 @@ await test('marked titles per section: in every card with the already seen, basi
     assert.deepEqual(on, ['Suite']);
 });
 
+await test('another version of a watched title: experimental, in the already seen, its exception greyed at 0 %, saved for one section', async () => {
+    const { d, saved } = await open(cfg);
+    await wait(50);
+    const share = sec(d, 'PourToi', 'OtherVersionPercent'), unless = sec(d, 'PourToi', 'OtherVersionUnlessBetter');
+    assert.equal(share.value, '0', '0 % by default: as before');
+    assert.ok(unless.checked, 'the exception on by default');
+    assert.equal(share.closest('.rp-subgroup'), sec(d, 'PourToi', 'Saga').closest('.rp-subgroup'), 'with the already seen');
+    assert.ok(share.closest('.rp-field').querySelector('.rp-exp') && unless.closest('.rp-field').querySelector('.rp-exp'), 'experimental');
+    assert.match(why(d, 'PourToi', 'OtherVersionUnlessBetter'), /aucune autre version reculée/);
+    setv(d, share, '60', 'input');
+    await wait(10);
+    assert.equal(why(d, 'PourToi', 'OtherVersionUnlessBetter'), '', 'refreshed at once');
+    await submit(d);
+    const got = Object.fromEntries(saved.at(-1).HomeSections.map((x) => [x.Id, x.OtherVersionPercent]));
+    assert.equal(got.PourToi, 60);
+    assert.ok(Object.entries(got).every(([id, v]) => id === 'PourToi' || v === 0), JSON.stringify(got));
+});
+
 finish();

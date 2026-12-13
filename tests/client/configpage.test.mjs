@@ -1399,7 +1399,7 @@ await test('experimental settings: a badge next to the label, the reason in the 
     assert.match(sec(d, 'Tendances', 'Ranking').querySelector('option[value="Blend"]').textContent, /\(expérimental\)/);
     // only those of the list: each badge is that of a marked setting, one per field
     const fields = [...d.querySelectorAll('.rp-exp')].map((x) => x.closest('.rp-field').querySelector('input, select').id.replace(/_on$/, '').replace(/^rp_(?:e|c|s_\w+?)_/, ''));
-    assert.deepEqual([...new Set(fields)].sort(), ['DiversityPercent', 'KeepShare', 'QualityShare', 'SectionDiversity', 'WOrigin']);
+    assert.deepEqual([...new Set(fields)].sort(), ['DiversityPercent', 'KeepShare', 'OtherVersionPercent', 'OtherVersionUnlessBetter', 'QualityShare', 'SectionDiversity', 'WOrigin']);
     assert.ok(!d.getElementById('rp_e_WCollab').closest('.rp-field').querySelector('.rp-exp'));
 });
 

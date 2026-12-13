@@ -83,16 +83,14 @@ public sealed partial class RecoService
         // home sections (bounded), read once for the whole computation
         var sections = cfg.Sections();
         var secs = sections.ToDictionary(x => x.Id, StringComparer.Ordinal);
-        // composition of the top of the presented list (« For you » by default); a ranking section of another composition has
-        // its own presented list
-        var mainTop = cfg.MainTop(sections);
         var prep = Jobs(targets, cfg, s, now);
         var run = new Run
         {
             Cfg = cfg, Settings = s, Library = lib, ListOptions = lo, Seerr = seerr, Histories = hist, UserData = rows, Titles = cat.Titles,
             HiddenTmdb = cat.HiddenTmdb, Lists = lists, Now = now, Dataset = ds, Context = ctx, ExtendedCandidates = extCands,
-            LibraryAgreement = libAgree, Vectors = vec, Similarities = simIdx, Sections = secs, MainTop = mainTop,
+            LibraryAgreement = libAgree, Vectors = vec, Similarities = simIdx, Sections = secs, MainTop = cfg.MainTop(sections),
             MarkedOffered = sections.Any(x => x.Enabled && x.ProposeMarked), MarkedPresented = cfg.PresentedOffersMarked(sections), Details = _seerr.CachedDetails, Rating = _loc.GetRatingScore,
+            OtherVersionsAsked = sections.Any(x => x.Enabled && x.OtherVersionPercent > 0),
         };
         ComputeAccounts(run, prep, progress, ct);
         Finish(only, cfg, lib, vec, hist, cat.Titles, now);
@@ -394,7 +392,10 @@ public sealed partial class RecoService
         /// <summary>Active sections by identifier.</summary>
         public required Dictionary<string, HomeSection> Sections { get; init; }
 
-        /// <summary>Composition of the top of the list of the main ranking section.</summary>
+        /// <summary>
+        /// Composition of the top of the presented list: that of the main ranking section (« For you » by default); a ranking
+        /// section of another composition has its own presented list.
+        /// </summary>
         public required ListOptions MainTop { get; init; }
 
         /// <summary>Some active section offers the library titles the account marked: candidates, excluded by the other sections.</summary>
@@ -402,6 +403,9 @@ public sealed partial class RecoService
 
         /// <summary>The presented list (and the titles outside the library) includes them: the main ranking section's choice.</summary>
         public required bool MarkedPresented { get; init; }
+
+        /// <summary>Some active section pushes back another version of a watched title: each account's are looked for.</summary>
+        public bool OtherVersionsAsked { get; init; }
 
         /// <summary>Cached Seerr details of a title (kind, TMDb id), read only.</summary>
         public required Func<string, int, SeerrDetails?> Details { get; init; }

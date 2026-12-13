@@ -55,6 +55,15 @@ removed in the same commit as the change.
     (`Run.MarkedPresented`), and `SlotRanking.OwnTop` gives a following section with the other choice its own order
     (key: composition, saga rule, marked). Titles outside the library follow `PresentedOffersMarked`, except a list
     section's own (its choice).
+  - Another version of a watched title (1.8.0, experimental, L10): `OtherVersions.Of` (engine, same in
+    `prototype/versions.py`, parity through `golden.json` « other_versions »): same normalized title, another year, not
+    the same collection, and a writer or creator in common or the TMDb keyword remake/reboot (which also accepts a title
+    prefix of two words or more and another original language). Looked for per account only when an active section
+    has `OtherVersionPercent` > 0 (`Run.OtherVersionsAsked`); the allocation (`Versioned`, after the section's order and
+    diversity, before the saga rule) pushes it back by that share of the row's size, sets it aside at 100 %, unless
+    better rated or more voted than the version watched (`OtherVersionUnlessBetter`). Measured on chosen real cases
+    (5 found, 0 of the traps: a shared name, a sequel of the same saga, a one-word remake); the integration library has
+    no remake.
   - `Regions.cs`: an account's country (dates of new releases, starting preference of the titles' origin): notation
     « » automatic, « * » international, « FR » or « FR,BE,CH » list (`ParseSpec`, `NormalizeSpec`, at most 12 known
     countries); `RegionGuess` (`Spec`, `Country`). Weighted clues: browser time zone 3, browser language with a region 2
