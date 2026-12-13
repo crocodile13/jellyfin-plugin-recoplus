@@ -83,7 +83,7 @@ function fieldsOf(html) {
 // default sections, as the server sends them (HomeSection.Presets, RecoPlus/Sections/Presets): a ranking section with
 // its default values, then what each preset section changes
 const BASE = {
-    Id: '', Enabled: true, Saga: true, LongAgoWatched: false, LongAgoYears: 3, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
+    Id: '', Enabled: true, Saga: true, LongAgoWatched: false, LongAgoYears: 3, ProposeMarked: false, Source: 'Ranking', Pins: false, List: 'Tendances', Window: 'Week', ListCount: 40, ReleasedDays: 60, LibraryThresholds: false, NewDays: 30,
     NewTopPercent: 100, DiversityPercent: 100, SeriesSeasonDays: 0, EraCorrection: 0, NewReleasedDays: 365, Ranking: 'Tmdb', QualityShare: 0.4, KeepShare: 0.7, Kind: 'Both', TitleMovies: '', TitleSeries: '', Genres: [], ExcludeGenres: [], People: [], Studios: [], Tags: [],
     Countries: [], Languages: [], Libraries: [], ExcludePeople: [], ExcludeStudios: [], ExcludeTags: [], ExcludeCountries: [], ExcludeLanguages: [],
     ExcludeLibraries: [], TopWindow: 0, TopRandomPercent: 0, TopMinMovies: 0, TopMinSeries: 0, YearMin: 0, YearMax: 0, MinRating: 0, MinPopularity: 0, MinVotesMovies: 0, MinVotesSeries: 0, MinTmdbRating: 0,

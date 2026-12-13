@@ -163,7 +163,7 @@ public sealed partial class RecoService
         foreach (var id in c.Ids)
         {
             var k = id[5..];
-            if (!c.Details.TryGetValue(id, out var d) || corpus.Library.ByTmdb.ContainsKey(k) || corpus.Seerr.Requested.Contains(k) || wished.Contains(k) || HistoryRules.Known(h, id, corpus.Cfg.ProposeMarked))
+            if (!c.Details.TryGetValue(id, out var d) || corpus.Library.ByTmdb.ContainsKey(k) || corpus.Seerr.Requested.Contains(k) || wished.Contains(k) || HistoryRules.Known(h, id, corpus.Cfg.PresentedOffersMarked()))
             {
                 continue;
             }

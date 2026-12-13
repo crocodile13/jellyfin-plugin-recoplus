@@ -275,14 +275,14 @@ public sealed partial class HomeSection
     /// </summary>
     public bool Saga { get; set; } = true;
 
-    /// <summary>
-    /// List of the moment: a title the account watched to the end a very long time ago may come back (never an abandoned
-    /// nor a hidden one); off by default.
-    /// </summary>
+    /// <summary>List of the moment: a title watched to the end very long ago may come back (never abandoned nor hidden).</summary>
     public bool LongAgoWatched { get; set; }
 
     /// <summary>« A very long time ago »: at least this many years since the last play (1 to 50).</summary>
     public int LongAgoYears { get; set; } = 3;
+
+    /// <summary>Also offers the titles the account marked (rated, favorite) without playing them here; off by default.</summary>
+    public bool ProposeMarked { get; set; }
 
     /// <summary>Most rows of one anchored section.</summary>
     public const int MaxAnchorRows = 5;
@@ -400,6 +400,7 @@ public sealed partial class HomeSection
         Saga = Saga,
         LongAgoWatched = LongAgoWatched,
         LongAgoYears = Math.Clamp(LongAgoYears, 1, 50),
+        ProposeMarked = ProposeMarked,
         TopWindow = Math.Clamp(TopWindow, 0, 100),
         TopRandomPercent = double.IsFinite(TopRandomPercent) ? Math.Clamp(TopRandomPercent, 0, 50) : 0,
         TopMinMovies = Math.Clamp(TopMinMovies, 0, 100),
