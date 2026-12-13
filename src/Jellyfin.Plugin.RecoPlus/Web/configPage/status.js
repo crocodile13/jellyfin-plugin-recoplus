@@ -196,11 +196,11 @@ function renderHealth(s) {
         warn += step(list, 'warn', t('No recommendations yet: run the first computation.'), t('Run the computation'), function (b, out) {
             b.disabled = true; api('POST', 'Recompute').then(function () { out.textContent = t('started'); refresh(); }, function () { b.disabled = false; });
         });
-    } else { warn += step(list, 'ok', tf('Recommendations ready: {0} account(s) out of {1}.', ready, total)); }
+    } else { warn += step(list, 'ok', tf('Recommendations ready: {0, plural, one {# account} other {# accounts}} out of {1}.', ready, total)); }
     if (e.LastError) { warn += step(list, 'warn', t('The last computation failed: see “Last computation error” above.')); }
     var optional = /Home Screen Sections|Jellyfin Enhanced|Media Bar|LocalRecs/;
     var bad = (s.checks || []).filter(function (c) { return !c.ok && !optional.test(c.check); }).length + Object.keys(s.disabled || {}).length;
-    warn += bad ? step(list, 'warn', tf('{0} hook(s) to look at: see “Compatibility and dependencies” below.', bad))
+    warn += bad ? step(list, 'warn', tf('{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.', bad))
         : step(list, 'ok', t('Every Jellyfin hook is in place.'));
     var h = s.hssSetup || {};
     var addRows = function (b, out) {
@@ -215,7 +215,7 @@ function renderHealth(s) {
     else if (!s.seerrOk) { warn += step(list, 'warn', t('Seerr is not responding: titles outside the library and requests are paused.'), t('Check'), function () { goTab('seerr'); }); }
     else { warn += step(list, 'ok', t('Seerr connected.')); }
     $('#rpHealth').classList.toggle('warn', warn > 0);
-    $('#rpHealthHead').textContent = warn ? tf('{0} point(s) to look at', warn) : t('Everything works');
+    $('#rpHealthHead').textContent = warn ? tf('{0, plural, one {# point} other {# points}} to look at', warn) : t('Everything works');
 }
 // "Recompute now and see the preview": the preview refreshes at the end of the computation
 function recomputeAndPreview() {

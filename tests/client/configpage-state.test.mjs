@@ -50,7 +50,11 @@ await test('getting started: what is missing is said and done in one click (HSS 
     const { d } = await open(cfg, { '/RecoPlus/Status': st, '/RecoPlus/HomeSections/Setup': (o) => { posted.push(o.url); return { added: 7, message: '7 rangées Reco+ ajoutées à Home Screen Sections' }; },
         '/RecoPlus/Recompute': (o) => { posted.push(o.url); return {}; } });
     await wait(80);
-    assert.match(d.getElementById('rpHealthHead').textContent, /2 point\(s\) à regarder/);
+    assert.match(d.getElementById('rpHealthHead').textContent, /^2 points à regarder$/);
+    // one point: the singular (French: 0 and 1 are singular)
+    const one = await open(cfg, { '/RecoPlus/Status': { ...st, hssSetup: { Present: true, Enabled: true, InTable: 7, Declared: 7 } } });
+    await wait(80);
+    assert.match(one.d.getElementById('rpHealthHead').textContent, /^1 point à regarder$/);
     const steps = [...d.querySelectorAll('#rpSteps li')];
     const hss = steps.find((li) => /Home Screen Sections/.test(li.textContent));
     assert.match(hss.textContent, /rien n'apparaît sur l'accueil/);
