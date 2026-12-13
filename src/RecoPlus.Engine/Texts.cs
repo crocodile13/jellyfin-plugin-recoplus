@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace RecoPlus.Engine;
 
@@ -98,7 +99,39 @@ public static class Texts
             a[i] = args[i] is string s && IsPacked(s) ? Render(s, lang) : Invariant(args[i]);
         }
 
-        return Fill(T(text, lang), a);
+        return Fill(Plurals(T(text, lang), a, lang), a);
+    }
+
+    // a plural of ICU form « {0, plural, one {# account} other {# accounts}} »: the branch of the number's category in the
+    // language (French: 0 and 1 singular; English, German, Spanish: 1 only), # = the number; bounded, with a timeout
+    private static readonly Regex PluralForm = new(@"\{(\d{1,2}), plural, one \{([^{}]{0,200})\} other \{([^{}]{0,200})\}\}",
+        RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
+    private static string Plurals(string s, string[] args, string lang)
+    {
+        if (!s.Contains(", plural,", StringComparison.Ordinal))
+        {
+            return s;
+        }
+
+        try
+        {
+            return PluralForm.Replace(s, m =>
+            {
+                int k = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                if (k >= args.Length)
+                {
+                    return m.Value;
+                }
+
+                bool one = long.TryParse(args[k], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long n) && (lang == "fr" ? n is 0 or 1 : n == 1);
+                return (one ? m.Groups[2] : m.Groups[3]).Value.Replace("#", args[k], StringComparison.Ordinal);
+            });
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return s;
+        }
     }
 
     /// <summary>Label passed as a parameter and translated too when rendered (name of a method, of a language…).</summary>
@@ -205,7 +238,7 @@ public static class Texts
             };
         }
 
-        return Fill(T(tpl, lang), args);
+        return Fill(Plurals(T(tpl, lang), args, lang), args);
     }
 
     private static string Invariant(object? a) => Convert.ToString(a, CultureInfo.InvariantCulture) ?? string.Empty;

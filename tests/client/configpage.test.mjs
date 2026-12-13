@@ -900,7 +900,7 @@ await test('language: each text of the page has its French, German and Spanish t
         assert.deepEqual([...keys].filter((k) => !dict[k]), [], name + ' : sans traduction');
     }
     for (const k of keys) {
-        const ph = (x) => [...new Set((x.match(/\{[\w:]+\}/g) || []).map((p) => (p === '{titre}' ? '{title}' : p)))].sort().join();
+        const ph = (x) => [...new Set((x.match(/\{[\w:]+\}|\{\d{1,2}(?=, plural,)/g) || []).map((p) => (p === '{titre}' ? '{title}' : p.replace(/\}?$/, '}'))))].sort().join();
         assert.equal(ph(FR[k]), ph(k), 'paramètres : ' + k);
     }
     // every French literal of the script (outside comments, F fields and CSS classes) goes through the dictionary

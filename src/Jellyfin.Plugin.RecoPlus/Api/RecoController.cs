@@ -819,7 +819,7 @@ public sealed class RecoController : RecoControllerBase
             return Ok(new
             {
                 ok = true,
-                message = Texts.T("connected to Seerr v{0} — {1} account(s) linked to Jellyfin", Lang, version, linked.Count)
+                message = Texts.T("connected to Seerr v{0} — {1, plural, one {# account linked} other {# accounts linked}} to Jellyfin", Lang, version, linked.Count)
                           + (unmapped.Count > 0 ? Texts.T("; without a Seerr account: {0}", Lang, string.Join(", ", unmapped.Take(10)) + (unmapped.Count > 10 ? "…" : string.Empty)) : string.Empty),
             });
         }
@@ -889,10 +889,10 @@ public sealed class RecoController : RecoControllerBase
         if (!written)
         {
             // erased in memory but not on disk: never reported as done (a restart would bring the data back)
-            return StatusCode(StatusCodes.Status500InternalServerError, Msg(Texts.Pack("Erased: {0} data set(s), not yet on disk: cannot write to the Reco+ data folder (tried again every minute).", n)));
+            return StatusCode(StatusCodes.Status500InternalServerError, Msg(Texts.Pack("Erased: {0, plural, one {# data set} other {# data sets}}, not yet on disk: cannot write to the Reco+ data folder (tried again every minute).", n)));
         }
 
-        return Ok(new { erased = n, message = L(Texts.Pack("Erased: {0} data set(s).", n)) });
+        return Ok(new { erased = n, message = L(Texts.Pack("Erased: {0, plural, one {# data set} other {# data sets}}.", n)) });
     }
 
     /// <summary>Resets the engine settings to default.</summary>

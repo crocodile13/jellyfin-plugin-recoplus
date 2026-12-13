@@ -68,7 +68,7 @@ function wireActivity() {
             .filter(function (x) { return $('#' + x[0]).checked; }).map(function (x) { return x[1]; });
         var ids = accounts.__get(), st = $('#rpActivityState');
         if (!kinds.length || (!all.checked && !ids.length)) { st.textContent = t('Choose accounts and at least one kind of data.'); return; }
-        var who = all.checked ? t('all accounts') : tf('{0} account(s)', ids.length);
+        var who = all.checked ? t('all accounts') : tf('{0, plural, one {# account} other {# accounts}}', ids.length);
         if (!window.confirm(tf('Erase this data for {0}? It cannot be undone.', who))) { return; }
         api('POST', 'Activity/Erase', { All: all.checked, Accounts: ids, Kinds: kinds }).then(function (r) {
             st.textContent = (r && r.message) || '';
