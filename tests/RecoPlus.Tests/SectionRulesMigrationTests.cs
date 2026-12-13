@@ -59,14 +59,31 @@ public class SectionRulesMigrationTests
     }
 
     [Fact]
+    public void TheMarkedTitlesSettingOf171GoesIntoEverySectionAndIsNoLongerWritten()
+    {
+        const string Off = "<ProposeMarked>false</ProposeMarked>";
+        Assert.Contains(Off, Xml171, StringComparison.Ordinal);
+        foreach (bool on in new[] { false, true })
+        {
+            var c = Read(Xml171.Replace(Off, $"<ProposeMarked>{(on ? "true" : "false")}</ProposeMarked>", StringComparison.Ordinal));
+            Assert.True(c.MigrateSectionRules());
+            Assert.All(c.HomeSections, s => Assert.Equal(on, s.ProposeMarked));
+            Assert.Equal(on, c.PresentedOffersMarked());
+            var xml = Write(c);
+            Assert.Equal(c.HomeSections.Count, xml.Split("<ProposeMarked>").Length - 1);   // written only in the sections
+            Assert.All(Read(xml).HomeSections, s => Assert.Equal(on, s.ProposeMarked));
+        }
+    }
+
+    [Fact]
     public void ANewInstallationHasTheRuleOnEverywhere()
     {
         var c = new PluginConfiguration();
         c.RepairSections();
         c.AddNewPresets(fresh: true);
         Assert.True(c.MigrateSectionRules());
-        Assert.Equal(2, c.SectionRulesVersion);
-        Assert.All(c.HomeSections, s => Assert.Equal((true, false, 3), (s.Saga, s.LongAgoWatched, s.LongAgoYears)));
+        Assert.Equal(3, c.SectionRulesVersion);
+        Assert.All(c.HomeSections, s => Assert.Equal((true, false, 3, false), (s.Saga, s.LongAgoWatched, s.LongAgoYears, s.ProposeMarked)));
         Assert.True(c.ComputationEngine().Saga);
     }
 

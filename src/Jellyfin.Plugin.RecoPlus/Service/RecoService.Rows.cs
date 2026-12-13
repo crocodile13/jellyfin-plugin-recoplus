@@ -9,27 +9,34 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 // Home rows: section specs, row options, feeds and reasons.
 public sealed partial class RecoService
 {
+    // no title (an empty set, only read)
+    private static readonly IReadOnlySet<string> NoTitles = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>
-    /// Section ready for the allocation: its settings, and for an account its titles of the list of the moment (in its
-    /// order), its filters, its seed of the day, its own order of the ranking (<paramref name="feed"/>: that of the uses)
-    /// and the titles watched long ago its list may show again.
+    /// What an account adds to a section for the allocation: its titles of the list of the moment (in its order), its
+    /// filters, its seed of the day, its own order of the ranking (<see cref="Feed"/>: that of the uses), the titles watched
+    /// long ago its list may show again and the marked ones it does not offer.
     /// </summary>
-    internal static SectionSpec SpecOf(HomeSection h, IReadOnlyList<string>? list = null, Func<string, bool>? accept = null, string seed = "",
-        OwnOrder? own = null, bool feed = false, IReadOnlySet<string>? revivable = null) => new()
+    internal sealed record SectionForAccount(IReadOnlyList<string>? List, Func<string, bool>? Accept, string Seed, OwnOrder? Own, bool Feed,
+        IReadOnlySet<string> Revivable, IReadOnlySet<string> Excluded);
+
+    /// <summary>Section ready for the allocation: its settings, and what an account adds to it (none: the settings alone).</summary>
+    internal static SectionSpec SpecOf(HomeSection h, SectionForAccount? acc = null) => new()
     {
-        Presented = own?.Presented,
-        Ordered = feed ? own?.Feed : own?.Ordered,
-        OwnTop = own?.Composed ?? false,
-        Revivable = revivable ?? new HashSet<string>(StringComparer.Ordinal),
+        Presented = acc?.Own?.Presented,
+        Ordered = acc is { Feed: true } ? acc.Own?.Feed : acc?.Own?.Ordered,
+        OwnTop = acc?.Own?.Composed ?? false,
+        Revivable = acc?.Revivable ?? NoTitles,
+        Excluded = acc?.Excluded ?? NoTitles,
         Saga = h.Saga,
         Id = h.Id,
         Source = h.Source,
         Kind = h.Kind,
         Pins = h.Pins,
-        List = list ?? Array.Empty<string>(),
+        List = acc?.List ?? Array.Empty<string>(),
         NewDays = h.NewDays,
         NewTopShare = h.NewTopPercent / 100.0,
-        Accept = accept,
+        Accept = acc?.Accept,
         OrderBy = h.OrderBy,
         Size = h.Size,
         MinTitles = h.MinTitles,
@@ -37,7 +44,7 @@ public sealed partial class RecoService
         Anchored = h.Anchored,
         SimilarityShare = h.SimilarityShare,
         Diversity = h.DiversityPercent / 100.0,
-        Seed = seed,
+        Seed = acc?.Seed ?? string.Empty,
     };
 
     /// <summary>

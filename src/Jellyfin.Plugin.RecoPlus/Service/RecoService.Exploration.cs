@@ -113,7 +113,7 @@ public sealed partial class RecoService
         // rated by a few fans)
         int minVotesAll = Math.Clamp(cfg.ExtendedMinVotesAll, 0, 1_000_000);
         var wished = corpus.Seerr.Wished(key);   // requests and watchlist: the account already wants them (details cached or not)
-        var leads = new Leads(corpus.Library, corpus.Seerr, seen, wished, cfg.ProposeMarked, minVotesAll);
+        var leads = new Leads(corpus.Library, corpus.Seerr, seen, wished, cfg.PresentedOffersMarked(), minVotesAll);
         await RelatedLeads(leads, cl, anchors, seen, corpus.Titles, cfg, ct).ConfigureAwait(false);
 
         // 2) details of the liked titles: their genres, themes, authors, studios, language and saga orient the exploration

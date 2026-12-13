@@ -340,12 +340,6 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
         MinGainPercent = CalibrationMinGain,
     };
 
-    /// <summary>
-    /// Also offer what the account already marked without playing it: rated, favorite, on the watchlist, requested. No by
-    /// default: a rating or a favorite is a title watched; a watchlist is already a list.
-    /// </summary>
-    public bool ProposeMarked { get; set; }
-
     /// <summary>Size of the list computed per user.</summary>
     public int ListSize { get; set; } = 200;
 

@@ -223,7 +223,8 @@ public static partial class HomeRows
 
         private bool Visible(string id) => _options.Shown is null || _options.Shown.Contains(id);
 
-        private bool Accepted(SectionSpec s, string id) => s.Accept is null || s.Accept(id);
+        // the section may show the title: its filters, and not one it excludes (already marked)
+        private static bool Accepted(SectionSpec s, string id) => (s.Accept is null || s.Accept(id)) && !s.Excluded.Contains(id);
 
         // possible titles of a section by its source, filtered, before ordering: the ranking (presented list then the rest),
         // recent arrivals (in the top of the ranking if asked), the list of the moment in the account's order
@@ -235,7 +236,7 @@ public static partial class HomeRows
                 SectionSource.New => Arrivals(s, s.Ordered ?? _ordered),
                 _ => s.Ordered ?? _ordered,
             };
-            return s.Accept is null ? pool : pool.Where(s.Accept);
+            return s.Accept is null && s.Excluded.Count == 0 ? pool : pool.Where(id => Accepted(s, id));
         }
 
         private IEnumerable<string> Arrivals(SectionSpec s, IReadOnlyList<string> ordered)
@@ -316,7 +317,8 @@ public static partial class HomeRows
         private void DoPins(SectionSpec s)
         {
             var presented = s.Presented ?? _pourToi;
-            var list = s.Accept is null ? presented : presented.Concat(s.Ordered ?? _ordered).Distinct(StringComparer.Ordinal).Where(s.Accept);
+            var list = s.Accept is null ? presented
+                : presented.Concat(s.Ordered ?? _ordered).Distinct(StringComparer.Ordinal).Where(id => Accepted(s, id));
             if (s.OrderBy != SectionOrderBy.Taste)
             {
                 list = Ordered(s, list);

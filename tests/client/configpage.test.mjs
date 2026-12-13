@@ -63,7 +63,7 @@ await test('levels: nothing folded (the level selector is enough), each fine set
     assert.equal(box('rp_e_SagaMax'), box('rp_e_Diversity'), 'thematic grouping with the diversity (the saga rule: in each section card)');
     assert.equal(levelOf(sec(d, 'PourToi', 'TopWindow')), 3);
     // common filters: essential, at the top of the common settings; diversity and sagas: advanced, at the same place
-    for (const id of ['rp_l_MinCommunityRating', 'rp_l_MinYear', 'rp_c_ProposeMarked', 'rp_l_ExcludedGenres', 'rp_l_ExcludedTags']) {
+    for (const id of ['rp_l_MinCommunityRating', 'rp_l_MinYear', 'rp_l_ExcludedGenres', 'rp_l_ExcludedTags']) {
         assert.ok(d.getElementById(id).closest('.rp-common'), id);
         assert.equal(levelOf(d.getElementById(id)), 1, id);
     }

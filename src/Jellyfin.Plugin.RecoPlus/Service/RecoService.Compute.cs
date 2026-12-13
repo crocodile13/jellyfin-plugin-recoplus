@@ -92,7 +92,7 @@ public sealed partial class RecoService
             Cfg = cfg, Settings = s, Library = lib, ListOptions = lo, Seerr = seerr, Histories = hist, UserData = rows, Titles = cat.Titles,
             HiddenTmdb = cat.HiddenTmdb, Lists = lists, Now = now, Dataset = ds, Context = ctx, ExtendedCandidates = extCands,
             LibraryAgreement = libAgree, Vectors = vec, Similarities = simIdx, Sections = secs, MainTop = mainTop,
-            Details = _seerr.CachedDetails, Rating = _loc.GetRatingScore,
+            MarkedOffered = sections.Any(x => x.Enabled && x.ProposeMarked), MarkedPresented = cfg.PresentedOffersMarked(sections), Details = _seerr.CachedDetails, Rating = _loc.GetRatingScore,
         };
         ComputeAccounts(run, prep, progress, ct);
         Finish(only, cfg, lib, vec, hist, cat.Titles, now);
@@ -396,6 +396,12 @@ public sealed partial class RecoService
 
         /// <summary>Composition of the top of the list of the main ranking section.</summary>
         public required ListOptions MainTop { get; init; }
+
+        /// <summary>Some active section offers the library titles the account marked: candidates, excluded by the other sections.</summary>
+        public required bool MarkedOffered { get; init; }
+
+        /// <summary>The presented list (and the titles outside the library) includes them: the main ranking section's choice.</summary>
+        public required bool MarkedPresented { get; init; }
 
         /// <summary>Cached Seerr details of a title (kind, TMDb id), read only.</summary>
         public required Func<string, int, SeerrDetails?> Details { get; init; }

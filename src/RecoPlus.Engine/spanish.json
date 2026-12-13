@@ -605,7 +605,6 @@
   "Ranking": "Clasificación",
   "Ranking factors": "Factores de clasificación",
   "Ranking quality": "Calidad de la clasificación",
-  "Rated titles (review, thumbs), favorites, watchlisted or requested, but not played on this server. Off by default: a rating or a favorite means a title already seen; a watchlist is already a list. These marks always count for tastes.": "Títulos valorados (opinión, pulgar), favoritos, en lista de seguimiento o solicitados, pero no reproducidos en este servidor. Desactivado por defecto: una valoración o un favorito indica un título ya visto; una lista de seguimiento ya es una lista. Estas marcas siempre cuentan para los gustos.",
   "Rating": "Valoración",
   "Rating confidence: virtual votes": "Confianza en la valoración: votos virtuales",
   "Rating used": "Valoración utilizada",
@@ -1226,5 +1225,6 @@
   "Already seen and sagas": "Ya visto y sagas",
   "no section applies the saga rule": "ninguna sección aplica la regla de sagas",
   "A title watched to the end a very long time ago can come back in this section's list (never an abandoned or hidden title; Home Screen Sections also has its own “Watch again” row).": "Un título visto hasta el final hace muchísimo tiempo puede volver a la lista de esta sección (nunca un título abandonado u oculto; Home Screen Sections también tiene su fila «Volver a ver»).",
-  "Years since the last play before a watched title can come back in this section's list.": "Años desde la última reproducción antes de que un título visto pueda volver a la lista de esta sección."
+  "Years since the last play before a watched title can come back in this section's list.": "Años desde la última reproducción antes de que un título visto pueda volver a la lista de esta sección.",
+  "Titles this account rated (review, thumbs) or put in its favorites, but has not played on this server, may appear in this section. Off by default: a rating or a favorite means a title already seen. These marks always count for its tastes. The first active ranking section (“For you” by default) also sets it for the titles outside the library.": "Los títulos que esta cuenta ha valorado (reseña, pulgar) o puesto en favoritos, pero que no ha reproducido en este servidor, pueden aparecer en esta sección. Desactivado por defecto: una valoración o un favorito significa un título ya visto. Estas marcas siempre cuentan para sus gustos. La primera sección de clasificación activa («Para ti» por defecto) lo fija también para los títulos fuera de la biblioteca."
 }

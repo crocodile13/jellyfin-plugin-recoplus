@@ -48,6 +48,13 @@ removed in the same commit as the change.
     rest that has a single ranking (presented list, followed new items, titles outside the library, calibration) takes
     the rule of the section composing the presented list: `PluginConfiguration.ComputationEngine`, the only source of
     the engine's settings for a computation; `Engine.Saga` stored is no longer read.
+  - Marked titles per section (1.8.0, `HomeSection.ProposeMarked`, migrated from the common `ProposeMarked`): they are
+    candidates only when an active section offers them (`Run.MarkedOffered`; otherwise exactly as before), the account's
+    `Marked` set; a section that does not offer them excludes them (`SectionSpec.Excluded`, in `Accepted`: also never a
+    saga substitute); the presented list ranks without them unless the section composing it offers them
+    (`Run.MarkedPresented`), and `SlotRanking.OwnTop` gives a following section with the other choice its own order
+    (key: composition, saga rule, marked). Titles outside the library follow `PresentedOffersMarked`, except a list
+    section's own (its choice).
   - `Regions.cs`: an account's country (dates of new releases, starting preference of the titles' origin): notation
     « » automatic, « * » international, « FR » or « FR,BE,CH » list (`ParseSpec`, `NormalizeSpec`, at most 12 known
     countries); `RegionGuess` (`Spec`, `Country`). Weighted clues: browser time zone 3, browser language with a region 2
