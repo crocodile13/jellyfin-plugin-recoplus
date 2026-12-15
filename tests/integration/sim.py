@@ -1318,7 +1318,7 @@ def config_page_check(users):
             if grave:
                 problems.append(f"page de configuration : accessibilité, violations WCAG A / AA sérieuses ou critiques {grave} (exemples dans le rapport)")
             page.click('.rp-tab[data-tab="etat"]')
-            problems.extend(x for x in [browser.sticky_focus(page, "#rpRecheck", "#rpRecompute")] if x)
+            problems.extend(x for x in [browser.sticky_focus(page, "#rpRecheck", "#rpRecompute"), *browser.like_the_dashboard(page)] if x)
             # an account's preview (library titles, hostile ones included): shown as text, no script run
             page.click('.rp-tab[data-tab="apercu"]')
             try:

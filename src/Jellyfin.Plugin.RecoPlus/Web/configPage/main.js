@@ -29,13 +29,35 @@ function load() {
 }
 function say(id, ok, text) { var e = $('#' + id); e.className = 'rp-result ' + (ok === null ? 'mute' : (ok ? 'ok' : 'ko')); e.textContent = text; }
 
-// tabs
+// tabs, as those of Jellyfin's dashboard (MUI, the ARIA tabs pattern): only the open tab in the Tab order, the arrows
+// (and Home, End) move between the tabs shown, Enter or Space opens one
+function openTab(b) {
+    page.querySelectorAll('.rp-tab').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
+    page.querySelectorAll('.rp-pane').forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-pane') === b.getAttribute('data-tab')); });
+    var formTab = ['general', 'accueil', 'moteur', 'seerr', 'etendu', 'notif'].indexOf(b.getAttribute('data-tab')) >= 0;
+    $('#rpSaveBar').style.display = formTab ? '' : 'none';
+}
 page.querySelectorAll('.rp-tab').forEach(function (b) {
-    b.addEventListener('click', function () {
-        page.querySelectorAll('.rp-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
-        page.querySelectorAll('.rp-pane').forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-pane') === b.getAttribute('data-tab')); });
-        var formTab = ['general', 'accueil', 'moteur', 'seerr', 'etendu', 'notif'].indexOf(b.getAttribute('data-tab')) >= 0;
-        $('#rpSaveBar').style.display = formTab ? '' : 'none';
+    b.setAttribute('role', 'tab');
+    b.addEventListener('click', function () { openTab(b); });
+});
+page.querySelector('.rp-tabs').addEventListener('keydown', function (e) {
+    var shown = Array.prototype.filter.call(page.querySelectorAll('.rp-tab'), function (x) { return getComputedStyle(x).display !== 'none'; });
+    var i = shown.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: shown.length - 1 }[e.key];
+    if (i < 0 || to === undefined) { return; }
+    e.preventDefault();
+    shown[(to + shown.length) % shown.length].focus();
+});
+openTab(page.querySelector('.rp-tab.on'));
+// help bubble: Escape closes the one shown (pointer over it or keyboard focus) until the pointer or the focus leaves it,
+// as the dashboard's do (WCAG 1.4.13: shown content can be dismissed without moving)
+page.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { page.querySelectorAll('.rp-tip:hover, .rp-tip:focus').forEach(function (x) { x.classList.add('rp-tip-shut'); }); }
+});
+['mouseout', 'focusout'].forEach(function (ev) {
+    page.addEventListener(ev, function (e) {
+        var tipEl = e.target && e.target.closest && e.target.closest('.rp-tip');
+        if (tipEl && !tipEl.contains(e.relatedTarget)) { tipEl.classList.remove('rp-tip-shut'); }
     });
 });
 $('#rpSaveBar').style.display = 'none';
