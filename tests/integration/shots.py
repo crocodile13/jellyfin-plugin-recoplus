@@ -42,7 +42,8 @@ FLAT_CARDS = """async (png) => {
     if (!box) { continue; }
     const r = box.getBoundingClientRect();
     if (r.width < 40 || r.height < 40 || r.top < 0 || r.bottom > window.innerHeight || r.left < 0 || r.right > window.innerWidth) { continue; }
-    const d = g.getImageData(Math.round((r.left + 6) * k), Math.round((r.top + 6) * k), Math.round((r.width - 12) * k), Math.round((r.height - 12) * k)).data;
+    // the middle of the image: a corner badge (episodes left) on a grey card is not a poster (1.8.0's sim screenshot)
+    const d = g.getImageData(Math.round((r.left + r.width * 0.2) * k), Math.round((r.top + r.height * 0.2) * k), Math.round(r.width * 0.6 * k), Math.round(r.height * 0.6 * k)).data;
     let n = 0, s = 0, s2 = 0;
     for (let i = 0; i < d.length; i += 16) { const y = (d[i] + d[i + 1] + d[i + 2]) / 3; n++; s += y; s2 += y * y; }
     const sd = Math.sqrt(Math.max(0, s2 / n - (s / n) * (s / n)));
@@ -59,18 +60,20 @@ def _home_frame(page) -> dict:
     the width of the screen (the rows overflow). The window covers the whole frame, scrolled to the top: the checks then see
     what the screenshot takes (a full-page screenshot redraws the page: 1.8.0's lost its library posters with every check
     green). After enlarging, the empty area above the rows takes a height proportional to the window."""
-    page.set_viewport_size({"width": 1440, "height": 2000})
-    time.sleep(3)
-    page.evaluate("() => window.scrollTo(0, 0)")
-    top = page.evaluate("""() => {
-      const s = [...document.querySelectorAll('.sections .verticalSection, .homeSectionsContainer .verticalSection')]
-        .find(x => x.offsetParent !== null && x.querySelector('.card'));
-      return s ? s.getBoundingClientRect().top + window.scrollY : 0;
-    }""")
-    frame = {"x": 0, "y": max(0, top - 24), "width": 1440, "height": 1150}
-    if frame["y"] + frame["height"] > 2000:
-        page.set_viewport_size({"width": 1440, "height": int(frame["y"] + frame["height"])})
+    height, frame = 2000, {}
+    for _ in range(4):   # enlarging the window moves the rows down (the banner grows with it): until they stay
+        page.set_viewport_size({"width": 1440, "height": height})
         time.sleep(3)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        top = page.evaluate("""() => {
+          const s = [...document.querySelectorAll('.sections .verticalSection, .homeSectionsContainer .verticalSection')]
+            .find(x => x.offsetParent !== null && x.querySelector('.card'));
+          return s ? s.getBoundingClientRect().top + window.scrollY : 0;
+        }""")
+        frame = {"x": 0, "y": max(0, top - 24), "width": 1440, "height": 1150}
+        if frame["y"] + frame["height"] <= height:
+            return frame
+        height = int(frame["y"] + frame["height"] + 200)
     return frame
 
 
