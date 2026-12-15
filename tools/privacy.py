@@ -21,8 +21,9 @@ import subprocess
 import sys
 
 MASKED = ("@users.noreply.github.com", "noreply@github.com")
-# addresses allowed in a text: masked, fictional (RFC 2606), and the commits' co-author
-ALLOWED_MAIL = re.compile(r"@users\.noreply\.github\.com$|^noreply@(github|anthropic)\.com$|@example\.(com|org|net|invalid)$", re.I)
+# addresses allowed in a text: masked, fictional (RFC 2606), the commits' co-author, and GitHub's own address with which
+# Dependabot signs its commits (« Signed-off-by: dependabot[bot] <support@github.com> »)
+ALLOWED_MAIL = re.compile(r"@users\.noreply\.github\.com$|^noreply@(github|anthropic)\.com$|^support@github\.com$|@example\.(com|org|net|invalid)$", re.I)
 PATTERNS = [
     ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY")),
     ("SSH key", re.compile(r"\bssh-(?:rsa|ed25519|dss|ecdsa-sha2-nistp\d+) AAAA[0-9A-Za-z+/]{20,}")),
