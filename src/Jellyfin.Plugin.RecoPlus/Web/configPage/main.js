@@ -41,7 +41,7 @@ page.querySelectorAll('.rp-tab').forEach(function (b) {
     b.setAttribute('role', 'tab');
     b.addEventListener('click', function () { openTab(b); });
 });
-page.querySelector('.rp-tabs').addEventListener('keydown', function (e) {
+page.querySelector('.rp-tablist').addEventListener('keydown', function (e) {
     var shown = Array.prototype.filter.call(page.querySelectorAll('.rp-tab'), function (x) { return getComputedStyle(x).display !== 'none'; });
     var i = shown.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: shown.length - 1 }[e.key];
     if (i < 0 || to === undefined) { return; }
