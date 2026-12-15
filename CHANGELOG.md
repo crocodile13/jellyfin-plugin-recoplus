@@ -9,6 +9,63 @@ pre-releases.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-15
+
+Jellyfin 12.2 to 12.4. What to do with titles already seen is set per section, settings not measured yet are kept for
+an experimental mode, editing several sections is reworked, and the data folder is better protected.
+
+### Added
+- What to do with titles already seen is set in each section (Order and anchoring, « Already seen and sagas »): the
+  saga rule (« New releases » can show a new instalment while « For you » keeps the first part not yet watched), « Also
+  offer a title watched a very long time ago » and its years (in the cards of a list of the moment), and « Also suggest
+  what the account has already marked ». (#261, #265, #269)
+- Experimental: each section can push back or set aside another version of a title the account already watched
+  (remake, reboot, new adaptation), unless it is better rated or more popular. Off by default. (#280)
+- Settings page: settings whose gain is not measured yet are hidden unless « Experimental mode » is ticked (Status
+  tab, Diagnostics box, a setting of the browser); hidden, they keep their value. (#152)
+- An anchored section (« Because you liked … ») can give several rows, each around another liked title; a new
+  installation has one such section of three rows instead of three sections. (#213)
+
+### Changed
+- Editing several sections: one « Select all » box instead of shortcut links, each setting says whether it is
+  unchanged or changed, only changes are applied, and a removed genre or tag alone is now applied too. (#209)
+- The default section of titles recently added to the library is now called « Recently added for you » (it was « New
+  for you », easily read as new releases); a section's row size shows at the basic level. (#215)
+- Counts are written with the right singular or plural (« 1 account », « 2 accounts ») instead of « account(s) », in
+  every language. (#277)
+- On the settings page, the arrow keys move between the tabs and Escape closes a help bubble, as in Jellyfin's
+  dashboard. (#278)
+- Shorter explanations at the top of five boxes of the settings page. (#214)
+
+### Fixed
+- A Reco+ data file that cannot be read is now kept aside (« .unreadable ») instead of being overwritten. (#223)
+- The data folder alert now covers every file of the plugin (preferences, history, Seerr caches, secrets), not only
+  the lists, and names the files that cannot be written. (#244)
+- After the TMDb language is changed, titles outside the library are shown in the new language at the next
+  computation, no longer up to two weeks later. (#232)
+- The preview of the Status tab shows each row at its section's own size. (#225)
+- In the Status tab, a deleted default section is named by its current default title. (#251)
+- On the users page, country names are in the page's language (English when the browser's language is not
+  translated). (#231)
+- Settings page: on a phone, the Status tab's checklist keeps each icon beside its text. (#164)
+- A button of the settings page no longer stays highlighted after a mouse click (keyboard focus is still shown). (#203)
+
+### Security
+- A secret whose save fails (data folder not writable) is no longer shown as set; the previous one stays in use. (#227)
+- When the data folder cannot be written, erasing personal data no longer reports success; it says the erasure is not
+  on disk yet. (#235)
+- The first plays Reco+ records are now forgotten with a deleted account and can be erased from the Home activity box;
+  ignored accounts are no longer recorded. (#221)
+- An account requesting a title no longer receives Seerr's configuration details (address, paths) when Seerr fails;
+  the administrator finds them in the server log. (#233)
+- Old Playback Reporting entries with a malformed episode name can no longer slow down a computation. (#220)
+
+### Upgrading
+- Settings are kept. The saga rule, « Also offer a title watched a very long time ago » (with its years) and « Also
+  suggest what the account has already marked », shared before, now sit in each section with the value they had: the
+  home screen does not change. Another version of a watched title is off (0 %) in every section; the three-row anchored
+  section is for new installations only.
+
 ## [1.7.1] - 2026-12-08
 
 Jellyfin 12.2 to 12.4. Fixes for the home screen after an update and for the settings page.
@@ -353,7 +410,8 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.2** (2026-10-19) — mode étendu mélangé dans la rangée « Pour toi » de Home Screen Sections (un titre hors bibliothèque toutes les N cartes, réglable), avec les cartes, la fiche et le bouton Demander de Jellyfin Enhanced et l'état Seerr du moment ; sans HSS, rangée à part sans barre de défilement ; l'option « Sur l'accueil » est enfin respectée.
 - **1.0.1** (2026-10-19) — historique lu en une seule requête légère (corrige la saturation mémoire de Jellyfin causée par les requêtes favoris par compte) ; demandes = signal de court terme, en tête seulement après une arrivée récente ; calculs visibles dans Tâches planifiées ; tests Seerr/webhook avec les valeurs saisies ; un seul bouton Enregistrer ; page réorganisée en onglets ; Jellyseerr → Seerr.
 
-[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.1.0...HEAD
+[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.0.0...HEAD
+[1.8.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.1.0...v1.8.0.0
 [1.7.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.0.0...v1.7.1.0
 [1.7.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.6.0.0...v1.7.0.0
 [1.6.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.5.0.0...v1.6.0.0
