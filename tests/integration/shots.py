@@ -36,6 +36,7 @@ FLAT_CARDS = """async (png) => {
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   const g = c.getContext('2d'); g.drawImage(img, 0, 0);
   const k = img.width / window.innerWidth, out = [];
+  let seen = 0;
   for (const card of document.querySelectorAll('.verticalSection .card')) {
     const box = card.querySelector('.cardImageContainer, .cardImage, img');
     if (!box) { continue; }
@@ -45,10 +46,32 @@ FLAT_CARDS = """async (png) => {
     let n = 0, s = 0, s2 = 0;
     for (let i = 0; i < d.length; i += 16) { const y = (d[i] + d[i + 1] + d[i + 2]) / 3; n++; s += y; s2 += y * y; }
     const sd = Math.sqrt(Math.max(0, s2 / n - (s / n) * (s / n)));
+    seen++;
     if (sd < 4) { out.push((card.querySelector('.cardText') || card).textContent.trim().slice(0, 40)); }
   }
-  return out;
+  // no card checked proves nothing: said as a failure
+  return seen ? out : ['(no card in the window)'];
 }"""
+
+
+def _home_frame(page) -> dict:
+    """The frame of the home screenshot: from the first filled row (above: the header and the empty place of a banner), over
+    the width of the screen (the rows overflow). The window covers the whole frame, scrolled to the top: the checks then see
+    what the screenshot takes (a full-page screenshot redraws the page: 1.8.0's lost its library posters with every check
+    green). After enlarging, the empty area above the rows takes a height proportional to the window."""
+    page.set_viewport_size({"width": 1440, "height": 2000})
+    time.sleep(3)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    top = page.evaluate("""() => {
+      const s = [...document.querySelectorAll('.sections .verticalSection, .homeSectionsContainer .verticalSection')]
+        .find(x => x.offsetParent !== null && x.querySelector('.card'));
+      return s ? s.getBoundingClientRect().top + window.scrollY : 0;
+    }""")
+    frame = {"x": 0, "y": max(0, top - 24), "width": 1440, "height": 1150}
+    if frame["y"] + frame["height"] > 2000:
+        page.set_viewport_size({"width": 1440, "height": int(frame["y"] + frame["height"])})
+        time.sleep(3)
+    return frame
 
 
 def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out, log=print) -> list:
@@ -109,16 +132,8 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             page.screenshot(path=str(out / f"echec-home-{lang}.jpg"), type="jpeg", quality=70)
             b.close()
             raise RuntimeError(f"home-{lang}: cards without image")
-        # framed from the first filled row (above: the header and the empty place of a banner), over the width of the
-        # screen (the rows overflow); JPEG: mostly posters, little fine text
-        # after enlarging: the empty area above the rows takes a height proportional to the window
-        page.set_viewport_size({"width": 1440, "height": 2000})
-        time.sleep(3)
-        top = page.evaluate("""() => {
-          const s = [...document.querySelectorAll('.sections .verticalSection, .homeSectionsContainer .verticalSection')]
-            .find(x => x.offsetParent !== null && x.querySelector('.card'));
-          return s ? s.getBoundingClientRect().top + window.scrollY : 0;
-        }""")
+        # JPEG: mostly posters, little fine text
+        frame = _home_frame(page)
         # Jellyfin shows a blurred preview (blurhash) until a poster is loaded, and its lazy loader does not fire in this
         # browser without a screen (seen: 23 posters never asked in 60 s). The screenshot therefore loads them itself, as the
         # loader does: image downloaded, set as background, blurred preview hidden. The rows can be redrawn afterwards (seen
@@ -212,8 +227,7 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             b.close()
             raise RuntimeError(f"home-{lang}: cards painted flat (no poster on screen)")
         name = f"home-{lang}.jpg"
-        page.screenshot(path=str(out / name), type="jpeg", quality=82, full_page=True,
-                        clip={"x": 0, "y": max(0, top - 24), "width": 1440, "height": 1150})
+        page.screenshot(path=str(out / name), type="jpeg", quality=82, clip=frame)
         made.append(name)
         b.close()
 
