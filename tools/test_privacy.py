@@ -39,6 +39,7 @@ class Leaks(unittest.TestCase):
             "Co-Authored-By: Claude <noreply@anthropic.com>",
             "crocodile13 <134718087+crocodile13@users.noreply.github.com>",
             "admin@example.invalid",
+            "Signed-off-by: dependabot[bot] <support@github.com>",   # GitHub's own address, in each Dependabot commit
             'call("POST", "/Users/AuthenticateByName", {})',   # a Jellyfin API route, not a path
             "/home/{user}/.config",
             "/home/runner/work/x",   # GitHub's build machine (path written in the published DLLs)
