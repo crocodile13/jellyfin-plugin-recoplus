@@ -59,7 +59,8 @@ public sealed partial class HomeSection
             return false;
         }
 
-        if ((YearMin > 0 && !(t.Year >= YearMin)) || (YearMax > 0 && !(t.Year <= YearMax)))
+        // a year bound sets aside a title whose year is unknown
+        if ((YearMin > 0 && (t.Year is not int from || from < YearMin)) || (YearMax > 0 && (t.Year is not int to || to > YearMax)))
         {
             return false;
         }
