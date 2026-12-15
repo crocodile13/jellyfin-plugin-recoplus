@@ -24,7 +24,7 @@ on:
       only:
         description: "Run only this part (empty: everything)"
         type: choice
-        options: ['', 'catalog']
+        options: ['', 'catalog', 'screenshots']   # screenshots: retaken now, as after a release
         default: ''
   # zizmor: ignore[dangerous-triggers]: only after a release, which only starts from main (release.yml); no
   # code of a fork's PR is fetched or run here
@@ -63,11 +63,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT: ${{ github.event_name }}
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          ONLY: ${{ inputs.only }}
         run: |
           V=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
           HAVE=$(cat assets/screenshots/VERSION 2>/dev/null || true)
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if [ "$EVENT" = "workflow_run" ] && [ "$RUN_CONCLUSION" = "success" ] && [ -n "$V" ] && [ "$V" != "$HAVE" ]; then
+          if { [ "$EVENT" = "workflow_run" ] && [ "$RUN_CONCLUSION" = "success" ] && [ -n "$V" ] && [ "$V" != "$HAVE" ]; } || { [ "$ONLY" = "screenshots" ] && [ -n "$V" ]; }; then
             echo "shots=true" >> "$GITHUB_OUTPUT"; echo "screenshots: $HAVE -> $V"
           else
             echo "shots=false" >> "$GITHUB_OUTPUT"
@@ -95,7 +96,7 @@ jobs:
           versions = [f"{major}.{m}" for m in range(lo, hi + 1)]
           old, new = versions[0], versions[-1]
           variants = ["reco", "hss", "full", "eco", "seerr", "je"]
-          if ev == "workflow_run":
+          if ev == "workflow_run" or os.environ.get("ONLY") == "screenshots":
               runs = [(new, "eco")]
           elif os.environ.get("ONLY") == "catalog":
               runs = []
@@ -238,7 +239,7 @@ jobs:
           SIM_CALIBRATION: ${{ ((matrix.plugins == 'full' && matrix.jellyfin == needs.gate.outputs.newest) || matrix.plugins == 'bench') && '1' || '' }}
           SIM_BOLDNESS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && '1' || '' }}   # sim-* branches: cautious / adventurous boldness
           SIM_SECTION_DIVERSITY: ${{ github.event_name == 'push' && matrix.plugins == 'bench' && '1' || '' }}   # sim-* branches: diversity on the account's list / within each section
-          SIM_SHOTS: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # sim-* branches and after a release: README / wiki screenshots
+          SIM_SHOTS: ${{ (github.event_name == 'push' || needs.gate.outputs.shots == 'true') && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # sim-* branches and after a release: README / wiki screenshots
           SIM_TMDB_STATS: ${{ github.event_name == 'push' && matrix.plugins == 'eco' && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}   # sim-* branches: TMDb survey (tmdb-stats.json)
           # sim-* branches and by hand: visual gallery (galerie/), with everything installed and without Home Screen Sections
           SIM_GALLERY: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (matrix.plugins == 'eco' || matrix.plugins == 'seerr') && matrix.jellyfin == needs.gate.outputs.newest && '1' || '' }}
