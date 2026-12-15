@@ -138,8 +138,14 @@ def served(users, label):
     return out
 
 
+# 1.8.0 moved these settings into each section: from 1.8.0 on, the common ones are no longer read, nothing to carry over
+SEEN_RULES_UNTIL = (1, 8)
+
+
 def seen_rules_set(cfg: dict, report: dict):
-    """The common saga rule turned off and « watched long ago » turned on by the old version (1.8.0 moves them into each section)."""
+    """The common saga rule turned off and « watched long ago » turned on by an old version (1.8.0 moves them into each section)."""
+    if sim.version_key(FROM)[:2] >= SEEN_RULES_UNTIL:
+        return
     if isinstance(cfg.get("Engine"), dict) and "Saga" in cfg["Engine"]:
         cfg["Engine"]["Saga"] = False
         report["réglages changés"]["Engine.Saga"] = False
@@ -151,6 +157,8 @@ def seen_rules_set(cfg: dict, report: dict):
 
 def seen_rules_kept(old_cfg: dict, new_cfg: dict):
     """What the old version set for the already seen is in every section (the home screen, compared after, stays the same)."""
+    if sim.version_key(FROM)[:2] >= SEEN_RULES_UNTIL:
+        return
     if (old_cfg.get("Engine") or {}).get("Saga") is False:
         still_on = [x.get("Id") for x in new_cfg.get("HomeSections") or [] if x.get("Saga") is not False]
         if still_on:
