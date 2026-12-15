@@ -7,6 +7,10 @@ namespace RecoPlus.Engine;
 /// <summary>The filters of a section: what it accepts of a title (content, years, rating), the thresholds outside the library.</summary>
 public sealed partial class HomeSection
 {
+    // within the section's year bounds (0 = none); a bound sets aside a title whose year is unknown (a null year satisfies no
+    // comparison)
+    private bool InYears(int? year) => (YearMin <= 0 || year >= YearMin) && (YearMax <= 0 || year <= YearMax);
+
     /// <summary>The section has a content filter (genres, people…; not the TMDb thresholds of titles outside the library).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Filtered => Genres.Count + ExcludeGenres.Count + People.Count + Studios.Count + Tags.Count + Countries.Count + Languages.Count
@@ -59,8 +63,7 @@ public sealed partial class HomeSection
             return false;
         }
 
-        // a year bound sets aside a title whose year is unknown
-        if ((YearMin > 0 && (t.Year is not int from || from < YearMin)) || (YearMax > 0 && (t.Year is not int to || to > YearMax)))
+        if (!InYears(t.Year))
         {
             return false;
         }
