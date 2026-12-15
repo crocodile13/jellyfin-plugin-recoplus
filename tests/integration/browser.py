@@ -335,6 +335,33 @@ def sticky_focus(page, clicked: str, other: str) -> str | None:
     return None
 
 
+def like_the_dashboard(page) -> list:
+    """The settings page's tabs and help bubbles behave as Jellyfin's dashboard components (MUI), measured side by side on
+    the dashboard (sim run of December 2026): an arrow moves to the next tab, Escape closes a bubble shown by hovering
+    (WCAG 1.4.13). Returns the problems; leaves the page on the State tab."""
+    out = []
+    page.focus('.rp-tab[data-tab="etat"]')
+    page.keyboard.press("ArrowRight")
+    if page.evaluate("() => document.activeElement.getAttribute('data-tab')") in (None, "etat"):
+        out.append("tabs: the right arrow does not move to the next tab (the dashboard's tabs do)")
+    page.click('.rp-tab[data-tab="general"]')
+    tip = "#RecoPlusConfigPage .rp-pane.on .rp-tip"
+    page.hover(tip)
+    time.sleep(0.3)
+
+    def shown() -> bool:
+        return page.eval_on_selector(tip, "e => getComputedStyle(e.querySelector('.rp-bubble')).display !== 'none'")
+    if not shown():
+        out.append("help bubble: not shown when hovered")
+    page.keyboard.press("Escape")
+    time.sleep(0.3)
+    if shown():
+        out.append("help bubble: Escape does not close it (the dashboard's bubbles close)")
+    page.mouse.move(0, 0)
+    page.click('.rp-tab[data-tab="etat"]')
+    return out
+
+
 AXE_JS = """async () => (await axe.run('#RecoPlusConfigPage', {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}}))
     .violations.map(x => ({id: x.id, impact: x.impact, n: x.nodes.length,
         exemples: x.nodes.slice(0, 4).map(n => [String(n.target), ((n.any || [])[0] || {}).data || null])}))"""

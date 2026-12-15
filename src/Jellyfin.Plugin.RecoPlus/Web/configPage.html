@@ -126,6 +126,7 @@
                 /* on hover, or with the keyboard (focus-visible): a mouse click gives the focus to the "?", the bubble stayed open
                    after the mouse left until the next click */
                 #RecoPlusConfigPage .rp-tip:hover .rp-bubble, #RecoPlusConfigPage .rp-tip:focus-visible .rp-bubble { display: block; }
+                #RecoPlusConfigPage .rp-tip.rp-tip-shut .rp-bubble { display: none; }   /* closed with Escape, until left */
                 /* setting without effect in the current configuration: greyed, reason below (or once at the top of the box) */
                 #RecoPlusConfigPage .rp-off > :not(.rp-why):not(.rp-tip) { opacity: .4; }
                 #RecoPlusConfigPage .rp-off input, #RecoPlusConfigPage .rp-off select { cursor: not-allowed; }
@@ -238,7 +239,7 @@
             <p class="rp-sub">Personal recommendations instead of Jellyfin's, computed in the background and cached: no page waits. A part that no longer fits the Jellyfin version disables itself and Jellyfin resumes its normal behavior for it. Hover over “?” for help on a setting.</p>
             <div id="rpAlerts"></div>
 
-            <div class="rp-tabs">
+            <div class="rp-tabs" role="tablist" aria-label="Reco+ settings">
                 <button type="button" class="rp-tab on" data-tab="etat">Status</button>
                 <button type="button" class="rp-tab" data-tab="general">General</button>
                 <button type="button" class="rp-tab" data-tab="accueil">Home</button>
@@ -3593,16 +3594,50 @@
         e.className = "rp-result " + (ok === null ? "mute" : ok ? "ok" : "ko");
         e.textContent = text;
       }
+      function openTab(b) {
+        page.querySelectorAll(".rp-tab").forEach(function(x) {
+          var on2 = x === b;
+          x.classList.toggle("on", on2);
+          x.setAttribute("aria-selected", String(on2));
+          x.tabIndex = on2 ? 0 : -1;
+        });
+        page.querySelectorAll(".rp-pane").forEach(function(p) {
+          p.classList.toggle("on", p.getAttribute("data-pane") === b.getAttribute("data-tab"));
+        });
+        var formTab = ["general", "accueil", "moteur", "seerr", "etendu", "notif"].indexOf(b.getAttribute("data-tab")) >= 0;
+        $("#rpSaveBar").style.display = formTab ? "" : "none";
+      }
       page.querySelectorAll(".rp-tab").forEach(function(b) {
+        b.setAttribute("role", "tab");
         b.addEventListener("click", function() {
-          page.querySelectorAll(".rp-tab").forEach(function(x) {
-            x.classList.toggle("on", x === b);
+          openTab(b);
+        });
+      });
+      page.querySelector(".rp-tabs").addEventListener("keydown", function(e) {
+        var shown = Array.prototype.filter.call(page.querySelectorAll(".rp-tab"), function(x) {
+          return getComputedStyle(x).display !== "none";
+        });
+        var i = shown.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: shown.length - 1 }[e.key];
+        if (i < 0 || to === void 0) {
+          return;
+        }
+        e.preventDefault();
+        shown[(to + shown.length) % shown.length].focus();
+      });
+      openTab(page.querySelector(".rp-tab.on"));
+      page.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") {
+          page.querySelectorAll(".rp-tip:hover, .rp-tip:focus").forEach(function(x) {
+            x.classList.add("rp-tip-shut");
           });
-          page.querySelectorAll(".rp-pane").forEach(function(p) {
-            p.classList.toggle("on", p.getAttribute("data-pane") === b.getAttribute("data-tab"));
-          });
-          var formTab = ["general", "accueil", "moteur", "seerr", "etendu", "notif"].indexOf(b.getAttribute("data-tab")) >= 0;
-          $("#rpSaveBar").style.display = formTab ? "" : "none";
+        }
+      });
+      ["mouseout", "focusout"].forEach(function(ev) {
+        page.addEventListener(ev, function(e) {
+          var tipEl = e.target && e.target.closest && e.target.closest(".rp-tip");
+          if (tipEl && !tipEl.contains(e.relatedTarget)) {
+            tipEl.classList.remove("rp-tip-shut");
+          }
         });
       });
       $("#rpSaveBar").style.display = "none";

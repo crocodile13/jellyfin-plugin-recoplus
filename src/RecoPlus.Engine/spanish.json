@@ -1226,5 +1226,6 @@
   "read: {0} hidden titles, {1} star reviews, {2, plural, one {# unreadable file} other {# unreadable files}}": "leídos: {0} títulos ocultos, {1} opiniones con estrellas, {2, plural, one {# archivo ilegible} other {# archivos ilegibles}}",
   "{0, plural, one {# account} other {# accounts}}": "{0, plural, one {# cuenta} other {# cuentas}}",
   "{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.": "{0, plural, one {# punto de enganche} other {# puntos de enganche}} que revisar: ver «Compatibilidad y dependencias» abajo.",
-  "{0, plural, one {# point} other {# points}} to look at": "{0, plural, one {# punto} other {# puntos}} que revisar"
+  "{0, plural, one {# point} other {# points}} to look at": "{0, plural, one {# punto} other {# puntos}} que revisar",
+  "Reco+ settings": "Ajustes de Reco+"
 }
