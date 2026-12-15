@@ -9,9 +9,11 @@ const key = (d, e, k) => e.dispatchEvent(new d.defaultView.KeyboardEvent('keydow
 await test('tabs: the ARIA tabs pattern, only the open tab in the Tab order, the arrows move between the tabs shown, Enter opens', async () => {
     const { d, w } = await open(cfg);
     await wait(50);
-    const list = d.querySelector('.rp-tabs');
-    assert.equal(list.getAttribute('role'), 'tablist');
+    const list = d.querySelector('[role="tablist"]');
     assert.ok(list.getAttribute('aria-label'), 'named');
+    // a tablist holds only tabs (axe: aria-required-children; the level selector beside it stays out)
+    assert.ok([...list.children].every((x) => x.getAttribute('role') === 'tab'), [...list.children].map((x) => x.className).join());
+    assert.ok(!list.contains(d.getElementById('rpLevel')));
     const tabs = [...d.querySelectorAll('.rp-tab')];
     assert.ok(tabs.every((b) => b.getAttribute('role') === 'tab'));
     const open1 = tabs.filter((b) => b.getAttribute('aria-selected') === 'true');

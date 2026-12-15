@@ -51,6 +51,7 @@
                 #RecoPlusConfigPage .rp-alert-big b { font-size: 1.2em; margin-bottom: .3em; }
                 /* experimental setting (EXPERIMENTAL list): a discreet badge, the theme's warning color */
                 #RecoPlusConfigPage .rp-exp { display: inline-block; margin-left: .45em; padding: 0 .45em; border: 1px solid var(--rp-warn-text); border-radius: var(--rp-r-s); color: var(--rp-warn-text); font-size: .75em; line-height: 1.45; vertical-align: .1em; white-space: nowrap; }
+                #RecoPlusConfigPage .rp-tablist { display: contents; }
                 #RecoPlusConfigPage .rp-tabs { display: flex; gap: .3em; flex-wrap: wrap; border-bottom: var(--rp-rule); margin: 1em 0; position: sticky; top: 0; z-index: 3; background: inherit; }
                 #RecoPlusConfigPage .rp-tab { background: none; border: none; color: inherit; padding: .7em 1em; cursor: pointer; border-bottom: 2px solid transparent; font: inherit; opacity: .75; }
                 #RecoPlusConfigPage .rp-tab.on { border-bottom-color: var(--rp-accent); opacity: 1; }
@@ -239,7 +240,9 @@
             <p class="rp-sub">Personal recommendations instead of Jellyfin's, computed in the background and cached: no page waits. A part that no longer fits the Jellyfin version disables itself and Jellyfin resumes its normal behavior for it. Hover over “?” for help on a setting.</p>
             <div id="rpAlerts"></div>
 
-            <div class="rp-tabs" role="tablist" aria-label="Reco+ settings">
+            <div class="rp-tabs">
+                <!-- the tabs alone (a tablist holds only tabs); its box leaves the layout to .rp-tabs -->
+                <div class="rp-tablist" role="tablist" aria-label="Reco+ settings">
                 <button type="button" class="rp-tab on" data-tab="etat">Status</button>
                 <button type="button" class="rp-tab" data-tab="general">General</button>
                 <button type="button" class="rp-tab" data-tab="accueil">Home</button>
@@ -250,6 +253,7 @@
                 <button type="button" class="rp-tab" data-tab="moteur" data-level="2">Engine</button>
                 <button type="button" class="rp-tab" data-tab="calibrage" data-level="2">Calibration</button>
                 <button type="button" class="rp-tab rp-dev" data-tab="journal">Log</button>
+                </div>
                 <label class="rp-level rp-devtoggle" title="Basic: what it takes for everything to work. Advanced: to fine-tune (engine factors, current lists, discovery sources, calibration). Expert: every detailed setting. Hidden settings keep their value. Setting of this browser.">Settings: <span class="selectContainer selectContainer-inline rp-level-select"><select is="emby-select" id="rpLevel"><option value="1">basic</option><option value="2">advanced</option><option value="3">expert</option></select></span></label>
             </div>
 
