@@ -37,6 +37,19 @@ public class CustomSectionTests
     }
 
     [Fact]
+    public void AYearBoundSetsAsideATitleWhoseYearIsUnknown()
+    {
+        var known = new Title { Id = "k", Kind = TitleKind.Movie, Year = 2001 };
+        var unknown = new Title { Id = "u", Kind = TitleKind.Movie };
+        bool Ok(HomeSection c, Title t) => c.Sanitized().Accepts(t, null);
+        Assert.True(Ok(new HomeSection(), unknown));                                             // no bound: kept
+        Assert.False(Ok(new HomeSection { YearMin = 1990 }, unknown));                         // a bound: set aside
+        Assert.False(Ok(new HomeSection { YearMax = 2020 }, unknown));
+        Assert.True(Ok(new HomeSection { YearMin = 1990, YearMax = 2020 }, known));
+        Assert.False(Ok(new HomeSection { YearMin = 2002 }, known) || Ok(new HomeSection { YearMax = 2000 }, known));
+    }
+
+    [Fact]
     public void FiltersKeepOnlyWhatTheyAskFor()
     {
         var t = new Title
