@@ -65,6 +65,7 @@ git config merge.health.driver "python3 tools/health.py merge %O %A %B"   # once
 python3 tools/changelog.py collect                             # « Changelog: » lines of the PRs merged since the release
 python3 -W error tools/test_hooks.py                           # hooks: blocking rules and reminders per domain
 python3 tools/english.py check                                 # every comment in English
+python3 tools/i18n.py sort                                     # translation dictionaries in key order (tested): after adding texts
 python3 tools/health.py check                                  # sizes: 600 lines per file, 80 per function, a list that only shrinks
 ```
 
