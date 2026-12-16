@@ -27,7 +27,7 @@ public sealed partial class RecoService
     private static Dictionary<string, ListPool> ListPools(Run run, Account a)
     {
         var (u, region, h, hidden, rowOpts, nextPart) = (a.U, a.Region, a.H, a.Hid, a.RowOpts, a.NextPart);
-        var (lists, secs, titles, lib, seerr) = (run.Lists, run.Sections, run.Titles, run.Library, run.Seerr);
+        var (lists, secs, titles, lib, seerr) = (run.Lists, a.Sections, run.Titles, run.Library, run.Seerr);
         var (cfg, lo) = (run.Cfg, run.ListOptions);
         var res = new Dictionary<string, ListPool>(StringComparer.Ordinal);
         if (!a.Job.Extended)

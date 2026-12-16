@@ -11,7 +11,7 @@ namespace RecoPlus.Engine;
 /// activity (<see cref="HomeActivity"/>) gives a gain per card shown, corrected for the place; for each variant, the
 /// probability of being the best and the time left before concluding are estimated.
 /// </summary>
-public static class Experiments
+public static partial class Experiments
 {
     /// <summary>Gain of a card opened.</summary>
     public const double OpenGain = 1;
