@@ -215,9 +215,12 @@ jobs:
 
       - name: Browser (Playwright)
         if: matrix.plugins != 'reco' && matrix.plugins != 'bench'
-        # system packages and Chromium downloaded: tried again, spaced out, as every other download (an apt mirror failed
-        # this step twice in December 2026)
-        run: tests/integration/fetch.sh retry pip install -q playwright==1.49.1 && tests/integration/fetch.sh retry python -m playwright install --with-deps chromium >/dev/null
+        # system packages and Chromium downloaded: tried again, spaced out, as every other download. The runner's own
+        # Microsoft package source (packages.microsoft.com, not needed here) answered 403 for hours in December 2026 and
+        # failed every apt update with it: removed first
+        run: |
+          sudo find /etc/apt/sources.list.d -name 'microsoft*' -delete
+          tests/integration/fetch.sh retry pip install -q playwright==1.49.1 && tests/integration/fetch.sh retry python -m playwright install --with-deps chromium >/dev/null
 
       - name: Simulate and check
         env:
