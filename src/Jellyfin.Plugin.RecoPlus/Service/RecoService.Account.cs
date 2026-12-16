@@ -41,6 +41,9 @@ public sealed partial class RecoService
         /// <summary>Candidates that are another version of a title it watched → that title; empty when no section pushes them back.</summary>
         public Dictionary<string, string> Versions { get; } = versions;
 
+        /// <summary>The sections as this account sees them (<see cref="SectionsOf"/>): read everywhere its rows are made.</summary>
+        public required IReadOnlyDictionary<string, HomeSection> Sections { get; init; }
+
         public List<string> Pinned { get; } = pinned;
 
         public List<string> HomePins { get; } = homePins;
@@ -90,7 +93,7 @@ public sealed partial class RecoService
         Explore(run, a);
         KeepPrevious(run, a);
         PlaceListsOnly(run, a);
-        var (vec, secs) = (run.Vectors, run.Sections);
+        var (vec, secs) = (run.Vectors, a.Sections);
         var r = a.R;
         // why each title is there (the title's page, when reached from a Reco+ row)
         r.Reasons = Reasons.For(a.Uc, vec, a.Key, r.Rows, r.RowAnchorIds, a.Pinned, row => secs.TryGetValue(HomeRows.SectionOf(row), out var rs) && RowReason(rs) is { } why ? Texts.Pack(why) : null);
@@ -144,7 +147,10 @@ public sealed partial class RecoService
         var usig = uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
         bool SeenPart(string p) => (h.TryGetValue(p, out var px) && titles.TryGetValue(p, out var pt) && HomeRows.Watched(px, pt)) || usig.GetValueOrDefault(p) > 0;
         bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, SeenPart, s.SagaMax);
-        return new Account(job, uc, key, h, r, cands, marked, versions, pinned, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart);
+        return new Account(job, uc, key, h, r, cands, marked, versions, pinned, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart)
+        {
+            Sections = SectionsOf(run, key),
+        };
     }
 
     /// <summary>The account's lists for each time slot: ranked, shaped, its home rows and the rows its uses read.</summary>
@@ -287,7 +293,7 @@ public sealed partial class RecoService
     private static void SlotView(Run run, Account a, int? slot)
     {
         var (s, lib, titles, lists, now) = (run.Settings, run.Library, run.Titles, run.Lists, run.Now);
-        var (vec, simIdx, secs) = (run.Vectors, run.Similarities, run.Sections);
+        var (vec, simIdx, secs) = (run.Vectors, run.Similarities, a.Sections);
         var (uc, key, cands, rowOpts, region) = (a.Uc, a.Key, a.Cands, a.RowOpts, a.Region);
         var rk = new SlotRanking(run, a);
         var sc = rk.Scores;
@@ -414,7 +420,7 @@ public sealed partial class RecoService
     private static List<string>? PlaceAll(Run run, Account a, List<(string Id, ExternalRec Rec)> general, Dictionary<string, ListPool> pools, double noise, string noiseSeed)
     {
         var (cfg, s, titles, now, vec) = (run.Cfg, run.Settings, run.Titles, run.Now, run.Vectors);
-        var secs = run.Sections;
+        var secs = a.Sections;
         var uc = a.Uc;
         var key = a.Key;
         var r = a.R;

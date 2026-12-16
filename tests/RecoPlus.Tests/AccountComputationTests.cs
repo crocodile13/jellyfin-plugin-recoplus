@@ -135,6 +135,40 @@ public class AccountComputationTests
     }
 
     [Fact]
+    public void AnExperimentGivesEachAccountItsVariantInItsSectionsOnly()
+    {
+        var experiment = new ExperimentConfig
+        {
+            Running = true, Id = "exp-1", Setting = Experiments.Setting.TasteShare, Values = { 0.2, 0.95 }, Sections = { HomeRows.Tendances }, HoldoutPercent = 0,
+        };
+        // without an experiment: the shared sections themselves, nothing copied
+        var (plain, plainJob, _) = Snapshot();
+        Assert.Same(plain.Sections, RecoService.SectionsOf(plain, plainJob.User.Id.ToString("N")));
+        var (run, job, _) = Snapshot(settings: c => c.Experiment = experiment);
+        var shared = run.Sections[HomeRows.Tendances].TasteShare;
+        var values = new HashSet<double>();
+        foreach (var account in Enumerable.Range(0, 40).Select(i => "account" + i))
+        {
+            var own = RecoService.SectionsOf(run, account);
+            int v = Experiments.Assign(experiment.Draw()!, account, run.Now);
+            Assert.Equal(experiment.Values[v], own[HomeRows.Tendances].TasteShare);
+            Assert.Same(run.Sections[HomeRows.PourToi], own[HomeRows.PourToi]);     // another section: the shared one
+            values.Add(own[HomeRows.Tendances].TasteShare);
+        }
+
+        Assert.Equal(new HashSet<double> { 0.2, 0.95 }, values);                     // both variants drawn
+        Assert.Equal(shared, run.Sections[HomeRows.Tendances].TasteShare);          // the shared section untouched
+        // a control group: its accounts keep the shared sections; stopped, nothing varies
+        experiment.HoldoutPercent = 50;
+        Assert.Contains(Enumerable.Range(0, 40).Select(i => RecoService.SectionsOf(run, "account" + i)), x => ReferenceEquals(x, run.Sections));
+        experiment.Running = false;
+        Assert.Same(run.Sections, RecoService.SectionsOf(run, "account1"));
+        // the whole computation of an account under its variant
+        experiment.Running = true;
+        Assert.NotEmpty(RecoService.AccountRecs(run, job).Rows);
+    }
+
+    [Fact]
     public void ATitleTheAccountHidIsNeverInAListOfTheMoment()
     {
         // titles outside the library: offered (Extended) and placed in their row (Layouts, « movie:123 »)

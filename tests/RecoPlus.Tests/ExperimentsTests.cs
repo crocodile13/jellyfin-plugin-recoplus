@@ -92,4 +92,18 @@ public class ExperimentsTests
         Assert.Equal(double.PositiveInfinity, Experiments.WeeksNeeded(0, 0.05, 2));
         Assert.True(Experiments.WeeksNeeded(1000, 0.05, 4) > Experiments.WeeksNeeded(1000, 0.05, 2));
     }
+
+    [Fact]
+    public void AVariantSetsItsSettingOnACopyWithinTheSectionsBounds()
+    {
+        var shared = new HomeSection { Id = "Tendances", TasteShare = 0.6, DiversityPercent = 100, MixEvery = 3 };
+        var v = Experiments.Apply(shared, Experiments.Setting.TasteShare, 0.9);
+        Assert.Equal((0.9, 0.6), (v.TasteShare, shared.TasteShare));            // the shared section is not touched
+        Assert.Equal(1, Experiments.Apply(shared, Experiments.Setting.TasteShare, 7).TasteShare);    // within its bounds
+        Assert.Equal(0, Experiments.Apply(shared, Experiments.Setting.Rotation, double.NaN).Rotation);
+        Assert.Equal(300, Experiments.Apply(shared, Experiments.Setting.DiversityPercent, 1e12).DiversityPercent);
+        Assert.Equal(2, Experiments.Apply(shared, Experiments.Setting.MixEvery, 0).MixEvery);
+        Assert.Equal(4, Experiments.Apply(shared, Experiments.Setting.DiscoverySlots, 3.6).DiscoverySlots);
+        Assert.Equal("Tendances", v.Id);
+    }
 }
