@@ -45,4 +45,14 @@ await test('the settings page names the sections with the server\'s default titl
     assert.equal(lists.AVenir, server.Upcoming);   // the server's fallback for any other list
 });
 
+await test('the translation dictionaries are in the order of their keys (a new text takes its place, PRs do not conflict at the end)', () => {
+    // by code points, as tools/i18n.py sort writes them
+    const before = (a, b) => { const x = [...a], y = [...b]; for (let i = 0; i < Math.min(x.length, y.length); i++) { if (x[i] !== y[i]) { return x[i].codePointAt(0) < y[i].codePointAt(0); } } return x.length < y.length; };
+    for (const name of ['french', 'german', 'spanish']) {
+        const keys = Object.keys(JSON.parse(repoText('src/RecoPlus.Engine/' + name + '.json')));
+        const at = keys.findIndex((k, i) => i > 0 && !before(keys[i - 1], k));
+        assert.equal(at, -1, name + '.json: « ' + keys[at] + ' » out of order: python3 tools/i18n.py sort');
+    }
+});
+
 finish();

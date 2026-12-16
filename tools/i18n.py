@@ -9,6 +9,9 @@ dictionaries src/RecoPlus.Engine/french.json, german.json, spanish.json; a key m
 - texts of the code written as a French key of 1.7 (they would still render, through the reverse of french.json, but
   the code is English): none outside the files of DATA, whose French words are data.
 
+`sort` puts each dictionary in the order of its keys (checked by tests/client/web.test.mjs): a new text then takes
+its place among the others instead of the end of the file, where the texts of two PRs always conflict.
+
 `compare BEFORE AFTER` checks two snapshots of the settings page taken with
 `RP_SNAPSHOT=file.json TEST_ONLY='^snapshot' node configpage.test.mjs` (every text and readable attribute, in the four
 languages, expert level, every card unfolded): a change of the keys must leave them identical, character for character.
@@ -125,9 +128,22 @@ def compare(before: str, after: str) -> int:
     return 1 if bad else 0
 
 
+def sort() -> int:
+    """Each dictionary in the order of its keys (code points): a new text takes its place among the others, instead of
+    every PR adding its texts at the end of the same three files, where two of them always conflict."""
+    for path in DICTS.values():
+        raw = path.read_text(encoding="utf-8")
+        d = json.loads(raw)
+        path.write_text(json.dumps(dict(sorted(d.items())), ensure_ascii=False, indent=2) + ("\n" if raw.endswith("\n") else ""), encoding="utf-8")
+    print("dictionaries sorted")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[1] == "inventory":
         return inventory()
+    if len(argv) == 2 and argv[1] == "sort":
+        return sort()
     if len(argv) == 4 and argv[1] == "compare":
         return compare(argv[2], argv[3])
     print(__doc__)
