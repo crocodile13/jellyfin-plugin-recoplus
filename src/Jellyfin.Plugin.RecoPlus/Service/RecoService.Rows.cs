@@ -51,6 +51,31 @@ public sealed partial class RecoService
     };
 
     /// <summary>
+    /// The sections as an account sees them: the shared ones, except those of a running experiment, copied with its
+    /// variant's value (<see cref="Experiments.Apply"/>); without an experiment or in its control group, the shared
+    /// dictionary itself (nothing copied).
+    /// </summary>
+    internal static IReadOnlyDictionary<string, HomeSection> SectionsOf(Run run, string account)
+    {
+        var e = run.Cfg.Experiment;
+        if (e?.Draw() is not { } draw || Experiments.Assign(draw, account, run.Now) is var v && v == Experiments.Control)
+        {
+            return run.Sections;
+        }
+
+        var own = new Dictionary<string, HomeSection>(run.Sections, StringComparer.Ordinal);
+        foreach (var id in e.Sections)
+        {
+            if (own.TryGetValue(id, out var hs))
+            {
+                own[id] = Experiments.Apply(hs, e.Setting, e.Values[v]);
+            }
+        }
+
+        return own;
+    }
+
+    /// <summary>
     /// Diversity in each section (common setting « Diversity in each section »): the engine's ranking on the section's free
     /// titles, at its relative strength and with its saga rule (settings of one strength and rule kept, one account at a
     /// time); null = off.
