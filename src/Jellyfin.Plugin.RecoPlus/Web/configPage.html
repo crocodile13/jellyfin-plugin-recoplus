@@ -568,18 +568,20 @@
           b.disabled = false;
         });
       }
+      var UI_STAMP = "a0e094292ef0";
+      var UI_STALE = "stale";
       function loadUi() {
-        if (window.RecoPlusUi) {
+        if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) {
           return Promise.resolve();
         }
         return new Promise(function(resolve, reject) {
           var sc = document.createElement("script");
-          sc.src = ApiClient.getUrl("RecoPlus/ui.js");
+          sc.src = ApiClient.getUrl("RecoPlus/ui.js", { v: UI_STAMP });
           sc.onload = function() {
-            if (window.RecoPlusUi) {
+            if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) {
               resolve();
             } else {
-              reject(new Error("ui.js"));
+              reject(new Error(UI_STALE));
             }
           };
           sc.onerror = reject;
@@ -3927,11 +3929,11 @@
         build();
         tagExp(page);
         wire();
-      }, function() {
+      }, function(e) {
         var form = page.querySelector("#rpForm");
         var p = document.createElement("p");
         p.className = "rp-badcode ko";
-        p.textContent = t("Page components could not be loaded: reload the page.");
+        p.textContent = e && e.message === UI_STALE ? t("Page components are from another version of Reco+: reload the page. If this persists, restart Jellyfin, or empty the cache of the proxy in front of it.") : t("Page components could not be loaded: reload the page.");
         if (form) {
           form.before(p);
         }

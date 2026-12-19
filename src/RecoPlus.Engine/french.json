@@ -565,6 +565,7 @@
   "Outside the library: titles from extended mode (or from the current list) that pass the same filters. Web interface only: TV apps keep the library.": "Hors bibliothèque : titres du mode étendu (ou de la liste du moment) qui passent les mêmes filtres. Interface web seulement : les applications TV gardent la bibliothèque.",
   "Overall tastes": "Goûts d'ensemble",
   "Page components could not be loaded: reload the page.": "Composants de la page illisibles : rechargez la page.",
+  "Page components are from another version of Reco+: reload the page. If this persists, restart Jellyfin, or empty the cache of the proxy in front of it.": "Les composants de la page viennent d'une autre version de Reco+ : rechargez la page. Si cela continue, redémarrez Jellyfin, ou videz le cache du proxy placé devant lui.",
   "Pages of TMDb recommendations and similar titles (about 20 titles each) read for each starting title (cached 3 days). 1 = closest only; TMDb sorts from closest to least close, the last pages drift away from the starting title.": "Pages de recommandations et de titres similaires TMDb (20 titres environ chacune) lues pour chaque titre de départ (mises en cache 3 jours). 1 = les plus proches seulement ; TMDb trie du plus proche au moins proche, les dernières pages s'éloignent du titre de départ.",
   "Pages read per liked title": "Pages lues par titre aimé",
   "Pause": "Pause",
