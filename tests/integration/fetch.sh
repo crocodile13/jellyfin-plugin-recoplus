@@ -6,6 +6,7 @@
 # Usage: fetch.sh release <repository> <file pattern> <folder>   (PLUGIN_DIR = Jellyfin's plugins folder)
 #        fetch.sh image <name>                                  (prints name:version, to pass to docker)
 #        fetch.sh pull <image>
+#        fetch.sh browser                                       (Playwright and its Chromium, for the browser checks)
 set -euo pipefail
 LOCK="$(dirname "$0")/versions.json"
 
@@ -46,5 +47,14 @@ image() {
 }
 
 pull() { retry docker pull -q "$1"; }
+
+# system packages and Chromium downloaded, tried again like every other download. The runner's own Microsoft package
+# source (packages.microsoft.com, not needed here) answered 403 for hours in December 2026 and failed every apt update
+# with it: removed first
+browser() {
+  sudo find /etc/apt/sources.list.d -name 'microsoft*' -delete
+  retry pip install -q playwright==1.49.1
+  retry python -m playwright install --with-deps chromium >/dev/null
+}
 
 "$@"

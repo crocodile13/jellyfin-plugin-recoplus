@@ -43,6 +43,6 @@
   "tests/integration/sim.py::report": 122,
   "tests/integration/sim.py::run": 178,
   "tests/integration/sim.py::webhook_check": 82,
-  "tests/integration/upgrade.py::main": 124
+  "tests/integration/upgrade.py::main": 120
  }
 }
