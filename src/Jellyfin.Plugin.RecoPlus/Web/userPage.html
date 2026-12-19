@@ -113,7 +113,7 @@
                 var box = $('rpuCustomBox');
                 box.textContent = '';
                 var codes = me.countries || [];
-                if (window.RecoPlusUi) {
+                if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) {
                     box.appendChild(window.RecoPlusUi.tokenField({
                         id: 'rpuCustom', label: tr('My countries'), values: many ? chosen.split(',') : [],
                         options: function () { return codes.map(function (c) { return { value: c, label: country(c) + ' (' + c + ')' }; }); },
@@ -136,12 +136,14 @@
                     .then(function (r) { $('rpuMsg').textContent = (r && r.message) || ''; return load(); },
                         function () { $('rpuMsg').textContent = tr('Could not save.'); });
             });
-            // components shared with the settings page (palette, token field): ui.js, loaded once
+            // components shared with the settings page (palette, token field): ui.js, loaded once, in the version this
+            // page comes with (UI_STAMP, written by tools/web.py; an older copy left in the browser is replaced)
+            var UI_STAMP = 'a0e094292ef0';
             function loadUi() {
-                if (window.RecoPlusUi) { return Promise.resolve(); }
+                if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) { return Promise.resolve(); }
                 return new Promise(function (resolve) {
                     var sc = document.createElement('script');
-                    sc.src = a.getUrl('RecoPlus/ui.js');
+                    sc.src = a.getUrl('RecoPlus/ui.js', { v: UI_STAMP });
                     sc.onload = sc.onerror = function () { resolve(); };   // without it, only the choice of several countries is missing
                     document.head.appendChild(sc);
                 });

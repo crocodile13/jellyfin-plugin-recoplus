@@ -14,13 +14,17 @@ function download(path, name, b, st) {
         b.disabled = false;
     }, function () { st.textContent = t('export failed'); b.disabled = false; });
 }
-// components shared with the users' page (palette, token field): ui.js, loaded once
+// components shared with the users' page (palette, token field): ui.js, loaded once, in the version this page was built
+// with (UI_STAMP, written by tools/web.py): an older copy already in the browser is replaced, and the address carries the
+// version so that no cache answers with another one; if one still does, the page says so rather than half-building
+var UI_STAMP = 'a0e094292ef0';
+var UI_STALE = 'stale';
 function loadUi() {
-    if (window.RecoPlusUi) { return Promise.resolve(); }
+    if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) { return Promise.resolve(); }
     return new Promise(function (resolve, reject) {
         var sc = document.createElement('script');
-        sc.src = ApiClient.getUrl('RecoPlus/ui.js');
-        sc.onload = function () { if (window.RecoPlusUi) { resolve(); } else { reject(new Error('ui.js')); } };
+        sc.src = ApiClient.getUrl('RecoPlus/ui.js', { v: UI_STAMP });
+        sc.onload = function () { if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) { resolve(); } else { reject(new Error(UI_STALE)); } };
         sc.onerror = reject;
         document.head.appendChild(sc);
     });
@@ -67,4 +71,4 @@ function pct(x) { return percent(fixed(x * 100, 1)); }
 function when(s) { return s ? new Date(s).toLocaleString(LOCALE) : t('never'); }
 function kpi(label, value, full) { var d = el('div', { 'class': 'rp-kpi' }); d.appendChild(el('span', {}, label)); d.appendChild(el('b', full ? { title: full } : {}, value)); return d; }
 
-export { $, api, copy, download, el, kpi, loadUi, numberOf, page, pct, sortByLabel, store, stored, storedIds, when };
+export { $, UI_STALE, api, copy, download, el, kpi, loadUi, numberOf, page, pct, sortByLabel, store, stored, storedIds, when };

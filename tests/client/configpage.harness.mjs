@@ -46,7 +46,7 @@ async function open(cfg, extra) {
     const store = JSON.parse(JSON.stringify(cfg));
     w.Dashboard = { showLoadingMsg() {}, hideLoadingMsg() {}, alert(m) { throw new Error(m); }, processPluginConfigurationUpdateResult() {} };
     w.ApiClient = {
-        getUrl: (p) => '/' + p,
+        getUrl: (p, q) => '/' + p + (q ? '?' + new URLSearchParams(q) : ''),
         ajax: (o) => {
             const u = o.url.split('?')[0];
             calls.push(o.url);
@@ -64,12 +64,18 @@ async function open(cfg, extra) {
         },
     };
     w.confirm = () => true;
-    // extra.__noUi: ui.js is not there and its loading fails (server unreachable)
-    if (!(extra && extra.__noUi)) { w.eval(UI_SCRIPT); }   // ui.js, which the page loads first (palette, token field)
+    // ui.js, which the page loads first (palette, token field): already in the browser by default; extra.__uiBefore: what
+    // the browser already has instead (a script text, such as the ui.js of an older Reco+), then extra.__uiServed: what
+    // the server answers for the page's request, or null when it cannot be reached
+    const ui = extra && '__uiServed' in extra;
+    w.eval(ui ? ((extra && extra.__uiBefore) || '') : UI_SCRIPT);
     w.eval(PAGE_SCRIPT);
     const page = w.document.querySelector('#RecoPlusConfigPage');
     page.dispatchEvent(new w.Event('pageshow'));
-    if (extra && extra.__noUi) { w.document.querySelector('script[src$="ui.js"]').dispatchEvent(new w.Event('error')); }
+    if (ui) {
+        const tag = w.document.querySelector('script[src*="ui.js"]');
+        if (extra.__uiServed === null) { tag.dispatchEvent(new w.Event('error')); } else { w.eval(extra.__uiServed); tag.dispatchEvent(new w.Event('load')); }
+    }
     await page.__rpReady;           // language loaded, page built
     return { w, d: w.document, saved, calls };
 }

@@ -167,7 +167,10 @@ removed in the same commit as the change.
     original, which is not made for it).
   - `Web/ui.js` (served by `RecoPlus/ui.js`, without authentication like `client.js`: code without data): what the
     configuration page and the users page share — the `--rp-*` palette and the token field with its style sheet; each
-    page loads it before building itself (the jsdom tests evaluate it first).
+    page loads it before building itself (the jsdom tests evaluate it first). It carries a stamp, the hash of its text,
+    that `tools/web.py build` repeats in each page that loads it: a page asks for `ui.js?v=<stamp>`, replaces an older
+    copy already in the browser, and refuses another version with a message (1.8.0 met the ui.js of 1.7.1 left in a
+    browser or a cache after the update: no setting built).
   - `Web/configPage/` (configuration page, generated into `Web/configPage.html`) and `Web/client.js` (home script: titles of the « Because … » rows, titles
     shown, titles outside the library; on the page of a title opened from a Reco+ row, the reason for the offer,
     `Reasons.For` on the engine side). The maintainer's choice: the reason is discreet, on the title's page only, never

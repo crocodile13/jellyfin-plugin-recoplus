@@ -11,7 +11,7 @@ import { SAVED_KIND, SECS, loadBlank, loadFacets, loadPresets } from './sections
 import { F, SOURCE_NAMES, SOURCE_ORDER, fid } from './settings.js';
 import { recomputeAndPreview, refresh } from './status.js';
 import { globalOptions, loadGenres, tokenField } from './tokens.js';
-import { $, api, download, el, loadUi, numberOf, page, stored } from './util.js';
+import { $, UI_STALE, api, download, el, loadUi, numberOf, page, stored } from './util.js';
 
 var pluginId = '6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8';
 var timer = null;
@@ -233,13 +233,15 @@ function wire() {
 }
 
 // startup: the language first (the texts built depend on it), then the page; pageshow waits
-var ready = Promise.all([loadLanguage(), loadUi()]).then(function () { translateDom(page); build(); tagExp(page); wire(); }, function () {
-    // shared components unreadable (server unreachable): said, rather than a half-built page
-    // (ui.js, hence el, may be the part missing)
+var ready = Promise.all([loadLanguage(), loadUi()]).then(function () { translateDom(page); build(); tagExp(page); wire(); }, function (e) {
+    // shared components unreadable (server unreachable) or of another version (a cache that kept them across an update,
+    // a server still running the previous one): said, rather than a half-built page (ui.js, hence el, may be the part missing)
     var form = page.querySelector('#rpForm');
     var p = document.createElement('p');
     p.className = 'rp-badcode ko';
-    p.textContent = t('Page components could not be loaded: reload the page.');
+    p.textContent = e && e.message === UI_STALE
+        ? t('Page components are from another version of Reco+: reload the page. If this persists, restart Jellyfin, or empty the cache of the proxy in front of it.')
+        : t('Page components could not be loaded: reload the page.');
     if (form) { form.before(p); }
 });
 page.__rpReady = ready;

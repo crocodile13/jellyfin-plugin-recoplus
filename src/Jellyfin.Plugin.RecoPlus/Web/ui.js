@@ -3,7 +3,10 @@
 // sheet. One source: neither the settings page nor the users' page has a copy.
 (function () {
     'use strict';
-    if (window.RecoPlusUi) { return; }
+    // hash of this file without this line (tools/web.py), repeated by each page that loads it: a page asks for this
+    // version and refuses another one, such as the copy of an older Reco+ left in the browser or a cache after an update
+    var STAMP = 'a0e094292ef0';
+    if (window.RecoPlusUi && window.RecoPlusUi.stamp === STAMP) { return; }
 
     // flat CSS (jsdom does not read nesting), prefixed by the page; no hard-coded color outside the --rp-* variables
     var CSS = [
@@ -39,11 +42,10 @@
         '#RecoPlusConfigPage .rp-chip-partial, #RecoPlusUserPage .rp-chip-partial { border-style: dashed; background: transparent; }'
     ].join('\n');
     function style() {
-        if (document.getElementById('recoplus-ui-style')) { return; }
-        var st = document.createElement('style');
+        // the style sheet of an older copy is replaced
+        var st = document.getElementById('recoplus-ui-style') || (document.head || document.documentElement).appendChild(document.createElement('style'));
         st.id = 'recoplus-ui-style';
         st.textContent = CSS;
-        (document.head || document.documentElement).appendChild(st);
     }
     function el(tag, attrs, text) {
         var e = document.createElement(tag);
@@ -217,5 +219,5 @@
         });
     }
 
-    window.RecoPlusUi = { el: el, tokenField: tokenField, css: CSS, signals: { signal: signal, computed: computed, effect: effect, batch: batch, scope: scope, graph: graph } };
+    window.RecoPlusUi = { stamp: STAMP, el: el, tokenField: tokenField, css: CSS, signals: { signal: signal, computed: computed, effect: effect, batch: batch, scope: scope, graph: graph } };
 })();
