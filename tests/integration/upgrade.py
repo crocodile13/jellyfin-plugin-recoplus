@@ -7,7 +7,9 @@ as Jellyfin does (plugin changed, server restarted). Nothing must be lost:
 - the Home Screen Sections table and the account's own choice stay as they are;
 - before the new version's first computation, Jellyfin answers with the old one's cache (no error);
 - after the computation, each account's home screen has the same rows;
-- going back (UPGRADE_BACK): the old version restarts with the configuration written by the new one.
+- going back (UPGRADE_BACK): the old version restarts with the configuration written by the new one;
+- the settings page kept open in one browser tab across the update (SIM_BROWSER, `same_tab`): opened again without
+  reloading the web client, then reloaded, it builds every setting.
 
     UPGRADE_FROM=1.3.0.0 SIM_PLUGINS=jf/config/plugins SIM_OLD=old/RecoPlus SIM_NEW=out/RecoPlus_x python upgrade.py
 """
@@ -21,6 +23,7 @@ import sys
 import time
 from pathlib import Path
 
+import browser
 import sim
 
 FROM = os.environ.get("UPGRADE_FROM", "?")
@@ -88,6 +91,61 @@ def swap(src: Path, label: str):
     if want and st.get("version") != want:
         sim.problems.append(f"{label} : Reco+ {st.get('version')} chargé au lieu de {want}")
     return st
+
+
+# the settings page as the administrator sees it: settings built, or the page's message when its components are not the
+# right ones (1.8.0 found those of 1.7.1 still loaded in the tab and built no setting: « RecoPlusUi.el is not a function »)
+PAGE_READY = "#RecoPlusConfigPage [data-fields] .rp-field, #RecoPlusConfigPage .rp-badcode"
+PAGE_STATE = """() => ({ fields: document.querySelectorAll('#RecoPlusConfigPage [data-fields] .rp-field').length,
+  message: (document.querySelector('#RecoPlusConfigPage .rp-badcode') || {}).textContent || '',
+  stamp: (window.RecoPlusUi || {}).stamp || '' })"""
+
+
+class SameTab:
+    """The settings page in one browser tab kept across the update, as an administrator who updates Reco+ from the
+    dashboard: the web client stays loaded while the server restarts. Opened again by the client's own navigation (the
+    scripts already loaded stay), then reloaded (the browser's cache), it must build every setting."""
+
+    def __init__(self, users: dict):
+        from playwright.sync_api import sync_playwright
+        self.errors: list = []
+        self.pw = sync_playwright().start()
+        info = sim.call("GET", "/System/Info/Public")
+        self.b, ctx = browser.context(self.pw, sim.BASE, info.get("Id", ""), users["admin"], sim.TOKEN)
+        self.page = ctx.new_page()
+        self.page.on("pageerror", lambda e: self.errors.append(f"erreur JavaScript : {e}"))
+        # the tabs: an older page may name its fields otherwise (the count before is for information)
+        browser.open_page(self.page, sim.BASE, "configurationpage?name=RecoPlus", "admin", sim.ADMIN_PASSWORD, "#RecoPlusConfigPage .rp-tab")
+        time.sleep(3)
+        self.before = self.page.evaluate(PAGE_STATE)
+
+    def _shown(self, how: str) -> dict:
+        try:
+            self.page.wait_for_selector(PAGE_READY, state="attached", timeout=90000)
+        except Exception:   # neither settings nor message (a page stopped half-built): counted below
+            pass
+        time.sleep(2)
+        st = self.page.evaluate(PAGE_STATE)
+        if st["message"] or st["fields"] < max(1, self.before["fields"] // 2):
+            sim.problems.append(f"mise à jour depuis {FROM}, page des réglages {how} : {st['fields']} réglages construits "
+                                f"(avant : {self.before['fields']}){', message « ' + st['message'] + ' »' if st['message'] else ''}")
+        return st
+
+    def after_update(self) -> dict:
+        self.errors.clear()   # the server stopped under the open page: its failed requests do not count
+        out = {"avant la mise à jour": self.before}
+        self.page.evaluate("() => { location.hash = '#/dashboard'; }")
+        time.sleep(3)
+        self.page.evaluate("() => { location.hash = '#/configurationpage?name=RecoPlus'; }")
+        out["rouverte sans recharger"] = self._shown("rouverte sans recharger le client web")
+        self.page.reload(wait_until="domcontentloaded")
+        out["rechargée"] = self._shown("rechargée")
+        if self.errors:
+            sim.problems.append(f"mise à jour depuis {FROM}, page des réglages : {self.errors[:3]}")
+        out["erreurs"] = self.errors[:5]
+        self.b.close()
+        self.pw.stop()
+        return out
 
 
 def xml_text() -> str:
@@ -169,6 +227,18 @@ def seen_rules_kept(old_cfg: dict, new_cfg: dict):
             sim.problems.append(f"update from {FROM}: {k} = {v} before, {field} not in the sections {lost[:6]}")
 
 
+def hss_change():
+    """The Home Screen Sections table changed by the administrator: one row switched off, another moved."""
+    hid = sim.plugin_id("Home Screen")
+    h = sim.call("GET", f"/Plugins/{hid}/Configuration")
+    for s in h.get("SectionSettings") or []:
+        if s.get("SectionId") == "RecoPlusSuite" or s.get("SectionId") == "RecoPlusFilms":
+            s["Enabled"] = False
+        if s.get("SectionId") == "RecoPlusPourToi":
+            s["Order"] = (s.get("Order") or 0) + 7
+    sim.call("POST", f"/Plugins/{hid}/Configuration", h)
+
+
 def hss_kept(old_hss: list, new_hss: list):
     """The Home Screen Sections table changed by the administrator stays as it was: each row, none gone."""
     hss_old = {x["SectionId"]: x for x in old_hss}
@@ -200,15 +270,7 @@ def main() -> int:
     seen_rules_set(cfg, report)
     sim.call("POST", f"/Plugins/{pid}/Configuration", cfg)
     sim.setup_hss()
-    # HSS table changed by the administrator: one row switched off, another moved
-    hid = sim.plugin_id("Home Screen")
-    h = sim.call("GET", f"/Plugins/{hid}/Configuration")
-    for s in h.get("SectionSettings") or []:
-        if s.get("SectionId") == "RecoPlusSuite" or s.get("SectionId") == "RecoPlusFilms":
-            s["Enabled"] = False
-        if s.get("SectionId") == "RecoPlusPourToi":
-            s["Order"] = (s.get("Order") or 0) + 7
-    sim.call("POST", f"/Plugins/{hid}/Configuration", h)
+    hss_change()
     # an account with its own choice, without one Reco+ row
     # A row never offered to an account that has its own choice is ticked there once (issue #80, since 1.1.3): that
     # first pass happens under the old version (assistant), then the account unticks it; it must stay unticked
@@ -231,8 +293,12 @@ def main() -> int:
     report["avant"]["remarques sur l'ancienne version"] = list(sim.problems)
     sim.problems.clear()
 
+    tab = SameTab(users) if os.environ.get("SIM_BROWSER") else None
+
     # update
     swap(NEW, "new")
+    if tab:
+        report["page des réglages ouverte pendant la mise à jour"] = tab.after_update()
     report["juste après (cache de l'ancienne version)"] = served(users, "juste après la mise à jour")
     new_cfg = sim.call("GET", f"/Plugins/{pid}/Configuration")
     # a setting the old version did not have (new, at its default) does not count
