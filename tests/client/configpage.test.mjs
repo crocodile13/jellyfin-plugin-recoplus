@@ -651,7 +651,7 @@ await test('visual preview: rows in order, posters, outside the library and top 
     assert.deepEqual([...host.querySelectorAll('h4')].map((h) => h.textContent), ['Pour toi', 'Parce que tu as aimé Akira']);
     const c = [...host.querySelectorAll('.rp-pv-card')];
     assert.equal(c.length, 3);
-    assert.equal(c[0].querySelector('img').getAttribute('src'), '/Items/aaa/Images/Primary');
+    assert.equal(c[0].querySelector('img').getAttribute('src'), '/Items/aaa/Images/Primary?maxHeight=240&quality=80');
     assert.equal(c[0].querySelector('.rp-pv-tag').textContent, 'en tête');
     assert.equal(c[0].querySelector('.rp-pv-why').textContent, 'Parce que tu as aimé Ponyo');
     assert.equal(c[1].querySelector('img').getAttribute('src'), 'https://image.tmdb.org/t/p/w185/abc123.jpg');
