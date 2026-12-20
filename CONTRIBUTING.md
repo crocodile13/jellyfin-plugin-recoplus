@@ -1,6 +1,8 @@
 # Contributing to Reco+
 
-Thanks for helping! Issues and pull requests are welcome, in English or in French.
+Thanks for helping! Issues and pull requests are welcome.
+
+I make Reco+ in my spare time: an answer can take a while, depending on the time I have.
 
 ## Reporting a problem
 
@@ -8,15 +10,13 @@ Use the **Bug report** form: Reco+ and Jellyfin versions, other plugins installe
 
 ## Before writing code
 
-- Read the [wiki](https://github.com/crocodile13/jellyfin-plugin-recoplus/wiki): it describes the engine exactly.
-- For anything bigger than a fix, open an issue first so we can agree on the approach.
-- **Ranking changes are measured before they ship.** An idea that cannot show a gain (Calibration on a history, or the integration bench) stays off by default. The C# engine must keep reproducing the Python prototype (`prototype/`) exactly: change both.
+Read the [wiki](https://github.com/crocodile13/jellyfin-plugin-recoplus/wiki): it describes the engine exactly.
 
 ## Building and testing
 
 ```bash
 ./build.sh                                   # engine tests, build, package (.NET 10 SDK)
-cd tests/client && npm install --no-save jsdom@24.1.3 && node client.test.mjs && node configpage.test.mjs && node userpage.test.mjs
+cd tests/client && npm install --no-save jsdom@24.1.3 && for f in *.test.mjs; do node "$f" || break; done
 cd prototype && python golden.py ../tests/RecoPlus.Tests/golden.json   # after an engine change
 ```
 
@@ -24,7 +24,7 @@ Every pull request runs CI and the integration test (a real Jellyfin in Docker, 
 
 ## Conventions
 
-- Code comments are in French; commits, pull requests and changelogs in English.
+- Everything is written in English: code, comments, tests, commits, pull requests and changelogs.
 - Every text shown to users is written in English (the source) and translated in `french.json`, `german.json` and `spanish.json` (`src/RecoPlus.Engine/`); the tests check it.
 - No secret, real data or personal information anywhere in the repository.
 - Pull request and commit titles follow [Conventional Commits](https://www.conventionalcommits.org/):

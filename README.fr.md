@@ -21,8 +21,8 @@ Les recommandations intégrées à Jellyfin reposent en grande partie sur le has
 - **Transparent** : chaque recommandation indique sa raison, et un aperçu montre exactement ce que voit chaque utilisateur.
 
 <p align="center">
-  <img src="assets/screenshots/home-fr.jpg" alt="Accueil avec quatre rangées Reco+ : Pour toi (avec des titres hors bibliothèque), Nouveautés pour toi, Films pour toi, Séries pour toi" width="100%">
-  <br><sub>Un accueil composé par Reco+ : chaque titre n'apparaît qu'une fois, et la première rangée intègre des titres absents de la bibliothèque (cartes Seerr de Jellyfin Enhanced).</sub>
+  <img src="assets/screenshots/home-fr.jpg" alt="Accueil avec quatre rangées Reco+ : Pour toi, Films pour toi, Séries pour toi et Tendances, les titres hors bibliothèque marqués Film ou Série" width="100%">
+  <br><sub>Un accueil composé par Reco+ : chaque titre n'apparaît qu'une fois, et les rangées intègrent des titres absents de la bibliothèque (cartes Seerr de Jellyfin Enhanced, marquées Film ou Série).</sub>
 </p>
 
 ## Pourquoi Reco+
@@ -76,7 +76,7 @@ Les réglages se présentent sur trois niveaux — **basiques** (par défaut), *
 ## Fonctionnalités
 
 - **Partout où Jellyfin recommande** : Suggestions, « Parce que vous avez regardé », « Plus comme ceci » et la Media Bar.
-- **Rangées d'accueil** avec [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) : « Pour toi », « Tendances », « Les plus populaires de tous les temps », « Nouvelles sorties » (sorties récentes dans votre pays), « À venir », « Nouveautés pour toi », jusqu'à trois « Parce que tu as aimé … », « Films pour toi » et « Séries pour toi ». Ce sont simplement les **sections** par défaut : toutes ont les mêmes réglages, et chacune se modifie, se duplique, se supprime ou s'ajoute depuis un modèle — d'où viennent ses titres (classement de l'utilisateur, nouveautés, liste du moment), ancrage sur un titre aimé, films, séries, les deux ou deux rangées, genres, bibliothèques, années, note, pays, langue, studios, personnes, seuils TMDb, ordre, taille et reprises. Vous choisissez aussi quelle section remplit les suggestions et les bandeaux comme Media Bar Enhanced.
+- **Rangées d'accueil** avec [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections) : « Pour toi », « Tendances », « Les plus populaires de tous les temps », « Les mieux notés de tous les temps », « Nouvelles sorties » (sorties récentes dans votre pays), « À venir », « Récemment ajoutés pour toi », « Parce que tu as aimé … » (trois rangées, chacune autour d'un autre titre aimé) et « Films pour toi » et « Séries pour toi » (la suite du classement ; réunies : « Encore pour toi »). Ce sont simplement les **sections** par défaut : toutes ont les mêmes réglages, et chacune se modifie, se duplique, se supprime ou s'ajoute depuis un modèle — d'où viennent ses titres (classement de l'utilisateur, nouveautés, liste du moment), ancrage sur un titre aimé, films, séries, les deux ou deux rangées, genres, bibliothèques, années, note, pays, langue, studios, personnes, seuils TMDb, ordre, taille et reprises. Vous choisissez aussi quelle section remplit les suggestions et les bandeaux comme Media Bar Enhanced.
 - **Tous les signaux exprimés sont pris en compte** : favoris (série, saison ou épisode), notes, avis et titres masqués de Jellyfin Enhanced, demandes et listes de suivi Seerr, titres affichés mais jamais ouverts.
 - **Suggestions hors bibliothèque** (mode étendu, facultatif) : des titres du catalogue TMDb choisis d'après vos goûts et classés par le même moteur, avec un curseur d'**audace des découvertes**, de prudente à aventureuse.
 - **Recommandations expliquées** : sur la fiche d'un titre ouvert depuis une rangée Reco+, une ligne discrète en donne la raison (« Parce que tu as aimé X », « Suite de X », « Nouveaux épisodes »…).
@@ -134,7 +134,7 @@ LocalRecs, s'il est installé, produit des recommandations en double : il est co
 
 ## Vie privée
 
-Rien ne quitte le serveur, sauf les appels à **votre** instance Seerr quand vous la configurez et, en mode étendu, les affiches chargées par le client web depuis `image.tmdb.org`. Les titres montrés sans être ouverts restent sur le serveur (un an au plus) et ne jouent que sur le classement de ce compte ; la liste des titres proposés à chaque compte (pour la mesure de l'onglet État) reste elle aussi sur le serveur et s'oublie 120 jours après la dernière proposition d'un titre.
+Rien ne quitte le serveur, sauf les appels à **votre** instance Seerr quand vous la configurez et, en mode étendu, les affiches chargées par le client web depuis `image.tmdb.org`. Les titres montrés sans être ouverts restent sur le serveur (un an au plus) et ne jouent que sur le classement de ce compte ; la liste des titres proposés à chaque compte (pour la mesure de l'onglet État) reste elle aussi sur le serveur et s'oublie 120 jours après la dernière proposition d'un titre. La mesure de l'activité de l'accueil (désactivée par défaut) garde sur le serveur ce que chaque compte voit, ouvre et demande dans les rangées Reco+, 90 jours par défaut ; elle s'efface par compte et, avec Plugin Pages, chaque utilisateur peut s'en retirer depuis sa page Reco+.
 
 ## Documentation
 

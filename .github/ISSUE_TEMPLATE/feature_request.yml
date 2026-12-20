@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Ideas are welcome! Reco+ only changes how it ranks titles when the change is measured on real histories,
-        so a concrete example of a bad recommendation helps a lot. Français accepté.
+        so a concrete example of a bad recommendation helps a lot.
   - type: textarea
     attributes:
       label: What would you like?
