@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Configuration;
@@ -9,6 +10,110 @@ public sealed partial class PluginConfiguration
 {
     /// <summary>The experiment, running or not; null: none ever set.</summary>
     public ExperimentConfig? Experiment { get; set; }
+
+    /// <summary>
+    /// Starts <paramref name="wanted"/> (its setting, values, sections, control group and draw) as a new experiment, in
+    /// place of the previous one; null when started, otherwise why not (packed text). Its accounts need the home activity
+    /// measured per account, cards seen and opened, in each of its sections: otherwise nothing could be credited.
+    /// </summary>
+    public string? StartExperiment(ExperimentConfig wanted, double now)
+    {
+        if (Experiment?.Running == true)
+        {
+            return "a test is already running: stop it first";
+        }
+
+        var ids = Sections().Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var sections = (wanted.Sections ?? new List<string>()).Distinct(StringComparer.Ordinal).ToList();
+        if (sections.Count == 0 || sections.Any(id => !ids.Contains(id)))
+        {
+            return "choose one or more existing sections";
+        }
+
+        var values = (wanted.Values ?? new List<double>()).Where(double.IsFinite).ToList();
+        var x = new ExperimentConfig
+        {
+            Running = true, Id = Guid.NewGuid().ToString("N"), Setting = wanted.Setting, Values = values, Sections = sections,
+            HoldoutPercent = Math.Clamp(wanted.HoldoutPercent, 0, 50), ByPeriod = wanted.ByPeriod, PeriodDays = Math.Clamp(wanted.PeriodDays, 1, 60), Since = now,
+        };
+        if (!Enum.IsDefined(wanted.Setting) || values.Count is < 1 or > 4 || x.Plan() is null)
+        {
+            return "enter 2 to 4 values, or a single one with a control group";
+        }
+
+        if (!TrackActivity || !ActivityPerAccount || !ActivityShown || !ActivityOpens || !sections.All(ActivitySection))
+        {
+            return "turn on the home activity measurement first (General tab): cards seen and opened, account and title kept, in every section tested";
+        }
+
+        Experiment = x;
+        return null;
+    }
+
+    /// <summary>Stops the experiment: every account is back on the shared settings; its results stay readable.</summary>
+    public bool StopExperiment(double now)
+    {
+        if (Experiment is not { Running: true } x)
+        {
+            return false;
+        }
+
+        (x.Running, x.Until) = (false, now);
+        return true;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="variant"/>'s value into the setting of each section of the experiment, within the section's
+    /// bounds, and stops it; the values from before are kept for <see cref="UndoAdoption"/>. False for a variant it does
+    /// not have.
+    /// </summary>
+    public bool Adopt(int variant, double now)
+    {
+        if (Experiment is not { } x || variant < 0 || variant >= Math.Min(x.Values.Count, 4))
+        {
+            return false;
+        }
+
+        StopExperiment(now);
+        x.Before = new List<SectionValue>();
+        foreach (var c in HomeSections.Where(c => c is not null && x.Sections.Contains(c.Id, StringComparer.Ordinal)))
+        {
+            x.Before.Add(new SectionValue { Section = c.Id, Value = Experiments.ValueOf(c, x.Setting) });
+            Experiments.Put(c, x.Setting, Experiments.ValueOf(Experiments.Apply(c, x.Setting, x.Values[variant]), x.Setting));
+        }
+
+        return true;
+    }
+
+    /// <summary>Puts back the values the last adoption replaced; false when there is nothing to put back.</summary>
+    public bool UndoAdoption()
+    {
+        if (Experiment is not { Before.Count: > 0 } x)
+        {
+            return false;
+        }
+
+        foreach (var b in x.Before)
+        {
+            if (HomeSections.FirstOrDefault(c => c is not null && c.Id == b.Section) is { } c)
+            {
+                Experiments.Put(c, x.Setting, b.Value);
+            }
+        }
+
+        x.Before = new List<SectionValue>();
+        return true;
+    }
+}
+
+/// <summary>A section's value of the experiment's setting before an adoption.</summary>
+public sealed class SectionValue
+{
+    /// <summary>The section.</summary>
+    public string Section { get; set; } = string.Empty;
+
+    /// <summary>Its value, as it was stored.</summary>
+    public double Value { get; set; }
 }
 
 /// <summary>
@@ -46,6 +151,9 @@ public sealed class ExperimentConfig
 
     /// <summary>When it was stopped (Unix seconds; 0: not stopped).</summary>
     public double Until { get; set; }
+
+    /// <summary>Values the last adoption replaced, one per section (empty: nothing to put back).</summary>
+    public List<SectionValue> Before { get; set; } = new();
 
     /// <summary>
     /// The draw, bounded, while the experiment runs; null when nothing varies: stopped, or nothing to draw
