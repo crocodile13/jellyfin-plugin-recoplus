@@ -34,26 +34,45 @@ public static partial class Experiments
     public static HomeSection Apply(HomeSection section, Setting setting, double value)
     {
         var s = section.Sanitized();
+        Put(s, setting, value);
+        return s.Sanitized();
+    }
+
+    /// <summary>The setting's value in a section, as stored.</summary>
+    public static double ValueOf(HomeSection section, Setting setting) => setting switch
+    {
+        Setting.TasteShare => section.TasteShare,
+        Setting.Rotation => section.Rotation,
+        Setting.DiversityPercent => section.DiversityPercent,
+        Setting.MixEvery => section.MixEvery,
+        Setting.DiscoverySlots => section.DiscoverySlots,
+        _ => 0,
+    };
+
+    /// <summary>
+    /// Writes the setting's value into the section itself, as given (a whole number rounded; bounded by the caller or
+    /// when the section is read).
+    /// </summary>
+    public static void Put(HomeSection section, Setting setting, double value)
+    {
         int whole = double.IsFinite(value) ? (int)Math.Clamp(Math.Round(value), int.MinValue, int.MaxValue) : 0;
         switch (setting)
         {
             case Setting.TasteShare:
-                s.TasteShare = value;
+                section.TasteShare = value;
                 break;
             case Setting.Rotation:
-                s.Rotation = value;
+                section.Rotation = value;
                 break;
             case Setting.DiversityPercent:
-                s.DiversityPercent = whole;
+                section.DiversityPercent = whole;
                 break;
             case Setting.MixEvery:
-                s.MixEvery = whole;
+                section.MixEvery = whole;
                 break;
             case Setting.DiscoverySlots:
-                s.DiscoverySlots = whole;
+                section.DiscoverySlots = whole;
                 break;
         }
-
-        return s.Sanitized();
     }
 }

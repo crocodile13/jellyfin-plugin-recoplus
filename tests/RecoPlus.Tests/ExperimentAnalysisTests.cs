@@ -82,6 +82,22 @@ public class ExperimentAnalysisTests
     }
 
     [Fact]
+    public void ThePaceCountsTheLastWeeksOverTheDaysMeasured()
+    {
+        double now = Since + (60 * Core.Day);
+        var byUser = new Dictionary<string, List<HomeActivity.Event>>
+        {
+            ["account1"] = new() { Ev(HomeActivity.Shown, now - (50 * Core.Day)), Ev(HomeActivity.Shown, now - (14 * Core.Day)), Ev(HomeActivity.Open, now - (14 * Core.Day)) },
+            ["account2"] = new() { Ev(HomeActivity.Shown, now - (14 * Core.Day), item: "y") },
+        };
+        var (perWeek, rate) = Experiments.Pace(byUser, (_, _) => (false, false), now);
+        Assert.Equal(1.0, perWeek, 9);                       // 2 cards over the 2 weeks measured (the one 50 days ago is too old)
+        Assert.Equal(0.5, rate, 9);                          // one opening for 2 cards seen
+        var fresh = new Dictionary<string, List<HomeActivity.Event>> { ["account1"] = new() { Ev(HomeActivity.Shown, now - Core.Day) } };
+        Assert.Equal(1.0, Experiments.Pace(fresh, (_, _) => (false, false), now).PerWeek, 9);   // measured for a day: one week at least
+    }
+
+    [Fact]
     public void AnExperimentNeverStartedHasNoResultsAndAStoppedOneKeepsThem()
     {
         var byUser = new Dictionary<string, List<HomeActivity.Event>> { ["account1"] = new() { Ev(HomeActivity.Shown, Since + Core.Day) } };

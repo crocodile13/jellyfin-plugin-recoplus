@@ -303,8 +303,10 @@ public sealed partial class RecoService
         var activity = _activity.Snapshot();
         double startDays = Math.Clamp(cfg.ActivityStartDays, 1, 60), finishDays = Math.Clamp(cfg.ActivityFinishDays, 1, 180);
         Status.Activity = activity.Values.Any(l => l.Count > 0) ? HomeActivity.Summarize(activity, hist, titles, now, startDays, finishDays) : null;
-        Status.Experiment = cfg.Experiment?.Analyse(activity, (user, e) => HomeActivity.Outcome(e, hist.GetValueOrDefault(user)?.GetValueOrDefault(e.Item),
-            titles.GetValueOrDefault(e.Item), startDays, finishDays), now);
+        (bool, bool) Outcome(string user, HomeActivity.Event e)
+            => HomeActivity.Outcome(e, hist.GetValueOrDefault(user)?.GetValueOrDefault(e.Item), titles.GetValueOrDefault(e.Item), startDays, finishDays);
+        Status.Experiment = cfg.Experiment?.Analyse(activity, Outcome, now);
+        Status.ExperimentPace = Experiments.Pace(activity, Outcome, now);
         if (only is null)
         {
             Interlocked.Exchange(ref _dirty, 0);

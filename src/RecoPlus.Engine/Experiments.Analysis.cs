@@ -45,4 +45,26 @@ public static partial class Experiments
         double needed = WeeksNeeded(attention / (Math.Max(days, 1) / 7), rate, groups);
         return new Analysis(results, days, double.IsFinite(needed) ? Math.Max(0, needed - (days / 7)) : needed);
     }
+
+    /// <summary>
+    /// The server's pace before any experiment: attention per week and gain per unit of attention over the last
+    /// <paramref name="days"/> days of every account's activity (one week at least). Gives the time an experiment would
+    /// take (<see cref="WeeksNeeded"/>), said before it starts.
+    /// </summary>
+    public static (double PerWeek, double Rate) Pace(IReadOnlyDictionary<string, List<HomeActivity.Event>> byUser,
+        Func<string, HomeActivity.Event, (bool Started, bool Finished)> outcome, double now, double days = 28)
+    {
+        double from = now - (days * Core.Day), exposure = 0, gain = 0, oldest = now;
+        foreach (var (user, events) in byUser)
+        {
+            var recent = events.Where(e => HomeActivity.Valid(e) && e.T >= from && e.T <= now).ToList();
+            oldest = recent.Count > 0 ? Math.Min(oldest, recent.Min(e => e.T)) : oldest;
+            var (x, g) = Score(recent, e => outcome(user, e));
+            (exposure, gain) = (exposure + x, gain + g);
+        }
+
+        // over the days actually measured (a measure turned on last week), one week at least
+        double weeks = Math.Max(now - oldest, 7 * Core.Day) / (7 * Core.Day);
+        return (exposure / weeks, exposure > 0 ? gain / exposure : 0);
+    }
 }
