@@ -25,14 +25,10 @@ public sealed class ExperimentController : RecoControllerBase
     public ActionResult Results()
     {
         var values = Plugin.Instance!.Configuration.Experiment?.Values;
-        if (_reco.Status.Experiment is not { } a)
-        {
-            return Ok(new { results = (object?)null });
-        }
-
+        var a = _reco.Status.Experiment;
         return Ok(new
         {
-            results = new
+            results = a is null ? null : new
             {
                 days = a.Days,
                 weeksLeft = Finite(a.WeeksLeft),
