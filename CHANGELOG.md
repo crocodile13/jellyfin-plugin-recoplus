@@ -9,6 +9,21 @@ pre-releases.
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-20
+
+Jellyfin 12.2 to 12.4. A fix for the settings page after the update to 1.8.0. Sorry for the trouble: on some servers,
+the page showed its texts without a single setting.
+
+### Fixed
+- After the update to 1.8.0, the settings page could show its texts without any setting (no box, list, slider or
+  button) when the browser or a proxy in front of Jellyfin still kept a file of the previous version. The page now
+  always loads the components of its own version, and says so if another version is still given to it. (#288)
+
+### Upgrading
+- If the settings page still shows no setting after this update, reload it (Ctrl+F5). If its message says the
+  components are from another version, restart Jellyfin, or empty the cache of the proxy in front of it (one set to
+  keep every .js file, for example).
+
 ## [1.8.0] - 2026-12-15
 
 Jellyfin 12.2 to 12.4. What to do with titles already seen is set per section, settings not measured yet are kept for
@@ -411,6 +426,7 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.1** (2026-10-19) — historique lu en une seule requête légère (corrige la saturation mémoire de Jellyfin causée par les requêtes favoris par compte) ; demandes = signal de court terme, en tête seulement après une arrivée récente ; calculs visibles dans Tâches planifiées ; tests Seerr/webhook avec les valeurs saisies ; un seul bouton Enregistrer ; page réorganisée en onglets ; Jellyseerr → Seerr.
 
 [Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.0.0...HEAD
+[1.8.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.0.0...v1.8.1.0
 [1.8.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.1.0...v1.8.0.0
 [1.7.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.0.0...v1.7.1.0
 [1.7.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.6.0.0...v1.7.0.0
