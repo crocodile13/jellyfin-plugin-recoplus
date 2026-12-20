@@ -45,6 +45,14 @@ await test('the settings page names the sections with the server\'s default titl
     assert.equal(lists.AVenir, server.Upcoming);   // the server's fallback for any other list
 });
 
+await test('the settings test offers exactly the settings the server may vary, in its order (Experiments.Setting)', () => {
+    const cs = repoText('src/RecoPlus.Engine/Experiments.Settings.cs');
+    const server = [...cs.slice(cs.indexOf('public enum Setting')).match(/\{([\s\S]*?)\}/)[1].matchAll(/^\s*(\w+),\s*$/gm)].map((m) => m[1]);
+    const page = [...repoText('src/Jellyfin.Plugin.RecoPlus/Web/configPage/experiment.js').match(/var EXP_KEYS = \[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    assert.equal(server.length, 5);
+    assert.deepEqual(page, server);
+});
+
 await test('the translation dictionaries are in the order of their keys (a new text takes its place, PRs do not conflict at the end)', () => {
     // by code points, as tools/i18n.py sort writes them
     const before = (a, b) => { const x = [...a], y = [...b]; for (let i = 0; i < Math.min(x.length, y.length); i++) { if (x[i] !== y[i]) { return x[i].codePointAt(0) < y[i].codePointAt(0); } } return x.length < y.length; };

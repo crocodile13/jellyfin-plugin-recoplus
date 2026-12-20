@@ -1,4 +1,5 @@
 import { checkCountries, fillCountrySelects } from './countries.js';
+import { renderExperiment } from './experiment.js';
 import { statusTouch } from './fields.js';
 import { comma, dec, fixed, percent, t, tf } from './i18n.js';
 import { sectionsWhen } from './section-cards.js';
@@ -61,6 +62,21 @@ function alertBox(box, title, text) {
     box.appendChild(d);
     return d;
 }
+// the engine at a glance: one tile per fact (computation, accounts, sources, home rows, users page)
+function renderKpis(s) {
+    var e = s.engine || {}, k = $('#rpKpis'); k.innerHTML = '';
+    k.appendChild(kpi(t('Full computation'), e.Running ? t('running…') : when(e.LastFullRun) + (e.LastFullRunSeconds ? ' (' + dec(String(e.LastFullRunSeconds).replace('.', ',')) + ' s)' : '')));
+    k.appendChild(kpi(t('Accounts ready'), String(e.UsersWithRecs)));
+    k.appendChild(kpi(t('Last account computation'), when(e.LastUserRun)));
+    k.appendChild(kpi('Playback Reporting', e.PlaybackReporting));
+    k.appendChild(kpi('Seerr', e.Seerr));
+    k.appendChild(kpi('Jellyfin Enhanced', e.JellyfinEnhanced || '—'));
+    k.appendChild(kpi(t('TMDb agreement (library)'), e.TmdbLibrary || '—'));
+    k.appendChild(kpi(t('Current lists (TMDb)'), e.TmdbLists || '—'));
+    // HSS rows: the number only (the list of titles would make an endless column), the whole list on hover
+    k.appendChild(kpi(t('Home rows'), String(s.hss || '').replace(/\s*\(.*$/, ''), s.hss));
+    k.appendChild(kpi(t('User page'), s.userPage || '—'));
+}
 function renderStatus(s) {
     lastStatus = s;
     // countries: only when the list changed. The status is read every 5 s, and redoing each token field (sorted
@@ -80,21 +96,12 @@ function renderStatus(s) {
     // missing plugins first, larger (a part set up cannot work), then the server's alerts
     (s.dependencies || []).forEach(function (a) { alertBox(al, '⚠ ' + a.Title, a.Message).classList.add('rp-alert-big'); });
     (s.alerts || []).forEach(function (a) { alertBox(al, '⚠ ' + a.Title, a.Message); });
-    var e = s.engine || {}, k = $('#rpKpis'); k.innerHTML = '';
-    k.appendChild(kpi(t('Full computation'), e.Running ? t('running…') : when(e.LastFullRun) + (e.LastFullRunSeconds ? ' (' + dec(String(e.LastFullRunSeconds).replace('.', ',')) + ' s)' : '')));
-    k.appendChild(kpi(t('Accounts ready'), String(e.UsersWithRecs)));
-    k.appendChild(kpi(t('Last account computation'), when(e.LastUserRun)));
-    k.appendChild(kpi('Playback Reporting', e.PlaybackReporting));
-    k.appendChild(kpi('Seerr', e.Seerr));
-    k.appendChild(kpi('Jellyfin Enhanced', e.JellyfinEnhanced || '—'));
-    k.appendChild(kpi(t('TMDb agreement (library)'), e.TmdbLibrary || '—'));
-    k.appendChild(kpi(t('Current lists (TMDb)'), e.TmdbLists || '—'));
-    // HSS rows: the number only (the list of titles would make an endless column), the whole list on hover
-    k.appendChild(kpi(t('Home rows'), String(s.hss || '').replace(/\s*\(.*$/, ''), s.hss));
-    k.appendChild(kpi(t('User page'), s.userPage || '—'));
+    var e = s.engine || {};
+    renderKpis(s);
     if (e.LastError) { alertBox(al, t('Last computation error'), e.LastError); }
     renderMeasure(e.Measure);
     renderActivity(e.Activity);
+    renderExperiment(s);
     var ct = $('#rpChecks'); ct.innerHTML = '';
     var mbe = (s.checks || []).filter(function (c) { return /Media Bar/.test(c.check); })[0];
     $('#rpReplaceState').textContent = mbe ? tf('Media Bar Enhanced: {0}.', mbe.detail) : '';
