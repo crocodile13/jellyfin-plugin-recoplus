@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Session;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -157,6 +158,58 @@ public sealed class CompatibilityGuard : IHostedService
 
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// The checks with the web clients connected now (a check run at start-up sees no browser yet): for the Status tab.
+    /// </summary>
+    public List<(string Check, bool Ok, string Detail)> Current()
+    {
+        var all = Checks.ToList();
+        if (WebClient(_host.ApplicationVersion, Sessions()) is { } web)
+        {
+            all.Add(web);
+        }
+
+        return all;
+    }
+
+    /// <summary>Name under which jellyfin-web announces itself in its session (its version is its own).</summary>
+    internal const string WebClientName = "Jellyfin Web";   // i18n:skip (compared with what the client sends, never shown)
+
+    /// <summary>
+    /// The web client of an older Jellyfin in a browser (a jellyfin-web package or web folder not updated with the server):
+    /// Home Screen Sections changes the current web client, so its rows stay empty there, while Reco+'s preview shows them
+    /// full (issue #292: web 10.11.5, server 12.4). Null when no browser is connected. Only versions that parse are kept,
+    /// and at most three are named (a session's version is what its client claims).
+    /// </summary>
+    internal static (string Check, bool Ok, string Detail)? WebClient(Version server, IEnumerable<(string? Client, string? Version)> sessions)
+    {
+        var seen = sessions.Where(s => s.Client == WebClientName)
+            .Select(s => Version.TryParse(s.Version, out var v) ? v : null).OfType<Version>()
+            .Select(v => new Version(v.Major, v.Minor, Math.Max(0, v.Build))).Distinct().OrderBy(v => v).ToList();
+        if (seen.Count == 0)
+        {
+            return null;
+        }
+
+        var older = seen.Where(v => v.Major < server.Major || (v.Major == server.Major && v.Minor < server.Minor)).Take(3).ToList();
+        return older.Count == 0
+            ? ("Jellyfin web client", true, Texts.Pack("{0}, as the server", string.Join(", ", seen.TakeLast(3))))
+            : ("Jellyfin web client", false, Texts.Pack("a browser uses the web client of Jellyfin {0}, older than the server ({1}): Home Screen Sections cannot draw its rows there, they stay empty. Update the server's web client (jellyfin-web package or web folder) to the server's version, then reload the browser.",
+                string.Join(", ", older), new Version(server.Major, server.Minor, Math.Max(0, server.Build))));
+    }
+
+    private List<(string? Client, string? Version)> Sessions()
+    {
+        try
+        {
+            return _sp.GetService<ISessionManager>()?.Sessions.Select(s => ((string?)s.Client, (string?)s.ApplicationVersion)).ToList() ?? new();
+        }
+        catch (Exception ex) when (Faults.Contained(ex))
+        {
+            return new();
+        }
+    }
 
     /// <summary>Checks the hook points (can be run again from the configuration page).</summary>
     public void RunChecks()

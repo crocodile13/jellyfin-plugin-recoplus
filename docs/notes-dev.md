@@ -531,6 +531,12 @@ Checked by `configpage.test.mjs` (type of each setting from its bounds, labels, 
   of the lists of the moment, source `ExternalRec.ListSource`), at the main section's size. The maintainer's choice: HSS
   is the real form of the home; the page warns at the top when it is missing.
 - Titles outside the library exist only in the web client (script); the TV apps see only the library.
+- jellyfin-web announces itself in its session as `Jellyfin Web` (`apphost.js`, `appName`) with the version of its own
+  `package.json` (`appVersion`), not the server's; an app embedding it (desktop, Android) gives its own name. A web
+  client of an older Jellyfin (a `jellyfin-web` package or web folder not updated with the server) leaves the Home
+  Screen Sections rows empty while the preview is full (HSS « cardBuilder is undefined », issue #292 and HSS #112):
+  `CompatibilityGuard.WebClient` reads `ISessionManager.Sessions` (`Client`, `ApplicationVersion`, present in 12.2) when
+  the Status tab asks, and fails its check for a minor version older than the server's.
 - Media Bar Enhanced (CodeDevMLH, assembly `Jellyfin.Plugin.MediaBarEnhanced`): uses Reco+ only if its « Personalized
   Recommendations » option (`UseRecommendations`) is on (`/Movies/Recommendations`, `/Users/{id}/Suggestions`); library
   only; checked in a real browser (`eco` variant). IAmParadox27's bar (`Jellyfin.Plugin.MediaBar`) is another plugin,

@@ -9,7 +9,7 @@
   "src/RecoPlus.Engine/Recommender.cs": 898,
   "tests/client/client.test.mjs": 603,
   "tests/client/configpage.test.mjs": 1574,
-  "tests/integration/sim.py": 3137
+  "tests/integration/sim.py": 3134
  },
  "functions": {
   "prototype/data.py::load": 102,
@@ -40,7 +40,7 @@
   "tests/integration/sim.py::browser_check": 132,
   "tests/integration/sim.py::config_page_check": 182,
   "tests/integration/sim.py::custom_section_check": 185,
-  "tests/integration/sim.py::report": 122,
+  "tests/integration/sim.py::report": 118,
   "tests/integration/sim.py::run": 178,
   "tests/integration/sim.py::webhook_check": 82,
   "tests/integration/upgrade.py::main": 120
