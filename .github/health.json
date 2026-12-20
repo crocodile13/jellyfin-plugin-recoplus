@@ -36,7 +36,7 @@
   "src/RecoPlus.Engine/Sagas.cs::Refine": 115,
   "tests/RecoPlus.Tests/Legacy140.cs::Allocate": 344,
   "tests/RecoPlus.Tests/ParityTests.cs::LoadDataset": 104,
-  "tests/integration/shots.py::take": 218,
+  "tests/integration/shots.py::take": 208,
   "tests/integration/sim.py::browser_check": 132,
   "tests/integration/sim.py::config_page_check": 182,
   "tests/integration/sim.py::custom_section_check": 185,

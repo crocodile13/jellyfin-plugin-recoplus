@@ -29,6 +29,32 @@ def _open(page, url, path, name, password, ready, out, tag):
         raise
 
 
+def _menu_colours(page, lang: str, log) -> None:
+    """The level menu has the colours of the page's other menus (Jellyfin's theme), open list included."""
+    colors = page.evaluate("""() => {
+      const c = (s) => { const e = document.querySelector(s); if (!e) return null; const st = getComputedStyle(e); return [st.color, st.backgroundColor]; };
+      return { level: c('#rpLevel'), levelOption: c('#rpLevel option'), other: c('#rpCalMethod'), otherOption: c('#rpCalMethod option') };
+    }""")
+    log(f"couleurs des menus ({lang}) : {colors}")
+    # variables of Jellyfin's theme read by the page (accent, bubbles' background): empty = Reco+'s fallback
+    theme = page.evaluate("""() => { const r = getComputedStyle(document.documentElement);
+      return ['--jf-palette-primary-main', '--jf-palette-background-paper', '--jf-palette-text-primary'].map((v) => v + '=' + (r.getPropertyValue(v).trim() || '∅')); }""")
+    log(f"variables du thème ({lang}) : {theme}")
+    if colors["levelOption"] != colors["otherOption"] or colors["level"] != colors["other"]:
+        raise RuntimeError(f"menu du niveau pas aux couleurs des autres menus : {colors}")
+
+
+def _no_bubble(page, name: str) -> None:
+    """No help bubble open on a screenshot: the pointer left where the last click put it (the toggle of a section
+    card) lands, once the page is scrolled back to the top, on another setting's « ? » and its bubble covered the
+    setting below it (screenshots of 1.8.0 and 1.8.1); the pointer goes to a corner and the focus is dropped."""
+    page.mouse.move(0, 0)
+    page.evaluate("() => document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    time.sleep(0.3)
+    if page.evaluate("() => document.querySelectorAll('#RecoPlusConfigPage .rp-tip:hover, #RecoPlusConfigPage .rp-tip:focus-within').length"):
+        raise RuntimeError(f"{name}: a help bubble stays open over the page")
+
+
 # visible cards whose image, on the view's screenshot (base64 PNG), is flat: brightness standard deviation under 4
 # (a poster is well over 20; a card background without an image is 0). Returns their titles.
 FLAT_CARDS = """async (png) => {
@@ -243,18 +269,7 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
         page.add_style_tag(content=".skinHeader { display: none !important; } .mainAnimatedPage { padding-top: 0 !important; }")
         page.select_option("#rpLevel", "2")
         page.dispatch_event("#rpLevel", "change")
-        # the level menu has the colours of the page's other menus (Jellyfin's theme), open list included
-        colors = page.evaluate("""() => {
-          const c = (s) => { const e = document.querySelector(s); if (!e) return null; const st = getComputedStyle(e); return [st.color, st.backgroundColor]; };
-          return { level: c('#rpLevel'), levelOption: c('#rpLevel option'), other: c('#rpCalMethod'), otherOption: c('#rpCalMethod option') };
-        }""")
-        log(f"couleurs des menus ({lang}) : {colors}")
-        # variables of Jellyfin's theme read by the page (accent, bubbles' background): empty = Reco+'s fallback
-        theme = page.evaluate("""() => { const r = getComputedStyle(document.documentElement);
-          return ['--jf-palette-primary-main', '--jf-palette-background-paper', '--jf-palette-text-primary'].map((v) => v + '=' + (r.getPropertyValue(v).trim() || '∅')); }""")
-        log(f"variables du thème ({lang}) : {theme}")
-        if colors["levelOption"] != colors["otherOption"] or colors["level"] != colors["other"]:
-            raise RuntimeError(f"menu du niveau pas aux couleurs des autres menus : {colors}")
+        _menu_colours(page, lang, log)
         for tab, label in TABS:
             page.click(f'.rp-tab[data-tab="{tab}"]')
             time.sleep(1.5)
@@ -285,6 +300,7 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
             name = f"config-{label}-{lang}.png"
             # full page cropped at the Reco+ page's position: Jellyfin's fixed bar stays above, out of the frame
             page.evaluate("window.scrollTo(0, 0)")
+            _no_bubble(page, name)
             box = page.evaluate("""() => {
               const e = document.querySelector('#RecoPlusConfigPage .content-primary') || document.querySelector('#RecoPlusConfigPage');
               const r = e.getBoundingClientRect();
