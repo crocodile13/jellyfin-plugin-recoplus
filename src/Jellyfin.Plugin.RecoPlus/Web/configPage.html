@@ -275,6 +275,12 @@
                     <p class="mute">What the measured accounts see, open and request in each section (General tab, “Home activity measurement”), and what they start or finish afterwards. Per settings set: the same section before and after a change.</p>
                     <div id="rpActivity"></div>
                 </div>
+                <div class="rp-box rp-is-exp" id="rpExperimentBox">
+                    <h3>Settings test <span class="rp-exp">experimental</span></h3>
+                    <p class="mute">Gives each account one value of a section setting, then compares what the accounts open and watch with each value. On a server with few accounts it takes weeks: the time needed is said before starting.</p>
+                    <div id="rpExpState"></div>
+                    <div id="rpExpForm"></div>
+                </div>
                 <div class="rp-row">
                     <button is="emby-button" type="button" class="raised" id="rpRecompute"><span>Recompute now</span></button>
                     <button is="emby-button" type="button" class="raised" id="rpRecheck"><span>Check compatibility again</span></button>
@@ -1037,6 +1043,245 @@
         levelHints();
       }
     
+      // src/Jellyfin.Plugin.RecoPlus/Web/configPage/experiment.js
+      var EXP_KEYS = ["TasteShare", "Rotation", "DiversityPercent", "MixEvery", "DiscoverySlots"];
+      var reload = null;
+      var results = null;
+      var weeksNeeded = {};
+      var seen = null;
+      var drawn = null;
+      var form = {};
+      function fieldOf(key) {
+        return SF.filter(function(f) {
+          return f[0] === key;
+        })[0];
+      }
+      function isShare(f) {
+        return f[2] === "share";
+      }
+      function shown(f, x) {
+        return isShare(f) || f[2] === "pct" ? sliderText(f, x) : String(x);
+      }
+      function settingName(key) {
+        var f = fieldOf(key);
+        return f ? t(f[1]) : key;
+      }
+      function sectionNames(ids) {
+        return (ids || []).map(function(id) {
+          var c = SECS.filter(function(x) {
+            return x.Id === id;
+          })[0];
+          return c ? secTitle(c) : tf("deleted section ({0})", id);
+        }).join(", ");
+      }
+      function valueBounds() {
+        var f = fieldOf(form.setting.value);
+        form.values.forEach(function(v2, i) {
+          v2.input.value = "";
+          v2.input.min = isShare(f) ? 0 : f[5];
+          v2.input.max = isShare(f) ? 100 : f[6];
+          v2.input.step = isShare(f) ? 5 : f[4];
+          v2.box.querySelector(".inputLabel").textContent = isShare(f) || f[2] === "pct" ? tf("Value {0} (%)", i + 1) : tf("Value {0}", i + 1);
+        });
+        estimate();
+      }
+      function typedValues() {
+        var f = fieldOf(form.setting.value);
+        return form.values.map(function(v2) {
+          return v2.input.value.trim() === "" ? NaN : Number(v2.input.value.replace(",", "."));
+        }).filter(function(x) {
+          return isFinite(x);
+        }).map(function(x) {
+          return isShare(f) ? x / 100 : x;
+        });
+      }
+      function estimate() {
+        var groups = Math.max(2, typedValues().length + (+form.holdout.input.value > 0 ? 1 : 0)), w = weeksNeeded[String(Math.min(groups, 5))];
+        var out = $("#rpExpEstimate");
+        out.className = "rp-result " + (w === null || w === void 0 || w > 12 ? "ko" : "mute");
+        var keep = lastCfg && lastCfg.ActivityDays || 90, days = Math.ceil(w * 7);
+        out.textContent = w === null || w === void 0 ? t("No home activity measured yet: the time a test needs cannot be estimated.") : tf("At this server's pace, about {0, plural, one {# week} other {# weeks}} to see a difference of 20 %.", Math.max(1, Math.ceil(w))) + (days > keep ? " " + tf("The activity is kept {0} days (General tab): raise it to at least {1}, otherwise the start of the test is forgotten.", keep, days) : "");
+      }
+      function blocked() {
+        var c = lastCfg || {};
+        return c.TrackActivity && c.ActivityPerAccount !== false && c.ActivityShown !== false && c.ActivityOpens !== false ? "" : t("Turn on the home activity measurement first (General tab): cards seen and opened, account and title kept.");
+      }
+      function buildForm() {
+        var box = $("#rpExpForm");
+        var setting = control(["ExpSetting", "Setting tested", "enum:" + EXP_KEYS.map(function(k) {
+          return k + "=" + fieldOf(k)[1];
+        }).join(",")], "rpExpSetting");
+        box.appendChild(setting.box);
+        form.setting = setting.input;
+        var row = el("div", { "class": "rp-row" });
+        form.values = [1, 2, 3, 4].map(function(i) {
+          var v2 = control(["ExpValue" + i, tf("Value {0}", i), "int", "", 1, 0, 0], "rpExpValue" + i);
+          row.appendChild(v2.box);
+          return v2;
+        });
+        box.appendChild(row);
+        box.appendChild(el("p", { "class": "mute" }, t("2 to 4 values; one value alone is compared with the control group. An empty field is not used.")));
+        form.sections = tokenField({
+          id: "rpExpSections",
+          label: t("Sections tested"),
+          empty: t("none"),
+          options: function() {
+            return SECS.map(function(c) {
+              return { value: c.Id, label: secTitle(c) };
+            });
+          }
+        });
+        box.appendChild(form.sections);
+        form.holdout = control(["ExpHoldout", "Control group (current settings)", "pct", "", 5, 0, 50], "rpExpHoldout");
+        form.holdout.input.value = 10;
+        form.holdout.out.textContent = sliderText(["", "", "pct"], 10);
+        box.appendChild(form.holdout.box);
+        form.by = control(["ExpBy", "Draw", "enum:Account=one value per account for the whole test,Period=each account takes the values in turn"], "rpExpBy");
+        box.appendChild(form.by.box);
+        form.period = control(["ExpPeriod", "Change of value every (days)", "int", "", 1, 1, 60], "rpExpPeriod");
+        form.period.input.value = 7;
+        box.appendChild(form.period.box);
+        var start = el("button", { is: "emby-button", type: "button", "class": "raised button-submit", id: "rpExpStart" }, t("Start the test"));
+        box.appendChild(start);
+        box.appendChild(el("span", { "class": "rp-result", id: "rpExpEstimate" }));
+        box.appendChild(el("p", { "class": "rp-result", id: "rpExpSay" }));
+        form.setting.addEventListener("change", valueBounds);
+        form.values.forEach(function(v2) {
+          v2.input.addEventListener("input", estimate);
+        });
+        form.holdout.input.addEventListener("input", function() {
+          form.holdout.out.textContent = sliderText(["", "", "pct"], form.holdout.input.value);
+          estimate();
+        });
+        form.by.input.addEventListener("change", function() {
+          form.byChosen = true;
+          form.period.box.classList.toggle("rp-hidden", form.by.input.value !== "Period");
+        });
+        start.addEventListener("click", function() {
+          act("Start", {
+            Setting: form.setting.value,
+            Values: typedValues(),
+            Sections: form.sections.__get(),
+            HoldoutPercent: +form.holdout.input.value,
+            ByPeriod: form.by.input.value === "Period",
+            PeriodDays: +form.period.input.value || 7
+          });
+        });
+        valueBounds();
+      }
+      function defaultDraw() {
+        var active = (users || []).filter(function(u) {
+          return u.ready;
+        }).length;
+        form.by.input.value = active >= 20 ? "Account" : "Period";
+        form.period.box.classList.toggle("rp-hidden", form.by.input.value !== "Period");
+      }
+      function act(what, body) {
+        var say2 = $("#rpExpSay");
+        say2.className = "rp-result mute";
+        say2.textContent = "";
+        api("POST", "Experiment/" + what, body).then(function(r) {
+          say2.className = "rp-result " + (r && r.ok ? "ok" : "ko");
+          say2.textContent = r && r.message || "";
+          if (r && r.ok) {
+            seen = null;
+            reload();
+          }
+        }, function() {
+          say2.className = "rp-result ko";
+          say2.textContent = t("call failed");
+        });
+      }
+      function renderState() {
+        var x = lastCfg && lastCfg.Experiment || null, box = $("#rpExpState"), running = !!(x && x.Running);
+        box.innerHTML = "";
+        $("#rpExpForm").classList.toggle("rp-hidden", running);
+        var why = blocked();
+        $("#rpExpStart").disabled = !!why || running;
+        $("#rpExpStart").title = why;
+        if (why) {
+          $("#rpExpSay").className = "rp-result mute";
+          $("#rpExpSay").textContent = why;
+        }
+        if (!x || !x.Since) {
+          return;
+        }
+        var f = fieldOf(x.Setting) || ["", "", "int"];
+        box.appendChild(el("p", {}, running ? tf("Running since {0}: {1} in {2}.", when(x.Since * 1e3), settingName(x.Setting), sectionNames(x.Sections)) : tf("Stopped on {0}: {1} in {2}.", when(x.Until * 1e3), settingName(x.Setting), sectionNames(x.Sections))));
+        var r = results;
+        if (r && r.variants && r.variants.length) {
+          var tb = el("table", { "class": "rp-table", id: "rpExpResults" });
+          [[t("Value"), t("Accounts"), t("Gain per card seen"), t("Chance of being the best")]].concat(r.variants.map(function(v2) {
+            return [v2.variant < 0 ? t("control group (current settings)") : shown(f, v2.value), String(v2.accounts), fixed(v2.rate, 3), pct(v2.probBest)];
+          })).forEach(function(row2, i) {
+            var tr = el("tr");
+            row2.forEach(function(c) {
+              tr.appendChild(el(i === 0 ? "th" : "td", {}, c));
+            });
+            tb.appendChild(tr);
+          });
+          box.appendChild(tb);
+          box.appendChild(el("p", { "class": "mute" }, r.weeksLeft === null || r.weeksLeft === void 0 ? t("Not enough activity yet to estimate the time left.") : r.weeksLeft === 0 ? t("Enough activity to conclude: keep the value most likely to be the best.") : tf("About {0, plural, one {# more week} other {# more weeks}} to conclude.", Math.ceil(r.weeksLeft))));
+        } else {
+          box.appendChild(el("p", { "class": "mute" }, t("No result yet: they come with the cards the accounts see, at the next full computation.")));
+        }
+        var row = el("div", { "class": "rp-row" });
+        function button(id, label, onClick) {
+          var b = el("button", { is: "emby-button", type: "button", "class": "raised", id }, label);
+          b.addEventListener("click", onClick);
+          row.appendChild(b);
+        }
+        if (running) {
+          button("rpExpStop", t("Stop the test"), function() {
+            act("Stop");
+          });
+        }
+        var best = r && (r.variants || []).filter(function(v2) {
+          return v2.variant >= 0;
+        }).sort(function(a, b) {
+          return b.probBest - a.probBest;
+        })[0];
+        if (best && !(x.Before && x.Before.length)) {
+          button("rpExpAdopt", tf("Keep {0}", shown(f, best.value)), function() {
+            if (window.confirm(tf("Write {0} into “{1}” of {2}, and stop the test? The current values are kept so you can go back.", shown(f, best.value), settingName(x.Setting), sectionNames(x.Sections)))) {
+              act("Adopt?variant=" + best.variant);
+            }
+          });
+        }
+        if (x.Before && x.Before.length) {
+          button("rpExpUndo", t("Put the previous values back"), function() {
+            act("Undo");
+          });
+        }
+        box.appendChild(row);
+      }
+      function renderExperiment(s) {
+        if (!form.byChosen) {
+          defaultDraw();
+        }
+        var run = s.engine && s.engine.LastFullRun || "", test = JSON.stringify(lastCfg && lastCfg.Experiment || null);
+        if (run !== seen) {
+          seen = run;
+          drawn = test;
+          api("GET", "Experiment/Results").then(function(r) {
+            results = r && r.results || null;
+            weeksNeeded = r && r.weeksNeeded || {};
+            estimate();
+            renderState();
+          }, function() {
+            results = null;
+            renderState();
+          });
+        } else if (test !== drawn) {
+          drawn = test;
+          renderState();
+        }
+      }
+      function wireExperiment(load2) {
+        reload = load2;
+        buildForm();
+      }
+    
       // src/Jellyfin.Plugin.RecoPlus/Web/configPage/status.js
       var users = [];
       var COUNTRIES = null;
@@ -1127,6 +1372,20 @@
         box.appendChild(d);
         return d;
       }
+      function renderKpis(s) {
+        var e = s.engine || {}, k = $("#rpKpis");
+        k.innerHTML = "";
+        k.appendChild(kpi(t("Full computation"), e.Running ? t("running…") : when(e.LastFullRun) + (e.LastFullRunSeconds ? " (" + dec(String(e.LastFullRunSeconds).replace(".", ",")) + " s)" : "")));
+        k.appendChild(kpi(t("Accounts ready"), String(e.UsersWithRecs)));
+        k.appendChild(kpi(t("Last account computation"), when(e.LastUserRun)));
+        k.appendChild(kpi("Playback Reporting", e.PlaybackReporting));
+        k.appendChild(kpi("Seerr", e.Seerr));
+        k.appendChild(kpi("Jellyfin Enhanced", e.JellyfinEnhanced || "—"));
+        k.appendChild(kpi(t("TMDb agreement (library)"), e.TmdbLibrary || "—"));
+        k.appendChild(kpi(t("Current lists (TMDb)"), e.TmdbLists || "—"));
+        k.appendChild(kpi(t("Home rows"), String(s.hss || "").replace(/\s*\(.*$/, ""), s.hss));
+        k.appendChild(kpi(t("User page"), s.userPage || "—"));
+      }
       function renderStatus(s) {
         lastStatus = s;
         if (Array.isArray(s.countries) && JSON.stringify(s.countries) !== countriesSeen) {
@@ -1153,23 +1412,14 @@
         (s.alerts || []).forEach(function(a) {
           alertBox(al, "⚠ " + a.Title, a.Message);
         });
-        var e = s.engine || {}, k = $("#rpKpis");
-        k.innerHTML = "";
-        k.appendChild(kpi(t("Full computation"), e.Running ? t("running…") : when(e.LastFullRun) + (e.LastFullRunSeconds ? " (" + dec(String(e.LastFullRunSeconds).replace(".", ",")) + " s)" : "")));
-        k.appendChild(kpi(t("Accounts ready"), String(e.UsersWithRecs)));
-        k.appendChild(kpi(t("Last account computation"), when(e.LastUserRun)));
-        k.appendChild(kpi("Playback Reporting", e.PlaybackReporting));
-        k.appendChild(kpi("Seerr", e.Seerr));
-        k.appendChild(kpi("Jellyfin Enhanced", e.JellyfinEnhanced || "—"));
-        k.appendChild(kpi(t("TMDb agreement (library)"), e.TmdbLibrary || "—"));
-        k.appendChild(kpi(t("Current lists (TMDb)"), e.TmdbLists || "—"));
-        k.appendChild(kpi(t("Home rows"), String(s.hss || "").replace(/\s*\(.*$/, ""), s.hss));
-        k.appendChild(kpi(t("User page"), s.userPage || "—"));
+        var e = s.engine || {};
+        renderKpis(s);
         if (e.LastError) {
           alertBox(al, t("Last computation error"), e.LastError);
         }
         renderMeasure(e.Measure);
         renderActivity(e.Activity);
+        renderExperiment(s);
         var ct = $("#rpChecks");
         ct.innerHTML = "";
         var mbe = (s.checks || []).filter(function(c) {
@@ -1423,10 +1673,10 @@
           return [{ value: "*", label: t("international (no country favored)") }].concat(countryOptions());
         }
         var list = k === "ExcludedTags" ? facets && facets.tags || [] : (facets && facets.genres || []).concat(genres);
-        var seen = {};
+        var seen2 = {};
         return list.filter(function(x) {
           var l = String(x).toLowerCase();
-          return seen[l] ? false : seen[l] = true;
+          return seen2[l] ? false : seen2[l] = true;
         }).map(function(x) {
           return { value: x, label: x };
         });
@@ -2333,10 +2583,10 @@
         if (focus && $("#" + focus)) {
           $("#" + focus).focus({ preventScroll: true });
         }
-        var shown = REVEAL && $('#rpSections .rp-section[data-id="' + REVEAL + '"]');
+        var shown2 = REVEAL && $('#rpSections .rp-section[data-id="' + REVEAL + '"]');
         REVEAL = null;
-        if (shown && typeof shown.scrollIntoView === "function") {
-          shown.scrollIntoView({ block: "nearest" });
+        if (shown2 && typeof shown2.scrollIntoView === "function") {
+          shown2.scrollIntoView({ block: "nearest" });
         }
         sectionsWhen();
         renderAddOptions();
@@ -3628,15 +3878,15 @@
         });
       });
       page.querySelector(".rp-tablist").addEventListener("keydown", function(e) {
-        var shown = Array.prototype.filter.call(page.querySelectorAll(".rp-tab"), function(x) {
+        var shown2 = Array.prototype.filter.call(page.querySelectorAll(".rp-tab"), function(x) {
           return getComputedStyle(x).display !== "none";
         });
-        var i = shown.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: shown.length - 1 }[e.key];
+        var i = shown2.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: shown2.length - 1 }[e.key];
         if (i < 0 || to === void 0) {
           return;
         }
         e.preventDefault();
-        shown[(to + shown.length) % shown.length].focus();
+        shown2[(to + shown2.length) % shown2.length].focus();
       });
       openTab(page.querySelector(".rp-tab.on"));
       page.addEventListener("keydown", function(e) {
@@ -3721,8 +3971,92 @@
           download("Activity/Export", "reco-activity", $("#rpActivityExport"), $("#rpActivityState"));
         });
       }
+      function wireCalibration() {
+        var calData = null;
+        function calWarn() {
+          var m = $("#rpCalMethod").value, box = $("#rpCalData");
+          if (!calData) {
+            box.textContent = "";
+            return;
+          }
+          var d = (calData.methods || {})[m];
+          box.className = "rp-result " + (d && d.level === "sufficient" ? "ok" : d && d.level === "borderline" ? "mute" : "ko");
+          box.textContent = d ? (d.level === "sufficient" ? "✔ " : "⚠ ") + tf("Current history: {0}", d.message) : "";
+          Array.prototype.forEach.call($("#rpCalMethod").options, function(o) {
+            var x = (calData.methods || {})[o.value];
+            if (o.__base === void 0) {
+              o.__base = o.textContent;
+            }
+            o.textContent = o.__base + (x ? tf(" — history {0}", x.label || t(x.level)) : "");
+          });
+        }
+        function calLoad() {
+          api("GET", "Calibration/Data").then(function(d) {
+            calData = d;
+            calWarn();
+          }, function() {
+            calData = null;
+            calWarn();
+          });
+        }
+        $("#rpCalMethod").addEventListener("change", function() {
+          var v2 = $("#rpCalMethod").value;
+          calWarn();
+          ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
+            cfg.CalibrationMethod = v2;
+            if (lastCfg) {
+              lastCfg.CalibrationMethod = v2;
+            }
+            return ApiClient.updatePluginConfiguration(pluginId, cfg);
+          });
+        });
+        page.querySelector('.rp-tab[data-tab="calibrage"]').addEventListener("click", calLoad);
+        $("#rpCalStart").addEventListener("click", function() {
+          api("POST", "Calibration/Start").then(refresh, refresh);
+        });
+        function calibValue(f) {
+          var e = $("#" + fid(f));
+          return f[2] === "int" || f[2] === "num" ? numberOf(e.value, f[2]) : e.value;
+        }
+        page.querySelectorAll('[data-fields="calib"] input, [data-fields="calib"] select').forEach(function(e) {
+          e.addEventListener("change", function() {
+            var st = $("#rpCalOptState");
+            ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
+              F.filter(function(f) {
+                return f[7] === "calib";
+              }).forEach(function(f) {
+                cfg[f[0]] = calibValue(f);
+                if (lastCfg) {
+                  lastCfg[f[0]] = cfg[f[0]];
+                }
+              });
+              return ApiClient.updatePluginConfiguration(pluginId, cfg);
+            }).then(function() {
+              st.textContent = t("saved");
+            }, function() {
+              st.textContent = t("saving failed");
+            });
+          });
+        });
+        $("#rpCalExport").addEventListener("click", function() {
+          download("Calibration/Export", "reco-calibration", $("#rpCalExport"), $("#rpCalExportState"));
+        });
+        $("#rpCalCancel").addEventListener("click", function() {
+          api("POST", "Calibration/Cancel").then(refresh, refresh);
+        });
+        $("#rpCalApply").addEventListener("click", function() {
+          var msg = $("#rpCalApply").__recommended ? t("Apply the proposed settings? (the current ones are kept so you can go back)") : t("These settings are NOT recommended (no gain, uncertain or negligible). Apply them anyway? (the current ones are kept so you can go back)");
+          if (confirm(msg)) {
+            api("POST", "Calibration/Apply").then(load, load);
+          }
+        });
+        $("#rpCalRollback").addEventListener("click", function() {
+          api("POST", "Calibration/Rollback").then(load, load);
+        });
+      }
       function wire() {
         wireActivity();
+        wireExperiment(load);
         $("#rpSectionAdd").addEventListener("click", secAdd);
         $("#rpBulk").addEventListener("click", function() {
           bulkMode(!BULK);
@@ -3813,87 +4147,7 @@
             api("POST", "Engine/Reset").then(load, load);
           }
         });
-        var calData = null;
-        function calWarn() {
-          var m = $("#rpCalMethod").value, box = $("#rpCalData");
-          if (!calData) {
-            box.textContent = "";
-            return;
-          }
-          var d = (calData.methods || {})[m];
-          box.className = "rp-result " + (d && d.level === "sufficient" ? "ok" : d && d.level === "borderline" ? "mute" : "ko");
-          box.textContent = d ? (d.level === "sufficient" ? "✔ " : "⚠ ") + tf("Current history: {0}", d.message) : "";
-          Array.prototype.forEach.call($("#rpCalMethod").options, function(o) {
-            var x = (calData.methods || {})[o.value];
-            if (o.__base === void 0) {
-              o.__base = o.textContent;
-            }
-            o.textContent = o.__base + (x ? tf(" — history {0}", x.label || t(x.level)) : "");
-          });
-        }
-        function calLoad() {
-          api("GET", "Calibration/Data").then(function(d) {
-            calData = d;
-            calWarn();
-          }, function() {
-            calData = null;
-            calWarn();
-          });
-        }
-        $("#rpCalMethod").addEventListener("change", function() {
-          var v2 = $("#rpCalMethod").value;
-          calWarn();
-          ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
-            cfg.CalibrationMethod = v2;
-            if (lastCfg) {
-              lastCfg.CalibrationMethod = v2;
-            }
-            return ApiClient.updatePluginConfiguration(pluginId, cfg);
-          });
-        });
-        page.querySelector('.rp-tab[data-tab="calibrage"]').addEventListener("click", calLoad);
-        $("#rpCalStart").addEventListener("click", function() {
-          api("POST", "Calibration/Start").then(refresh, refresh);
-        });
-        function calibValue(f) {
-          var e = $("#" + fid(f));
-          return f[2] === "int" || f[2] === "num" ? numberOf(e.value, f[2]) : e.value;
-        }
-        page.querySelectorAll('[data-fields="calib"] input, [data-fields="calib"] select').forEach(function(e) {
-          e.addEventListener("change", function() {
-            var st = $("#rpCalOptState");
-            ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
-              F.filter(function(f) {
-                return f[7] === "calib";
-              }).forEach(function(f) {
-                cfg[f[0]] = calibValue(f);
-                if (lastCfg) {
-                  lastCfg[f[0]] = cfg[f[0]];
-                }
-              });
-              return ApiClient.updatePluginConfiguration(pluginId, cfg);
-            }).then(function() {
-              st.textContent = t("saved");
-            }, function() {
-              st.textContent = t("saving failed");
-            });
-          });
-        });
-        $("#rpCalExport").addEventListener("click", function() {
-          download("Calibration/Export", "reco-calibration", $("#rpCalExport"), $("#rpCalExportState"));
-        });
-        $("#rpCalCancel").addEventListener("click", function() {
-          api("POST", "Calibration/Cancel").then(refresh, refresh);
-        });
-        $("#rpCalApply").addEventListener("click", function() {
-          var msg = $("#rpCalApply").__recommended ? t("Apply the proposed settings? (the current ones are kept so you can go back)") : t("These settings are NOT recommended (no gain, uncertain or negligible). Apply them anyway? (the current ones are kept so you can go back)");
-          if (confirm(msg)) {
-            api("POST", "Calibration/Apply").then(load, load);
-          }
-        });
-        $("#rpCalRollback").addEventListener("click", function() {
-          api("POST", "Calibration/Rollback").then(load, load);
-        });
+        wireCalibration();
         $("#rpPreviewBtn").addEventListener("click", function() {
           api("GET", "Preview?userId=" + encodeURIComponent($("#rpPreviewUser").value)).then(function(r) {
             renderCards(r.cards || []);
@@ -3930,12 +4184,12 @@
         tagExp(page);
         wire();
       }, function(e) {
-        var form = page.querySelector("#rpForm");
+        var form2 = page.querySelector("#rpForm");
         var p = document.createElement("p");
         p.className = "rp-badcode ko";
         p.textContent = e && e.message === UI_STALE ? t("Page components are from another version of Reco+: reload the page. If this persists, restart Jellyfin, or empty the cache of the proxy in front of it.") : t("Page components could not be loaded: reload the page.");
-        if (form) {
-          form.before(p);
+        if (form2) {
+          form2.before(p);
         }
       });
       page.__rpReady = ready;

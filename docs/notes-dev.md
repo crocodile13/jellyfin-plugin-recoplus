@@ -156,8 +156,14 @@ removed in the same commit as the change.
     (`RecoService.SectionsOf`). Results at the full computation (`EngineStatus.Experiment`, `Experiments.Analyse`): the
     activity of its sections between `Since` and `Until`, credited to the variant drawn again at each event's time
     (nothing remembered), gain per unit of attention, probability of being the best, weeks left; read by
-    `GET RecoPlus/Experiment/Results`. Accounts in « totals only » mode cannot be credited to a variant. Not yet: the
-    Status tab's box (start, stop, adopt, roll back), its plan awaits the maintainer's agreement.
+    `GET RecoPlus/Experiment/Results` (with the weeks a new test would take at the server's pace, `Experiments.Pace`).
+    Accounts in « totals only » mode cannot be credited to a variant. Actions (`ExperimentController`, configuration
+    methods `StartExperiment` / `StopExperiment` / `Adopt` / `UndoAdoption`, each followed by a full computation):
+    start refused with its reason (activity not measured per account in its sections, nothing to compare, one running),
+    keep a value (written within the section's bounds, previous values in `Before`), undo. Page: « Settings test » box
+    of the State tab (`configPage/experiment.js`, experimental mode only; plan agreed by the maintainer 2026-12-20): the
+    form is built once, the results read again only after a new full computation; the list of settings is the server's
+    enum (web.test.mjs). Activity older than `ActivityDays` is forgotten, so a test longer than that loses its start.
   - Missing plugins (`Integration/Dependencies.cs`): Home Screen Sections missing, File Transformation missing while HSS
     or Plugin Pages needs it, Plugin Pages missing while the users page is on; said in large at the top of the
     configuration page, on every tab (`dependencies` of `RecoPlus/Status`, the maintainer's request), with the repository

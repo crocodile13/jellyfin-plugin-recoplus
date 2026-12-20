@@ -1,4 +1,5 @@
 import { checkCountries } from './countries.js';
+import { wireExperiment } from './experiment.js';
 import { build, fill, lastCfg, read, setLastCfg, tagExp } from './fields.js';
 import { fieldChanged } from './greying.js';
 import { loadLanguage, t, tf, translateDom } from './i18n.js';
@@ -100,8 +101,62 @@ function wireActivity() {
     });
     $('#rpActivityExport').addEventListener('click', function () { download('Activity/Export', 'reco-activity', $('#rpActivityExport'), $('#rpActivityState')); });
 }
+// calibration tab: method and settings saved as soon as they change, run, export, apply or roll back
+function wireCalibration() {
+    // calibration method: saved as soon as it changes; warning if the history is not enough
+    var calData = null;
+    function calWarn() {
+        var m = $('#rpCalMethod').value, box = $('#rpCalData');
+        if (!calData) { box.textContent = ''; return; }
+        var d = (calData.methods || {})[m];
+        box.className = 'rp-result ' + (d && d.level === 'sufficient' ? 'ok' : (d && d.level === 'borderline' ? 'mute' : 'ko'));
+        box.textContent = d ? (d.level === 'sufficient' ? '✔ ' : '⚠ ') + tf('Current history: {0}', d.message) : '';
+        Array.prototype.forEach.call($('#rpCalMethod').options, function (o) {
+            var x = (calData.methods || {})[o.value];
+            if (o.__base === undefined) { o.__base = o.textContent; }
+            o.textContent = o.__base + (x ? tf(' — history {0}', x.label || t(x.level)) : '');
+        });
+    }
+    function calLoad() {
+        api('GET', 'Calibration/Data').then(function (d) { calData = d; calWarn(); }, function () { calData = null; calWarn(); });
+    }
+    $('#rpCalMethod').addEventListener('change', function () {
+        var v = $('#rpCalMethod').value;
+        calWarn();
+        ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { cfg.CalibrationMethod = v; if (lastCfg) { lastCfg.CalibrationMethod = v; } return ApiClient.updatePluginConfiguration(pluginId, cfg); });
+    });
+    page.querySelector('.rp-tab[data-tab="calibrage"]').addEventListener('click', calLoad);
+    $('#rpCalStart').addEventListener('click', function () { api('POST', 'Calibration/Start').then(refresh, refresh); });
+    // calibration settings: saved as soon as they change (only them: the rest of the form is not touched)
+    function calibValue(f) {
+        var e = $('#' + fid(f));
+        return f[2] === 'int' || f[2] === 'num' ? numberOf(e.value, f[2]) : e.value;
+    }
+    page.querySelectorAll('[data-fields="calib"] input, [data-fields="calib"] select').forEach(function (e) {
+        e.addEventListener('change', function () {
+            var st = $('#rpCalOptState');
+            ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                F.filter(function (f) { return f[7] === 'calib'; }).forEach(function (f) {
+                    cfg[f[0]] = calibValue(f);
+                    if (lastCfg) { lastCfg[f[0]] = cfg[f[0]]; }
+                });
+                return ApiClient.updatePluginConfiguration(pluginId, cfg);
+            }).then(function () { st.textContent = t('saved'); }, function () { st.textContent = t('saving failed'); });
+        });
+    });
+    $('#rpCalExport').addEventListener('click', function () { download('Calibration/Export', 'reco-calibration', $('#rpCalExport'), $('#rpCalExportState')); });
+    $('#rpCalCancel').addEventListener('click', function () { api('POST', 'Calibration/Cancel').then(refresh, refresh); });
+    $('#rpCalApply').addEventListener('click', function () {
+        var msg = $('#rpCalApply').__recommended
+            ? t('Apply the proposed settings? (the current ones are kept so you can go back)')
+            : t('These settings are NOT recommended (no gain, uncertain or negligible). Apply them anyway? (the current ones are kept so you can go back)');
+        if (confirm(msg)) { api('POST', 'Calibration/Apply').then(load, load); }
+    });
+    $('#rpCalRollback').addEventListener('click', function () { api('POST', 'Calibration/Rollback').then(load, load); });
+}
 function wire() {
     wireActivity();
+    wireExperiment(load);
     // sections: a new one from a template (at the end, so the least priority), or the default ones
     $('#rpSectionAdd').addEventListener('click', secAdd);
     $('#rpBulk').addEventListener('click', function () { bulkMode(!BULK); });
@@ -159,56 +214,7 @@ function wire() {
     $('#rpEngineReset').addEventListener('click', function () {
         if (confirm(t('Reset engine settings to defaults? (the current ones are kept to roll back; the General and Home tabs do not change)'))) { api('POST', 'Engine/Reset').then(load, load); }
     });
-    // calibration method: saved as soon as it changes; warning if the history is not enough
-    var calData = null;
-    function calWarn() {
-        var m = $('#rpCalMethod').value, box = $('#rpCalData');
-        if (!calData) { box.textContent = ''; return; }
-        var d = (calData.methods || {})[m];
-        box.className = 'rp-result ' + (d && d.level === 'sufficient' ? 'ok' : (d && d.level === 'borderline' ? 'mute' : 'ko'));
-        box.textContent = d ? (d.level === 'sufficient' ? '✔ ' : '⚠ ') + tf('Current history: {0}', d.message) : '';
-        Array.prototype.forEach.call($('#rpCalMethod').options, function (o) {
-            var x = (calData.methods || {})[o.value];
-            if (o.__base === undefined) { o.__base = o.textContent; }
-            o.textContent = o.__base + (x ? tf(' — history {0}', x.label || t(x.level)) : '');
-        });
-    }
-    function calLoad() {
-        api('GET', 'Calibration/Data').then(function (d) { calData = d; calWarn(); }, function () { calData = null; calWarn(); });
-    }
-    $('#rpCalMethod').addEventListener('change', function () {
-        var v = $('#rpCalMethod').value;
-        calWarn();
-        ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { cfg.CalibrationMethod = v; if (lastCfg) { lastCfg.CalibrationMethod = v; } return ApiClient.updatePluginConfiguration(pluginId, cfg); });
-    });
-    page.querySelector('.rp-tab[data-tab="calibrage"]').addEventListener('click', calLoad);
-    $('#rpCalStart').addEventListener('click', function () { api('POST', 'Calibration/Start').then(refresh, refresh); });
-    // calibration settings: saved as soon as they change (only them: the rest of the form is not touched)
-    function calibValue(f) {
-        var e = $('#' + fid(f));
-        return f[2] === 'int' || f[2] === 'num' ? numberOf(e.value, f[2]) : e.value;
-    }
-    page.querySelectorAll('[data-fields="calib"] input, [data-fields="calib"] select').forEach(function (e) {
-        e.addEventListener('change', function () {
-            var st = $('#rpCalOptState');
-            ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
-                F.filter(function (f) { return f[7] === 'calib'; }).forEach(function (f) {
-                    cfg[f[0]] = calibValue(f);
-                    if (lastCfg) { lastCfg[f[0]] = cfg[f[0]]; }
-                });
-                return ApiClient.updatePluginConfiguration(pluginId, cfg);
-            }).then(function () { st.textContent = t('saved'); }, function () { st.textContent = t('saving failed'); });
-        });
-    });
-    $('#rpCalExport').addEventListener('click', function () { download('Calibration/Export', 'reco-calibration', $('#rpCalExport'), $('#rpCalExportState')); });
-    $('#rpCalCancel').addEventListener('click', function () { api('POST', 'Calibration/Cancel').then(refresh, refresh); });
-    $('#rpCalApply').addEventListener('click', function () {
-        var msg = $('#rpCalApply').__recommended
-            ? t('Apply the proposed settings? (the current ones are kept so you can go back)')
-            : t('These settings are NOT recommended (no gain, uncertain or negligible). Apply them anyway? (the current ones are kept so you can go back)');
-        if (confirm(msg)) { api('POST', 'Calibration/Apply').then(load, load); }
-    });
-    $('#rpCalRollback').addEventListener('click', function () { api('POST', 'Calibration/Rollback').then(load, load); });
+    wireCalibration();
     $('#rpPreviewBtn').addEventListener('click', function () {
         api('GET', 'Preview?userId=' + encodeURIComponent($('#rpPreviewUser').value)).then(function (r) {
             renderCards(r.cards || []);

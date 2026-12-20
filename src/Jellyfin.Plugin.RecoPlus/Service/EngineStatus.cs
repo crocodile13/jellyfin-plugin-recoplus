@@ -46,5 +46,8 @@ public sealed class EngineStatus
     /// <summary>Where the experiment stands (null before one ever started; recomputed at each full computation).</summary>
     public Experiments.Analysis? Experiment { get; set; }
 
+    /// <summary>Attention per week and gain per unit of attention of the last weeks (time an experiment would take).</summary>
+    public (double PerWeek, double Rate) ExperimentPace { get; set; }
+
     public bool Running { get; set; }
 }
