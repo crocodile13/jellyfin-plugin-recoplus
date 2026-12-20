@@ -64,12 +64,9 @@ public sealed partial class RecoService
         }
 
         var own = new Dictionary<string, HomeSection>(run.Sections, StringComparer.Ordinal);
-        foreach (var id in e.Sections)
+        foreach (var id in e.Sections.Where(own.ContainsKey))
         {
-            if (own.TryGetValue(id, out var hs))
-            {
-                own[id] = Experiments.Apply(hs, e.Setting, e.Values[v]);
-            }
+            own[id] = Experiments.Apply(own[id], e.Setting, e.Values[v]);
         }
 
         return own;
