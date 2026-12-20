@@ -28,6 +28,7 @@ from pathlib import Path
 
 import anchored
 import eco
+import status_checks
 from browser_errors import classify_home_errors, report_page_errors, watch_console
 from catalog import MOVIES, PERSONAS, SERIES
 
@@ -586,12 +587,8 @@ def report(lib, users):
         "version": status.get("version"), "checks": status.get("checks"), "disabled": status.get("disabled"), "hss": status.get("hss"),
         "engine": {k: status["engine"].get(k) for k in ("UsersWithRecs", "LastError", "PlaybackReporting", "JellyfinEnhanced", "Seerr", "TmdbLists", "TmdbListCounts")},
         "alerts": status.get("alerts")}, "accounts": {}}
-    for c in status.get("checks") or []:
-        name = c["check"]
-        optional = any(x in name for x in ("Home Screen Sections", "Jellyfin Enhanced", "Media Bar", "LocalRecs"))
-        wanted = ("hss" in EXPECT and "Home Screen" in name) or ("je" in EXPECT and "Enhanced" in name)
-        if not c["ok"] and (not optional or wanted):
-            problems.append(f"vérification « {name} » : {c['detail']}")
+    problems.extend(status_checks.failed(status.get("checks"), EXPECT))
+    out["client web plus ancien"] = status_checks.older_web_client(BASE, "anime", PASSWORDS["anime"], lambda: call("GET", "/RecoPlus/Status").get("checks"), problems)
     if status.get("disabled"):
         problems.append(f"parties coupées : {status['disabled']}")
     je_state = status["engine"].get("JellyfinEnhanced") or ""

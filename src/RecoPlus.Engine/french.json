@@ -1234,5 +1234,8 @@
   "Unless better rated or more popular than the version watched": "Sauf si mieux notée ou plus populaire que la version vue",
   "That other version keeps its place when its rating or its number of votes is higher than the version the account watched (Hunter × Hunter of 2011 after the 1999 series). Default: on.": "Cette autre version garde sa place quand sa note ou son nombre de votes dépasse ceux de la version que le compte a vue (Hunter × Hunter de 2011 après la série de 1999). Défaut : activé.",
   "no other version pushed back (0 %)": "aucune autre version reculée (0 %)",
-  "detection measured only on chosen cases (the test library has no remake); effect not yet measured on real histories": "détection mesurée seulement sur des cas choisis (la bibliothèque de test n'a pas de remake) ; effet pas encore mesuré sur de vrais historiques"
+  "detection measured only on chosen cases (the test library has no remake); effect not yet measured on real histories": "détection mesurée seulement sur des cas choisis (la bibliothèque de test n'a pas de remake) ; effet pas encore mesuré sur de vrais historiques",
+  "Jellyfin web client": "Client web de Jellyfin",
+  "{0}, as the server": "{0}, comme le serveur",
+  "a browser uses the web client of Jellyfin {0}, older than the server ({1}): Home Screen Sections cannot draw its rows there, they stay empty. Update the server's web client (jellyfin-web package or web folder) to the server's version, then reload the browser.": "un navigateur utilise le client web de Jellyfin {0}, plus ancien que le serveur ({1}) : Home Screen Sections ne peut pas y dessiner ses rangées, qui restent vides. Mettez le client web du serveur (paquet jellyfin-web ou dossier web) à la version du serveur, puis rechargez le navigateur."
 }

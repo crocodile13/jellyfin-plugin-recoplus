@@ -567,7 +567,7 @@ public sealed class RecoController : RecoControllerBase
             alerts = _notifier.Active.Select(a => new { a.Key, Title = L(a.Title), Message = L(a.Message), a.At }),
             // missing plugins a configured part depends on: at the top of the page, on every tab
             dependencies = Dependencies.Current(Plugin.Instance!.Configuration).Select(w => new { w.Key, Title = L(w.Title), Message = L(w.Message) }),
-            checks = g?.Checks.ToList().Select(c => new { check = L(c.Check), ok = c.Ok, detail = L(c.Detail) }),
+            checks = g?.Current().Select(c => new { check = L(c.Check), ok = c.Ok, detail = L(c.Detail) }),
             disabled = g?.Disabled.ToDictionary(kv => L(CompatibilityGuard.Label(kv.Key)), kv => L(kv.Value)),
             hss = L(HomeScreenSectionsIntegration.State),
             userPage = L(PluginPagesIntegration.State),
