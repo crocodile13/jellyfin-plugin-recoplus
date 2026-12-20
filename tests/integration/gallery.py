@@ -120,6 +120,11 @@ def config(url: str, server_id: str, admin: tuple, folder: Path, viewport: dict,
             page.click("label:has(#rpBulkAll)")   # every section ticked: the editor and its unchanged / changed states
             time.sleep(1)
             report["modifier plusieurs sections"] = {"tuiles": tiles(page, folder, "20-modifier-plusieurs-sections"), **page.evaluate(LAYOUT_JS)}
+            # experiment mode on (a setting of this browser): the State tab with its settings test box
+            page.evaluate("""() => { const b = document.querySelector('#rpExp'); if (!b.checked) { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); } }""")
+            page.click('.rp-tab[data-tab="etat"]')
+            time.sleep(1.5)
+            report["test de réglages"] = {"tuiles": tiles(page, folder, "21-etat-mode-experimental"), **page.evaluate(LAYOUT_JS)}
         report["erreurs"] = errors[:10]
         b.close()
     return report

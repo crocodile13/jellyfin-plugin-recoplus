@@ -8,7 +8,7 @@
   "src/RecoPlus.Engine/Calibrator.cs": 1256,
   "src/RecoPlus.Engine/Recommender.cs": 898,
   "tests/client/client.test.mjs": 603,
-  "tests/client/configpage.test.mjs": 1574,
+  "tests/client/configpage.test.mjs": 1408,
   "tests/integration/sim.py": 3134
  },
  "functions": {
@@ -25,8 +25,8 @@
   "src/Jellyfin.Plugin.RecoPlus/Integration/SimilarItemsManagerDecorator.cs::MovieRecommendations": 85,
   "src/Jellyfin.Plugin.RecoPlus/Seerr/SeerrService.cs::RefreshAsync": 83,
   "src/Jellyfin.Plugin.RecoPlus/Service/RecoWorker.cs::ExecuteAsync": 108,
-  "src/Jellyfin.Plugin.RecoPlus/Web/configPage/main.js::wire": 131,
-  "src/Jellyfin.Plugin.RecoPlus/Web/configPage/status.js::renderStatus": 100,
+  "src/Jellyfin.Plugin.RecoPlus/Web/configPage/main.js::wire": 83,
+  "src/Jellyfin.Plugin.RecoPlus/Web/configPage/status.js::renderStatus": 91,
   "src/RecoPlus.Engine/Calibrator.cs::Calibrate": 228,
   "src/RecoPlus.Engine/ChoiceModel.cs::Eval": 103,
   "src/RecoPlus.Engine/Core.cs::Signal": 95,
