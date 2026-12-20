@@ -38,7 +38,7 @@ public class ExperimentsTests
     public void ByPeriodAnAccountComparesTheVariantsItself()
     {
         var e = new Experiments.Spec("exp3", 2, 0, Experiments.Unit.Period, 7);
-        var seen = Enumerable.Range(0, 20).Select(w => Experiments.Assign(e, Account(1), Now + (w * 7 * Core.Day))).ToHashSet();
+        var seen = Enumerable.Range(0, 20).Select(w => Experiments.Assign(e, Account(1), Now + (w * 7.0 * Core.Day))).ToHashSet();
         Assert.Equal(new HashSet<int> { 0, 1 }, seen);
         // the same week: the same variant
         Assert.Equal(Experiments.Assign(e, Account(1), Now), Experiments.Assign(e, Account(1), Now + Core.Day * 0.1));
