@@ -317,7 +317,7 @@ jobs:
           rm media/sample.mkv
           docker run -d --name jf -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" -v "$PWD/media:/media:ro" "$IMG"
 
-      # the settings page kept open in one browser tab across the update (upgrade.py, same_tab)
+      # the settings page kept open in one browser tab across the update, behind a cache (upgrade.py, SameTab)
       - name: Browser (Playwright)
         run: tests/integration/fetch.sh browser
 
