@@ -203,7 +203,7 @@ public sealed class CompatibilityGuard : IHostedService
     {
         try
         {
-            return _sp.GetService<ISessionManager>()?.Sessions.Select(s => ((string?)s.Client, (string?)s.ApplicationVersion)).ToList() ?? new();
+            return _sp.GetService<ISessionManager>()?.Sessions.Select<SessionInfo, (string? Client, string? Version)>(s => (s.Client, s.ApplicationVersion)).ToList() ?? new();
         }
         catch (Exception ex) when (Faults.Contained(ex))
         {
