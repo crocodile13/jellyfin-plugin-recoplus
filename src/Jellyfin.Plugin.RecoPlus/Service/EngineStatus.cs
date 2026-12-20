@@ -43,5 +43,8 @@ public sealed class EngineStatus
     /// <summary>Home activity summed up (null without data; measure off by default).</summary>
     public HomeActivity.Summary? Activity { get; set; }
 
+    /// <summary>Where the experiment stands (null before one ever started; recomputed at each full computation).</summary>
+    public Experiments.Analysis? Experiment { get; set; }
+
     public bool Running { get; set; }
 }

@@ -287,7 +287,7 @@ public sealed partial class RecoService
         return prep;
     }
 
-    /// <summary>After every account: vectors kept for « More like this », engine status, home activity, cache saved.</summary>
+    /// <summary>After every account: vectors kept for « More like this », engine status, home activity and the experiment's results, cache saved.</summary>
     private void Finish(Guid? only, Configuration.PluginConfiguration cfg, LibrarySnapshot lib, Dictionary<string, SparseVector> vec,
         Dictionary<string, Dictionary<string, Interaction>> hist, Dictionary<string, Title> titles, double now)
     {
@@ -301,9 +301,10 @@ public sealed partial class RecoService
         // home activity: forgotten beyond the age kept, then summed up (plays matched with the history)
         _activity.Expire(cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);
         var activity = _activity.Snapshot();
-        Status.Activity = activity.Values.Any(l => l.Count > 0)
-            ? HomeActivity.Summarize(activity, hist, titles, now, Math.Clamp(cfg.ActivityStartDays, 1, 60), Math.Clamp(cfg.ActivityFinishDays, 1, 180))
-            : null;
+        double startDays = Math.Clamp(cfg.ActivityStartDays, 1, 60), finishDays = Math.Clamp(cfg.ActivityFinishDays, 1, 180);
+        Status.Activity = activity.Values.Any(l => l.Count > 0) ? HomeActivity.Summarize(activity, hist, titles, now, startDays, finishDays) : null;
+        Status.Experiment = cfg.Experiment?.Analyse(activity, (user, e) => HomeActivity.Outcome(e, hist.GetValueOrDefault(user)?.GetValueOrDefault(e.Item),
+            titles.GetValueOrDefault(e.Item), startDays, finishDays), now);
         if (only is null)
         {
             Interlocked.Exchange(ref _dirty, 0);

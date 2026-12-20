@@ -123,12 +123,9 @@ public static partial class HomeActivity
             foreach (var e in events.Where(Valid).OrderBy(e => e.T))
             {
                 oldest = Math.Min(oldest, e.T);
-                bool started = false, finished = false;
-                if (e.Kind == Open && e.Item.Length > 0 && credited.Add(e.Item) && h?.GetValueOrDefault(e.Item) is { } x && x.Start >= e.T && Measurement.Began(x))
-                {
-                    started = x.Start - e.T <= startDays * Core.Day;
-                    finished = Measurement.Finished(x, titles.GetValueOrDefault(e.Item)) && Math.Max(x.Last, x.Start) - e.T <= finishDays * Core.Day;
-                }
+                var (started, finished) = e.Kind == Open && e.Item.Length > 0 && credited.Add(e.Item)
+                    ? Outcome(e, h?.GetValueOrDefault(e.Item), titles.GetValueOrDefault(e.Item), startDays, finishDays)
+                    : (false, false);
 
                 var section = HomeRows.SectionOf(e.Row);
                 foreach (var c in new[] { s.All, Get(s.BySection, section), Get(s.ByPosition, Measurement.Bucket(e.Pos)), Get(s.BySettings, section + " · " + e.Fp) })
@@ -145,6 +142,16 @@ public static partial class HomeActivity
         s.Days = Math.Round(Math.Max(0, now - oldest) / Core.Day, 1);
         return s;
     }
+
+    /// <summary>
+    /// What followed an opening, from the title's history: « started » if its first play follows the opening by less than
+    /// <paramref name="startDays"/> days, « finished » if it is watched in full within <paramref name="finishDays"/> days.
+    /// A play before the opening owes nothing to the home screen.
+    /// </summary>
+    public static (bool Started, bool Finished) Outcome(Event opening, Interaction? played, Title? title, double startDays, double finishDays)
+        => played is { } x && x.Start >= opening.T && Measurement.Began(x)
+            ? (x.Start - opening.T <= startDays * Core.Day, Measurement.Finished(x, title) && Math.Max(x.Last, x.Start) - opening.T <= finishDays * Core.Day)
+            : (false, false);
 
     private static Counts Get(SortedDictionary<string, Counts> d, string k)
     {
