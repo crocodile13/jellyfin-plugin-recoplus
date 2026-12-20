@@ -150,7 +150,14 @@ removed in the same commit as the change.
     small household; kinds recorded, detail per account or totals only (`*`), bounded age and number, accounts and
     sections followed, refusal by the user (`UserCanSetActivity`); each section's settings kept once per fingerprint
     (reserved key `~settings`, never forgotten by `Retain`). Summary at the full computation (`EngineStatus.Activity`),
-    table in the Status tab. Next plan (memory « home activity tracking »): experiments on the settings.
+    table in the Status tab.
+  - Experiments on a section setting (experiment mode, off; `Experiments*.cs`, `ExperimentConfig`): each account's
+    variant drawn from a hash (`Assign`, per account or per period), applied to a copy of its sections
+    (`RecoService.SectionsOf`). Results at the full computation (`EngineStatus.Experiment`, `Experiments.Analyse`): the
+    activity of its sections between `Since` and `Until`, credited to the variant drawn again at each event's time
+    (nothing remembered), gain per unit of attention, probability of being the best, weeks left; read by
+    `GET RecoPlus/Experiment/Results`. Accounts in « totals only » mode cannot be credited to a variant. Not yet: the
+    Status tab's box (start, stop, adopt, roll back), its plan awaits the maintainer's agreement.
   - Missing plugins (`Integration/Dependencies.cs`): Home Screen Sections missing, File Transformation missing while HSS
     or Plugin Pages needs it, Plugin Pages missing while the users page is on; said in large at the top of the
     configuration page, on every tab (`dependencies` of `RecoPlus/Status`, the maintainer's request), with the repository
