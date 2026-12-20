@@ -21,8 +21,8 @@ Jellyfin's built-in recommendations rely largely on chance. **Reco+ replaces the
 - **Transparent**: every recommendation states its reason, and a preview shows exactly what each user sees.
 
 <p align="center">
-  <img src="assets/screenshots/home-en.jpg" alt="Home screen with four Reco+ rows: For you (with titles outside the library), New for you, Movies for you, Series for you" width="100%">
-  <br><sub>A home screen built by Reco+: each title appears only once, and the first row includes titles missing from the library (Seerr cards from Jellyfin Enhanced).</sub>
+  <img src="assets/screenshots/home-en.jpg" alt="Home screen with four Reco+ rows: For you, Movies for you, Series for you and Trending, with titles outside the library marked Movie or Series" width="100%">
+  <br><sub>A home screen built by Reco+: each title appears only once, and the rows include titles missing from the library (Seerr cards from Jellyfin Enhanced, marked Movie or Series).</sub>
 </p>
 
 ## Why Reco+
@@ -76,7 +76,7 @@ Settings come in three levels — **basic** (default), **advanced** and **expert
 ## Features
 
 - **Everywhere Jellyfin recommends**: Suggestions, "Because you watched", "More like this" and the Media Bar.
-- **Home rows** with [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections): "For you", "Trending", "Most popular of all time", "New releases" (released lately in your country), "Upcoming", "New for you", up to three "Because you liked …", "Movies for you" and "Series for you". These are simply the default **sections**: every section has the same settings, and any of them can be edited, duplicated, deleted or added from a template — where its titles come from (the user's ranking, new arrivals, a current list), anchoring on a liked title, movies, series, both or two rows, genres, libraries, years, rating, country, language, studios, people, TMDb thresholds, order, size and repeats. You also choose which section fills the suggestions and banners such as Media Bar Enhanced.
+- **Home rows** with [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections): "For you", "Trending", "Most popular of all time", "Best rated of all time", "New releases" (released lately in your country), "Upcoming", "Recently added for you", "Because you liked …" (three rows, each around another liked title) and "Movies for you" and "Series for you" (the rest of the ranking; merged: "More for you"). These are simply the default **sections**: every section has the same settings, and any of them can be edited, duplicated, deleted or added from a template — where its titles come from (the user's ranking, new arrivals, a current list), anchoring on a liked title, movies, series, both or two rows, genres, libraries, years, rating, country, language, studios, people, TMDb thresholds, order, size and repeats. You also choose which section fills the suggestions and banners such as Media Bar Enhanced.
 - **Every signal counts**: favourites (series, season or episode), ratings, Jellyfin Enhanced reviews and hidden titles, Seerr requests and watchlists, titles shown but never opened.
 - **Suggestions beyond the library** (extended mode, optional): titles from the TMDb catalogue chosen from your tastes and ranked by the same engine, with a **discovery boldness** slider from cautious to bold.
 - **Explained recommendations**: on the page of a title opened from a Reco+ row, a discreet line gives the reason ("Because you liked X", "Sequel to X", "New episodes"…).
@@ -134,7 +134,7 @@ LocalRecs, if installed, produces duplicate recommendations: uninstalling it is 
 
 ## Privacy
 
-Nothing leaves the server, except calls to **your** Seerr instance when you configure it and, in extended mode, posters loaded by the web client from `image.tmdb.org`. Titles shown but never opened stay on the server (one year at most) and only affect that account's ranking; the list of titles offered to each account (for the Status tab's measurement) stays on the server too and is forgotten 120 days after a title was last offered.
+Nothing leaves the server, except calls to **your** Seerr instance when you configure it and, in extended mode, posters loaded by the web client from `image.tmdb.org`. Titles shown but never opened stay on the server (one year at most) and only affect that account's ranking; the list of titles offered to each account (for the Status tab's measurement) stays on the server too and is forgotten 120 days after a title was last offered. The home activity measurement (off by default) keeps on the server what each account sees, opens and requests in the Reco+ rows, 90 days by default; it can be erased per account and, with Plugin Pages, each user can opt out from their Reco+ page.
 
 ## Documentation
 

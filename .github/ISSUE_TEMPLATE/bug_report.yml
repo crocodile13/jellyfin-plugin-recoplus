@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to report this! A few details make it much faster to fix.
-        Never paste API keys, tokens, passwords or session cookies. Français accepté.
+        Never paste API keys, tokens, passwords or session cookies.
   - type: checkboxes
     attributes:
       label: Before you start
@@ -26,7 +26,7 @@ body:
   - type: input
     attributes:
       label: Reco+ version
-      placeholder: "1.1.0"
+      placeholder: "1.8.1.0"
     validations:
       required: true
   - type: input
@@ -44,6 +44,7 @@ body:
         - label: Seerr (Jellyseerr / Overseerr)
         - label: Playback Reporting
         - label: Media Bar Enhanced
+        - label: Plugin Pages
   - type: input
     attributes:
       label: Where
