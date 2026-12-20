@@ -41,16 +41,38 @@ public sealed class ExperimentConfig
     /// <summary>Length of a period, in days (1 to 60).</summary>
     public int PeriodDays { get; set; } = 7;
 
+    /// <summary>When it started (Unix seconds; 0: never started).</summary>
+    public double Since { get; set; }
+
+    /// <summary>When it was stopped (Unix seconds; 0: not stopped).</summary>
+    public double Until { get; set; }
+
     /// <summary>
-    /// The draw, bounded; null when nothing varies: stopped, without a seed or a section, or without anything to compare
-    /// (a single value and no control group). Values beyond the fourth are not drawn.
+    /// The draw, bounded, while the experiment runs; null when nothing varies: stopped, or nothing to draw
+    /// (<see cref="Plan"/>).
     /// </summary>
-    public Experiments.Spec? Draw()
+    public Experiments.Spec? Draw() => Running ? Plan() : null;
+
+    /// <summary>
+    /// The draw, bounded, running or not (what its results are read with once stopped); null without a seed or a section,
+    /// or without anything to compare (a single value and no control group). Values beyond the fourth are not drawn.
+    /// </summary>
+    public Experiments.Spec? Plan()
     {
         int n = Math.Min(Values.Count, 4);
         int holdout = Math.Clamp(HoldoutPercent, 0, 50);
-        return Running && Id.Length > 0 && Sections.Count > 0 && n >= 1 && (n >= 2 || holdout > 0)
+        return Id.Length > 0 && Sections.Count > 0 && n >= 1 && (n >= 2 || holdout > 0)
             ? new Experiments.Spec(Id, n, holdout / 100.0, ByPeriod ? Experiments.Unit.Period : Experiments.Unit.Account, Math.Clamp(PeriodDays, 1, 60))
             : null;
     }
+
+    /// <summary>
+    /// Where it stands, from the home activity recorded while it ran; null before it ever started. A stored time that is
+    /// not a number counts as never started.
+    /// </summary>
+    public Experiments.Analysis? Analyse(IReadOnlyDictionary<string, List<HomeActivity.Event>> byUser,
+        Func<string, HomeActivity.Event, (bool Started, bool Finished)> outcome, double now)
+        => Plan() is { } plan && double.IsFinite(Since) && Since > 0
+            ? Experiments.Analyse(plan, new HashSet<string>(Sections, StringComparer.Ordinal), Since, double.IsFinite(Until) ? Math.Max(0, Until) : 0, byUser, outcome, now)
+            : null;
 }

@@ -1,0 +1,101 @@
+using System.Collections.Generic;
+using System.Linq;
+using Jellyfin.Plugin.RecoPlus.Configuration;
+using RecoPlus.Engine;
+using Xunit;
+
+namespace RecoPlus.Tests;
+
+/// <summary>
+/// Where an experiment stands: the home activity of its sections while it ran, credited to the variant each account had
+/// at that moment, compared between variants, with the time still needed.
+/// </summary>
+public class ExperimentAnalysisTests
+{
+    private const double Since = 1_800_000_000;
+    private const double Until = Since + (14 * Core.Day);
+    private static readonly HashSet<string> Trending = new() { HomeRows.Tendances };
+
+    private static HomeActivity.Event Ev(string kind, double t, string row = HomeRows.Tendances, string item = "x")
+        => new() { Kind = kind, Item = item, Row = row, Pos = 1, T = t };
+
+    [Fact]
+    public void OnlyTheExperimentsSectionsAndTimeCountAndTheBetterVariantComesOut()
+    {
+        var spec = new Experiments.Spec("exp-a", 2, 0, Experiments.Unit.Account, 7);
+        var byUser = new Dictionary<string, List<HomeActivity.Event>>();
+        for (int i = 0; i < 80; i++)
+        {
+            byUser["account" + i] = new()
+            {
+                Ev(HomeActivity.Shown, Since + Core.Day), Ev(HomeActivity.Open, Since + Core.Day),   // counted
+                Ev(HomeActivity.Shown, Since - Core.Day),                                            // before it started
+                Ev(HomeActivity.Shown, Until + Core.Day),                                            // after it stopped
+                Ev(HomeActivity.Shown, Since + Core.Day, HomeRows.PourToi),                          // another section
+            };
+        }
+
+        byUser[HomeActivity.Anonymous] = new() { Ev(HomeActivity.Shown, Since + Core.Day) };     // no account: no variant
+        // variant 1: every title opened is then started
+        var a = Experiments.Analyse(spec, Trending, Since, Until, byUser, (user, e) => (Experiments.Assign(spec, user, e.T) == 1, false), Until + (30 * Core.Day));
+        Assert.Equal(new[] { 0, 1 }, a.Variants.Select(v => v.Variant));
+        Assert.Equal(80, a.Variants.Sum(v => v.Accounts));
+        Assert.Equal(80.0, a.Variants.Sum(v => v.Exposure), 9);                                    // one card at place 1 each
+        Assert.Equal(1.0, a.Variants.Single(v => v.Variant == 0).Rate, 9);
+        Assert.Equal(1.0 + Experiments.StartGain, a.Variants.Single(v => v.Variant == 1).Rate, 9);
+        Assert.True(a.Variants.Single(v => v.Variant == 1).ProbBest > 0.95);
+        Assert.Equal(14, a.Days, 9);                                                              // until it stopped, not now
+        var again = Experiments.Analyse(spec, Trending, Since, Until, byUser, (user, e) => (Experiments.Assign(spec, user, e.T) == 1, false), Until + (30 * Core.Day));
+        Assert.Equal(a.Variants, again.Variants);                                                 // reproducible
+    }
+
+    [Fact]
+    public void ByPeriodAnAccountCountsForEachVariantItHad()
+    {
+        var spec = new Experiments.Spec("exp-p", 2, 0, Experiments.Unit.Period, 7);
+        var weeks = Enumerable.Range(0, 12).Select(w => Since + (w * 7.0 * Core.Day) + Core.Day).ToList();
+        var byUser = new Dictionary<string, List<HomeActivity.Event>> { ["account1"] = weeks.Select(t => Ev(HomeActivity.Shown, t)).ToList() };
+        var a = Experiments.Analyse(spec, Trending, Since, 0, byUser, (_, _) => (false, false), Since + (90 * Core.Day));
+        Assert.Equal(new[] { 0, 1 }, a.Variants.Select(v => v.Variant));
+        Assert.All(a.Variants, v => Assert.Equal(1, v.Accounts));
+        Assert.Equal(12.0, a.Variants.Sum(v => v.Exposure), 9);
+        Assert.Equal(
+            weeks.Count(t => Experiments.Assign(spec, "account1", t) == 0),
+            a.Variants.Single(v => v.Variant == 0).Exposure, 9);
+    }
+
+    [Fact]
+    public void TimeLeftShrinksWithAttentionAndCannotBeEstimatedWithoutIt()
+    {
+        var spec = new Experiments.Spec("exp-t", 2, 0.1, Experiments.Unit.Account, 7);
+        var none = Experiments.Analyse(spec, Trending, Since, 0, new Dictionary<string, List<HomeActivity.Event>>(), (_, _) => (false, false), Since + (7 * Core.Day));
+        Assert.Empty(none.Variants);
+        Assert.Equal(double.PositiveInfinity, none.WeeksLeft);
+        static Dictionary<string, List<HomeActivity.Event>> Seen(int accounts, int cards) => Enumerable.Range(0, accounts).ToDictionary(
+            i => "account" + i,
+            i => Enumerable.Range(0, cards).SelectMany(c => new[] { Ev(HomeActivity.Shown, Since + Core.Day + c, item: "t" + c) }
+                .Concat(c % 10 == 0 ? new[] { Ev(HomeActivity.Open, Since + Core.Day + c, item: "t" + c) } : System.Array.Empty<HomeActivity.Event>())).ToList());
+        double small = Experiments.Analyse(spec, Trending, Since, 0, Seen(4, 50), (_, _) => (false, false), Since + (7 * Core.Day)).WeeksLeft;
+        double large = Experiments.Analyse(spec, Trending, Since, 0, Seen(400, 50), (_, _) => (false, false), Since + (7 * Core.Day)).WeeksLeft;
+        Assert.True(small > 10, $"4 accounts: {small} weeks");
+        Assert.Equal(0, large);
+    }
+
+    [Fact]
+    public void AnExperimentNeverStartedHasNoResultsAndAStoppedOneKeepsThem()
+    {
+        var byUser = new Dictionary<string, List<HomeActivity.Event>> { ["account1"] = new() { Ev(HomeActivity.Shown, Since + Core.Day) } };
+        var x = new ExperimentConfig { Id = "exp-c", Values = { 0.2, 0.8 }, Sections = { HomeRows.Tendances } };
+        Assert.Null(x.Analyse(byUser, (_, _) => (false, false), Until));                         // never started
+        x.Since = double.NaN;
+        Assert.Null(x.Analyse(byUser, (_, _) => (false, false), Until));                         // a stored time that is not one
+        (x.Running, x.Since) = (true, Since);
+        Assert.NotNull(x.Draw());
+        Assert.Equal(1.0, x.Analyse(byUser, (_, _) => (false, false), Until)!.Variants.Sum(v => v.Exposure), 9);
+        (x.Running, x.Until) = (false, Since + (0.5 * Core.Day));
+        Assert.Null(x.Draw());                                                                    // stopped: nothing varies
+        var stopped = x.Analyse(byUser, (_, _) => (false, false), Until)!;                       // its results stay readable
+        Assert.Equal(0.5, stopped.Days, 9);
+        Assert.Empty(stopped.Variants);                                                           // the card came after it stopped
+    }
+}
