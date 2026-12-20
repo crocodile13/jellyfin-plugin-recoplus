@@ -126,6 +126,9 @@ diagnostics before and after. The real build is CI's.
   unless explicitly asked). Dependabot: I check (CI green, same number of tests, integration green if `src/` changes; a
   dependency provided by Jellyfin never goes beyond its version), I merge the sound ones, I close the others with the
   reason and prevent their return in `dependabot.yml`. I never comment on an issue or a discussion.
+- **A reported defect is reproduced before anyone is asked anything** (local Docker or a `sim-*` branch with the
+  reporter's setup): the people who report are helping; a draft reply asks them to act only on a reproduced cause, and
+  says plainly when it could not be reproduced.
 - **Security alerts** (CodeQL, AI analysis, Dependabot, secrets): looked at in each session and on each PR, fixed in the
   code; a real false alarm is dismissed by the maintainer (I give the command), never by me.
 - README and wiki screenshots (`assets/screenshots/`): redone by the bot after each publication; opened and read before
