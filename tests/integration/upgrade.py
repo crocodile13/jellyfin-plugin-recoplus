@@ -8,8 +8,8 @@ as Jellyfin does (plugin changed, server restarted). Nothing must be lost:
 - before the new version's first computation, Jellyfin answers with the old one's cache (no error);
 - after the computation, each account's home screen has the same rows;
 - going back (UPGRADE_BACK): the old version restarts with the configuration written by the new one;
-- the settings page kept open in one browser tab across the update (SIM_BROWSER, `same_tab`): opened again without
-  reloading the web client, then reloaded, it builds every setting.
+- the settings page kept open in one browser tab across the update, behind a cache that keeps Reco+'s scripts
+  (SIM_BROWSER, `SameTab`): reloaded, it builds every setting.
 
     UPGRADE_FROM=1.3.0.0 SIM_PLUGINS=jf/config/plugins SIM_OLD=old/RecoPlus SIM_NEW=out/RecoPlus_x python upgrade.py
 """
@@ -94,7 +94,8 @@ def swap(src: Path, label: str):
 
 
 # the settings page as the administrator sees it: settings built, or the page's message when its components are not the
-# right ones (1.8.0 found those of 1.7.1 still loaded in the tab and built no setting: « RecoPlusUi.el is not a function »)
+# right ones (1.8.0 was given the ui.js of 1.7.1 by a cache in front of Jellyfin and built no setting: « RecoPlusUi.el is
+# not a function »)
 PAGE_READY = "#RecoPlusConfigPage [data-fields] .rp-field, #RecoPlusConfigPage .rp-badcode"
 PAGE_STATE = """() => ({ fields: document.querySelectorAll('#RecoPlusConfigPage [data-fields] .rp-field').length,
   message: (document.querySelector('#RecoPlusConfigPage .rp-badcode') || {}).textContent || '',
@@ -102,16 +103,20 @@ PAGE_STATE = """() => ({ fields: document.querySelectorAll('#RecoPlusConfigPage 
 
 
 class SameTab:
-    """The settings page in one browser tab kept across the update, as an administrator who updates Reco+ from the
-    dashboard: the web client stays loaded while the server restarts. Opened again by the client's own navigation (the
-    scripts already loaded stay), then reloaded (the browser's cache), it must build every setting."""
+    """The settings page in one browser tab kept across the update, behind a cache that keeps Reco+'s scripts by their
+    address whatever Jellyfin says (a reverse proxy set to cache every .js, as on the server where 1.8.0 built no
+    setting; Chromium alone asks again, Reco+ sends them with « no-cache »). Reloaded after the update, the page must
+    build every setting. (Opened again without reloading, Jellyfin shows the view it kept, the old page: nothing to
+    prove there; an older ui.js still loaded in the page is tested in tests/client/configpage-start.test.mjs.)"""
 
     def __init__(self, users: dict):
         from playwright.sync_api import sync_playwright
         self.errors: list = []
+        self.cached: dict = {}
         self.pw = sync_playwright().start()
         info = sim.call("GET", "/System/Info/Public")
         self.b, ctx = browser.context(self.pw, sim.BASE, info.get("Id", ""), users["admin"], sim.TOKEN)
+        ctx.route("**/RecoPlus/*.js*", self._cache)
         self.page = ctx.new_page()
         self.page.on("pageerror", lambda e: self.errors.append(f"erreur JavaScript : {e}"))
         # the tabs: an older page may name its fields otherwise (the count before is for information)
@@ -119,27 +124,29 @@ class SameTab:
         time.sleep(3)
         self.before = self.page.evaluate(PAGE_STATE)
 
-    def _shown(self, how: str) -> dict:
+    def _cache(self, route):
+        """The cache in front of Jellyfin: the first answer for an address is the one given ever after."""
+        url = route.request.url
+        if url not in self.cached:
+            r = route.fetch()
+            self.cached[url] = (r.status, r.body())
+        status, body = self.cached[url]
+        route.fulfill(status=status, body=body, content_type="application/javascript; charset=utf-8")
+
+    def after_update(self) -> dict:
+        self.errors.clear()   # the server stopped under the open page: its failed requests do not count
+        out = {"avant la mise à jour": self.before}
+        self.page.reload(wait_until="domcontentloaded")
         try:
             self.page.wait_for_selector(PAGE_READY, state="attached", timeout=90000)
         except Exception:   # neither settings nor message (a page stopped half-built): counted below
             pass
         time.sleep(2)
-        st = self.page.evaluate(PAGE_STATE)
+        st = out["rechargée derrière le cache"] = self.page.evaluate(PAGE_STATE)
+        out["scripts gardés par le cache"] = sorted(u.split("/RecoPlus/")[-1] for u in self.cached)
         if st["message"] or st["fields"] < max(1, self.before["fields"] // 2):
-            sim.problems.append(f"mise à jour depuis {FROM}, page des réglages {how} : {st['fields']} réglages construits "
+            sim.problems.append(f"mise à jour depuis {FROM}, page des réglages rechargée derrière un cache : {st['fields']} réglages construits "
                                 f"(avant : {self.before['fields']}){', message « ' + st['message'] + ' »' if st['message'] else ''}")
-        return st
-
-    def after_update(self) -> dict:
-        self.errors.clear()   # the server stopped under the open page: its failed requests do not count
-        out = {"avant la mise à jour": self.before}
-        self.page.evaluate("() => { location.hash = '#/dashboard'; }")
-        time.sleep(3)
-        self.page.evaluate("() => { location.hash = '#/configurationpage?name=RecoPlus'; }")
-        out["rouverte sans recharger"] = self._shown("rouverte sans recharger le client web")
-        self.page.reload(wait_until="domcontentloaded")
-        out["rechargée"] = self._shown("rechargée")
         if self.errors:
             sim.problems.append(f"mise à jour depuis {FROM}, page des réglages : {self.errors[:3]}")
         out["erreurs"] = self.errors[:5]
