@@ -54,12 +54,13 @@ await test('the greying rules read the settings that make them (at least 40 of t
 
 // each cause changed as a user would, in its own test (its pages released at its end: a hundred jsdom windows kept to
 // the end of one test exhaust Node's memory): the page greys exactly as a page loaded with the same settings
+const skipped = [];
 for (const id of causes) {
     await test('after changing ' + id.replace(/^rp_c_/, '') + ', the page greys as a page loaded with the same settings', async () => {
         const { w, d, saved } = await open(base, EN);
         await wait(30);
         const e = d.getElementById(id);
-        if (!e || e.disabled || !flip(d, e)) { return; }   // not a value a user can change here
+        if (!e || e.disabled || !flip(d, e)) { skipped.push(id.replace(/^rp_[ce]_/, '')); return; }   // not a value a user can change here
         await wait(10);
         record(w);
         const live = greying(d);
@@ -69,6 +70,11 @@ for (const id of causes) {
         assert.deepEqual(live, greying(again.d), 'a greying stayed stale: a dependency is missing');
     });
 }
+
+await test('the causes left out above are known, each with its reason', () => {
+    // countries typed as free text, or greyed in the settings the test starts from
+    assert.deepEqual(skipped.sort(), ['RatingCountry', 'Region', 'RegionFallback', 'RowRepeatMax']);
+});
 
 await test('the map of the dependencies (docs/page-dependencies.md) is the one the page has', () => {
     // readable names: a setting by its key, an engine factor's switch « (on) », the shared states by what they are
