@@ -184,7 +184,7 @@ public sealed partial class RecoService
         foreach (var e in keys.SelectMany(k => _recs.GetValueOrDefault(k)?.Extended ?? new List<ExternalRec>()))
         {
             var id = "tmdb:" + e.MediaType + ":" + e.TmdbId;
-            if (!corpus.Titles.ContainsKey(id) && _seerr.CachedDetails(e.MediaType, e.TmdbId) is { } d)
+            if (!corpus.Titles.ContainsKey(id) && !corpus.Library.ByTmdb.ContainsKey(e.MediaType + ":" + e.TmdbId) && _seerr.CachedDetails(e.MediaType, e.TmdbId) is { } d)
             {
                 corpus.Titles[id] = ExternalTitle(d, id, corpus.Collections);
             }

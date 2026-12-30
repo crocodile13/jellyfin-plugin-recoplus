@@ -62,87 +62,113 @@ public static class Pins
             return new Selection(new List<string>(), new List<string>());
         }
 
-        double cut = now - (Math.Max(1.0, o.MaxDays) * Core.Day);
-        var found = new Dictionary<string, double>(StringComparer.Ordinal);   // title → arrival date of the new item
+        var look = new Look(ds, h, sig, allowed, now, o);
+        var first = look.Arrivals().OrderByDescending(a => a.At).ThenBy(a => a.Id, StringComparer.Ordinal).Select(a => a.Id).ToList();
+        var others = look.NewEpisodes(episodes).Concat(look.NextParts()).Where(a => !first.Contains(a.Id))
+            .OrderByDescending(a => a.At).ThenBy(a => a.Id, StringComparer.Ordinal).Take(o.Max).Select(a => a.Id);
+        return new Selection(first.Concat(others).ToList(), first);
+    }
+
+    /// <summary>The library as an account sees it, and the three kinds of news found there: titles, each with its arrival date.</summary>
+    private sealed class Look(Dataset ds, IReadOnlyDictionary<string, Interaction> h, IReadOnlyDictionary<string, double> sig,
+        Func<string, bool> allowed, double now, PinOptions o)
+    {
+        private readonly double _cut = now - (Math.Max(1.0, o.MaxDays) * Core.Day);
 
         // what the account did with a title: with the copy it watched if there is one, otherwise with this one
-        Interaction? Of(string id) => o.Copies.TryGetValue(id, out var all) && all.FirstOrDefault(c => h.TryGetValue(c, out var y) && SeenHere(y)) is { } seen ? h[seen] : h.GetValueOrDefault(id);
-        bool Shown(Title t) => o.Filters is null || ListPolicy.Allows(t, o.Filters);
+        private Interaction? Of(string id) => o.Copies.TryGetValue(id, out var all) && all.FirstOrDefault(c => h.TryGetValue(c, out var y) && SeenHere(y)) is { } seen ? h[seen] : h.GetValueOrDefault(id);
 
-        // arrived requests: ahead of everything else, most recent first
-        var arrived = new List<(string Id, double At)>();
-        if (o.ArrivedDays > 0)
+        private bool Shown(Title t) => o.Filters is null || ListPolicy.Allows(t, o.Filters);
+
+        /// <summary>Requests that arrived.</summary>
+        public IEnumerable<(string Id, double At)> Arrivals()
         {
+            if (o.ArrivedDays <= 0)
+            {
+                yield break;
+            }
+
             foreach (var (id, x) in h)
             {
                 if (x.Requested > 0 && !x.Hidden && !SeenHere(Of(id)!) && ds.Titles.TryGetValue(id, out var t) && !t.External && allowed(id) && Shown(t)
                     && Arrived(x, t) && now - (t.Added ?? 0) <= o.ArrivedDays * Core.Day)
                 {
-                    arrived.Add((id, t.Added ?? 0));
+                    yield return (id, t.Added ?? 0);
                 }
             }
         }
 
-        // new episodes, new season
-        foreach (var (id, x) in h)
+        /// <summary>Series followed with new episodes or a new season.</summary>
+        public IEnumerable<(string Id, double At)> NewEpisodes(Func<string, IReadOnlyList<Episode>?> episodes)
         {
-            if (x.Hidden || sig.GetValueOrDefault(id) <= 0 || !ds.Titles.TryGetValue(id, out var t) || t.External || t.Kind != TitleKind.Series || !allowed(id) || !Shown(t)
-                || episodes(id) is not { Count: > 0 } eps)
+            foreach (var (id, x) in h)
             {
-                continue;
-            }
-
-            List<Episode> fresh;
-            if (x.Episodes > 0)
-            {
-                if (x.Last <= 0)
+                if (x.Hidden || sig.GetValueOrDefault(id) <= 0 || !ds.Titles.TryGetValue(id, out var t) || t.External || t.Kind != TitleKind.Series || !allowed(id) || !Shown(t)
+                    || episodes(id) is not { Count: > 0 } eps)
                 {
-                    continue; // unknown date: no way to know what is new for it
+                    continue;
                 }
 
-                fresh = Since(eps, x.Last).Where(e => e.Added >= cut).ToList();
-            }
-            else
-            {
-                fresh = eps.Where(e => !e.Seen && e.Added >= cut && e.Aired >= cut).ToList();
-            }
+                List<Episode> fresh;
+                if (x.Episodes > 0)
+                {
+                    if (x.Last <= 0)
+                    {
+                        continue; // unknown date: no way to know what is new for it
+                    }
 
-            if (fresh.Count > 0)
-            {
-                found[id] = fresh.Max(e => e.Added);
+                    fresh = Since(eps, x.Last).Where(e => e.Added >= _cut).ToList();
+                }
+                else
+                {
+                    fresh = eps.Where(e => !e.Seen && e.Added >= _cut && e.Aired >= _cut).ToList();
+                }
+
+                if (fresh.Count > 0)
+                {
+                    yield return (id, fresh.Max(e => e.Added));
+                }
             }
         }
 
-        // next part of a saga
-        foreach (var m in ds.Titles.Values)
+        /// <summary>Films that are the next part of a saga started.</summary>
+        public IEnumerable<(string Id, double At)> NextParts()
         {
-            if (m.External || m.Kind != TitleKind.Movie || (m.Added ?? 0) < cut || !allowed(m.Id) || !Shown(m)
-                || (Of(m.Id) is { } mx && (SeenHere(mx) || mx.Hidden || mx.Requested > 0 || mx.Watchlisted > 0 || mx.Favorite || mx.Rating is not null))
-                || Recommender.Franchise(ds, m.Id) is not { } fr || !Sagas.IsSaga(ds, fr, o.SagaMax) || !ds.Collections.TryGetValue(fr.Id, out var parts))
+            var progress = new SagaProgress(ds.Titles, h, o.Copies);
+            foreach (var m in ds.Titles.Values)
             {
-                continue;
-            }
+                if (m.External || m.Kind != TitleKind.Movie || (m.Added ?? 0) < _cut || !allowed(m.Id) || !Shown(m)
+                    || (Of(m.Id) is { } mx && (SeenHere(mx) || mx.Hidden || mx.Requested > 0 || mx.Watchlisted > 0 || mx.Favorite || mx.Rating is not null))
+                    || Recommender.Franchise(ds, m.Id) is not { } fr || !Sagas.IsSaga(ds, fr, o.SagaMax) || !ds.Collections.TryGetValue(fr.Id, out var parts))
+                {
+                    continue;
+                }
 
-            var others = parts.Where(p => p != m.Id && ds.Titles.TryGetValue(p, out var pt) && !pt.External).Select(p => ds.Titles[p]).ToList();
-            // the next part only: each part released before it was watched here or liked (watched elsewhere)
-            // (films as series: a film that continues a series assumes the series watched)
-            if (others.Any(p => Sagas.Key(p) < Sagas.Key(m)
-                && !(Of(p.Id) is { Hidden: false } px && (SeenHere(px) || sig.GetValueOrDefault(p.Id) > 0))))
-            {
-                continue;
-            }
+                // another copy of the same film: the one the lists offer (the first), and not a film already there before
+                if (o.Copies.TryGetValue(m.Id, out var copies) && (copies.TakeWhile(c => c != m.Id).Any(allowed)
+                    || copies.Any(c => c != m.Id && allowed(c) && ds.Titles.TryGetValue(c, out var ct) && (ct.Added ?? 0) < _cut)))
+                {
+                    continue;
+                }
 
-            bool follows = others.Any(p => Of(p.Id) is { Hidden: false } px && sig.GetValueOrDefault(px.Title) > 0
-                && (SeenHere(px) ? px.Last <= 0 || px.Last < (m.Added ?? 0) : (m.Released ?? 0) >= cut));
-            if (follows)
-            {
-                found[m.Id] = m.Added ?? 0;
+                var others = parts.Where(p => p != m.Id && ds.Titles.TryGetValue(p, out var pt) && !pt.External).Select(p => ds.Titles[p]).ToList();
+                // the next part only: each part released before it was watched, here or elsewhere (rated, favourite), as the rows ask:
+                // one only requested, on the watchlist or stopped halfway is still to watch first
+                // (films as series: a film that continues a series assumes the series watched)
+                if (others.Any(p => Sagas.Key(p) < Sagas.Key(m)
+                    && (Of(p.Id) is not { Hidden: false } || !progress.Seen(p.Id))))
+                {
+                    continue;
+                }
+
+                bool follows = others.Any(p => Of(p.Id) is { Hidden: false } px && sig.GetValueOrDefault(px.Title) > 0
+                    && (SeenHere(px) ? px.Last <= 0 || px.Last < (m.Added ?? 0) : (m.Released ?? 0) >= _cut));
+                if (follows)
+                {
+                    yield return (m.Id, m.Added ?? 0);
+                }
             }
         }
-
-        var first = arrived.OrderByDescending(a => a.At).ThenBy(a => a.Id, StringComparer.Ordinal).Select(a => a.Id).ToList();
-        return new Selection(first.Concat(found.Where(kv => !first.Contains(kv.Key)).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal)
-                .Take(o.Max).Select(kv => kv.Key)).ToList(), first);
     }
 
     /// <summary>

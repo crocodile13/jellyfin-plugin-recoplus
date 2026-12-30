@@ -184,7 +184,8 @@ public static partial class HomeRows
             var later = new List<string>();
             foreach (var id in src)
             {
-                if (Sagas.IsOrphanSequel(_ctx.Ds, id))
+                bool pinned = _pinned.Contains(id);
+                if (!pinned && Sagas.IsOrphanSequel(_ctx.Ds, id))
                 {
                     later.Add(id);
                     continue;
@@ -192,7 +193,7 @@ public static partial class HomeRows
 
                 if (Recommender.Franchise(_ctx.Ds, id) is { } f && Sagas.IsSaga(_ctx.Ds, f, _options.SagaMax))
                 {
-                    if (_pinned.Contains(id) || (!_candidates.Contains(id) && !sagas.Contains(f.Id)))
+                    if (pinned || (!_candidates.Contains(id) && !sagas.Contains(f.Id)))
                     {
                         sagas.Add(f.Id);
                         yield return id;
@@ -204,8 +205,9 @@ public static partial class HomeRows
                         continue;
                     }
 
-                    // the saga's first part to watch in the saga's order (the earlier one on a tie)
-                    var first = Sagas.First(_titles, _ctx.Ds.Collections[f.Id].Where(p => _candidates.Contains(p) || _waiting.Contains(p)));
+                    // the saga's first part to watch in the saga's order (the earlier one on a tie); a marked one is not to watch
+                    // where the section does not offer the marked titles
+                    var first = Sagas.First(_titles, _ctx.Ds.Collections[f.Id].Where(p => (_candidates.Contains(p) && !s.Excluded.Contains(p)) || _waiting.Contains(p)));
                     if (first is not null && first != id)
                     {
                         // part further on: replaced by the first unwatched one if it can go here, set aside otherwise (the first one may still
