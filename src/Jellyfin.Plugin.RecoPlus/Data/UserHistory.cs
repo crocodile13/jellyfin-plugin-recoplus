@@ -30,8 +30,9 @@ public sealed class UserHistory
     /// Real last plays from Playback Reporting (optional): they come before Jellyfin's last play date, which « mark as
     /// watched » rewrites without viewing.
     /// </param>
+    /// <param name="prUntil">Up to when Playback Reporting's dates are complete: a later date of Jellyfin is a play they miss.</param>
     public Dictionary<string, Interaction> Build(Guid userId, IReadOnlyDictionary<Guid, UserDataRow>? rows, LibrarySnapshot lib,
-        IReadOnlyDictionary<(Guid User, Guid Item), double>? prFirst, IReadOnlyDictionary<(Guid User, Guid Item), double>? prLast = null)
+        IReadOnlyDictionary<(Guid User, Guid Item), double>? prFirst, IReadOnlyDictionary<(Guid User, Guid Item), double>? prLast = null, double prUntil = double.MaxValue)
     {
         double PrLast(Guid item) => prLast is not null && prLast.TryGetValue((userId, item), out var v) ? v : 0;
         var inter = new Dictionary<string, Interaction>(StringComparer.Ordinal);
@@ -80,7 +81,7 @@ public sealed class UserHistory
                 continue; // seasons, music, deleted items…
             }
 
-            double last = PrLast(d.ItemId) is > 0 and var real ? real : Unix(d.LastPlayed);
+            double last = HistoryMath.LastPlay(Unix(d.LastPlayed), PrLast(d.ItemId), prUntil);
             if (t.Kind == TitleKind.Movie)
             {
                 double comp = d.Played ? 1.0 : (lib.Runtime.TryGetValue(d.ItemId, out var rt) && rt > 0 ? Math.Min(1.0, d.Position / (double)rt) : 0);
@@ -133,7 +134,7 @@ public sealed class UserHistory
             inter.TryGetValue(id, out var prev);
             // real last play (Playback Reporting) if known, otherwise Jellyfin's date; 0: marked watched without a date
             double realLast = Math.Max(PrLast(sid), eps.Select(e => PrLast(e.ItemId)).DefaultIfEmpty(0).Max());
-            double seriesLast = realLast > 0 ? realLast : (lasts.Count > 0 ? lasts.Max() : 0);
+            double seriesLast = HistoryMath.LastPlay(lasts.DefaultIfEmpty(0).Max(), realLast, prUntil);
             inter[id] = new Interaction
             {
                 Title = id,

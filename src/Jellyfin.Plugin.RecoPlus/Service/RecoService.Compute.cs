@@ -65,6 +65,8 @@ public sealed partial class RecoService
         var targets = only is null ? users : users.Where(u => u.Id == only).ToList();
         var extCands = await ExploreAccounts(only, targets, cl, corpus, progress, ct).ConfigureAwait(false);
 
+        PutBackPrevious(targets.Select(u => u.Id.ToString("N")).Where(k => !extCands.ContainsKey(k)), corpus);
+
         // TMDb agreement for the library: TMDb recommendations of liked titles (cache shared with the extended mode)
         var libAgree = await AgreementOf(targets, cl, corpus, ct).ConfigureAwait(false);
 
@@ -151,7 +153,7 @@ public sealed partial class RecoService
         }
 
         Status.Seerr = seerr.Status;
-        return seerr;
+        return _seerr.Pending.AddTo(seerr);
     }
 
     /// <summary>Every account's history (a working copy; the cached one stays clean), and the user data rows read.</summary>
@@ -167,7 +169,7 @@ public sealed partial class RecoService
             var key = u.Id.ToString("N");
             if (needAll || only == u.Id || !_lastHist.TryGetValue(key, out var h))
             {
-                h = _history.Build(u.Id, rows.GetValueOrDefault(u.Id), lib, pr?.First, pr?.Last);
+                h = _history.Build(u.Id, rows.GetValueOrDefault(u.Id), lib, pr?.First, pr?.Last, pr?.Until ?? 0);
             }
 
             hist[key] = h.ToDictionary(kv => kv.Key, kv => kv.Value.Copy(), StringComparer.Ordinal);
@@ -225,7 +227,7 @@ public sealed partial class RecoService
                 var uk = extTargets[i].Id.ToString("N");
                 if (only is not null && _extMemo.TryGetValue(uk, out var memo) && DateTime.UtcNow - memo.At < ExtMemoTtl)
                 {
-                    extCands[uk] = Reuse(memo.C, corpus, uk);
+                    extCands[uk] = Reuse(memo.C, corpus, extTargets[i], _loc.GetRatingScore);
                     continue;
                 }
 
@@ -300,10 +302,13 @@ public sealed partial class RecoService
         // too old to count for anything: erased, also for the accounts this computation left out
         _impressions.ForgetBefore(now - (ImpressionStore.ForgetDays * Core.Day));
         _ledger.ForgetBefore(now - (Measurement.ForgetDays * Core.Day));
-        Status.Measure = Measurement.Compute(_ledger.Snapshot(), hist, titles, now);
+        // an ignored account has no history here: what it was offered or saw before would count as never watched
+        Dictionary<string, T> Measured<T>(IReadOnlyDictionary<string, T> all)
+            => all.Where(kv => kv.Key == HomeActivity.Anonymous || hist.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        Status.Measure = Measurement.Compute(Measured(_ledger.Snapshot()), hist, titles, now);
         // home activity: forgotten beyond the age kept, then summed up (plays matched with the history)
         _activity.Expire(cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);
-        var activity = _activity.Snapshot();
+        var activity = Measured(_activity.Snapshot());
         double startDays = Math.Clamp(cfg.ActivityStartDays, 1, 60), finishDays = Math.Clamp(cfg.ActivityFinishDays, 1, 180);
         Status.Activity = activity.Values.Any(l => l.Count > 0) ? HomeActivity.Summarize(activity, hist, titles, now, startDays, finishDays) : null;
         (bool, bool) Outcome(string user, HomeActivity.Event e)
@@ -327,7 +332,7 @@ public sealed partial class RecoService
     /// snapshot, the shared context, the configuration, the engine settings and the time. The input of the exploration and
     /// of the library's TMDb agreement.
     /// </summary>
-    private sealed record Corpus(Configuration.PluginConfiguration Cfg, EngineSettings Settings, LibrarySnapshot Library,
+    internal sealed record Corpus(Configuration.PluginConfiguration Cfg, EngineSettings Settings, LibrarySnapshot Library,
         Dictionary<string, string> TmdbOf, SeerrSnapshot Seerr, Dictionary<string, Title> Titles, Dictionary<string, List<string>> Collections,
         Dictionary<string, Dictionary<string, Interaction>> Histories, Context Context, double Now)
     {

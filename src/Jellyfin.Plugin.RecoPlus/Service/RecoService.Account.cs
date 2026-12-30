@@ -83,6 +83,13 @@ public sealed partial class RecoService
         _recs[key] = r;
         // measure: what was offered to this account (library titles), for the engine status summary
         _ledger.Record(key, r.Rows, id => run.Titles.TryGetValue(id, out var lt) && !lt.External, run.Now);
+        // what happened during the computation, checked once its list is stored (before, it could come in between)
+        r.Extended = r.Extended.Where(e => !_seerr.Pending.Contains(e.MediaType + ":" + e.TmdbId)).ToList();
+        if (_deleted.ContainsKey(key))
+        {
+            _recs.TryRemove(key, out _);
+            _accountData.Forget(key);
+        }
     }
 
     /// <summary>
@@ -127,7 +134,7 @@ public sealed partial class RecoService
         var marked = run.MarkedOffered ? cands.Where(Marked).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
         // other versions of the titles it watched (remake, reboot), looked for only when a section pushes them back
         var versions = run.OtherVersionsAsked ? OtherVersions.Of(titles, h.Where(x => x.Value.Played).Select(x => x.Key), cands) : new Dictionary<string, string>(StringComparer.Ordinal);
-        var r = new UserRecs { ComputedAt = run.At, SeerrUserId = seerr.UserMap.GetValueOrDefault(key) };
+        var r = new UserRecs { ComputedAt = run.At, SeerrUserId = seerr.Known ? seerr.UserMap.GetValueOrDefault(key) : job.Previous?.SeerrUserId ?? 0 };
         // on top: the account's requests that just arrived, then what is new in what it follows (new episodes,
         // new season, next instalment of a saga), for a while
         var urows = rows.GetValueOrDefault(u.Id);
@@ -520,8 +527,13 @@ public sealed partial class RecoService
             {
                 var k = e.MediaType + ":" + e.TmdbId;
                 var d = run.Details(e.MediaType, e.TmdbId);
+                if (run.Titles.TryGetValue("tmdb:" + k, out var t) && !ListPolicy.Allows(t, run.ListOptions))
+                {
+                    return false;   // the filters common to every list changed since
+                }
+
                 return !HistoryRules.Known(h, "tmdb:" + k, run.MarkedPresented) && !lib.ByTmdb.ContainsKey(k) && !seerr.Requested.Contains(k) && !wished.Contains(k) && hid?.Contains(k) != true
-                       && (d is null || (!SeerrMedia.Handled(d.MediaStatus) && ParentalAllowed(run.Rating, policy, d, country)));
+                       && !(d is not null && SeerrMedia.Handled(d.MediaStatus)) && StillAllowed(run.Rating, policy, d, country);
             }).Select(e => e.Copy()).ToList();   // copies: the previous list is still served during the computation
             r.Sources = prevRecs.Sources;
             r.ExtendedAt = prevRecs.ExtendedAt;
