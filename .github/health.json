@@ -9,7 +9,7 @@
   "src/RecoPlus.Engine/Recommender.cs": 898,
   "tests/client/client.test.mjs": 603,
   "tests/client/configpage.test.mjs": 1408,
-  "tests/integration/sim.py": 3134
+  "tests/integration/sim.py": 3133
  },
  "functions": {
   "prototype/data.py::load": 102,
@@ -30,7 +30,7 @@
   "src/RecoPlus.Engine/Calibrator.cs::Calibrate": 228,
   "src/RecoPlus.Engine/ChoiceModel.cs::Eval": 103,
   "src/RecoPlus.Engine/Core.cs::Signal": 95,
-  "src/RecoPlus.Engine/Pins.cs::Select": 96,
+  "src/RecoPlus.Engine/Pins.cs::Select": 90,
   "src/RecoPlus.Engine/Reasons.cs::For": 83,
   "src/RecoPlus.Engine/Recommender.cs::Greedy": 84,
   "src/RecoPlus.Engine/Sagas.cs::Refine": 115,
@@ -41,7 +41,7 @@
   "tests/integration/sim.py::config_page_check": 182,
   "tests/integration/sim.py::custom_section_check": 185,
   "tests/integration/sim.py::report": 118,
-  "tests/integration/sim.py::run": 178,
+  "tests/integration/sim.py::run": 176,
   "tests/integration/sim.py::webhook_check": 82,
   "tests/integration/upgrade.py::main": 120
  }

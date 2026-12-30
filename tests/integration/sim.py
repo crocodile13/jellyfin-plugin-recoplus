@@ -28,6 +28,7 @@ from pathlib import Path
 
 import anchored
 import eco
+import new_season
 import status_checks
 from browser_errors import classify_home_errors, report_page_errors, watch_console
 from catalog import MOVIES, PERSONAS, SERIES
@@ -3036,10 +3037,6 @@ def run():
             problems.append(f"Media Bar Enhanced : réglage impossible ({type(e).__name__}: {e})")
     if "hss" in EXPECT and os.environ.get("SIM_BROWSER"):
         r["navigateur"] = browser_check()
-    try:
-        r["plugins manquants"] = dependencies_check()
-    except Exception as e:
-        problems.append(f"avertissements de plugins manquants : {type(e).__name__}: {e}")
     if "seerr" in EXPECT and "hss" not in EXPECT and os.environ.get("SIM_BROWSER"):
         try:
             import browser
@@ -3074,7 +3071,9 @@ def run():
         except Exception as e:
             problems.append(f"captures : {e}")
     for label, fn, when in (
+            ("plugins manquants", dependencies_check, True),
             ("Plus comme ceci", lambda: similar_check(lib, users), True),
+            ("nouvelle saison", lambda: new_season.run(call, wait, recompute, lib, users, problems), True),
             ("recalcul sur l'activité", lambda: activity_check(lib, users), True),
             ("Playback Reporting", lambda: playback_reporting_check(lib, users), "pr" in EXPECT),
             ("notifications", webhook_check, bool(os.environ.get("SIM_HOOK"))),
