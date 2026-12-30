@@ -153,83 +153,13 @@ public sealed class RecoWorker : BackgroundService
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken).ConfigureAwait(false);
-            if (Enabled)
-            {
-                // lists taken back from the disk cache; only the missing ones are computed: all at once if none exists (first
-                // installation, cache lost), otherwise account by account (new account)
-                var (tracked, missing) = _reco.UsersWithoutRecs();
-                if (_reco.CachedFromOlderVersion)
-                {
-                    _log.LogInformation("Reco+: cached lists were written by another version, computing all accounts");
-                    ScheduleAll(TimeSpan.Zero);
-                }
-                else if (missing.Count > 0 && missing.Count == tracked)
-                {
-                    _log.LogInformation("Reco+: no cached list, computing all accounts");
-                    ScheduleAll(TimeSpan.Zero);
-                }
-                else
-                {
-                    foreach (var u in missing)
-                    {
-                        _log.LogInformation("Reco+: account {User} has no list, computing this account only", u);
-                        _dueUsers[u] = DateTime.UtcNow;
-                    }
-                }
-            }
-
+            await Faults.StepAsync(Started, _log, stoppingToken).ConfigureAwait(false);
             while (!stoppingToken.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken).ConfigureAwait(false);
-                if (!Enabled)
+                if (!await Faults.StepAsync(() => RoundAsync(stoppingToken), _log, stoppingToken).ConfigureAwait(false))
                 {
-                    continue;
-                }
-
-                var now = DateTime.UtcNow;
-                bool runAll = false;
-                // a full computation already running does not take the changes made since its start (settings, Seerr): the request
-                // waits for its end, instead of being lost (Jellyfin ignores a task already started)
-                bool fullRunning = FullRunActive;
-                lock (_allLock)
-                {
-                    if (_dueAll is { } all && all <= now && !fullRunning)
-                    {
-                        _dueAll = null;
-                        runAll = true;
-                        if (_libraryPending)
-                        {
-                            _libraryPending = false;
-                            _lastLibraryRun = now;
-                        }
-                    }
-                }
-
-                if (runAll)
-                {
-                    _dueUsers.Clear();
-
-                    // full computation = scheduled task « Compute recommendations » (visible, with its progress)
-                    _log.LogInformation("Reco+: recomputation of all accounts queued (Scheduled Tasks)");
-                    _tasks.QueueIfNotRunning<Tasks.NightlyTask>();
-                    continue;
-                }
-
-                foreach (var (u, due) in _dueUsers)
-                {
-                    if (due <= now && _dueUsers.TryRemove(u, out _))
-                    {
-                        _lastUserRun[u] = DateTime.UtcNow;
-                        try
-                        {
-                            await _reco.ComputeAsync(u, stoppingToken).ConfigureAwait(false);
-                        }
-                        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-                        {
-                            // never stop the scheduler for a failed computation: the error is in the engine status
-                            _log.LogError(ex, "Reco+: account recomputation failed");
-                        }
-                    }
+                    await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken).ConfigureAwait(false);   // a lasting fault does not fill the log
                 }
             }
         }
@@ -246,6 +176,94 @@ public sealed class RecoWorker : BackgroundService
                 current.ConfigurationChanged -= OnConfigChanged;
             }
 
+        }
+    }
+
+    // at startup: what the lists taken back from the disk cache miss
+    private Task Started()
+    {
+        if (!Enabled)
+        {
+            return Task.CompletedTask;
+        }
+
+        // lists taken back from the disk cache; only the missing ones are computed: all at once if none exists (first
+        // installation, cache lost), otherwise account by account (new account)
+        var (tracked, missing) = _reco.UsersWithoutRecs();
+        if (_reco.CachedFromOlderVersion)
+        {
+            _log.LogInformation("Reco+: cached lists were written by another version, computing all accounts");
+            ScheduleAll(TimeSpan.Zero);
+        }
+        else if (missing.Count > 0 && missing.Count == tracked)
+        {
+            _log.LogInformation("Reco+: no cached list, computing all accounts");
+            ScheduleAll(TimeSpan.Zero);
+        }
+        else
+        {
+            foreach (var u in missing)
+            {
+                _log.LogInformation("Reco+: account {User} has no list, computing this account only", u);
+                _dueUsers[u] = DateTime.UtcNow;
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // what is due: every account (the scheduled task), otherwise the accounts whose activity has calmed down
+    private async Task RoundAsync(CancellationToken stoppingToken)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        bool runAll = false;
+        // a full computation already running does not take the changes made since its start (settings, Seerr): the request
+        // waits for its end, instead of being lost (Jellyfin ignores a task already started)
+        bool fullRunning = FullRunActive;
+        lock (_allLock)
+        {
+            if (_dueAll is { } all && all <= now && !fullRunning)
+            {
+                _dueAll = null;
+                runAll = true;
+                if (_libraryPending)
+                {
+                    _libraryPending = false;
+                    _lastLibraryRun = now;
+                }
+            }
+        }
+
+        if (runAll)
+        {
+            _dueUsers.Clear();
+
+            // full computation = scheduled task « Compute recommendations » (visible, with its progress)
+            _log.LogInformation("Reco+: recomputation of all accounts queued (Scheduled Tasks)");
+            _tasks.QueueIfNotRunning<Tasks.NightlyTask>();
+            return;
+        }
+
+        foreach (var (u, due) in _dueUsers)
+        {
+            if (due <= now && _dueUsers.TryRemove(u, out _))
+            {
+                _lastUserRun[u] = DateTime.UtcNow;
+                try
+                {
+                    await _reco.ComputeAsync(u, stoppingToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    // never stop the scheduler for a failed computation: the error is in the engine status
+                    _log.LogError(ex, "Reco+: account recomputation failed");
+                }
+            }
         }
     }
 }

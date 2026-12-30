@@ -117,7 +117,7 @@ public sealed partial class RecoService : IDisposable
         _loc = loc;
         _log = log;
         // lists recomputed account by account: written to disk at most every 5 minutes (and at shutdown)
-        _flush = new Timer(_ => Flush(), null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
+        _flush = Faults.Repeat(Flush, log, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
     }
 
     /// <summary>Current state.</summary>

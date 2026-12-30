@@ -1,8 +1,6 @@
 using System;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.Loader;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.RecoPlus.Service;
@@ -72,17 +70,8 @@ public sealed class PluginPagesIntegration : BackgroundService
 
         try
         {
-            var iface = asm.GetType("Jellyfin.Plugin.PluginPages.PluginInterface");
-            var register = iface?.GetMethod("RegisterPage", BindingFlags.Public | BindingFlags.Static);
-            var jobjType = register?.GetParameters().FirstOrDefault()?.ParameterType;
-            var parse = jobjType?.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, new[] { typeof(string) });
-            if (register is null || jobjType is null || parse is null || register.GetParameters().Length != 1)
-            {
-                throw new InvalidOperationException("PluginInterface.RegisterPage(JObject) not found");   // i18n:skip (another plugin's method name)
-            }
-
             // the address starts with « / »: Plugin Pages adds the server's base path itself
-            var payload = JsonSerializer.Serialize(new
+            PluginInterfaces.Door(asm, "Jellyfin.Plugin.PluginPages.PluginInterface", "RegisterPage")(new
             {
                 Id = PageId,
                 Url = "/RecoPlus/UserPage",
@@ -92,12 +81,11 @@ public sealed class PluginPagesIntegration : BackgroundService
                 IsEnabledClass = nameof(PluginPagesIntegration),
                 IsEnabledMethod = nameof(IsEnabled),
             });
-            register.Invoke(null, new[] { parse.Invoke(null, new object[] { payload }) });
             State = Texts.Pack("“Reco+” page registered in the users' menu");
             Volatile.Write(ref _registered, 1);
             _log.LogInformation("Reco+: user page registered with Plugin Pages");
         }
-        catch (Exception ex) when (ex is TargetInvocationException or TargetException or InvalidOperationException or InvalidCastException or ArgumentException or MissingMethodException or MemberAccessException)
+        catch (Exception ex) when (Faults.Contained(ex))   // a background service: a fault left to go up would stop Jellyfin
         {
             State = Texts.Pack("failed: {0}", (ex.InnerException ?? ex).Message);
             Volatile.Write(ref _registered, 2);
