@@ -421,7 +421,7 @@ await test('cards: settings without effect greyed with the reason (Seerr, conten
     setv(d, sec(d, 'PourToi', 'MixMode'), 'Score');
     assert.match(why('PourToi', 'MixEvery'), /mélange libre choisi/);
     setv(d, sec(d, 'PourToi', 'Content'), 'Local');
-    assert.match(why('PourToi', 'MixMode'), /contenu autre que « mélange »/);
+    assert.match(why('PourToi', 'MixMode'), /contenu autre que «\smélange\s»/);
     assert.match(why('PourToi', 'TasteFloor'), /bibliothèque seule/);
     // upcoming: no votes nor rating to require; new releases: thresholds for the library too
     assert.match(why('AVenir', 'MinVotesMovies'), /pas encore de votes/);
@@ -493,7 +493,7 @@ await test('settings without effect: greyed, disabled, with the reason (once per
     assert.ok(off('rp_e_RequestWeight'), 'demandes Seerr sans Seerr');
     assert.ok(!off('rp_c_SeerrUrl'), 'la connexion reste réglable');
     // factor off: its fine setting is greyed, with the factor's name
-    assert.match(why('rp_e_ShortTermTitles'), /« Goût du moment » coupé/);
+    assert.match(why('rp_e_ShortTermTitles'), /«\sGoût du moment\s» coupé/);
     const fo = d.getElementById('rp_e_WShortTerm_on'); fo.checked = true; fo.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
     assert.ok(!off('rp_e_ShortTermTitles') && !d.getElementById('rp_e_ShortTermTitles').disabled);
     // Seerr on: everything comes back on
