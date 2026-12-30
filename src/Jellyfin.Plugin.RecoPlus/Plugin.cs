@@ -29,11 +29,16 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        // before the first reading: Jellyfin replaces a file it cannot read by the default settings
+        SettingsLost = StoredSettings.Check(ConfigurationFilePath, path => xmlSerializer.DeserializeFromFile(typeof(PluginConfiguration), path)) == StoredSettings.State.SetAside;
         Migrate();
     }
 
     /// <summary>Current instance (null before loading).</summary>
     public static Plugin? Instance { get; private set; }
+
+    /// <summary>The settings file could not be read at this start: set aside, the default settings took its place.</summary>
+    public bool SettingsLost { get; }
 
     /// <inheritdoc />
     public override string Name => "Reco+";
