@@ -12,16 +12,22 @@ var timers = new WeakMap(), io = null;
 // home activity: the row, the place in the row and whether the title is outside the library; the server dates
 // the event and adds the settings of the section
 export function note(kind, card) {
-    if (track.kinds.indexOf(kind) < 0 || !card) { return; }
+    var e = eventOf(kind, card);
+    if (e) { track.events.push(e); }
+}
+
+// the event as the card is now, or null (kind not recorded, card outside the Reco+ rows)
+export function eventOf(kind, card) {
+    if (track.kinds.indexOf(kind) < 0 || !card) { return null; }
     var sec = recoSection(card), id = cardId(card);
-    if (!sec || !id) { return; }
+    if (!sec || !id) { return null; }
     var row = sec.id === ROW_ID ? 'Extended' : '';
     for (var i = 0; !row && i < sec.classList.length; i++) {
         var c = sec.classList[i];
         if (c.indexOf(SECTION_PREFIX) === 0 && c.length > SECTION_PREFIX.length) { row = c.slice(SECTION_PREFIX.length); }
     }
     var pos = Array.prototype.indexOf.call(sec.querySelectorAll('.card'), card) + 1;
-    if (row && pos > 0) { track.events.push({ Kind: kind, Item: id, Row: row, Pos: pos, Ext: card.classList.contains('recoplus-ext') }); }
+    return row && pos > 0 ? { Kind: kind, Item: id, Row: row, Pos: pos, Ext: card.classList.contains('recoplus-ext') } : null;
 }
 
 function today() { return new Date().toISOString().slice(0, 10); }

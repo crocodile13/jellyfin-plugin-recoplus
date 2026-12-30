@@ -74,7 +74,7 @@ function start() {
         // the poster (link) and the Request button are clickable, they keep theirs
         '.card.recoplus-own{cursor:default}',
         '.recoplus-request{display:block;margin:.3em auto 0;padding:.3em .9em;font-size:.85em}',
-        '.recoplus-said:empty{display:none}',
+        '.recoplus-said:empty{padding:0}'   /* never hidden: a screen reader announces only a region already there */,
         '.recoplus-reason{font-size:.9em;opacity:.6;margin:.25em 0 .4em}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
