@@ -37,8 +37,8 @@ longer matches the code.
   translations).
 - `src/Jellyfin.Plugin.RecoPlus/`: integration — `Service/` (computation, data), `Integration/` (HSS and other plugins by
   reflection, home script, compatibility guard, missing plugins, users page policy), `Seerr/`, `Data/` (the plugin's
-  files), `Api/` (routes), `Configuration/` (settings, migrations), `Web/` (settings page generated from its modules,
-  users page, home script).
+  files), `Api/` (routes), `Configuration/` (settings, migrations), `Web/` (settings page and home script
+  generated from their modules, users page).
 - `tests/RecoPlus.Tests/` (xUnit), `tests/client/` (jsdom), `tests/integration/` (real Jellyfin in Docker, `sim.py`,
   browser), `prototype/` (reference Python engine, 1e-9 parity through `golden.json`), `tools/` (compatibility,
   privacy, release notes, PR check, export, size budgets, page build), `assets/`, `docs/notes-dev.md`.
@@ -52,8 +52,8 @@ longer matches the code.
 dotnet test tests/RecoPlus.Tests -c Release
 cd tests/client && npm install --no-save jsdom@24.1.3 && for f in *.test.mjs; do node "$f" || break; done
 node tests/client/page-dependencies.check.mjs                  # long: greying vs a reloaded page, map docs/page-dependencies.md
-npx --yes eslint@9.17.0 src/Jellyfin.Plugin.RecoPlus/Web/configPage tests/client   # unused or undefined names
-python3 tools/web.py build                                     # settings page: generated from Web/configPage/ (template + ES modules)
+npx --yes eslint@9.17.0 src/Jellyfin.Plugin.RecoPlus/Web/configPage src/Jellyfin.Plugin.RecoPlus/Web/client tests/client   # unused or undefined names
+python3 tools/web.py build                                     # settings page and home script: generated from Web/configPage/ and Web/client/ (ES modules)
 TEST_ONLY='^country' node configpage.test.mjs                  # only the tests whose name matches
 npx --yes jscpd@4.0.5 --config .jscpd.json                     # repeated code (CI fails if there is any)
 cd prototype && python golden.py ../tests/RecoPlus.Tests/golden.json

@@ -190,7 +190,8 @@ removed in the same commit as the change.
     that `tools/web.py build` repeats in each page that loads it: a page asks for `ui.js?v=<stamp>`, replaces an older
     copy already in the browser, and refuses another version with a message (1.8.0 met the ui.js of 1.7.1 left in a
     browser or a cache after the update: no setting built).
-  - `Web/configPage/` (configuration page, generated into `Web/configPage.html`) and `Web/client.js` (home script: titles of the « Because … » rows, titles
+  - `Web/configPage/` (configuration page, generated into `Web/configPage.html`) and `Web/client/` (home script, generated
+    into `Web/client.js` in ES5, the syntax of the oldest TV browsers: titles of the « Because … » rows, titles
     shown, titles outside the library; on the page of a title opened from a Reco+ row, the reason for the offer,
     `Reasons.For` on the engine side). The maintainer's choice: the reason is discreet, on the title's page only, never
     on the home cards; no reason rather than a vague or wrong one.
