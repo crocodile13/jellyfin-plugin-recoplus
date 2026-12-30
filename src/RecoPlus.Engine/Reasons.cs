@@ -96,7 +96,7 @@ public static class Reasons
                     foreach (var l in liked)
                     {
                         double d = v.Dot(vec[l]);
-                        if (d > bs)
+                        if (d > bs && ctx.Genres.Of(t, T[l]) > 0)
                         {
                             (best, bs) = (l, d);
                         }

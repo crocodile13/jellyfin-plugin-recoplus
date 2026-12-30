@@ -184,7 +184,8 @@ public class TextsTests
         var res = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in Directory.EnumerateFiles(Path.Join(Root(), "src"), "*.cs", SearchOption.AllDirectories)
                      .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                     .Where(f => Path.GetFileName(f) != "PluginConfiguration.Legacy.cs"))   // titles written by 1.x, compared as data
+                     // data compared, never displayed: titles written by 1.x, genre names of TMDb in several languages
+                     .Where(f => Path.GetFileName(f) is not ("PluginConfiguration.Legacy.cs" or "GenreAgreement.cs")))
         {
             var lines = File.ReadAllLines(file);
             for (int i = 0; i < lines.Length; i++)
