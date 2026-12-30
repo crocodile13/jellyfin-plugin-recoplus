@@ -69,6 +69,11 @@ public class LogTailTests
             File.SetLastWriteTimeUtc(g, DateTime.UtcNow.AddMinutes(1));
             Assert.Equal("nouveau jour", LogTail.Read(dir, c.Cursor, all: false).Entries.Single().Message);
             Assert.Equal("nouveau jour", LogTail.Read(dir, "../../etc/passwd|0", all: false).Entries.Single().Message);
+            // a transcoding writes its own file, newer: the server's stays the one read
+            var ff = Path.Join(dir, "FFmpeg.Transcode-2026-10-21_00-00-02.log");
+            File.WriteAllText(ff, "ffmpeg version 7\n");
+            File.SetLastWriteTimeUtc(ff, DateTime.UtcNow.AddMinutes(2));
+            Assert.Equal("log_20261021.log", LogTail.Read(dir, null, all: false).File);
             Assert.Empty(LogTail.Read(Path.Join(dir, "absent"), null, all: false).Entries);
         }
         finally

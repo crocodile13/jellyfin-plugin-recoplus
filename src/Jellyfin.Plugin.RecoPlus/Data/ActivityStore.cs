@@ -25,6 +25,9 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
     /// <summary>Events accepted per call.</summary>
     public const int MaxPerCall = 300;
 
+    private readonly Dictionary<string, int> _today = new(StringComparer.Ordinal);
+    private long _day;
+
     /// <summary>Home activity, read on first use.</summary>
     /// <param name="path">Path of the file (null while the plugin is not ready).</param>
     public ActivityStore(Func<string?> path, ILogger<ActivityStore> log)
@@ -43,20 +46,23 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
     }
 
     /// <summary>
-    /// Records an account's events (or <see cref="HomeActivity.Anonymous"/>'s in « totals only » mode, without a title).
-    /// Invalid events are ignored; beyond <paramref name="maxPerUser"/> or <paramref name="days"/> days, the oldest are
+    /// Records an account's events; in « totals only » mode (not <paramref name="perAccount"/>), under
+    /// <see cref="HomeActivity.Anonymous"/> and without a title, each account adding at most a tenth of the room a day (one
+    /// alone would otherwise push the others' out). Invalid events are ignored; beyond <paramref name="maxPerUser"/> or <paramref name="days"/> days, the oldest are
     /// forgotten.
     /// </summary>
     /// <returns>Number of events taken into account.</returns>
-    public int Record(string userKey, IEnumerable<HomeActivity.Event> events, Func<string, HomeSection?> sectionOf, bool keepItem, double days, int maxPerUser, double now)
+    public int Record(string userKey, IEnumerable<HomeActivity.Event> events, Func<string, HomeSection?> sectionOf, bool perAccount, double days, int maxPerUser, double now)
     {
         EnsureLoaded();
         int n = 0;
         lock (Lock)
         {
-            if (!ByUser.TryGetValue(userKey, out var m))
+            int room = perAccount ? MaxPerCall : RoomToday(userKey, maxPerUser, now);
+            var key = perAccount ? userKey : HomeActivity.Anonymous;
+            if (!ByUser.TryGetValue(key, out var m))
             {
-                ByUser[userKey] = m = new Dictionary<string, HomeActivity.Event>(StringComparer.Ordinal);
+                ByUser[key] = m = new Dictionary<string, HomeActivity.Event>(StringComparer.Ordinal);
             }
 
             foreach (var raw in events.Take(MaxPerCall))
@@ -64,16 +70,21 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
                 raw.T = now;   // dated by the server: the browser's clock does not count
                 var section = HomeActivity.Valid(raw) ? sectionOf(raw.Row) : null;
                 var item = ImpressionStore.Normalize(raw.Item);
-                if (section is null || item is null)
+                if (section is null || item is null || n >= room)
                 {
                     continue;
                 }
 
                 var fp = Fingerprint(section);
-                var e = new HomeActivity.Event { T = now, Kind = raw.Kind, Row = raw.Row, Pos = raw.Pos, Ext = raw.Ext, Item = keepItem ? item : string.Empty, Fp = fp };
+                var e = new HomeActivity.Event { T = now, Kind = raw.Kind, Row = raw.Row, Pos = raw.Pos, Ext = raw.Ext, Item = perAccount ? item : string.Empty, Fp = fp };
                 m[FormattableString.Invariant($"{e.T:F0}:{e.Kind}:{e.Row}:{item}")] = e;
                 RememberSettings(section, fp, now);
                 n++;
+            }
+
+            if (!perAccount)
+            {
+                _today[userKey] = _today.GetValueOrDefault(userKey) + n;
             }
 
             Trim(m, now - (days * Core.Day), maxPerUser);
@@ -129,6 +140,20 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
     protected override bool Keep(string key, HomeActivity.Event entry)
         => entry.Kind is not null && entry.Row is not null && entry.Item is not null && entry.Fp is not null
             && (entry.Kind == "settings" ? entry.Item.Length is > 0 and <= 16384 && entry.Row.Length <= 48 : HomeActivity.Valid(entry));
+
+    // under the lock: events the account may still add to the totals today (counted in memory only, never written: the file
+    // of the totals names nobody)
+    private int RoomToday(string userKey, int max, double now)
+    {
+        long day = (long)Math.Floor(now / Core.Day);
+        if (day != _day)
+        {
+            _day = day;
+            _today.Clear();
+        }
+
+        return Math.Max(0, (max / 10) - _today.GetValueOrDefault(userKey));
+    }
 
     // under the lock: the settings of a fingerprint, once (the item keeps the JSON, the row keeps the section)
     private void RememberSettings(HomeSection section, string fp, double now)

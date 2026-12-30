@@ -11,7 +11,7 @@ namespace Jellyfin.Plugin.RecoPlus.Data;
 /// <summary>
 /// Export of the calibration dataset, to evaluate it off the server (test bench format: <c>prototype/</c> and tests).
 /// Pseudonymized: accounts become u01, u02… (in the order of their identifier, without name or identifier), also in the
-/// household reviews. What stays: the library (titles, genres, keywords, studios, people, ratings, dates) and, per
+/// household reviews; tags are numbered. What stays: the library (titles, genres, studios, people, ratings, dates) and, per
 /// account, what it did with each title, with its dates. No secret, no address, no device.
 /// </summary>
 public static class CalibrationExport
@@ -29,6 +29,7 @@ public static class CalibrationExport
         int utcHour = (int)(((ds.Now % 86400) + 86400) % 86400 / 3600);
         w.WriteNumber("utc_offset_hours", ((ds.HourOf(ds.Now) - utcHour + 36) % 24) - 12);   // time zone of the viewing hours
 
+        var tags = TagNumbers(ds);
         w.WriteStartArray("titles");
         foreach (var t in ds.Titles.Values.OrderBy(t => t.Id, StringComparer.Ordinal))
         {
@@ -38,7 +39,7 @@ public static class CalibrationExport
             w.WriteString("name", t.Name);
             Num(w, "year", t.Year);
             Strings(w, "genres", t.Genres);
-            Strings(w, "tags", t.Tags);
+            Strings(w, "tags", t.Tags.Select(tag => tags.GetValueOrDefault(tag.ToLowerInvariant(), tag)));
             Strings(w, "studios", t.Studios);
             w.WriteStartObject("people");
             foreach (var (role, names) in t.People)
@@ -53,14 +54,7 @@ public static class CalibrationExport
             Num(w, "released", t.Released);
             Num(w, "critic", t.Critic);
             Strings(w, "countries", t.Countries);
-            if (t.Language is null)
-            {
-                w.WriteNull("language");
-            }
-            else
-            {
-                w.WriteString("language", t.Language);
-            }
+            w.WriteString("language", t.Language);   // null when unknown
 
             Num(w, "votes", t.Votes);
             w.WriteBoolean("external", t.External);
@@ -145,6 +139,13 @@ public static class CalibrationExport
             w.WriteNull(name);
         }
     }
+
+    // a tag may be a note typed by hand (« for Emma »): numbered, in the same order; those the engine reads keep their name
+    private static Dictionary<string, string> TagNumbers(Dataset ds)
+        => ds.Titles.Values.SelectMany(t => t.Tags).Where(t => !Sagas.SequelTag(t) && !OtherVersions.RemakeTag(t)).Select(t => t.ToLowerInvariant())
+            .Distinct(StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal)
+            .Select((t, i) => (t, "tag" + (i + 1).ToString("00000", System.Globalization.CultureInfo.InvariantCulture)))
+            .ToDictionary(x => x.t, x => x.Item2, StringComparer.Ordinal);
 
     private static void Strings(Utf8JsonWriter w, string name, IEnumerable<string> values)
     {

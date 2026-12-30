@@ -119,13 +119,14 @@ public static partial class LogTail
     }
 
     /// <summary>
-    /// Reads the entries written since the cursor in the folder's most recent log file. Without a cursor: the end of the
+    /// Reads the entries written since the cursor in the server's most recent log file (<c>log_*.log</c>; the folder also
+    /// holds one per transcoding, often newer). Without a cursor: the end of the
     /// file. File changed (new day): from its start.
     /// </summary>
     public static LogChunk Read(string dir, string? cursor, bool all)
     {
         var file = Directory.Exists(dir)
-            ? new DirectoryInfo(dir).EnumerateFiles("*.log").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()
+            ? new DirectoryInfo(dir).EnumerateFiles("*.log").OrderByDescending(f => f.Name.StartsWith("log_", StringComparison.Ordinal)).ThenByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()
             : null;
         if (file is null)
         {

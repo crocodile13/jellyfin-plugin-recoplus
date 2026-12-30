@@ -119,7 +119,7 @@ public sealed partial class ImpressionStore : PerUserFile<ImpressionStore.Entry>
         return n;
     }
 
-    /// <summary>An account's showings, for the engine (forgotten after a year).</summary>
+    /// <summary>An account's showings, for the engine (those of the last year; the others are erased at each full computation).</summary>
     public Dictionary<string, Exposure> For(string userKey, double now)
     {
         EnsureLoaded();

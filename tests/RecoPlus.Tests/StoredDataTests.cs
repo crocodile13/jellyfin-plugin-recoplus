@@ -126,6 +126,31 @@ public sealed class StoredDataTests : IDisposable
     }
 
     [Fact]
+    public void WhatIsTooOldLeavesTheFileForEveryAccount()
+    {
+        string idle = Account(), active = Account();
+        const string Old = "fedcba9876543210fedcba9876543210";
+        using (var store = new ImpressionStore(() => At("affichages.json"), NullLogger<ImpressionStore>.Instance))
+        {
+            store.Record(idle, new[] { Old }, null, Now);
+            store.Record(active, new[] { Title }, null, Now + (400 * Core.Day));
+            store.ForgetBefore(Now + Core.Day);
+        }
+
+        var text = File.ReadAllText(At("affichages.json"));
+        Assert.DoesNotContain(Old, text, StringComparison.Ordinal);
+        Assert.Contains(Title, text, StringComparison.Ordinal);
+
+        using (var ledger = new RecoLedger(() => At("propositions.json"), NullLogger<RecoLedger>.Instance))
+        {
+            ledger.Record(idle, new Dictionary<string, List<string>> { ["PourToi"] = new() { Old } }, _ => true, Now);
+            ledger.ForgetBefore(Now + Core.Day);
+        }
+
+        Assert.DoesNotContain(Old, File.ReadAllText(At("propositions.json")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ADeletedAccountIsForgottenEverywhereCopiesSetAsideIncluded()
     {
         string gone = Account(), stays = Account();
