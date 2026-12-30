@@ -36,7 +36,8 @@ const PROPS = {
 };
 
 const users = [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'alice', ready: true }, { id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', name: 'bob', ready: false }];
-const status = { version: '1.0.3.0', engine: { UsersWithRecs: 1 }, alerts: [], checks: [], disabled: {}, hss: 'ok', secrets: { seerrApiKey: 'non défini', webhookUrl: 'non défini', webhookToken: 'non défini' }, calibration: {}, canRollback: false, users };
+const PAGE_VERSION = /data-version="([\d.]+)"/.exec(HTML)[1];
+const status = { version: PAGE_VERSION, engine: { UsersWithRecs: 1 }, alerts: [], checks: [], disabled: {}, hss: 'ok', secrets: { seerrApiKey: 'non défini', webhookUrl: 'non défini', webhookToken: 'non défini' }, calibration: {}, canRollback: false, users };
 
 // « #id » alone, what the page asks thousands of times: jsdom's selector engine walks the whole page for it (70 % of a
 // test's time), its index of identifiers answers at once. Same answer: the first in the page if it is inside, otherwise the walk

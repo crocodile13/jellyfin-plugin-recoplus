@@ -5,6 +5,7 @@ import { comma, dec, fixed, percent, t, tf } from './i18n.js';
 import { sectionsWhen } from './section-cards.js';
 import { SECS, TITLES, preset, secTitle } from './sections.js';
 import { refreshTokens } from './tokens.js';
+import { otherVersion } from './form.js';
 import { $, api, el, kpi, page, pct, sortByLabel, when } from './util.js';
 
 var users = [];
@@ -16,8 +17,9 @@ var COUNTRIES = null;
 // (the server's preset), of a half of the rest of the ranking or of the « Because » row of old; otherwise it was
 // deleted since (its figures stay in the lookback)
 var HALVES = { Films: 'Movies', Series: 'Series' };   // section identifier of a half → its title in TITLES
+function sectionOf(id) { return SECS.filter(function (x) { return x.Id === id; })[0] || preset(id) || (id === 'ParceQue' ? { Anchored: true } : null); }
 function sectionName(id) {
-    var sc = SECS.filter(function (x) { return x.Id === id; })[0] || preset(id) || (id === 'ParceQue' ? { Anchored: true } : null);
+    var sc = sectionOf(id);
     if (HALVES[id]) { return t(TITLES[HALVES[id]]); }
     return sc ? secTitle(sc) : tf('deleted section ({0})', id);
 }
@@ -30,7 +32,11 @@ function renderMeasure(m) {
     function rate(r, n) { return r === null || r === undefined ? '—' : pct(r) + ' (' + n + ')'; }
     var tb = el('table', { 'class': 'rp-table' });
     var rows = [[t('Group'), t('Started within 7 d'), t('Finished within 30 d')], [t('All rows'), rate(m.All.StartRate, m.All.Proposed7), rate(m.All.FinishRate, m.All.Proposed30)]];
-    Object.keys(m.ByRow || {}).forEach(function (k) { var c = m.ByRow[k]; rows.push([sectionName(k), rate(c.StartRate, c.Proposed7), rate(c.FinishRate, c.Proposed30)]); });
+    Object.keys(m.ByRow || {}).forEach(function (k) { 
+        var c = m.ByRow[k], start = rate(c.StartRate, c.Proposed7), finish = rate(c.FinishRate, c.Proposed30);
+        // a deleted section without a figure yet says nothing
+        if (HALVES[k] || sectionOf(k) || start !== '—' || finish !== '—') { rows.push([sectionName(k), start, finish]); }
+    });
     ['1-5', '6-10', '11-20', '21+'].forEach(function (k) { var c = (m.ByPosition || {})[k]; if (c) { rows.push([tf('Positions {0}', k), rate(c.StartRate, c.Proposed7), rate(c.FinishRate, c.Proposed30)]); } });
     rows.forEach(function (row, i) { var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); tb.appendChild(tr); });
     box.appendChild(tb);
@@ -145,6 +151,9 @@ function renderStatus(s) {
     previewAwaited(s.engine || {});
     $('#rpVersion').textContent = tf('version {0}', s.version);
     var al = $('#rpAlerts'); al.innerHTML = '';
+    if (otherVersion(s.version)) {
+        alertBox(al, '⚠ ' + t('This page is from another version of Reco+'), t('Reload it: nothing can be saved until then. If this persists, empty the cache of the proxy in front of Jellyfin.')).classList.add('rp-alert-big');
+    }
     // missing plugins first, larger (a part set up cannot work), then the server's alerts
     (s.dependencies || []).forEach(function (a) { alertBox(al, '⚠ ' + a.Title, a.Message).classList.add('rp-alert-big'); });
     (s.alerts || []).forEach(function (a) { alertBox(al, '⚠ ' + a.Title, a.Message); });
