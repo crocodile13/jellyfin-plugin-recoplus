@@ -46,6 +46,13 @@ await test('a disabled button looks disabled, those built by the script included
     }
 });
 
+await test('the reason of a whole section card does not climb over its labels (a field reason does, over the empty margin of its field)', async () => {
+    const { d } = await open(cfg);
+    const reasons = [...d.querySelectorAll('.rp-section-why')];
+    assert.ok(reasons.length > 1);
+    for (const r of reasons) { assert.ok(parseFloat(d.defaultView.getComputedStyle(r).marginTop) >= 0, r.closest('.rp-section').getAttribute('data-id')); }
+});
+
 await test('our CSS takes its colours from the theme: a colour only as the fallback of a variable', () => {
     const withoutVars = (css) => {
         // drop every var(...) with its fallback (which may hold parentheses itself)
