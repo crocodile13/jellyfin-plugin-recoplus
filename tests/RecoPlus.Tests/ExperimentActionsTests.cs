@@ -47,7 +47,19 @@ public class ExperimentActionsTests
         var without = Wanted(0.2, 0.8);
         without.Sections = new() { HomeRows.Tendances, HomeRows.PourToi };
         Assert.NotNull(c.StartExperiment(without, Now));                                           // no share of taste in « For you »
+        var same = Wanted(Taste(c));
+        same.HoldoutPercent = 50;
+        Assert.NotNull(c.StartExperiment(same, Now));                                              // the current value against itself
+        var diverse = new ExperimentConfig { Setting = Experiments.Setting.DiversityPercent, Values = { 50, 200 }, Sections = { "Perso1" } };
+        var own = HomeSection.Blank();
+        (own.Id, own.Enabled, own.Pins, own.TopRandomPercent) = ("Perso1", true, false, 40);
+        c.HomeSections.Add(own);
+        (c.Engine.SectionDiversity, c.Engine.Mmr) = (true, 0.5);
+        Assert.NotNull(c.StartExperiment(diverse, Now));                                           // a top of the list of its own: no diversity in it
         Assert.Null(c.Experiment);                                                                 // nothing started
+        own.TopRandomPercent = c.HomeSections.Single(s => s.Id == HomeRows.PourToi).TopRandomPercent;
+        Assert.Null(c.StartExperiment(diverse, Now));
+        c.Experiment = null;
     }
 
     [Fact]

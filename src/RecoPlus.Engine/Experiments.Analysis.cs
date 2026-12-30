@@ -55,7 +55,7 @@ public static partial class Experiments
     /// </summary>
     public sealed class Pace
     {
-        private readonly List<(string User, string Section, Account Activity)> _parts = new();
+        private readonly List<(string User, string Section, HomeActivity.Event Event, (bool Started, bool Finished) Outcome)> _events = new();
         private readonly double _weeks = 1;
 
         /// <summary>Pace of the last <paramref name="days"/> days of every account's activity.</summary>
@@ -68,7 +68,7 @@ public static partial class Experiments
                 foreach (var g in events.Where(e => HomeActivity.Valid(e) && e.T >= from && e.T <= now).GroupBy(e => HomeRows.StoredSectionOf(e.Row), StringComparer.Ordinal))
                 {
                     oldest = Math.Min(oldest, g.Min(e => e.T));
-                    _parts.Add((user, g.Key, Score(0, g, e => outcome(user, e))));
+                    _events.AddRange(g.Select(e => (user, g.Key, e, e.Kind == HomeActivity.Open ? outcome(user, e) : default)));
                 }
             }
 
@@ -81,8 +81,17 @@ public static partial class Experiments
         /// </summary>
         public (double PerWeek, double Rate, double Variance) In(IReadOnlyCollection<string> sections)
         {
-            var accounts = _parts.Where(p => sections.Count == 0 || sections.Contains(p.Section)).GroupBy(p => p.User, StringComparer.Ordinal)
-                .Select(g => new Account(0, g.Sum(p => p.Activity.Exposure), g.Sum(p => p.Activity.Gain), g.Sum(p => p.Activity.Squares))).ToList();
+            // over the sections together: a title opened from two of them is watched once
+            var accounts = _events.Where(p => sections.Count == 0 || sections.Contains(p.Section)).GroupBy(p => p.User, StringComparer.Ordinal).Select(g =>
+            {
+                var after = new Dictionary<HomeActivity.Event, (bool, bool)>(ReferenceEqualityComparer.Instance);
+                foreach (var p in g)
+                {
+                    after[p.Event] = p.Outcome;
+                }
+
+                return Score(0, g.Select(p => p.Event), e => after[e]);
+            }).ToList();
             double exposure = accounts.Sum(a => a.Exposure), rate = exposure > 0 ? accounts.Sum(a => a.Gain) / exposure : 0;
             return (exposure / _weeks, rate, exposure > 0 ? Variance(accounts, exposure, rate) : 0);
         }

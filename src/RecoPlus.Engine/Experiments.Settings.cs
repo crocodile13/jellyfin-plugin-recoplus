@@ -46,14 +46,15 @@ public static partial class Experiments
     /// <param name="setting">The setting.</param>
     /// <param name="engine">Common settings (diversity).</param>
     /// <param name="extended">Titles outside the library offered.</param>
-    public static bool Matters(HomeSection section, Setting setting, EngineSettings engine, bool extended)
+    /// <param name="ownTop">The section composes the top of its list otherwise than the main section: kept without diversity.</param>
+    public static bool Matters(HomeSection section, Setting setting, EngineSettings engine, bool extended, bool ownTop = false)
     {
         bool byTaste = !section.Anchored && section.OrderBy == SectionOrderBy.Taste, mixed = extended && section.Content == RowSource.Mix;
         return setting switch
         {
             Setting.TasteShare or Setting.Rotation => section.Source == SectionSource.List && byTaste,
             Setting.DiversityPercent => engine.SectionDiversity && (engine.Diversity == DiversityMode.Calibrated ? engine.CalibrationStrength > 0 : engine.Mmr > 0)
-                                        && section.Source != SectionSource.List && !section.Pins && byTaste,
+                                        && section.Source != SectionSource.List && !section.Pins && !ownTop && byTaste,
             Setting.MixEvery => mixed && section.MixMode != MixMode.Score,
             Setting.DiscoverySlots => mixed && section.MixMode == MixMode.Score,
             _ => false,

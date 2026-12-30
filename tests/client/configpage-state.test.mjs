@@ -113,11 +113,11 @@ await test('after Save: recompute and see the preview, shown at the end of the c
     d.getElementById('rpSavedRecompute').click();
     await wait(30);
     assert.ok(d.querySelector('.rp-pane[data-pane="apercu"]').classList.contains('on'));
-    assert.ok(!d.getElementById('rpPreviewWait').classList.contains('rp-hidden'), 'calcul en cours annoncé');
+    assert.notEqual(d.getElementById('rpPreviewWait').textContent, '', 'calcul en cours annoncé');
     assert.equal(previews.length, 0);
     running = false; last = '2026-01-02T00:00:00Z';
     await wait(5600);   // the next status (every 5 s) sees the end of the computation
-    assert.ok(d.getElementById('rpPreviewWait').classList.contains('rp-hidden'));
+    assert.equal(d.getElementById('rpPreviewWait').textContent, '');
     assert.equal(previews.length, 1, 'aperçu affiché une fois le calcul fini');
 });
 
