@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, finish, repoText } from './harness.mjs';
-import { HTML, FR, DE, ES } from './configpage.harness.mjs';
+import { open, cfg, HTML, FR, DE, ES } from './configpage.harness.mjs';
 
 const PAGES = { settings: HTML, users: repoText('src/Jellyfin.Plugin.RecoPlus/Web/userPage.html') };
 const docOf = (html) => new JSDOM(html).window.document;
@@ -50,6 +50,24 @@ await test('our CSS takes its colours from the theme: a colour only as the fallb
         const hard = withoutVars(css).match(/#[0-9a-f]{3,8}\b|\brgba?\([^)]*\)|\bhsla?\([^)]*\)/gi) || [];
         assert.deepEqual(hard, [], name);
     }
+});
+
+await test('a setting comes after the ones it depends on, in the same block: the main choice first, its details below', async () => {
+    const { d } = await open(cfg);
+    // docs/page-dependencies.md, generated from the page's signals: | Setting | Greyed from |
+    const map = [...repoText('docs/page-dependencies.md').matchAll(/^\| (\w+) \| (.+) \|$/gm)].filter((m) => m[1] !== 'Setting');
+    const field = (key) => d.querySelector(`#rp_c_${key}, #rp_e_${key}, #rp_l_${key}`);
+    const before = [];
+    let compared = 0;
+    for (const [, key, from] of map) {
+        const it = field(key), block = it && it.closest('[data-fields]');
+        for (const dep of from.split(', ').map((x) => field(x.split(' ')[0])).filter((x) => x && block && x !== it && block.contains(x))) {
+            compared++;
+            if (it.compareDocumentPosition(dep) & 4) { before.push(`${key} before ${dep.id}`); }   // 4: dep follows it
+        }
+    }
+    assert.ok(compared > 20, `pairs compared: ${compared}`);
+    assert.deepEqual(before, []);
 });
 
 finish();
