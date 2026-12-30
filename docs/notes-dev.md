@@ -253,7 +253,8 @@ removed in the same commit as the change.
   anchored section gives `AnchorRows` rows (1 to 5): `HomeSection.Expanded` adds a copy per extra row right after it
   (identifier `ParceQue1_2`…, `HomeSection.CopyId`), each taking the next liked title like separate anchored sections;
   copies are never stored, `PluginConfiguration.Sections()` expands them, so HSS, the computation and the titles see
-  rows like the others. A new installation folds `ParceQue1`-`3` into `ParceQue1` with three rows (`FoldBecause`, fresh
+  rows like the others. A row's identifier has one definition, `HomeRows.IsRowId` (`ROW` in client.js), and its settings
+  and measure are its stored section's (`HomeRows.StoredSectionOf`): up to 1.8.1 the copies were computed, then refused. A new installation folds `ParceQue1`-`3` into `ParceQue1` with three rows (`FoldBecause`, fresh
   only, `PresetsVersion` 2; the copies take the two others' place in `SectionsOffered`); an update keeps its three
   sections. The home sections of the configuration live in `PluginConfiguration.Sections.cs`. An added section:
   « Perso<n> », `NextCustomId` never reused. « Because you liked … » is not a source: it is the anchoring

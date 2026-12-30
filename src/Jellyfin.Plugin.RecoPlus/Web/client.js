@@ -22,8 +22,8 @@
     var ROW_ID = 'recoplus-extended-row';
     var EXT = 'recoplus-ext';
     var SECTION_PREFIX = 'RecoPlus';
-    var SEEN_MS = 1000;
-    var FLUSH_MS = 15000;
+    var ROW = /^RecoPlus[A-Za-z0-9]{1,40}(?:_[0-9]{1,2}(?:Films|Series)?)?$/;   // a section of ours: HomeRows.IsRowId on the server
+    var SEEN_MS = 1000, FLUSH_MS = 15000;
     var JE_WAIT_MS = 6000;
     var JE_DETAILS_MS = 10 * 60 * 1000;   // Jellyfin Enhanced details kept for the session (back to the home screen without waiting)
     var JE_PARALLEL = 8;
@@ -410,7 +410,7 @@
         var t = d && d.rowTitles;
         if (!t) { return; }
         Object.keys(t).forEach(function (id) {
-            if (!/^RecoPlus[A-Za-z0-9]+$/.test(id)) { return; }
+            if (!ROW.test(id)) { return; }
             var h = document.querySelector('.verticalSection.' + id + ' .sectionTitle');
             if (h && h.textContent !== t[id]) { h.textContent = t[id]; }
         });
@@ -560,7 +560,7 @@
             if (d.hss) {
                 Object.keys(d.layouts || {}).forEach(function (id) {
                     var layout = d.layouts[id];
-                    if (!/^RecoPlus[A-Za-z0-9]+$/.test(id) || !Array.isArray(layout)) { return; }
+                    if (!ROW.test(id) || !Array.isArray(layout)) { return; }
                     var c = document.querySelector('.verticalSection.' + id + ' .itemsContainer');
                     if (c) { mix(c, d, layout, (d.rowSizes || {})[id]); }
                 });

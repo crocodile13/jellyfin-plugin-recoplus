@@ -295,8 +295,8 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
            && ((ActivityAccounts?.Count ?? 0) == 0 || ListsAccount(ActivityAccounts, userKey))
            && !(UserCanSetActivity && refused);
 
-    /// <summary>Section measured (empty: all).</summary>
-    public bool ActivitySection(string sectionId) => (ActivitySections?.Count ?? 0) == 0 || ActivitySections!.Contains(sectionId, StringComparer.Ordinal);
+    /// <summary>Section measured, with every one of its rows (empty: all).</summary>
+    public bool ActivitySection(string sectionId) => (ActivitySections?.Count ?? 0) == 0 || ActivitySections!.Contains(HomeRows.StoredSectionOf(sectionId), StringComparer.Ordinal);
 
     /// <summary>Time zone of the viewings (IANA identifier, e.g. Europe/Paris); empty = the server's.</summary>
     public string TimeZone { get; set; } = string.Empty;

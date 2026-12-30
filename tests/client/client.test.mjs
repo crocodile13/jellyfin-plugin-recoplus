@@ -371,15 +371,15 @@ function ioStub() {
     return IO;
 }
 
-await test('« Because you liked … » rows renamed for the account', async () => {
-    const p = page({ data: { ...base, homeRow: false, rowTitles: { RecoPlusParceQue1: 'Parce que tu as aimé Dune', 'bad id': 'x' } } });
-    const s = p.w.document.createElement('div');
-    s.className = 'verticalSection RecoPlusParceQue1 section2';
-    s.innerHTML = '<div class="sectionTitleContainer"><h2 class="sectionTitle sectionTitle-cards">Parce que tu as aimé…</h2></div>';
-    p.sections.appendChild(s);
-    await wait(700);
+await test('« Because you liked … » rows: each one of the section renamed for the account, its cards outside the library placed', async () => {
+    const id = 'RecoPlusParceQue1_2';   // second row of an anchored section
+    const p = page({ data: { ...base, homeRow: false, rowTitles: { [id]: 'Parce que tu as aimé Dune', 'bad id': 'x' }, layouts: { [id]: inter(6, base.items) }, rowSizes: { [id]: 6 } } });
+    const s = Object.assign(p.w.document.createElement('div'), { className: 'verticalSection ' + id + ' section2' });
+    s.innerHTML = '<div class="sectionTitleContainer"><h2 class="sectionTitle">Parce que tu as aimé…</h2></div><div class="itemsContainer"></div>';
+    p.sections.appendChild(s); await wait(700);
     assert.equal(s.querySelector('.sectionTitle').textContent, 'Parce que tu as aimé Dune');
     assert.equal(s.querySelector('.sectionTitle').children.length, 0, 'texte seul, aucun HTML');
+    assert.ok(s.querySelector('.recoplus-ext'), 'its titles outside the library');
 });
 
 await test('impressions: card visible at least 1 s in a Reco+ row, once a day; opened = reset', async () => {

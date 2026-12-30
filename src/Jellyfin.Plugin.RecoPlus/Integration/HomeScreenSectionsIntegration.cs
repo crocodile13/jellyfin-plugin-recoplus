@@ -73,7 +73,7 @@ public sealed class HssSectionHandler
     /// comes in the data attached to the section when it was declared.
     /// </summary>
     public QueryResult<BaseItemDto> GetRow(HssPayload payload)
-        => HomeScreenSectionsIntegration.IsRowId(payload.AdditionalData) ? Row(payload, payload.AdditionalData!) : new QueryResult<BaseItemDto>();
+        => HomeRows.IsRowId(payload.AdditionalData) ? Row(payload, payload.AdditionalData!) : new QueryResult<BaseItemDto>();
 
     private QueryResult<BaseItemDto> Row(HssPayload payload, string row)
     {
@@ -179,9 +179,6 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         "ParceQue3" => nameof(HssSectionHandler.GetBecause3),
         _ => nameof(HssSectionHandler.GetRow),
     };
-
-    /// <summary>Acceptable row identifier (letters and digits).</summary>
-    public static bool IsRowId(string? s) => !string.IsNullOrEmpty(s) && s.Length <= 40 && s.All(char.IsAsciiLetterOrDigit);
 
     /// <summary>
     /// Displayed title of a row: its section's, with « movies » or « series » for a half of a split section (unless the
@@ -412,7 +409,7 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                 {
                     if (Guid.TryParseExact(u, "N", out _) && rows is not null)
                     {
-                        res[u] = rows.Where(IsRowId).ToHashSet(StringComparer.Ordinal);
+                        res[u] = rows.Where(HomeRows.IsRowId).ToHashSet(StringComparer.Ordinal);
                     }
                 }
             }
@@ -651,9 +648,12 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
         return added;
     }
 
-    /// <summary>Reco+ section of an HSS identifier (« RecoPlusPerso3Films » → « Perso3 », « RecoPlusFilms » → « Suite »), otherwise null.</summary>
-    private static string? SectionBaseOf(string sectionId)
-        => sectionId.StartsWith(Prefix, StringComparison.Ordinal) && HomeRows.SectionOf(sectionId[Prefix.Length..]) is var b && HomeSection.IsId(b) ? b : null;
+    /// <summary>
+    /// Reco+ section of an HSS identifier (« RecoPlusPerso3Films » → « Perso3 », « RecoPlusParceQue1_2 » → itself), or null.
+    /// </summary>
+    internal static string? SectionBaseOf(string sectionId)
+        => sectionId.StartsWith(Prefix, StringComparison.Ordinal) && sectionId[Prefix.Length..] is var row && HomeRows.IsRowId(row)
+            && HomeSection.IsId(HomeRows.StoredSectionOf(row)) ? HomeRows.SectionOf(row) : null;
 
     /// <summary>
     /// Sections and the Home Screen Sections table: a new section (added, duplicated, recreated) is added to it once (shown,
