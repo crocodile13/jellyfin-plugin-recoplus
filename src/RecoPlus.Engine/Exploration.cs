@@ -137,7 +137,7 @@ public static class Exploration
     public static double TasteBar(double[] keys, double share, IReadOnlyDictionary<string, double>? signals)
     {
         double q = Math.Clamp(share, 0, 1) * (1.0 - (Recommender.ColdStart(signals) / Recommender.ColdStartWeight));
-        if (!(q > 0) || keys.Length == 0)
+        if (q <= 0 || keys.Length == 0)
         {
             return double.NegativeInfinity;
         }
