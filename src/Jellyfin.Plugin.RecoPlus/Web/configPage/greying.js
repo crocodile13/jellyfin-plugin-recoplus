@@ -52,6 +52,8 @@ var WHY = {
     WatchlistWeight: function () { return sw('UseSeerrWatchlist') ? '' : t('Seerr watchlists not read (General tab)'); },
     HiddenWeight: function () { return sw('UseJellyfinEnhanced') ? '' : t('Jellyfin Enhanced not read (General tab)'); },
     RatingPriorVotes: function () { return sw('SeerrEnabled') && sw('UseSeerrVotes') ? '' : t('number of TMDb votes not read (Seerr)'); },
+    // the half-life also brings a requested title back little by little (Recommender.IntentFactor), whatever its weight in the tastes
+    RequestMaxDays: function () { return sw('WatchlistWeight') && sw('UseSeerrWatchlist') ? '' : factorOff('RequestWeight'); },
     RowRepeatMax: function () { return secsRead().some(function (c) { return c.Enabled !== false && c.RepeatPercent > 0; }) ? '' : t('no section repeats titles already shown'); },
     NewEpisodesMaxDays: function () { return num('NewEpisodesPinned') > 0 ? '' : t('nothing placed first'); },
     SagaMax: function () { return secsRead().some(function (c) { return c.Enabled !== false && c.Saga !== false; }) ? '' : t('no section applies the saga rule'); },
@@ -85,7 +87,7 @@ function reason(f) {
     if ((ext || NEEDS_SEERR.indexOf(name) >= 0) && !G.seerr) { return t('Seerr not used (Seerr tab)'); }
     if (ext && name !== 'ExtendedEnabled' && !G.ext) { return t('extended mode off (Extended mode tab)'); }
     if (f[7] === 'activity' && name !== 'TrackActivity' && !sw('TrackActivity')) { return t('home activity measurement off'); }
-    var fx = /^fx_(.+)$/.exec(f[7]);
+    var fx = name !== 'RequestHalfLifeDays' && name !== 'RequestMaxDays' && /^fx_(.+)$/.exec(f[7]);   // these two: also the watchlists
     if (fx && factorOff(fx[1])) { return factorOff(fx[1]); }
     return WHY[name] ? WHY[name]() : '';
 }

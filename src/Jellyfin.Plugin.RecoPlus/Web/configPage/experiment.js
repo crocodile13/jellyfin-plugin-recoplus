@@ -10,7 +10,7 @@ import { $, api, el, pct, when } from './util.js';
 // and undoes it. The form is built once (never rewritten while typing); the state is redrawn when the results change.
 // the settings a test may vary: Experiments.Setting, in the same order (checked by web.test.mjs)
 var EXP_KEYS = ['TasteShare', 'Rotation', 'DiversityPercent', 'MixEvery', 'DiscoverySlots'];
-var reload = null, results = null, weeksNeeded = {}, seen = null, drawn = null, reason = '', form = {};
+var reload = null, agreed = null, results = null, weeksNeeded = {}, seen = null, drawn = null, reason = '', form = {};
 function fieldOf(key) { return SF.filter(function (f) { return f[0] === key; })[0]; }
 // a share is typed in percent on the page, 0 to 1 on the server
 function isShare(f) { return f[2] === 'share'; }
@@ -102,7 +102,8 @@ function defaultDraw() {
 }
 
 // an action on the server; the configuration is read again (the test, the sections' values) and the results with it
-function act(what, body) {
+function act(what, body, question) {
+    if (!agreed(question)) { return; }
     var say = $('#rpExpSay');
     say.className = 'rp-result mute';
     say.textContent = '';
@@ -147,9 +148,8 @@ function renderState() {
     var best = r && (r.variants || []).filter(function (v) { return v.variant >= 0; }).sort(function (a, b) { return b.probBest - a.probBest; })[0];
     if (best && !(x.Before && x.Before.length)) {
         button('rpExpAdopt', tf('Keep {0}', shown(f, best.value)), function () {
-            if (window.confirm(tf('Write {0} into “{1}” of {2}, and stop the test? The current values are kept so you can go back.', shown(f, best.value), settingName(x.Setting), sectionNames(x.Sections)))) {
-                act('Adopt?variant=' + best.variant);
-            }
+            act('Adopt?variant=' + best.variant, undefined,
+                tf('Write {0} into “{1}” of {2}, and stop the test? The current values are kept so you can go back.', shown(f, best.value), settingName(x.Setting), sectionNames(x.Sections)));
         });
     }
     if (x.Before && x.Before.length) { button('rpExpUndo', t('Put the previous values back'), function () { act('Undo'); }); }
@@ -176,8 +176,9 @@ function renderExperiment(s) {
         renderState();
     }
 }
-function wireExperiment(load) {
+function wireExperiment(load, ask) {
     reload = load;
+    agreed = ask;
     buildForm();
 }
 

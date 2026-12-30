@@ -64,6 +64,8 @@ async function open(cfg, extra) {
         },
     };
     w.confirm = () => true;
+    // extra.__hook(window): changes the simulated server before the page starts (a slow or failing answer)
+    if (extra && extra.__hook) { extra.__hook(w); }
     // ui.js, which the page loads first (palette, token field): already in the browser by default; extra.__uiBefore: what
     // the browser already has instead (a script text, such as the ui.js of an older Reco+), then extra.__uiServed: what
     // the server answers for the page's request, or null when it cannot be reached
