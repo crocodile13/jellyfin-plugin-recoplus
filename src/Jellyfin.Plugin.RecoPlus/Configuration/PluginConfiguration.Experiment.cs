@@ -44,9 +44,14 @@ public sealed partial class PluginConfiguration
             return "enter 2 to 4 values, or a single one with a control group";
         }
 
-        if (!chosen.All(c => Experiments.Matters(c, x.Setting, Engine, ExtendedEnabled && SeerrEnabled)))
+        if (!chosen.All(c => Experiments.Matters(c, x.Setting, Engine, ExtendedEnabled && SeerrEnabled, c.ComposesTop && !HomeSection.SameTop(c.Top(RowSize), MainTop()))))
         {
             return "this setting has no effect in one of these sections: its card says why";
+        }
+
+        if (values.Count == 1 && chosen.All(c => Experiments.ValueOf(c.Sanitized(), x.Setting).Equals(values[0])))
+        {
+            return "this value is already the current one: choose another";
         }
 
         if (!TrackActivity || !ActivityPerAccount || !ActivityShown || !ActivityOpens || !sections.All(ActivitySection))

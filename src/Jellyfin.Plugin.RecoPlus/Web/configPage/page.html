@@ -34,6 +34,7 @@
                 #RecoPlusConfigPage .rp-h5 { margin: .6em 0 .2em; font-size: .82em; }
                 #RecoPlusConfigPage .ok { color: var(--rp-ok-text); } #RecoPlusConfigPage .ko { color: var(--rp-err-text); }
                 #RecoPlusConfigPage .rp-result { font-size: .9em; }
+                #RecoPlusConfigPage #rpPreviewWait:empty { margin: 0; }
                 #RecoPlusConfigPage .rp-result.warn { color: var(--rp-warn-text); }
 
                 /* header, tabs, boxes */
@@ -538,7 +539,7 @@
                 <div class="rp-box">
                     <h3>What an account sees</h3>
                     <p>The account's home rows, in order, as they are served: titles outside the library in their place, and under each title the reason it is proposed. After Save, click “Recompute now” (otherwise each account is recomputed at its next activity).</p>
-                    <p class="rp-result mute rp-hidden" id="rpPreviewWait">Computing… the preview will show as soon as it is done.</p>
+                    <p class="rp-result mute" id="rpPreviewWait" role="status"></p>
                     <div class="rp-row">
                         <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpPreviewUser">Account</label><select is="emby-select" id="rpPreviewUser"></select></div>
                         <button is="emby-button" type="button" class="raised" id="rpPreviewBtn"><span>Show</span></button>

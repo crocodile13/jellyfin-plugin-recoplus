@@ -120,6 +120,20 @@ await test('settings test: the time it takes is that of the sections chosen', as
     assert.match($(d, 'rpExpEstimate').textContent, /environ 40 semaines/);
 });
 
+await test('settings test: an old answer that fails does not erase the time of the sections chosen since', async () => {
+    const { d } = await open(measured, { '/RecoPlus/Experiment/Results': (o) => (/sections=Tendances(&|$)/.test(o.url)
+        ? new Promise((_, no) => setTimeout(() => no(new Error('504')), 150)) : { results: null, weeksNeeded: NEEDED }) });
+    await wait(50);
+    setv(d, $(d, 'rpExpHoldout'), '0', 'input');
+    typeToken(d, 'rpExpSections', 'Tendances');
+    await wait(10);
+    typeToken(d, 'rpExpSections', 'À venir');
+    await wait(40);
+    assert.match($(d, 'rpExpEstimate').textContent, /environ 4 semaines/);
+    await wait(200);
+    assert.match($(d, 'rpExpEstimate').textContent, /environ 4 semaines/);
+});
+
 const running = { ...measured, Experiment: { Running: true, Id: 'x', Setting: 'DiversityPercent', Values: [50, 200], Sections: ['Tendances'], HoldoutPercent: 10, ByPeriod: false, PeriodDays: 7, Since: 1800000000, Until: 0, Before: [] } };
 const variants = [
     { variant: -1, value: null, accounts: 3, exposure: 40, gain: 4, rate: 0.1, stdError: 0.05, probBest: 0.05 },
@@ -155,7 +169,7 @@ await test('settings test: stopped, its results stay; a value kept can be put ba
     await wait(60);
     assert.ok(!$(d, 'rpExpForm').classList.contains('rp-hidden'), 'a new test can be started');
     assert.match($(d, 'rpExpState').textContent, /Arrêté le .+ : Force de la diversité dans Tendances\./);
-    assert.match($(d, 'rpExpState').textContent, /Assez d'activité, et aucune valeur ne se détache/, '80 % is no conclusion');
+    assert.match($(d, 'rpExpState').textContent, /Assez d'activité, et aucune valeur ne fait nettement mieux que toutes les autres\.(?! *:)/, '80 % is no conclusion, and says nothing of the current settings');
     assert.equal($(d, 'rpExpStop'), null);
     const clear = variants.map((v) => ({ ...v, probBest: v.variant === 1 ? 0.97 : 0.015 }));
     const c = await open(stopped, results({ days: 10, weeksLeft: 0, variants: clear }));

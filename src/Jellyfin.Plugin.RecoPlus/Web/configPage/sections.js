@@ -170,6 +170,16 @@ function mainSection() {
     var on = secsRead().filter(function (c) { return c.Enabled !== false && c.Source === 'Ranking' && !c.Anchored; });
     return on.filter(function (c) { return c.Pins; })[0] || on[0] || null;
 }
+// top of the list a section composes (Configuration: ComposesTop, Top): as text, to compare; '' when it composes none
+function topOf(c) {
+    if (c.Source !== 'Ranking' || c.Anchored || c.OrderBy !== 'Taste') { return ''; }
+    return [c.TopWindow > 0 ? c.TopWindow : c.Size || num('RowSize'), c.TopRandomPercent || 0, c.TopMinMovies || 0, c.TopMinSeries || 0].join('|');
+}
+// the one the account's list follows: the first active section that composes one, otherwise the first
+function mainTop() {
+    var all = secsRead().filter(topOf);
+    return topOf(all.filter(function (c) { return c.Enabled !== false; })[0] || all[0] || {});
+}
 function sfShows(c, f) {
     var cond = f[10];
     if (!cond) { return true; }
@@ -203,7 +213,8 @@ function sfWhy(c, k) {
         case 'DiversityPercent':
             return !sw('SectionDiversity') ? t('diversity applied to the account\'s list (common settings)') : !(val('Diversity') === 'Calibrated' ? num('CalibrationStrength') > 0 : sw('Mmr')) ? t('diversity off (common settings)')
                 : c.Anchored ? t('anchored section: similarity and taste make the order') : list ? t('current list: trend and taste order')
-                : c.Pins ? t('section with pinned titles: the account\'s list as is') : c.OrderBy !== 'Taste' ? t('another order chosen') : '';
+                : c.Pins ? t('section with pinned titles: the account\'s list as is') : c.OrderBy !== 'Taste' ? t('another order chosen')
+                    : topOf(c) && topOf(c) !== mainTop() ? t('top of the list composed otherwise than the main section\'s: kept as is') : '';
         case 'Title': return c.Kind === 'Split' && (c.TitleMovies || '').trim() && (c.TitleSeries || '').trim() ? t('both rows have their own title') : '';
         case 'RepeatPercent': return num('RowRepeatMax') <= 1 ? t('one row per title at most (shared settings)') : '';
         case 'Content': return ext;
@@ -249,4 +260,4 @@ function sectionsRead(cfg) {
     cfg.NextCustomId = NEXT;
 }
 
-export { PRESETS, SAVED_KIND, SECS, TITLES, SEC_GROUPS, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, facets, foldBoxes, loadBlank, loadFacets, loadPresets, mainSection, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, sectionsFill, sectionsRead, setSecs, sfShows, sfWhy };
+export { PRESETS, SAVED_KIND, SECS, TITLES, SEC_GROUPS, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, facets, foldBoxes, loadBlank, loadFacets, loadPresets, mainSection, mainTop, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, sectionsFill, sectionsRead, setSecs, sfShows, sfWhy };

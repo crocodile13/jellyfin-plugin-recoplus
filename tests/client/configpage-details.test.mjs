@@ -29,6 +29,19 @@ await test('getting started: the answer to a click stays under it at the next re
     assert.equal(b.disabled, false, 'it can be tried again');
 });
 
+await test('getting started: a first computation that fails at once can be run again', async () => {
+    const poll = polled(), engine = { UsersWithRecs: 0, Running: false, LastError: 'boom' };
+    let runs = 0;
+    const { d } = await open(cfg, { ...poll, '/RecoPlus/Status': () => ({ ...status, engine: { ...engine } }), '/RecoPlus/Recompute': () => { runs++; return {}; } });
+    await wait(50);
+    for (let i = 0; i < 2; i++) {
+        step(d, 'Run the computation').click();
+        await wait(30);
+        await poll.next();   // over between two readings: the list of steps is the same
+    }
+    assert.equal(runs, 2);
+});
+
 await test('calibration: a path unfolded stays open at the next status; going back does not need a report', async () => {
     const m = { method: 'ChoiceModel', name: 'Choice', gain: 0.5, cvDelta: 0.01, ciLow: 0, ciHigh: 0.02, sufficiency: 'ok', recommended: true, noChange: false, fitPath: [0, 0.01], cvPath: [0, 0.01], picked: 1 };
     const report = { current: { hit10: 0.1, hit20: 0.2, gain: 0.4, events: 9, accounts: 2 }, proposed: { hit10: 0.1, hit20: 0.2, gain: 0.5 }, methods: [m], steps: [], verdict: 'v', recommended: true };
@@ -66,7 +79,7 @@ await test('save, recompute, preview: a computation that fails ends the wait wit
     engine.LastError = 'boom';
     await poll.next();
     assert.match($(d, 'rpPreviewWait').textContent, /boom$/);
-    assert.ok(!$(d, 'rpPreviewWait').classList.contains('rp-hidden'));
+    assert.equal($(d, 'rpPreviewWait').getAttribute('role'), 'status', 'announced by a screen reader');
 });
 
 await test('preview: when an account cannot be shown, the rows of the one before do not stay under its name', async () => {

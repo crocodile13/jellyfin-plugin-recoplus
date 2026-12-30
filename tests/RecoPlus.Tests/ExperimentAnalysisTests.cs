@@ -119,6 +119,12 @@ public class ExperimentAnalysisTests
         Assert.Equal(1.0, perWeek, 9);                       // 2 cards over the 2 weeks measured (the one 50 days ago is too old)
         Assert.Equal(0.5, rate, 9);                          // one opening for 2 cards seen
         var fresh = new Dictionary<string, List<HomeActivity.Event>> { ["account1"] = new() { Ev(HomeActivity.Shown, now - Core.Day) } };
+        // a title opened from two sections is watched once
+        HomeActivity.Event Ev2(string kind, string row, double t) => new() { Kind = kind, Item = "x", Row = row, Pos = 1, T = t };
+        var twice = new List<HomeActivity.Event> { Ev2("shown", HomeRows.PourToi, now - 100), Ev2("open", HomeRows.PourToi, now - 90), Ev2("shown", HomeRows.Tendances, now - 80), Ev2("open", HomeRows.Tendances, now - 70) };
+        var both = new Experiments.Pace(new Dictionary<string, List<HomeActivity.Event>> { ["a"] = twice }, (_, _) => (true, true), now).In(System.Array.Empty<string>());
+        var once = Experiments.Score(0, twice, _ => (true, true));
+        Assert.Equal(once.Gain / once.Exposure, both.Rate, 9);
         Assert.Equal(1.0, new Experiments.Pace(fresh, (_, _) => (false, false), now).In(System.Array.Empty<string>()).PerWeek, 9);   // measured for a day: one week at least
         // only the sections tested count: nothing seen in this one
         Assert.Equal(perWeek, pace.In(Trending).PerWeek, 9);

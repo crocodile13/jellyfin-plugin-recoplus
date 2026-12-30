@@ -204,7 +204,7 @@ function renderHealth(s) {
     if (e.Running) { step(list, 'info', t('Computing…')); }
     else if (!e.UsersWithRecs) {
         step(list, 'warn', t('No recommendations yet: run the first computation.'), t('Run the computation'), function (b, out) {
-            b.disabled = true; api('POST', 'Recompute').then(function () { out.textContent = t('started'); refresh(); }, function () { b.disabled = false; });
+            b.disabled = true; api('POST', 'Recompute').then(function () { b.disabled = false; out.textContent = t('started'); refresh(); }, function () { b.disabled = false; });
         });
     } else { step(list, 'ok', tf('Recommendations ready: {0, plural, one {# account} other {# accounts}} out of {1}.', ready, total)); }
     if (e.LastError) { step(list, 'warn', t('The last computation failed: see “Last computation error” above.')); }
@@ -245,7 +245,6 @@ function recomputeAndPreview() {
 }
 function sayWait(text) {
     $('#rpPreviewWait').textContent = text;
-    $('#rpPreviewWait').classList.toggle('rp-hidden', !text);
 }
 function previewAwaited(e) {
     if (!waitPreview || e.Running) { return; }

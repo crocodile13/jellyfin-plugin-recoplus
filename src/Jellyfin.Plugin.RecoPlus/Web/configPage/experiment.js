@@ -44,7 +44,11 @@ function readPace() {
         if (form.sections.__get().join(',') !== ids) { return; }   // changed since: the next answer counts
         weeksNeeded = (r && r.weeksNeeded) || {};
         estimate();
-    }, function () { weeksNeeded = {}; estimate(); });
+    }, function () {
+        if (form.sections.__get().join(',') !== ids) { return; }
+        weeksNeeded = {};
+        estimate();
+    });
 }
 // time a test would take at this server's pace, by groups compared (values, plus the control group)
 function estimate() {
@@ -123,10 +127,11 @@ function act(what, body, question) {
     }, function () { say.className = 'rp-result ko'; say.textContent = t('call failed'); });
 }
 
-// enough activity seen: one value stands out, or none does (the activity would show a difference of 20 %)
+// enough activity seen: one value does best, or the best ones cannot be told apart (which says nothing of the current
+// settings: they may do worse than both, or not be compared at all)
 function conclusion(variants, f) {
     var top = variants.slice().sort(function (a, b) { return b.probBest - a.probBest; })[0];
-    return top.probBest < 0.95 ? t('Enough activity, and no value stands out: the current settings do as well as the others.')
+    return top.probBest < 0.95 ? t('Enough activity, and no value clearly does better than all the others.')
         : tf('Enough activity to conclude: {0} does best.', top.variant < 0 ? t('control group (current settings)') : shown(f, top.value));
 }
 

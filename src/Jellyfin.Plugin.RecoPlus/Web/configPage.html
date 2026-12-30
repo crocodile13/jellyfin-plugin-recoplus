@@ -34,6 +34,7 @@
                 #RecoPlusConfigPage .rp-h5 { margin: .6em 0 .2em; font-size: .82em; }
                 #RecoPlusConfigPage .ok { color: var(--rp-ok-text); } #RecoPlusConfigPage .ko { color: var(--rp-err-text); }
                 #RecoPlusConfigPage .rp-result { font-size: .9em; }
+                #RecoPlusConfigPage #rpPreviewWait:empty { margin: 0; }
                 #RecoPlusConfigPage .rp-result.warn { color: var(--rp-warn-text); }
 
                 /* header, tabs, boxes */
@@ -538,7 +539,7 @@
                 <div class="rp-box">
                     <h3>What an account sees</h3>
                     <p>The account's home rows, in order, as they are served: titles outside the library in their place, and under each title the reason it is proposed. After Save, click “Recompute now” (otherwise each account is recomputed at its next activity).</p>
-                    <p class="rp-result mute rp-hidden" id="rpPreviewWait">Computing… the preview will show as soon as it is done.</p>
+                    <p class="rp-result mute" id="rpPreviewWait" role="status"></p>
                     <div class="rp-row">
                         <div class="selectContainer selectContainer-inline"><label class="selectLabel" for="rpPreviewUser">Account</label><select is="emby-select" id="rpPreviewUser"></select></div>
                         <button is="emby-button" type="button" class="raised" id="rpPreviewBtn"><span>Show</span></button>
@@ -1110,6 +1111,9 @@
           weeksNeeded = r && r.weeksNeeded || {};
           estimate();
         }, function() {
+          if (form.sections.__get().join(",") !== ids) {
+            return;
+          }
           weeksNeeded = {};
           estimate();
         });
@@ -1219,7 +1223,7 @@
         var top = variants.slice().sort(function(a, b) {
           return b.probBest - a.probBest;
         })[0];
-        return top.probBest < 0.95 ? t("Enough activity, and no value stands out: the current settings do as well as the others.") : tf("Enough activity to conclude: {0} does best.", top.variant < 0 ? t("control group (current settings)") : shown(f, top.value));
+        return top.probBest < 0.95 ? t("Enough activity, and no value clearly does better than all the others.") : tf("Enough activity to conclude: {0} does best.", top.variant < 0 ? t("control group (current settings)") : shown(f, top.value));
       }
       function renderState() {
         var x = lastCfg && lastCfg.Experiment || null, box = $("#rpExpState"), running = !!(x && x.Running);
@@ -1632,6 +1636,7 @@
           step(list, "warn", t("No recommendations yet: run the first computation."), t("Run the computation"), function(b, out) {
             b.disabled = true;
             api("POST", "Recompute").then(function() {
+              b.disabled = false;
               out.textContent = t("started");
               refresh();
             }, function() {
@@ -1711,7 +1716,6 @@
       }
       function sayWait(text) {
         $("#rpPreviewWait").textContent = text;
-        $("#rpPreviewWait").classList.toggle("rp-hidden", !text);
       }
       function previewAwaited(e) {
         if (!waitPreview || e.Running) {
@@ -2030,6 +2034,18 @@
           return c.Pins;
         })[0] || on2[0] || null;
       }
+      function topOf(c) {
+        if (c.Source !== "Ranking" || c.Anchored || c.OrderBy !== "Taste") {
+          return "";
+        }
+        return [c.TopWindow > 0 ? c.TopWindow : c.Size || num("RowSize"), c.TopRandomPercent || 0, c.TopMinMovies || 0, c.TopMinSeries || 0].join("|");
+      }
+      function mainTop() {
+        var all = secsRead().filter(topOf);
+        return topOf(all.filter(function(c) {
+          return c.Enabled !== false;
+        })[0] || all[0] || {});
+      }
       function sfShows(c, f) {
         var cond = f[10];
         if (!cond) {
@@ -2081,7 +2097,7 @@
           case "AnchorRows":
             return c.Anchored ? "" : t("section not anchored");
           case "DiversityPercent":
-            return !sw("SectionDiversity") ? t("diversity applied to the account's list (common settings)") : !(val("Diversity") === "Calibrated" ? num("CalibrationStrength") > 0 : sw("Mmr")) ? t("diversity off (common settings)") : c.Anchored ? t("anchored section: similarity and taste make the order") : list ? t("current list: trend and taste order") : c.Pins ? t("section with pinned titles: the account's list as is") : c.OrderBy !== "Taste" ? t("another order chosen") : "";
+            return !sw("SectionDiversity") ? t("diversity applied to the account's list (common settings)") : !(val("Diversity") === "Calibrated" ? num("CalibrationStrength") > 0 : sw("Mmr")) ? t("diversity off (common settings)") : c.Anchored ? t("anchored section: similarity and taste make the order") : list ? t("current list: trend and taste order") : c.Pins ? t("section with pinned titles: the account's list as is") : c.OrderBy !== "Taste" ? t("another order chosen") : topOf(c) && topOf(c) !== mainTop() ? t("top of the list composed otherwise than the main section's: kept as is") : "";
           case "Title":
             return c.Kind === "Split" && (c.TitleMovies || "").trim() && (c.TitleSeries || "").trim() ? t("both rows have their own title") : "";
           case "RepeatPercent":
@@ -2572,7 +2588,15 @@
         if (card) {
           card.__anchored = c && c.Anchored;
         }
+        topChanged();
         secsTouch();
+      }
+      var shownTop = "";
+      function topChanged() {
+        if (shownTop !== mainTop()) {
+          shownTop = mainTop();
+          sectionsWhen();
+        }
       }
       function secMove(i, d) {
         var j = i + d, x = SECS[i];
@@ -2586,6 +2610,7 @@
           renderSections();
         }
         usageOptions();
+        topChanged();
         secsTouch();
         var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector("button[data-move]:not(:disabled)"));
         if (again) {
@@ -3928,6 +3953,7 @@
         }).then(function(cfg) {
           before = cfg.Language || "System";
           read(cfg);
+          cfg.SettingsLost = false;
           setLastCfg(cfg);
           now = written(copy(cfg));
           return ApiClient.updatePluginConfiguration(pluginId, cfg);
