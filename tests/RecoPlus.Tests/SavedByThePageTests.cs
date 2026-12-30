@@ -51,13 +51,17 @@ public sealed class SavedByThePageTests : IDisposable
             return DeserializeFromStream(type, s);
         }
 
-        public object? DeserializeFromBytes(Type type, byte[] buffer) => DeserializeFromStream(type, new MemoryStream(buffer));
+        public object? DeserializeFromBytes(Type type, byte[] buffer)
+        {
+            using var s = new MemoryStream(buffer);
+            return DeserializeFromStream(type, s);
+        }
     }
 
     private Host Start()
     {
         var paths = DispatchProxy.Create<IApplicationPaths, Paths>();
-        ((Paths)(object)paths).Dir = _dir;
+        Assert.IsAssignableFrom<Paths>(paths).Dir = _dir;
         return new Host(paths, new Xml());
     }
 
