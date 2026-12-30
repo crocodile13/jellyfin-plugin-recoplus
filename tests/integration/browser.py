@@ -371,10 +371,14 @@ def axe_tabs(page, tabs: list) -> dict:
     """Accessibility (axe-core) of the Reco+ settings page alone, tab by tab: WCAG A and AA rules. Each violation: the
     number of nodes per tab and a few examples; "axe" when the library could not be loaded."""
     a11y: dict = {}
-    try:
-        page.add_script_tag(url="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js")
-    except Exception as e:
-        a11y["axe"] = f"non chargé : {e}"
+    for left in (2, 1, 0):   # fetched from outside: tried again before saying it could not be checked
+        try:
+            page.add_script_tag(url="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js")
+            break
+        except Exception as e:
+            if not left:
+                a11y["axe"] = f"non chargé : {e}"
+            time.sleep(3)
     for tab in tabs:
         page.click(f'.rp-tab[data-tab="{tab}"]')
         time.sleep(1)
@@ -386,3 +390,14 @@ def axe_tabs(page, tabs: list) -> dict:
             a11y[k].setdefault("exemples", []).extend(x.get("exemples") or [])
             a11y[k]["exemples"] = a11y[k]["exemples"][:8]
     return a11y
+
+
+def accessibility(page, tabs: list, problems: list):
+    """`axe_tabs`, judged: a serious or critical violation is a problem, and so is a check that could not be made."""
+    a11y = axe_tabs(page, tabs)
+    if "axe" in a11y:
+        problems.append(f"page de configuration : accessibilité non vérifiée, axe {a11y['axe']}"[:300])
+    grave = {k: {t: n for t, n in v.items() if t != "exemples"} for k, v in a11y.items() if "(serious)" in k or "(critical)" in k}
+    if grave:
+        problems.append(f"page de configuration : accessibilité, violations WCAG A / AA sérieuses ou critiques {grave} (exemples dans le rapport)")
+    return a11y or "aucune violation WCAG A / AA"
