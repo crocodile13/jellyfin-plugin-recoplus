@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
-import { HTML, SRC, UI_SCRIPT, EN, csProps, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS, FACETS, cardIds } from './configpage.harness.mjs';
+import { HTML, SRC, UI_SCRIPT, EN, csProps, CONFIG_CS, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS, FACETS, cardIds } from './configpage.harness.mjs';
 
 await test('help bubble: on hover or by keyboard only, never held by the focus of a mouse click', async () => {
     assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);
@@ -227,7 +227,7 @@ await test('default sections: the server\'s (historical identifiers, in order), 
     const homeRows = repoText('src/RecoPlus.Engine/HomeRows.cs');
     assert.match(homeRows, /PresetIds = \{ PourToi, Tendances, Populaires, Meilleurs, Sorties, AVenir, Nouveautes, ParceQue \+ 1, ParceQue \+ 2, ParceQue \+ 3, Suite \}/);
     assert.deepEqual(PRESETS.map((x) => x.Id), ['PourToi', 'Tendances', 'Populaires', 'Meilleurs', 'Sorties', 'AVenir', 'Nouveautes', 'ParceQue1', 'ParceQue2', 'ParceQue3', 'Suite']);
-    const props = csProps('src/RecoPlus.Engine/Sections.cs');
+    const props = csProps(repoText('src/RecoPlus.Engine/Sections.cs'));
     for (const p of PRESETS) { for (const k of Object.keys(p)) { assert.ok(props.has(k), 'réglage inconnu du serveur : ' + k); } }
     // each setting of a card exists on the server
     const sf = [...SRC.match(/var SF = \[([\s\S]*?)\n\s*\];/)[1].matchAll(/^\s*\['(\w+)',/gm)].map((m) => m[1]);
@@ -909,8 +909,8 @@ await test('save: a field enabled again or written by the calibration never bloc
 await test('each default value of a numeric field respects its bounds and its step', async () => {
     const F = (0, eval)(SRC.match(/var F = (\[[\s\S]*?\n\s*\]);/)[1]);
     const defaults = {};
-    for (const file of ['src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs', 'src/RecoPlus.Engine/Settings.cs', 'src/RecoPlus.Engine/ListPolicy.cs']) {
-        for (const m of repoText(file).matchAll(/public\s+(?:int|double)\??\s+(\w+)\s*\{\s*get;\s*set;\s*\}(?:\s*=\s*([^;]+);)?/g)) {
+    for (const text of [CONFIG_CS, repoText('src/RecoPlus.Engine/Settings.cs'), repoText('src/RecoPlus.Engine/ListPolicy.cs')]) {
+        for (const m of text.matchAll(/public\s+(?:int|double)\??\s+(\w+)\s*\{\s*get;\s*set;\s*\}(?:\s*=\s*([^;]+);)?/g)) {
             defaults[m[1]] = m[2] === undefined ? 0 : Number(m[2].replace(/_/g, ''));
         }
     }
