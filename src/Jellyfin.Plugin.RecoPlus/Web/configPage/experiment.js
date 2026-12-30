@@ -10,7 +10,7 @@ import { $, api, el, pct, when } from './util.js';
 // and undoes it. The form is built once (never rewritten while typing); the state is redrawn when the results change.
 // the settings a test may vary: Experiments.Setting, in the same order (checked by web.test.mjs)
 var EXP_KEYS = ['TasteShare', 'Rotation', 'DiversityPercent', 'MixEvery', 'DiscoverySlots'];
-var reload = null, results = null, weeksNeeded = {}, seen = null, drawn = null, form = {};
+var reload = null, results = null, weeksNeeded = {}, seen = null, drawn = null, reason = '', form = {};
 function fieldOf(key) { return SF.filter(function (f) { return f[0] === key; })[0]; }
 // a share is typed in percent on the page, 0 to 1 on the server
 function isShare(f) { return f[2] === 'share'; }
@@ -41,7 +41,8 @@ function typedValues() {
 function estimate() {
     var groups = Math.max(2, typedValues().length + (+form.holdout.input.value > 0 ? 1 : 0)), w = weeksNeeded[String(Math.min(groups, 5))];
     var out = $('#rpExpEstimate');
-    out.className = 'rp-result ' + (w === null || w === undefined || w > 12 ? 'ko' : 'mute');
+    // a long test is a caution, never an error
+    out.className = 'rp-result ' + (w > 12 ? 'warn' : 'mute');
     // the activity is forgotten after the days kept: a longer test would lose its start
     var keep = (lastCfg && lastCfg.ActivityDays) || 90, days = Math.ceil(w * 7);
     out.textContent = w === null || w === undefined ? t('No home activity measured yet: the time a test needs cannot be estimated.')
@@ -119,7 +120,9 @@ function renderState() {
     var why = blocked();
     $('#rpExpStart').disabled = !!why || running;
     $('#rpExpStart').title = why;
-    if (why) { $('#rpExpSay').className = 'rp-result mute'; $('#rpExpSay').textContent = why; }
+    var say = $('#rpExpSay');
+    if (why || say.textContent === reason) { say.className = 'rp-result mute'; say.textContent = why; }
+    reason = why;
     if (!x || !x.Since) { return; }
     var f = fieldOf(x.Setting) || ['', '', 'int'];
     box.appendChild(el('p', {}, running
@@ -154,10 +157,10 @@ function renderState() {
 }
 
 // called with each status (every 5 s): the results are read again only after a new full computation or an action, the
-// state redrawn only when they or the saved test change; the draw follows the number of accounts until it is chosen
+// state redrawn only when they, the saved test or the measurement it needs change; the draw follows the number of accounts until it is chosen
 function renderExperiment(s) {
     if (!form.byChosen) { defaultDraw(); }
-    var run = (s.engine && s.engine.LastFullRun) || '', test = JSON.stringify((lastCfg && lastCfg.Experiment) || null);
+    var c = lastCfg || {}, run = (s.engine && s.engine.LastFullRun) || '', test = JSON.stringify([c.Experiment || null, c.ActivityDays, blocked()]);
     if (run !== seen) {
         seen = run;
         drawn = test;
@@ -169,6 +172,7 @@ function renderExperiment(s) {
         }, function () { results = null; renderState(); });
     } else if (test !== drawn) {
         drawn = test;
+        estimate();
         renderState();
     }
 }
