@@ -59,7 +59,7 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         // before reading the configuration: Jellyfin creates and saves a default one when there is none
         bool fresh = !File.Exists(ConfigurationFilePath);
         var c = this.Configuration;
-        bool changed = false;
+        bool changed = StoredSettings.RepairNumbers(c);
         if (c.ExtendedHomeRow is bool home)
         {
             if (!home)

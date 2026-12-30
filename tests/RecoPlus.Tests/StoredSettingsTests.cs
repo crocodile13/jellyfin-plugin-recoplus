@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml;
 using System.Xml.Serialization;
 using Jellyfin.Plugin.RecoPlus.Configuration;
+using RecoPlus.Engine;
 using Xunit;
 
 namespace RecoPlus.Tests;
@@ -77,5 +79,21 @@ public sealed class StoredSettingsTests : IDisposable
         }
 
         Assert.Equal("a&#x9;b&#10;c&#128512;", StoredSettings.Clean("a&#x9;b&#10;c&#128512;&#xB;&#1;&#xFFFF;\uFFFF"));
+    }
+
+    [Fact]
+    public void NumbersThatAreNoneGoBackToTheirDefault()
+    {
+        var c = new PluginConfiguration();
+        var d = new EngineSettings();
+        (c.Engine.WQuality, c.Engine.HalfLifeDays, c.Engine.Neural) = (double.NaN, 123, new[] { 1, double.PositiveInfinity });
+        c.HomeSections = new List<HomeSection> { HomeSection.Preset(HomeRows.PourToi), HomeSection.Preset(HomeRows.Tendances) };
+        c.HomeSections[1].TasteShare = double.NegativeInfinity;
+        var back = ConfigXml.Read(ConfigXml.Write(c));
+        Assert.True(double.IsNaN(back.Engine.WQuality));   // Jellyfin stores and reads them without a word
+        Assert.True(StoredSettings.RepairNumbers(back));
+        Assert.False(StoredSettings.RepairNumbers(back), "nothing left to repair");
+        Assert.Equal((d.WQuality, 123, null, new HomeSection().TasteShare), (back.Engine.WQuality, back.Engine.HalfLifeDays, back.Engine.Neural, back.HomeSections[1].TasteShare));
+        Assert.True(System.Text.Json.JsonSerializer.Serialize(back).Length > 1000);   // throws on such a number
     }
 }

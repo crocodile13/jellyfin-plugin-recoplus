@@ -422,7 +422,7 @@ public sealed partial class PluginConfiguration
                 (s.ListCount, s.TasteShare, s.Rotation, s.MinPopularity, s.TasteFloor, s.LibraryThresholds) = list switch
                 {
                     HomeRows.Tendances => (TrendingCount ?? d.ListCount, TrendingTaste ?? d.TasteShare, TrendingRotation ?? d.Rotation, TrendingMinPopularity ?? d.MinPopularity, TrendingTasteFloor ?? d.TasteFloor, false),
-                    HomeRows.Populaires => (PopularCount ?? d.ListCount, PopularTaste ?? d.TasteShare, PopularRotation ?? d.Rotation, PopularMinPopularity ?? d.MinPopularity, PopularTasteFloor ?? d.TasteFloor, false),
+                    HomeRows.Populaires => (PopularCount is { } n and not 40 ? n : d.ListCount /* 40: the old default */, PopularTaste ?? d.TasteShare, PopularRotation ?? d.Rotation, PopularMinPopularity ?? d.MinPopularity, PopularTasteFloor ?? d.TasteFloor, false),
                     HomeRows.Sorties => (ReleasesCount ?? d.ListCount, ReleasesTaste ?? d.TasteShare, ReleasesRotation ?? d.Rotation, ReleasesMinPopularity ?? d.MinPopularity, ReleasesTasteFloor ?? d.TasteFloor, true),
                     _ => (UpcomingCount ?? d.ListCount, UpcomingTaste ?? d.TasteShare, UpcomingRotation ?? d.Rotation, UpcomingMinPopularity ?? d.MinPopularity, UpcomingTasteFloor ?? d.TasteFloor, false),
                 };
@@ -434,7 +434,7 @@ public sealed partial class PluginConfiguration
                     _ => (0, 0),   // upcoming: no votes or rating yet
                 };
                 (s.MinVotesMovies, s.MinVotesSeries, s.MinTmdbRating) = (votes, HomeSection.SeriesVotes(votes), rating);
-                s.ReleasedDays = ReleasesDays ?? d.ReleasedDays;
+                (s.ReleasedDays, s.EraCorrection) = (ReleasesDays ?? d.ReleasedDays, PopularCount is null or 40 ? d.EraCorrection : s.EraCorrection);   // goes with the new count
             }
 
             HomeSection Preset(string id, bool? on, string? title, string frTitle, KindFilter? kind, RowSource? content)
