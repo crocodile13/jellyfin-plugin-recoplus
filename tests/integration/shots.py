@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import time
+from pathlib import Path
 
 import browser
 
@@ -79,6 +80,62 @@ FLAT_CARDS = """async (png) => {
   // no card checked proves nothing: said as a failure
   return seen ? out : ['(no card in the window)'];
 }"""
+
+
+# boxes of the settings page left unpainted in a screenshot: along both inner edges (the box's padding, never any content), a
+# pixel of the page's background colour means that the box was not drawn there (1.9.1: two thirds of a tab missing)
+UNPAINTED_BOXES = """async ({ png, frame }) => {
+  const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const k = img.width / frame.width, at = (x, y) => g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data;
+  const back = at(2, frame.height - 3), out = [];
+  let seen = 0;
+  for (const box of document.querySelectorAll('#RecoPlusConfigPage .rp-box')) {
+    const r = box.getBoundingClientRect(), left = r.left + window.scrollX - frame.x, top = r.top + window.scrollY - frame.y;
+    if (r.width < 40 || r.height < 40) { continue; }
+    seen++;
+    let bare = 0;
+    for (let y = top + 12; y < top + r.height - 12; y += 10) {
+      for (const x of [left + 4, left + r.width - 5]) {
+        const d = at(x, y);
+        if ([0, 1, 2].every((i) => Math.abs(d[i] - back[i]) <= 2)) { bare++; }
+      }
+    }
+    if (bare) { out.push((box.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40) + ' (' + bare + ')'); }
+  }
+  // no box checked proves nothing: said as a failure
+  return seen ? out : ['(no box in the tab)'];
+}"""
+
+
+def _config_shot(page, path: Path, log) -> None:
+    """The open tab of the settings page, in full, cropped at the Reco+ page's position (Jellyfin's fixed bar stays above,
+    out of the frame). The page is scrolled to the bottom first, so that every part is drawn (sim-shots-170, then 1.9.1:
+    nothing painted below the first screen), and what was painted is checked on the pixels; the old screenshot stays in
+    place rather than a page with holes."""
+    for attempt in range(4):
+        height = page.evaluate("document.documentElement.scrollHeight")
+        for y in range(0, height + 900, 800):
+            page.evaluate(f"window.scrollTo(0, {y})")
+            time.sleep(0.3)
+        page.evaluate("() => Promise.all([...document.querySelectorAll('#rpPreviewCards img')].map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 10000); })))")
+        time.sleep(1)
+        page.evaluate("window.scrollTo(0, 0)")
+        _no_bubble(page, path.name)
+        frame = page.evaluate("""() => {
+          const e = document.querySelector('#RecoPlusConfigPage .content-primary') || document.querySelector('#RecoPlusConfigPage');
+          const r = e.getBoundingClientRect();
+          return {x: r.left + window.scrollX, y: r.top + window.scrollY, width: r.width, height: r.height};
+        }""")
+        png = page.screenshot(full_page=True, clip=frame)
+        bare = page.evaluate(UNPAINTED_BOXES, {"png": base64.b64encode(png).decode(), "frame": frame})
+        if not bare:
+            path.write_bytes(png)
+            return
+        log(f"{path.name} : {len(bare)} encadré(s) pas entièrement dessiné(s), passe {attempt + 1} : {bare[:6]}")
+    (path.parent / f"echec-{path.name}").write_bytes(png)
+    raise RuntimeError(f"{path.name}: boxes not painted {bare[:6]}")
 
 
 def _home_frame(page) -> dict:
@@ -289,24 +346,8 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
                 page.click("#rpPreviewBtn")
                 page.wait_for_selector("#rpPreviewCards .rp-pv-card", timeout=60000)
                 time.sleep(4)
-                # page scrolled to the bottom: each poster loaded and each row drawn before the full-page screenshot (sim-shots-170:
-                # nothing painted below the first screen)
-                height = page.evaluate("document.documentElement.scrollHeight")
-                for y in range(0, height + 900, 800):
-                    page.evaluate(f"window.scrollTo(0, {y})")
-                    time.sleep(0.3)
-                page.evaluate("() => Promise.all([...document.querySelectorAll('#rpPreviewCards img')].map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 10000); })))")
-                time.sleep(1)
             name = f"config-{label}-{lang}.png"
-            # full page cropped at the Reco+ page's position: Jellyfin's fixed bar stays above, out of the frame
-            page.evaluate("window.scrollTo(0, 0)")
-            _no_bubble(page, name)
-            box = page.evaluate("""() => {
-              const e = document.querySelector('#RecoPlusConfigPage .content-primary') || document.querySelector('#RecoPlusConfigPage');
-              const r = e.getBoundingClientRect();
-              return {x: r.left + window.scrollX, y: r.top + window.scrollY, width: r.width, height: r.height};
-            }""")
-            page.screenshot(path=str(out / name), full_page=True, clip=box)
+            _config_shot(page, out / name, log)
             made.append(name)
         b.close()
     log(f"captures ({lang}) : {', '.join(made)}")
