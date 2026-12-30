@@ -14,7 +14,7 @@ await test('status: the home rows tile says their number, the whole list on hove
 
 await test('status: effect of the recommendations (rates per row and per place, share of plays, without hindsight)', async () => {
     const c = (p7, s7, p30, f30) => ({ Proposed7: p7, Started7: s7, Proposed30: p30, Finished30: f30, StartRate: p7 ? s7 / p7 : null, FinishRate: p30 ? f30 / p30 : null });
-    const Measure = { All: c(40, 6, 10, 2), ByRow: { PourToi: c(30, 5, 10, 2), ParceQue: c(10, 1, 0, 0), Perso9: c(0, 0, 0, 0) }, ByPosition: { '1-5': c(20, 4, 5, 1), '21+': c(20, 2, 5, 1) }, RecentStarts: 8, RecentFromReco: 3, RecentShare: 0.375, Days: 35.5 };
+    const Measure = { All: c(40, 6, 10, 2), ByRow: { PourToi: c(30, 5, 10, 2), ParceQue: c(10, 1, 0, 0), Perso8: c(0, 0, 0, 0), Perso9: c(4, 1, 0, 0) }, ByPosition: { '1-5': c(20, 4, 5, 1), '21+': c(20, 2, 5, 1) }, RecentStarts: 8, RecentFromReco: 3, RecentShare: 0.375, Days: 35.5 };
     const st = { ...status, engine: { UsersWithRecs: 1, Measure } };
     const { d } = await open(cfg, { '/RecoPlus/Status': st });
     await wait(50);
@@ -22,6 +22,7 @@ await test('status: effect of the recommendations (rates per row and per place, 
     assert.deepEqual(rows[0], ['Groupe', 'Commencés sous 7 j', 'Finis sous 30 j']);
     assert.deepEqual(rows[1], ['Toutes rangées', '15,0 % (40)', '20,0 % (10)']);
     assert.deepEqual(rows.slice(2).map((r) => r[0]), ['Pour toi', 'Parce que tu as aimé…', 'section supprimée (Perso9)', 'Places 1-5', 'Places 21+']);
+    assert.equal(rows.some((r) => /Perso8/.test(r[0])), false, 'a deleted section without a figure is not listed');
     assert.equal(rows[3][2], '—');                                     // no 30-day hindsight yet
     assert.match(d.getElementById('rpMeasure').textContent, /: 8, dont 3 proposées peu avant \(37,5 %\)\. Recul : 35,5 j/);
 
@@ -71,6 +72,22 @@ await test('getting started: what is missing is said and done in one click (HSS 
     await wait(80);
     assert.equal(ok.d.getElementById('rpHealthHead').textContent, 'Tout fonctionne');
     assert.ok(!ok.d.getElementById('rpHealth').classList.contains('warn'));
+});
+
+await test('a page left open across an update says so on every tab and does not save; quotation marks keep their words', async () => {
+    const { d, saved } = await open(cfg, { '/RecoPlus/Status': { ...status, version: '99.0.0.0' } });
+    await wait(50);
+    assert.match(d.querySelector('#rpAlerts .rp-alert-big').textContent, /autre version de Reco\+.*Rechargez-la/);
+    assert.equal(d.querySelector('#rpSaveBar [type="submit"]').disabled, true);
+    d.getElementById('rpForm').dispatchEvent(new d.defaultView.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(30);
+    assert.equal(saved.length, 0);
+    assert.doesNotMatch(d.querySelector('.rp-pane[data-pane="accueil"]').textContent, /« | »/);
+
+    const same = await open(cfg);
+    await wait(50);
+    assert.equal(same.d.querySelector('#rpAlerts .rp-alert-big'), null);
+    assert.equal(same.d.querySelector('#rpSaveBar [type="submit"]').disabled, false);
 });
 
 await test('missing plugins: a large warning at the top of each tab; separate row without HSS', async () => {
