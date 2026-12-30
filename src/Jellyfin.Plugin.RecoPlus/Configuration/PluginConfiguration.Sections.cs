@@ -129,6 +129,13 @@ public sealed partial class PluginConfiguration
     public bool RepairSections()
     {
         bool migrated = MigrateSections();
+        if (migrated)
+        {
+            // sections just made from the old settings: the later corrections of their thresholds have not seen them, even when
+            // the number says so (a return to a version before 1.5.0 keeps the number, not the sections)
+            ListThresholdsVersion = Math.Min(ListThresholdsVersion, 1);
+        }
+
         var before = (HomeSections?.Count ?? -1, NextCustomId);
         HomeSections = ValidSections(HomeSections);
         int max = HomeSections.Where(c => HomeSection.IsCustomId(c.Id))

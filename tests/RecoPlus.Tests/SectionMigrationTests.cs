@@ -68,6 +68,27 @@ public class SectionMigrationTests
     }
 
     [Fact]
+    public void ThresholdsLeftAtTheOldDefaultsFollowTheNewOnesFromAnyOldVersion()
+    {
+        // 3: gone back to 1.4.0, which keeps the number and loses the sections, then updated again
+        foreach (var version in new[] { 1, 3 })
+        {
+            var c = Read(Xml140.Replace("<ListThresholdsVersion>1<", $"<ListThresholdsVersion>{version}<", StringComparison.Ordinal));
+            c.MigrateOldListThresholds();
+            c.RepairSections();
+            c.MigrateListThresholds();
+            HomeSection popular = c.Section(HomeRows.Populaires)!, trend = c.Section(HomeRows.Tendances)!;
+            Assert.Equal((80, 0.5), (popular.ListCount, popular.EraCorrection));
+            Assert.Equal((60, 0, 25.0), (trend.SeriesSeasonDays, trend.MinVotesMovies, trend.MinPopularity));
+        }
+
+        var own = Read(Xml140.Replace("<PopularCount>40<", "<PopularCount>55<", StringComparison.Ordinal));
+        own.RepairSections();
+        own.MigrateListThresholds();
+        Assert.Equal(55, own.Section(HomeRows.Populaires)!.ListCount);   // set by hand: kept
+    }
+
+    [Fact]
     public void CustomSectionsOrderAndSharedSettingsOf140AreKept()
     {
         // the same configuration, with a custom section as 1.4.0 writes it, placed first in the order
@@ -89,6 +110,8 @@ public class SectionMigrationTests
         Assert.Equal(("Anime", SectionSource.List, HomeRows.Populaires, KindFilter.Split, 12, "Animation"), (p.Title, p.Source, p.List, p.Kind, p.Size, p.Genres.Single()));
         // the list it read, with that list's settings; the mix and repeats from before, common to all
         Assert.Equal((1000, 250, 6.5, 0.6), (p.MinVotesMovies, p.MinVotesSeries, p.MinTmdbRating, p.Rotation));
+        // left at the old default of the list: the new one, with the era correction, as the preset row
+        Assert.Equal((80, 0.5), (p.ListCount, p.EraCorrection));
         Assert.All(c.Sections(), s => Assert.Equal((4, 25), (s.MixEvery, s.RepeatPercent)));
         Assert.Equal(5, c.NextCustomId);
         Assert.Contains("Perso4", c.SectionsOffered);
