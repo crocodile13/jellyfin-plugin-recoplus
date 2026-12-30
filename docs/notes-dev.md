@@ -17,8 +17,8 @@ removed in the same commit as the change.
     household reviews), `Score` (taste + bonuses reserved to the first N by taste: the safeguard), `ScoreAll` (titles
     requested or on the watchlist scored without their own signal then set aside by `IntentFactor`), `Rank` (MMR /
     personalized / calibrated diversity, saga rule).
-  - `Pins.cs`: titles in front (what is new in what the account follows: new episodes, next part of a saga; never a
-    requested title; list filters applied).
+  - `Pins.cs`: titles in front (what is new in what the account follows: new episodes of a series whose last season it
+    watched, next part of a saga; never a requested title; list filters applied).
   - `Sections.cs`: home sections (`HomeSection`: every row, preset or added, has the same possible settings — source
     ranking / new titles / list of the moment and its own settings (pins, list, period, titles read, released since,
     arrived since, top of the ranking, composition of the top of the list `Top*` of a ranking section…), kinds, content
