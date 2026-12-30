@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  # the only job that receives the private words: nothing but the repository's own Python runs in it, no package of others
+  privacy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,6 +31,18 @@ jobs:
             R="$BASE_SHA..$HEAD_SHA"
           fi
           python3 -W error tools/test_privacy.py
+          python3 tools/privacy.py "$R"
+
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # tags and base commit: version and catalogue checks
+
+      - name: Repository rules (hooks, translations, English comments, sizes)
+        run: |
           python3 -W error tools/test_hooks.py
           python3 -W error tools/test_i18n.py
           python3 tools/i18n.py inventory
@@ -37,7 +50,6 @@ jobs:
           python3 tools/english.py check
           python3 -W error tools/test_health.py
           python3 tools/health.py check
-          python3 tools/privacy.py "$R"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
