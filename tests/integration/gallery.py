@@ -27,12 +27,13 @@ LAYOUT_JS = """() => {
   const root = document.querySelector('#RecoPlusConfigPage') || document.body;
   const out = { overlaps: [], clipped: [], overflow: [], squeezed: [], orphans: [], wide: document.documentElement.scrollWidth > window.innerWidth + 1 };
   const fields = [...root.querySelectorAll('.rp-field')].filter(vis);
-  for (let i = 0; i < fields.length; i++) {
-    const a = fields[i].getBoundingClientRect();
-    for (let j = i + 1; j < fields.length && j < i + 12; j++) {
-      const b = fields[j].getBoundingClientRect();
+  const blocks = [...root.querySelectorAll('.rp-field, .rp-section-chips, .rp-section-why')].filter(vis);
+  for (let i = 0; i < blocks.length; i++) {
+    const a = blocks[i].getBoundingClientRect();
+    for (let j = i + 1; j < blocks.length && j < i + 12; j++) {
+      const b = blocks[j].getBoundingClientRect();
       const x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-      if (x > 2 && y > 2 && !fields[i].contains(fields[j]) && !fields[j].contains(fields[i])) { out.overlaps.push(label(fields[i]) + ' / ' + label(fields[j])); }
+      if (x > 2 && y > 2 && !blocks[i].contains(blocks[j]) && !blocks[j].contains(blocks[i])) { out.overlaps.push(label(blocks[i]) + ' / ' + label(blocks[j])); }
     }
   }
   for (const e of root.querySelectorAll('label, .selectLabel, .inputLabel, button, .rp-chip, h3, .rp-tab')) {
