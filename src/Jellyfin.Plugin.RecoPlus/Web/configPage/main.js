@@ -1,6 +1,7 @@
 import { checkCountries } from './countries.js';
 import { wireExperiment } from './experiment.js';
-import { build, fill, lastCfg, read, setLastCfg, tagExp } from './fields.js';
+import { build, lastCfg, tagExp } from './fields.js';
+import { agreed, loadForm, pluginId, saveForm } from './form.js';
 import { fieldChanged } from './greying.js';
 import { loadLanguage, t, tf, translateDom } from './i18n.js';
 import { logPoll, logRefilter, logs } from './log.js';
@@ -8,20 +9,18 @@ import { devStored, levelStored, setDev, setExp, setLevel } from './modes.js';
 import { renderCards } from './preview.js';
 import { BULK, bulkMode } from './section-bulk.js';
 import { renderSections, secAdd, secReset } from './section-cards.js';
-import { SAVED_KIND, SECS, loadBlank, loadFacets, loadPresets } from './sections.js';
+import { loadBlank, loadFacets, loadPresets } from './sections.js';
 import { F, SOURCE_NAMES, SOURCE_ORDER, fid } from './settings.js';
 import { recomputeAndPreview, refresh } from './status.js';
 import { globalOptions, loadGenres, tokenField } from './tokens.js';
 import { $, UI_STALE, api, download, el, loadUi, numberOf, page, stored } from './util.js';
 
-var pluginId = '6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8';
 var timer = null;
 page.addEventListener('change', fieldChanged);
 page.addEventListener('input', fieldChanged);
 page.addEventListener('input', checkCountries);
 function load() {
-    Dashboard.showLoadingMsg();
-    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { fill(cfg); Dashboard.hideLoadingMsg(); });
+    loadForm();
     loadGenres();
     loadFacets();
     loadPresets();
@@ -127,7 +126,7 @@ function wireCalibration() {
     });
     page.querySelector('.rp-tab[data-tab="calibrage"]').addEventListener('click', calLoad);
     $('#rpCalStart').addEventListener('click', function () { api('POST', 'Calibration/Start').then(refresh, refresh); });
-    // calibration settings: saved as soon as they change (only them: the rest of the form is not touched)
+    // calibration settings: each saved as soon as it changes (only it: the rest of the form is not touched)
     function calibValue(f) {
         var e = $('#' + fid(f));
         return f[2] === 'int' || f[2] === 'num' ? numberOf(e.value, f[2]) : e.value;
@@ -136,7 +135,7 @@ function wireCalibration() {
         e.addEventListener('change', function () {
             var st = $('#rpCalOptState');
             ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
-                F.filter(function (f) { return f[7] === 'calib'; }).forEach(function (f) {
+                F.filter(function (f) { return f[7] === 'calib' && fid(f) === e.id; }).forEach(function (f) {
                     cfg[f[0]] = calibValue(f);
                     if (lastCfg) { lastCfg[f[0]] = cfg[f[0]]; }
                 });
@@ -150,40 +149,26 @@ function wireCalibration() {
         var msg = $('#rpCalApply').__recommended
             ? t('Apply the proposed settings? (the current ones are kept so you can go back)')
             : t('These settings are NOT recommended (no gain, uncertain or negligible). Apply them anyway? (the current ones are kept so you can go back)');
-        if (confirm(msg)) { api('POST', 'Calibration/Apply').then(load, load); }
+        if (agreed(msg)) { api('POST', 'Calibration/Apply').then(load, load); }
     });
-    $('#rpCalRollback').addEventListener('click', function () { api('POST', 'Calibration/Rollback').then(load, load); });
+    $('#rpCalRollback').addEventListener('click', function () { if (agreed('')) { api('POST', 'Calibration/Rollback').then(load, load); } });
 }
 function wire() {
     wireActivity();
-    wireExperiment(load);
+    wireExperiment(load, agreed);
     // sections: a new one from a template (at the end, so the least priority), or the default ones
     $('#rpSectionAdd').addEventListener('click', secAdd);
     $('#rpBulk').addEventListener('click', function () { bulkMode(!BULK); });
     $('#rpSectionsReset').addEventListener('click', secReset);
     // A single "Save": settings + secrets typed
-    var langBefore = 'System';
     $('#rpForm').addEventListener('submit', function (ev) {
         ev.preventDefault();
-        Dashboard.showLoadingMsg();
-        var secrets = [['SeerrApiKey', '#rpSeerrKey'], ['WebhookUrl', '#rpHookUrl'], ['WebhookToken', '#rpHookToken']]
-            .filter(function (p) { return $(p[1]).value; });
-        var chain = Promise.resolve();
-        // the Seerr key and the webhook token are bound to the address typed with them (never sent to another one)
-        var forUrl = { SeerrApiKey: '#rp_c_SeerrUrl', WebhookToken: '#rpHookUrl' };
-        secrets.forEach(function (p) { chain = chain.then(function () { return api('POST', 'Secret', { Name: p[0], Value: $(p[1]).value, For: forUrl[p[0]] ? $(forUrl[p[0]]).value : '' }); }); });
-        chain.then(function () { return ApiClient.getPluginConfiguration(pluginId); })
-            .then(function (cfg) { langBefore = cfg.Language || 'System'; read(cfg); setLastCfg(cfg); return ApiClient.updatePluginConfiguration(pluginId, cfg); })
-            .then(function (r) {
-                secrets.forEach(function (p) { $(p[1]).value = ''; });
-                Dashboard.processPluginConfigurationUpdateResult(r);
-                if ((lastCfg.Language || 'System') !== langBefore) { window.location.reload(); return; }   // new language: page rebuilt
-                $('#rpSaved').classList.remove('rp-hidden');   // the logical next step: recompute and see the effect
-                SECS.forEach(function (c) { SAVED_KIND[c.Id] = c.Kind; });
-                renderSections();
-                refresh();
-            })
-            .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert(t('Could not save.')); });
+        saveForm(function (languageChanged) {
+            if (languageChanged) { window.location.reload(); return; }   // page rebuilt
+            $('#rpSaved').classList.remove('rp-hidden');   // the logical next step: recompute and see the effect
+            renderSections();
+            refresh();
+        });
         return false;
     });
 
@@ -212,7 +197,7 @@ function wire() {
     $('#rpSavedRecompute').addEventListener('click', recomputeAndPreview);
     $('#rpRecheck').addEventListener('click', function () { api('POST', 'Checks').then(refresh, refresh); });
     $('#rpEngineReset').addEventListener('click', function () {
-        if (confirm(t('Reset engine settings to defaults? (the current ones are kept to roll back; the General and Home tabs do not change)'))) { api('POST', 'Engine/Reset').then(load, load); }
+        if (agreed(t('Reset engine settings to defaults? (the current ones are kept to roll back; the General and Home tabs do not change)'))) { api('POST', 'Engine/Reset').then(load, load); }
     });
     wireCalibration();
     $('#rpPreviewBtn').addEventListener('click', function () {

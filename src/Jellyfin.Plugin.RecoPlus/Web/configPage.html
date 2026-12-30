@@ -1050,6 +1050,7 @@
       // src/Jellyfin.Plugin.RecoPlus/Web/configPage/experiment.js
       var EXP_KEYS = ["TasteShare", "Rotation", "DiversityPercent", "MixEvery", "DiscoverySlots"];
       var reload = null;
+      var agreed = null;
       var results = null;
       var weeksNeeded = {};
       var seen = null;
@@ -1181,7 +1182,10 @@
         form.by.input.value = active >= 20 ? "Account" : "Period";
         form.period.box.classList.toggle("rp-hidden", form.by.input.value !== "Period");
       }
-      function act(what, body) {
+      function act(what, body, question) {
+        if (!agreed(question)) {
+          return;
+        }
         var say2 = $("#rpExpSay");
         say2.className = "rp-result mute";
         say2.textContent = "";
@@ -1250,9 +1254,11 @@
         })[0];
         if (best && !(x.Before && x.Before.length)) {
           button("rpExpAdopt", tf("Keep {0}", shown(f, best.value)), function() {
-            if (window.confirm(tf("Write {0} into “{1}” of {2}, and stop the test? The current values are kept so you can go back.", shown(f, best.value), settingName(x.Setting), sectionNames(x.Sections)))) {
-              act("Adopt?variant=" + best.variant);
-            }
+            act(
+              "Adopt?variant=" + best.variant,
+              void 0,
+              tf("Write {0} into “{1}” of {2}, and stop the test? The current values are kept so you can go back.", shown(f, best.value), settingName(x.Setting), sectionNames(x.Sections))
+            );
           });
         }
         if (x.Before && x.Before.length) {
@@ -1285,8 +1291,9 @@
           renderState();
         }
       }
-      function wireExperiment(load2) {
+      function wireExperiment(load2, ask) {
         reload = load2;
+        agreed = ask;
         buildForm();
       }
     
@@ -1565,9 +1572,9 @@
       function goTab(name) {
         page.querySelector('.rp-tab[data-tab="' + name + '"]').click();
       }
-      function step(list, state, text, label, action) {
+      function step(list, state2, text, label, action) {
         var li = el("li");
-        li.appendChild(el("b", { "class": state === "ok" ? "ok" : state === "warn" ? "ko" : "mute" }, state === "ok" ? "✔" : state === "warn" ? "⚠" : "ℹ"));
+        li.appendChild(el("b", { "class": state2 === "ok" ? "ok" : state2 === "warn" ? "ko" : "mute" }, state2 === "ok" ? "✔" : state2 === "warn" ? "⚠" : "ℹ"));
         li.appendChild(el("span", { "class": "rp-step-text" }, text));
         if (label) {
           var b = el("button", { type: "button", "class": "raised" }, label);
@@ -1580,7 +1587,7 @@
           li.appendChild(out);
         }
         list.appendChild(li);
-        return state === "warn" ? 1 : 0;
+        return state2 === "warn" ? 1 : 0;
       }
       function renderHealth(s) {
         var e = s.engine || {}, list = $("#rpSteps"), warn = 0;
@@ -2106,7 +2113,7 @@
         if (!on2 && BULK && BULK.dirty && !window.confirm(t("Leave without applying the changes made to the chosen sections?"))) {
           return;
         }
-        BULK = on2 ? { ids: [] } : null;
+        BULK = on2 ? { ids: [], pending: {} } : null;
         $("#rpBulk").querySelector("span").textContent = on2 ? t("Finish editing together") : t("Edit several sections");
         renderSections();
       }
@@ -2172,38 +2179,42 @@
         });
         return { V, start, differ };
       }
+      function low(list) {
+        return (list || []).map(function(x) {
+          return String(x).toLowerCase();
+        });
+      }
+      function without(list, others) {
+        var o = low(others);
+        return (list || []).filter(function(x) {
+          return o.indexOf(String(x).toLowerCase()) < 0;
+        });
+      }
+      function isTokens(k) {
+        return SF.some(function(f) {
+          return f[0] === k && f[2] === "tokens";
+        });
+      }
+      function bulkChange(M, k) {
+        return isTokens(k) ? { added: without(M.V[k], M.start[k]), removed: without(M.start[k], M.V[k]) } : { value: M.V[k] };
+      }
+      function bulkAgain(M, pending) {
+        Object.keys(pending).forEach(function(k) {
+          var p = pending[k];
+          M.V[k] = p.added ? without(M.V[k], p.removed.concat(p.added)).concat(p.added) : p.value;
+          delete M.differ[k];
+        });
+      }
       function bulkApply(picked, M, keys) {
-        var low = function(list) {
-          return (list || []).map(function(x) {
-            return String(x).toLowerCase();
-          });
-        };
         keys.forEach(function(k) {
-          var f = SF.filter(function(x) {
-            return x[0] === k;
-          })[0];
-          if (f[2] !== "tokens") {
-            picked.forEach(function(c) {
-              c[k] = JSON.parse(JSON.stringify(M.V[k]));
-            });
-            return;
-          }
-          var now = M.V[k] || [], removed = low(M.start[k]).filter(function(x) {
-            return low(now).indexOf(x) < 0;
-          });
-          var added = now.filter(function(x) {
-            return low(M.start[k]).indexOf(String(x).toLowerCase()) < 0;
-          });
+          var p = bulkChange(M, k);
           picked.forEach(function(c) {
-            var list = (c[k] || []).filter(function(x) {
-              return removed.indexOf(String(x).toLowerCase()) < 0;
-            });
-            added.forEach(function(x) {
-              if (low(list).indexOf(String(x).toLowerCase()) < 0) {
-                list.push(x);
-              }
-            });
-            c[k] = list;
+            if (!p.added) {
+              c[k] = JSON.parse(JSON.stringify(p.value));
+              return;
+            }
+            var list = without(c[k], p.removed);
+            c[k] = list.concat(without(p.added, list));
           });
         });
       }
@@ -2230,6 +2241,17 @@
           }
         });
       }
+      function stateLabels(body) {
+        var states = {};
+        body.querySelectorAll("[data-key]").forEach(function(h) {
+          var k = h.getAttribute("data-key"), lab = h.querySelector(".selectLabel, .inputLabel, .checkboxContainer label, label");
+          if (!lab || states[k]) {
+            return;
+          }
+          states[k] = lab.appendChild(el("span", { "class": "rp-bulkstate" }, t("unchanged")));
+        });
+        return states;
+      }
       function renderBulk() {
         var host = $("#rpBulkHost"), bar = $("#rpBulkPick");
         if (!host || !bar) {
@@ -2244,7 +2266,8 @@
         var picked = SECS.filter(function(c) {
           return BULK.ids.indexOf(c.Id) >= 0;
         });
-        BULK.dirty = false;
+        BULK.dirty = Object.keys(BULK.pending).length > 0;
+        BULK.apply = null;
         if (picked.length < 2) {
           host.appendChild(el("p", { "class": "fieldDescription" }, t("Tick at least two sections to edit them together.")));
           return;
@@ -2254,7 +2277,8 @@
         head.appendChild(el("div", { "class": "rp-section-title rp-section-name", id: "rp_bulk_title" }, tf("Edit {0} sections: {1}", picked.length, picked.map(secTitle).join(" · "))));
         box.appendChild(head);
         host.appendChild(box);
-        var M = bulkModel(picked), V = M.V, start = M.start, differ = M.differ;
+        var M = bulkModel(picked), V = M.V, start = M.start, differ = copy(M.differ);
+        bulkAgain(M, BULK.pending);
         var body = el("div", { "class": "rp-section-body" });
         secBody(V, body, function(f) {
           return BULK_SKIP.indexOf(f[0]) < 0 && picked.every(function(c) {
@@ -2262,7 +2286,7 @@
           });
         });
         box.appendChild(body);
-        showDifferent(body, differ);
+        showDifferent(body, M.differ);
         var changed = function(k) {
           var f = SF.filter(function(x) {
             return x[0] === k;
@@ -2272,14 +2296,7 @@
           }
           return f[2] === "tokens" ? !same(lowSet(V[k]), lowSet(start[k])) : V[k] !== void 0 && !same(V[k], start[k]);
         };
-        var states = {};
-        body.querySelectorAll("[data-key]").forEach(function(h) {
-          var k = h.getAttribute("data-key"), lab = h.querySelector(".selectLabel, .inputLabel, .checkboxContainer label, label");
-          if (!lab || states[k]) {
-            return;
-          }
-          states[k] = lab.appendChild(el("span", { "class": "rp-bulkstate" }, t("unchanged")));
-        });
+        var states = stateLabels(body);
         var apply = el("button", { is: "emby-button", type: "button", "class": "raised button-submit" });
         apply.appendChild(el("span", {}, t("Apply to the chosen sections")));
         var cancel = el("button", { is: "emby-button", type: "button", "class": "raised" });
@@ -2292,6 +2309,10 @@
             states[k].classList.toggle("rp-bulkstate-on", on2);
           });
           BULK.dirty = dirty.length > 0;
+          BULK.pending = {};
+          dirty.forEach(function(k) {
+            BULK.pending[k] = bulkChange(M, k);
+          });
           apply.disabled = cancel.disabled = !BULK.dirty;
           return dirty;
         };
@@ -2311,12 +2332,15 @@
             }
           });
         });
-        apply.addEventListener("click", function() {
+        BULK.apply = function() {
           bulkApply(picked, M, refresh2());
+          BULK.pending = {};
           BULK.done = picked.length;
           secChanged(null, "all");
-        });
+        };
+        apply.addEventListener("click", BULK.apply);
         cancel.addEventListener("click", function() {
+          BULK.pending = {};
           renderSections();
         });
         var row = el("div", { "class": "rp-row" });
@@ -3010,6 +3034,10 @@
         RatingPriorVotes: function() {
           return sw("SeerrEnabled") && sw("UseSeerrVotes") ? "" : t("number of TMDb votes not read (Seerr)");
         },
+        // the half-life also brings a requested title back little by little (Recommender.IntentFactor), whatever its weight in the tastes
+        RequestMaxDays: function() {
+          return sw("WatchlistWeight") && sw("UseSeerrWatchlist") ? "" : factorOff("RequestWeight");
+        },
         RowRepeatMax: function() {
           return secsRead().some(function(c) {
             return c.Enabled !== false && c.RepeatPercent > 0;
@@ -3091,7 +3119,7 @@
         if (f[7] === "activity" && name !== "TrackActivity" && !sw("TrackActivity")) {
           return t("home activity measurement off");
         }
-        var fx = /^fx_(.+)$/.exec(f[7]);
+        var fx = name !== "RequestHalfLifeDays" && name !== "RequestMaxDays" && /^fx_(.+)$/.exec(f[7]);
         if (fx && factorOff(fx[1])) {
           return factorOff(fx[1]);
         }
@@ -3744,6 +3772,128 @@
         });
       }
     
+      // src/Jellyfin.Plugin.RecoPlus/Web/configPage/form.js
+      var pluginId = "6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8";
+      var loaded = false;
+      var saving = false;
+      var kept = "";
+      var asked = 0;
+      var SECRETS = [["SeerrApiKey", "#rpSeerrKey", "#rp_c_SeerrUrl"], ["WebhookUrl", "#rpHookUrl", ""], ["WebhookToken", "#rpHookToken", "#rpHookUrl"]];
+      function written(cfg) {
+        read(cfg);
+        F.forEach(function(f) {
+          if (f[7] === "calib") {
+            delete cfg[f[0]];
+          }
+        });
+        delete cfg.CalibrationMethod;
+        return JSON.stringify(cfg);
+      }
+      function unsaved() {
+        return loaded && (written(copy(lastCfg)) !== kept || !!(BULK && BULK.dirty) || SECRETS.some(function(x) {
+          return $(x[1]).value;
+        }));
+      }
+      function agreed2(question) {
+        var lost = unsaved() ? t("The settings changed and not saved will be lost.") : "";
+        return !(question || lost) || window.confirm([question, lost].filter(Boolean).join(" "));
+      }
+      function state() {
+        $("#rpSaveBar").querySelector('[type="submit"]').disabled = !loaded || saving;
+      }
+      function notLoaded(on2) {
+        var box = $("#rpNotLoaded");
+        if (!on2) {
+          if (box) {
+            box.remove();
+          }
+          return;
+        }
+        if (box) {
+          return;
+        }
+        box = el("p", { "class": "rp-badcode ko", id: "rpNotLoaded", role: "alert" }, t("The settings could not be read: nothing can be saved until they are.") + " ");
+        var again = el("button", { is: "emby-button", type: "button", "class": "raised" }, t("Try again"));
+        again.addEventListener("click", loadForm);
+        box.appendChild(again);
+        $("#rpForm").before(box);
+      }
+      function loadForm() {
+        var mine = ++asked;
+        loaded = false;
+        state();
+        Dashboard.showLoadingMsg();
+        return ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
+          if (mine !== asked) {
+            return;
+          }
+          fill(cfg);
+          kept = written(copy(cfg));
+          loaded = true;
+          notLoaded(false);
+        }).catch(function() {
+          if (mine === asked) {
+            notLoaded(true);
+          }
+        }).then(function() {
+          if (mine === asked) {
+            state();
+            Dashboard.hideLoadingMsg();
+          }
+        });
+      }
+      function saveForm(done) {
+        if (!loaded || saving) {
+          return;
+        }
+        if (BULK && BULK.dirty && BULK.apply) {
+          if (!window.confirm(t("The changes made to the chosen sections are not applied yet. Apply them and save?"))) {
+            return;
+          }
+          BULK.apply();
+        }
+        saving = true;
+        state();
+        Dashboard.showLoadingMsg();
+        var typed = SECRETS.map(function(x) {
+          return { name: x[0], field: $(x[1]), value: $(x[1]).value, address: x[2] ? $(x[2]).value : "" };
+        }).filter(function(x) {
+          return x.value;
+        });
+        var before = "System", now = "";
+        typed.reduce(function(chain, x) {
+          return chain.then(function() {
+            return api("POST", "Secret", { Name: x.name, Value: x.value, For: x.address });
+          });
+        }, Promise.resolve()).then(function() {
+          return ApiClient.getPluginConfiguration(pluginId);
+        }).then(function(cfg) {
+          before = cfg.Language || "System";
+          read(cfg);
+          setLastCfg(cfg);
+          now = written(copy(cfg));
+          return ApiClient.updatePluginConfiguration(pluginId, cfg);
+        }).then(function(r) {
+          kept = now;
+          typed.forEach(function(x) {
+            if (x.field.value === x.value) {
+              x.field.value = "";
+            }
+          });
+          SECS.forEach(function(c) {
+            SAVED_KIND[c.Id] = c.Kind;
+          });
+          Dashboard.processPluginConfigurationUpdateResult(r);
+          done((lastCfg.Language || "System") !== before);
+        }).catch(function() {
+          Dashboard.hideLoadingMsg();
+          Dashboard.alert(t("Could not save."));
+        }).then(function() {
+          saving = false;
+          state();
+        });
+      }
+    
       // src/Jellyfin.Plugin.RecoPlus/Web/configPage/log.js
       var LV = { VRB: 0, DBG: 1, INF: 2, WRN: 3, ERR: 4, FTL: 5 };
       var logs = { cursor: null, all: false, paused: false, busy: false, timer: null };
@@ -3844,17 +3994,12 @@
       }
     
       // src/Jellyfin.Plugin.RecoPlus/Web/configPage/main.js
-      var pluginId = "6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8";
       var timer = null;
       page.addEventListener("change", fieldChanged);
       page.addEventListener("input", fieldChanged);
       page.addEventListener("input", checkCountries);
       function load() {
-        Dashboard.showLoadingMsg();
-        ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
-          fill(cfg);
-          Dashboard.hideLoadingMsg();
-        });
+        loadForm();
         loadGenres();
         loadFacets();
         loadPresets();
@@ -4031,7 +4176,7 @@
             var st = $("#rpCalOptState");
             ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
               F.filter(function(f) {
-                return f[7] === "calib";
+                return f[7] === "calib" && fid(f) === e.id;
               }).forEach(function(f) {
                 cfg[f[0]] = calibValue(f);
                 if (lastCfg) {
@@ -4054,61 +4199,34 @@
         });
         $("#rpCalApply").addEventListener("click", function() {
           var msg = $("#rpCalApply").__recommended ? t("Apply the proposed settings? (the current ones are kept so you can go back)") : t("These settings are NOT recommended (no gain, uncertain or negligible). Apply them anyway? (the current ones are kept so you can go back)");
-          if (confirm(msg)) {
+          if (agreed2(msg)) {
             api("POST", "Calibration/Apply").then(load, load);
           }
         });
         $("#rpCalRollback").addEventListener("click", function() {
-          api("POST", "Calibration/Rollback").then(load, load);
+          if (agreed2("")) {
+            api("POST", "Calibration/Rollback").then(load, load);
+          }
         });
       }
       function wire() {
         wireActivity();
-        wireExperiment(load);
+        wireExperiment(load, agreed2);
         $("#rpSectionAdd").addEventListener("click", secAdd);
         $("#rpBulk").addEventListener("click", function() {
           bulkMode(!BULK);
         });
         $("#rpSectionsReset").addEventListener("click", secReset);
-        var langBefore = "System";
         $("#rpForm").addEventListener("submit", function(ev) {
           ev.preventDefault();
-          Dashboard.showLoadingMsg();
-          var secrets = [["SeerrApiKey", "#rpSeerrKey"], ["WebhookUrl", "#rpHookUrl"], ["WebhookToken", "#rpHookToken"]].filter(function(p) {
-            return $(p[1]).value;
-          });
-          var chain = Promise.resolve();
-          var forUrl = { SeerrApiKey: "#rp_c_SeerrUrl", WebhookToken: "#rpHookUrl" };
-          secrets.forEach(function(p) {
-            chain = chain.then(function() {
-              return api("POST", "Secret", { Name: p[0], Value: $(p[1]).value, For: forUrl[p[0]] ? $(forUrl[p[0]]).value : "" });
-            });
-          });
-          chain.then(function() {
-            return ApiClient.getPluginConfiguration(pluginId);
-          }).then(function(cfg) {
-            langBefore = cfg.Language || "System";
-            read(cfg);
-            setLastCfg(cfg);
-            return ApiClient.updatePluginConfiguration(pluginId, cfg);
-          }).then(function(r) {
-            secrets.forEach(function(p) {
-              $(p[1]).value = "";
-            });
-            Dashboard.processPluginConfigurationUpdateResult(r);
-            if ((lastCfg.Language || "System") !== langBefore) {
+          saveForm(function(languageChanged) {
+            if (languageChanged) {
               window.location.reload();
               return;
             }
             $("#rpSaved").classList.remove("rp-hidden");
-            SECS.forEach(function(c) {
-              SAVED_KIND[c.Id] = c.Kind;
-            });
             renderSections();
             refresh();
-          }).catch(function() {
-            Dashboard.hideLoadingMsg();
-            Dashboard.alert(t("Could not save."));
           });
           return false;
         });
@@ -4151,7 +4269,7 @@
           api("POST", "Checks").then(refresh, refresh);
         });
         $("#rpEngineReset").addEventListener("click", function() {
-          if (confirm(t("Reset engine settings to defaults? (the current ones are kept to roll back; the General and Home tabs do not change)"))) {
+          if (agreed2(t("Reset engine settings to defaults? (the current ones are kept to roll back; the General and Home tabs do not change)"))) {
             api("POST", "Engine/Reset").then(load, load);
           }
         });
