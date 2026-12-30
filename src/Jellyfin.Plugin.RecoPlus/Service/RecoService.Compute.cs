@@ -307,7 +307,11 @@ public sealed partial class RecoService
             => all.Where(kv => kv.Key == HomeActivity.Anonymous || hist.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
         Status.Measure = Measurement.Compute(Measured(_ledger.Snapshot()), hist, titles, now);
         // home activity: forgotten beyond the age kept, then summed up (plays matched with the history)
-        _activity.Expire(cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);
+        if (!cfg.SettingsLost)
+        {
+            _activity.Expire(cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);
+        }
+
         var activity = Measured(_activity.Snapshot());
         double startDays = Math.Clamp(cfg.ActivityStartDays, 1, 60), finishDays = Math.Clamp(cfg.ActivityFinishDays, 1, 180);
         Status.Activity = activity.Values.Any(l => l.Count > 0) ? HomeActivity.Summarize(activity, hist, titles, now, startDays, finishDays) : null;

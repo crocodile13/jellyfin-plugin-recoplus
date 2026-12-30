@@ -51,6 +51,21 @@ public class HomeActivityTests
     }
 
     [Fact]
+    public void ARefusalAlsoStopsTheCardsSeenWhileThePageOffersIt()
+    {
+        var c = new PluginConfiguration();
+        Assert.True(c.ImpressionsFor(refused: false));
+        Assert.True(c.ImpressionsFor(refused: true), "the page no longer shows the choice: an old refusal does not count");
+        c.TrackActivity = true;
+        Assert.False(c.ImpressionsFor(refused: true), "« nothing is recorded for your account »");
+        Assert.True(c.ImpressionsFor(refused: false));
+        c.UserCanSetActivity = false;
+        Assert.True(c.ImpressionsFor(refused: true));
+        c.TrackImpressions = false;
+        Assert.False(c.ImpressionsFor(refused: false));
+    }
+
+    [Fact]
     public void ListsWithMissingOrMalformedEntriesNeverThrow()
     {
         // the configuration may arrive as JSON through the API: a null list or entry, or a malformed identifier, does not count

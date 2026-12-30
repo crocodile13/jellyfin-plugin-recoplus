@@ -348,7 +348,8 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             try
             {
                 var asm = HssAssembly();
-                if (UserSettingsApi(asm, _services) is null || AdminConfig() is not { } a || OfferedPath is not { } path)
+                // settings lost: the default ones know neither the rows nor the sections of before
+                if (Plugin.Instance is { Configuration.SettingsLost: true } || UserSettingsApi(asm, _services) is null || AdminConfig() is not { } a || OfferedPath is not { } path)
                 {
                     return 0;
                 }
@@ -924,9 +925,14 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             }
 
             Registered = true;
-            ReconcileSplits(asm, cfg);
-            SyncSectionRows(cfg);
-            EnableNewRows();
+            if (!cfg.SettingsLost)
+            {
+                _notifier.Clear("settings");
+                ReconcileSplits(asm, cfg);
+                SyncSectionRows(cfg);
+                EnableNewRows();
+            }
+
             // sections declared or changed: HSS rebuilds each account's list at its next visit
             ExpireHssCache(asm, _services);
             State = Texts.Pack("{0} rows declared ({1}) — to choose and order in the Home Screen Sections configuration", sections.Count, string.Join(" · ", sections.Select(x => x.Title).Distinct()));
