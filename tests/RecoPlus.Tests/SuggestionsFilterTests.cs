@@ -61,7 +61,7 @@ public class SuggestionsFilterTests
                 new List<IFilterMetadata>(), new Dictionary<string, object?> { ["userId"] = whose }, new object());
             Assert.Null(new SuggestionsFilter(null!, null!, users, null!).TryAnswer(asked));
             // left to Jellyfin, which refuses, before this account's list is even looked for
-            Assert.Equal(answered ? new[] { whose } : Array.Empty<Guid>(), ((WatchedUsers)(object)users).Asked);
+            Assert.Equal(answered ? new[] { whose } : Array.Empty<Guid>(), Assert.IsAssignableFrom<WatchedUsers>(users).Asked);
         }
     }
 
