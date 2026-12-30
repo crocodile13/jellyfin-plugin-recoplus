@@ -9,6 +9,69 @@ pre-releases.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-30
+
+Jellyfin 12.2 to 12.4. A complete review of the plugin: an account no longer sees titles of a library it cannot open,
+sagas and new seasons come in the right order, settings and data are better protected, and an experimental settings test
+helps choose a section's settings.
+
+### Added
+- Experimental: a « Settings test » box in the Status tab gives each account one value of a section setting and says,
+  from the home activity, which value works best; the value can then be kept or undone. (#304)
+- The Status tab warns when a browser gets the web client of an older Jellyfin than the server, which leaves the Home
+  Screen Sections rows empty, and says what to update. (#301)
+
+### Changed
+- An account without history no longer receives almost only titles of its own country: the country is now one hint among
+  others. (#312)
+- « Upcoming » is no longer almost empty for an account that has watched little: the minimum taste of titles outside the
+  library grows with its history. (#313)
+- « Because you liked … » no longer brings in titles that only share an actor or a director with the liked title: a genre
+  in common is required; in « More like this », they now come last. (#323)
+- Sagas: a part waits for the earlier one still to watch (pinned, stopped halfway, on the watchlist or requested), and the
+  copies of a film (HD, 4K) count as one. (#338)
+
+### Fixed
+- The new season of a series watched to the end now goes in front of « For you »; it never did, while a series dropped
+  halfway came back instead. (#316)
+- A series you follow that gets new episodes is no longer presented as a request that just arrived. (#310)
+- The second and third « Because you liked … » rows of a new installation, computed but left empty since 1.8.0, now show on
+  the home screen. (#321)
+- Titles outside the library: one already requested is no longer offered again. (#338)
+- Home screen: a row whose titles were all requested is no longer rebuilt continuously, a refused request says why on its
+  card, and the keyboard focus is kept when a card is replaced. (#337)
+- A settings file that cannot be read (for example a forbidden character pasted into a row's title) no longer silently
+  resets every setting: it is repaired, or kept aside with an alert, and the home rows stay until settings are saved
+  again. (#325, #339)
+- An unexpected answer from Seerr no longer makes the computation fail, nor Jellyfin stop. (#328)
+- An unexpected fault while Reco+ writes its files, schedules a computation or declares its page to Plugin Pages is logged
+  instead of stopping Jellyfin. (#329)
+- « Effect of the recommendations » no longer counts recent successes without the recent failures. (#339)
+- The settings page no longer lets you save before it has loaded your settings, warns before an action that would drop
+  unsaved changes, and keeps a secret when you save twice in a row. (#331)
+- Settings page: messages no longer vanish at the next refresh, settings are greyed only when they really have no effect,
+  a failed preview says so, and a button that cannot be used looks disabled. (#314, #336)
+- Updating from 1.4.0 or before gives « Most popular » its current default length, and an impossible number in the settings
+  file no longer blocks the settings page. (#334)
+
+### Security
+- « More like this » and the other lists no longer show an account the titles of libraries it cannot open; a script calling
+  the suggestions with an API key and no account no longer turns them off for everyone. (#319)
+- The parental control also applies when titles outside the library are shown and requested, not only when they are looked
+  for; the image addresses given by Seerr are checked. (#338)
+- When two people use Jellyfin one after the other in the same browser tab, the home screen no longer mixes their
+  suggestions or what they saw. (#330)
+- The data of an account deleted from Jellyfin is erased right away, copies of unreadable files included, and a file
+  Reco+ cannot read is set aside instead of being replaced. (#324)
+- The home activity measured « in totals only » no longer holds any title or account mark in its file, and data kept per
+  account is erased from the disk once too old. (#333)
+- Exports no longer carry the titles typed in the sections, and an account that refuses the measure is no longer counted at
+  all. (#339)
+
+### Upgrading
+- Settings are kept. The home screen may change a little: titles of closed libraries leave it, new seasons come in front,
+  and a saga shows the part to watch first.
+
 ## [1.8.1] - 2026-12-20
 
 Jellyfin 12.2 to 12.4. A fix for the settings page after the update to 1.8.0. Sorry for the trouble: on some servers,
@@ -425,7 +488,8 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.2** (2026-10-19) — mode étendu mélangé dans la rangée « Pour toi » de Home Screen Sections (un titre hors bibliothèque toutes les N cartes, réglable), avec les cartes, la fiche et le bouton Demander de Jellyfin Enhanced et l'état Seerr du moment ; sans HSS, rangée à part sans barre de défilement ; l'option « Sur l'accueil » est enfin respectée.
 - **1.0.1** (2026-10-19) — historique lu en une seule requête légère (corrige la saturation mémoire de Jellyfin causée par les requêtes favoris par compte) ; demandes = signal de court terme, en tête seulement après une arrivée récente ; calculs visibles dans Tâches planifiées ; tests Seerr/webhook avec les valeurs saisies ; un seul bouton Enregistrer ; page réorganisée en onglets ; Jellyseerr → Seerr.
 
-[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.0.0...HEAD
+[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.9.0.0...HEAD
+[1.9.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.1.0...v1.9.0.0
 [1.8.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.0.0...v1.8.1.0
 [1.8.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.1.0...v1.8.0.0
 [1.7.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.0.0...v1.7.1.0
