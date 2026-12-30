@@ -42,19 +42,7 @@ public sealed partial class SeerrService
             var reqs = await cl.RequestsAsync(stop).ConfigureAwait(false);
             var map = users.GroupBy(u => u.JellyfinUserId).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
             var rev = map.GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);   // one identifier for two accounts: never Seerr's, never a failure
-            var byUser = new Dictionary<string, List<SeerrRequest>>(StringComparer.Ordinal);
-            foreach (var r in reqs)
-            {
-                if (rev.TryGetValue(r.RequestedBy, out var jf))
-                {
-                    if (!byUser.TryGetValue(jf, out var l))
-                    {
-                        byUser[jf] = l = new();
-                    }
-
-                    l.Add(r);
-                }
-            }
+            var byUser = reqs.Where(r => rev.ContainsKey(r.RequestedBy)).GroupBy(r => rev[r.RequestedBy], StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
 
             var (watch, watchErrors) = await WatchlistsAsync(cl, map, ct, stop).ConfigureAwait(false);
             return Last = new SeerrSnapshot
