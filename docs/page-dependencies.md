@@ -64,7 +64,7 @@ each one changed in turn.
 | ExtendedMinVotes | Enabled, ExtendedEnabled, SeerrEnabled |
 | ExtendedMinVotesAll | Enabled, ExtendedEnabled, SeerrEnabled |
 | ExtendedNoise | Enabled, ExtendedEnabled, SeerrEnabled |
-| ExtendedPages | Enabled, ExtendedEnabled, SeerrEnabled |
+| ExtendedPages | Enabled, ExtendedEnabled, SeerrEnabled, UseTmdbLibrarySignal, WTmdbAgreement (on) |
 | ExtendedPeople | Enabled, ExtendedByPeople, ExtendedEnabled, SeerrEnabled |
 | ExtendedPeopleMinTitles | Enabled, ExtendedByPeople, ExtendedEnabled, SeerrEnabled |
 | ExtendedRequestButton | Enabled, ExtendedEnabled, SeerrEnabled |
@@ -97,7 +97,6 @@ each one changed in turn.
 | HouseholdPrior | Enabled, WHousehold (on) |
 | ImpressionDays | Enabled, TrackImpressions, WImpression (on) |
 | ImpressionRecoveryDays | Enabled, TrackImpressions, WImpression (on) |
-| Language | Enabled |
 | LikedUnseen | Enabled |
 | ListSize | Enabled |
 | MinCommon | Enabled, WCollab (on) |
@@ -134,7 +133,7 @@ each one changed in turn.
 | RewatchBoost | Enabled |
 | RowRepeatMax | Enabled, the sections |
 | RowSize | Enabled |
-| SagaMax | Enabled, the sections |
+| SagaMax | Enabled |
 | SectionDiversity | Enabled |
 | SeerrEnabled | Enabled |
 | SeerrLanguage | Enabled |
@@ -157,7 +156,7 @@ each one changed in turn.
 | SuggestionsSection | Enabled |
 | Threads | Enabled |
 | TimeZone | Enabled, WTimeOfDay (on) |
-| TmdbLibraryAnchors | Enabled, SeerrEnabled |
+| TmdbLibraryAnchors | Enabled, SeerrEnabled, UseTmdbLibrarySignal, WTmdbAgreement (on) |
 | TrackActivity | Enabled |
 | TrackImpressions | Enabled |
 | TrendingShare | Enabled, SeerrEnabled, WPopularity (on) |

@@ -95,7 +95,7 @@ function factorUi(f) {
     var m = el('span', { 'class': 'rp-mult' });
     var sync = function () {
         var on = $('#' + id + '_on').checked;
-        range.disabled = !on;
+        range.disabled = !on || !!row.getAttribute('data-why');   // greyed for another reason: stays so
         row.classList.toggle('off', !on);
         // factor off: its slider and its value are inactive (screen readers, contrast), not its switch
         if (on) { m.removeAttribute('aria-disabled'); } else { m.setAttribute('aria-disabled', 'true'); }
@@ -255,6 +255,7 @@ function fill(cfg) {
     sectionsFill(cfg);
     applyWhen();
     boldLabel();
+    checkCountries();
 }
 
 function read(cfg) {
@@ -285,4 +286,4 @@ function read(cfg) {
     sectionsRead(cfg);
 }
 
-export { STATUS_SIG, build, control, fOf, fill, idOf, lastCfg, num, on, read, secsRead, secsTouch, setLastCfg, sharedSignals, sig, sliderText, statusTouch, sw, tagExp, tip, touch, touchAll, v, val };
+export { EXPERIMENTAL, STATUS_SIG, build, control, fOf, fill, idOf, lastCfg, num, on, read, secsRead, secsTouch, setLastCfg, sharedSignals, sig, sliderText, statusTouch, sw, tagExp, tip, touch, touchAll, v, val };

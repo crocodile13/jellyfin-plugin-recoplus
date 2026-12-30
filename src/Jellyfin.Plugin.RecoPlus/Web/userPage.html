@@ -56,6 +56,7 @@
             function trf(s) { var args = arguments; return tr(s).replace(/\{(\d+)\}/g, function (m, i) { var x = args[+i + 1]; return x === undefined ? m : String(x); }); }
             function $(id) { return document.getElementById(id); }
             function get(path) { return a.ajax({ type: 'GET', url: a.getUrl(path, { lang: uiLang }), dataType: 'json' }); }
+            var chosenCountries = '';   // several countries already chosen: sent back as they are without the field that shows them
             var names = null;   // country names in the page's language, once the server has said which (as the configuration page)
             function country(c) { var n = null; try { n = names && names.of(c); } catch (e) { n = null; } return n && n !== c ? n : c; }
             // clues of the detected country, in plain words
@@ -107,7 +108,7 @@
                         o.textContent = x.n;
                         sel.appendChild(o);
                     });
-                var chosen = me.region.chosen || '';
+                var chosen = chosenCountries = me.region.chosen || '';
                 var many = chosen.indexOf(',') >= 0;
                 sel.value = many ? 'custom' : chosen;
                 var box = $('rpuCustomBox');
@@ -130,7 +131,7 @@
             $('rpuSave').addEventListener('click', function () {
                 var v = $('rpuRegion').value;
                 var tokens = $('rpuCustom') && $('rpuCustom').closest('.rp-tokens');
-                var body = { Region: (v === 'custom' ? (tokens ? tokens.__get().join(',') : '') : v) || null, Extended: $('rpuExtended').checked ? null : false,
+                var body = { Region: (v === 'custom' ? (tokens ? tokens.__get().join(',') : chosenCountries) : v) || null, Extended: $('rpuExtended').checked ? null : false,
                     Activity: $('rpuActBox').hidden ? undefined : ($('rpuActivity').checked ? null : false) };   // not offered: not sent
                 a.ajax({ type: 'POST', url: a.getUrl('RecoPlus/Me', { lang: uiLang }), data: JSON.stringify(body), contentType: 'application/json', dataType: 'json' })
                     .then(function (r) { $('rpuMsg').textContent = (r && r.message) || ''; return load(); },
@@ -138,7 +139,7 @@
             });
             // components shared with the settings page (palette, token field): ui.js, loaded once, in the version this
             // page comes with (UI_STAMP, written by tools/web.py; an older copy left in the browser is replaced)
-            var UI_STAMP = 'a0e094292ef0';
+            var UI_STAMP = 'f656abbc90e4';
             function loadUi() {
                 if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) { return Promise.resolve(); }
                 return new Promise(function (resolve) {

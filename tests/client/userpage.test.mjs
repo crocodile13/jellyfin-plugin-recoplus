@@ -28,7 +28,7 @@ async function open(me, opts) {
             return Promise.reject(new Error('inattendu : ' + u));
         },
     };
-    w.eval(repoText('src/Jellyfin.Plugin.RecoPlus/Web/ui.js'));   // ui.js, which the page loads (token field)
+    if (!(opts && opts.noUi)) { w.eval(repoText('src/Jellyfin.Plugin.RecoPlus/Web/ui.js')); }   // ui.js, which the page loads (token field)
     const frag = w.document.createRange().createContextualFragment(HTML);
     w.document.querySelector('.c').append(frag);
     // a browser runs the scripts of a fragment from createContextualFragment when inserted; jsdom does not: they are reinserted
@@ -37,6 +37,7 @@ async function open(me, opts) {
         s.textContent = old.textContent;
         old.replaceWith(s);
     }
+    if (opts && opts.noUi) { w.document.querySelectorAll('script[src*="ui.js"]').forEach((x) => x.dispatchEvent(new w.Event('error'))); }
     await wait(30);
     return { w, d: w.document, posts };
 }
@@ -129,6 +130,14 @@ await test('country names follow the page\'s language: a browser in a language t
     const { d } = await open(ME, { lang: 'it', i18n: { lang: 'en', dict: {} } });
     const names = [...d.getElementById('rpuRegion').options].slice(3).map((o) => o.textContent).sort();
     assert.deepEqual(names, ['Belgium', 'Canada', 'France']);
+});
+
+await test('country: several countries already chosen are kept on save when their field could not be loaded', async () => {
+    const { d, posts } = await open({ ...ME, region: { ...ME.region, chosen: 'BE,FR', current: 'BE,FR' } }, { noUi: true });
+    d.getElementById('rpuExtended').checked = false;
+    d.getElementById('rpuSave').click();
+    await wait(30);
+    assert.equal(posts.find((p) => p.url === '/RecoPlus/Me').body.Region, 'BE,FR');
 });
 
 await test('language: each text of the page has its French, German and Spanish translation (same parameters)', async () => {

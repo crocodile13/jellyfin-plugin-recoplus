@@ -106,7 +106,7 @@ await test('section cards: a change rebuilds only its card, the rest updated in 
     assert.equal(card.querySelector('button[data-move="-1"]').getAttribute('aria-label'), 'Move up: ' + card.querySelector('.rp-section-name').textContent);
 });
 
-await test('saga rule per section: in its card with the already seen, saved for that section only; the grouping size greyed when no section applies it', async () => {
+await test('saga rule per section: in its card with the already seen, saved for that section only; the grouping size never greyed by it', async () => {
     const { d, saved } = await open(cfg);
     await wait(50);
     const cb = sec(d, 'Sorties', 'Saga');
@@ -122,18 +122,10 @@ await test('saga rule per section: in its card with the already seen, saved for 
     const got = Object.fromEntries(saved.at(-1).HomeSections.map((x) => [x.Id, x.Saga]));
     assert.equal(got.Sorties, false);
     assert.ok(Object.entries(got).filter(([id]) => id !== 'Sorties').every(([, v]) => v !== false), JSON.stringify(got));
-    // the thematic grouping size has an effect while an active section applies the rule
-    const max = () => { const f = d.getElementById('rp_e_SagaMax').closest('.rp-field'); return f.classList.contains('rp-off') ? f.querySelector('.rp-why').textContent : ''; };
-    assert.equal(max(), '');
-    const off = await open({ ...cfg, HomeSections: PRESETS.map((x) => ({ ...x, Saga: x.Enabled === false })) });
+    // the grouping size also serves the suggestions, the similar titles and the pinned ones: never greyed by the sections
+    const off = await open({ ...cfg, HomeSections: PRESETS.map((x) => ({ ...x, Saga: false })) });
     await wait(50);
-    const maxOff = () => { const f = off.d.getElementById('rp_e_SagaMax').closest('.rp-field'); return f.classList.contains('rp-off') ? f.querySelector('.rp-why').textContent : ''; };
-    assert.match(maxOff(), /aucune section n'applique la règle de saga/, 'only sections switched off apply it: no effect');
-    const one = sec(off.d, 'PourToi', 'Saga');
-    one.checked = true;
-    one.dispatchEvent(new off.d.defaultView.Event('change', { bubbles: true }));
-    await wait(10);
-    assert.equal(maxOff(), '', 'a section applies it again: refreshed at once');
+    assert.equal(off.d.getElementById('rp_e_SagaMax').disabled, false);
 });
 
 await test('watched long ago per section: only in the cards of a list of the moment, years greyed until it is on, saved for that section only', async () => {
