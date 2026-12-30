@@ -1,7 +1,7 @@
 // The cards of titles outside the library: their shape, and Reco+'s own (without Jellyfin Enhanced).
 import { api, el } from './dom.js';
-import { TX, keyOf, refresh } from './account.js';
-import { note } from './activity.js';
+import { TX, keyOf, refresh, track } from './account.js';
+import { eventOf } from './activity.js';
 
 export var EXT = 'recoplus-ext';
 
@@ -49,11 +49,19 @@ function titleLink(d, it) {
     return (d.seerrUrl && /^https?:\/\//i.test(d.seerrUrl) ? d.seerrUrl : 'https://www.themoviedb.org') + '/' + path;
 }
 
+// focus given back, unless it went elsewhere meanwhile
+function refocus(e) {
+    var at = document.activeElement;
+    if (e && (!at || at === document.body || at.disabled)) { e.focus({ preventScroll: true }); }
+}
+
 function request(btn, it) {
     var a = api();
     var card = btn.closest('.card'), said = card.querySelector('.recoplus-said');
+    // recorded once accepted, as the card was at the click (another one may replace it meanwhile) and for that account
+    var asked = eventOf('request', card), mine = track, focused = document.activeElement === btn;
     said.textContent = '';
-    btn.disabled = true;
+    btn.disabled = true;   // a disabled button loses the focus: given back below, a remote control would start from the top
     btn.textContent = '…';
     a.ajax({
         type: 'POST',
@@ -63,10 +71,12 @@ function request(btn, it) {
         dataType: 'json'
     }).then(function () {
         btn.textContent = TX.requested;
+        if (asked) { mine.events.push(asked); }
+        if (focused) { refocus(card.querySelector('a')); }
         refresh();
-        note('request', card);
     }, function (e) {
         btn.disabled = false;
+        if (focused) { refocus(btn); }
         btn.textContent = TX.request;
         said.textContent = TX.failed;
         // the server's reason (quota reached, Seerr unavailable…), in the account's language

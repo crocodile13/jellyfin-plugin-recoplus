@@ -169,12 +169,18 @@
   var timers = /* @__PURE__ */ new WeakMap();
   var io = null;
   function note(kind, card) {
+    var e = eventOf(kind, card);
+    if (e) {
+      track.events.push(e);
+    }
+  }
+  function eventOf(kind, card) {
     if (track.kinds.indexOf(kind) < 0 || !card) {
-      return;
+      return null;
     }
     var sec = recoSection(card), id = cardId(card);
     if (!sec || !id) {
-      return;
+      return null;
     }
     var row = sec.id === ROW_ID ? "Extended" : "";
     for (var i = 0; !row && i < sec.classList.length; i++) {
@@ -184,9 +190,7 @@
       }
     }
     var pos = Array.prototype.indexOf.call(sec.querySelectorAll(".card"), card) + 1;
-    if (row && pos > 0) {
-      track.events.push({ Kind: kind, Item: id, Row: row, Pos: pos, Ext: card.classList.contains("recoplus-ext") });
-    }
+    return row && pos > 0 ? { Kind: kind, Item: id, Row: row, Pos: pos, Ext: card.classList.contains("recoplus-ext") } : null;
   }
   function today() {
     return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -340,9 +344,16 @@
     var path = (it.MediaType === "tv" ? "tv" : "movie") + "/" + encodeURIComponent(it.TmdbId);
     return (d.seerrUrl && /^https?:\/\//i.test(d.seerrUrl) ? d.seerrUrl : "https://www.themoviedb.org") + "/" + path;
   }
+  function refocus(e) {
+    var at = document.activeElement;
+    if (e && (!at || at === document.body || at.disabled)) {
+      e.focus({ preventScroll: true });
+    }
+  }
   function request(btn, it) {
     var a = api();
     var card = btn.closest(".card"), said = card.querySelector(".recoplus-said");
+    var asked = eventOf("request", card), mine = track, focused = document.activeElement === btn;
     said.textContent = "";
     btn.disabled = true;
     btn.textContent = "…";
@@ -354,10 +365,18 @@
       dataType: "json"
     }).then(function() {
       btn.textContent = TX.requested;
+      if (asked) {
+        mine.events.push(asked);
+      }
+      if (focused) {
+        refocus(card.querySelector("a"));
+      }
       refresh();
-      note("request", card);
     }, function(e) {
       btn.disabled = false;
+      if (focused) {
+        refocus(btn);
+      }
       btn.textContent = TX.request;
       said.textContent = TX.failed;
       return e && typeof e.json === "function" ? e.json().then(function(m) {
@@ -635,7 +654,7 @@
     })) {
       return;
     }
-    var titles = layout.join(" ");
+    var titles = signedIn() + " " + layout.join(" ");
     var done = container.__recoPlusDoneFor === marker && (first || container.__recoPlusPlaced <= 0 && container.__recoPlusTitles === titles);
     if (done || container.querySelector("." + EXT)) {
       return;
@@ -817,7 +836,7 @@
       // the poster (link) and the Request button are clickable, they keep theirs
       ".card.recoplus-own{cursor:default}",
       ".recoplus-request{display:block;margin:.3em auto 0;padding:.3em .9em;font-size:.85em}",
-      ".recoplus-said:empty{display:none}",
+      ".recoplus-said:empty{padding:0}",
       ".recoplus-reason{font-size:.9em;opacity:.6;margin:.25em 0 .4em}"
     ].join("\n");
     (document.head || document.documentElement).appendChild(style);

@@ -1,6 +1,6 @@
 // The rows of the home screen that carry titles outside the library: Home Screen Sections' ones, or a separate one.
 import { el, live } from './dom.js';
-import { TX, keyOf } from './account.js';
+import { TX, keyOf, signedIn } from './account.js';
 import { ROW_ID } from './activity.js';
 import { EXT, buildCards, shapeOf } from './cards.js';
 import { jeReady, upgradeCards } from './enhanced.js';
@@ -62,7 +62,8 @@ export function mix(container, d, layout, size, again) {
     // library title has no first card that changes when jellyfin-web reloads it in the same container (back on the
     // home screen): it is done only if the cards placed there are still there, otherwise it stayed empty and hidden,
     // or every title left it (requested, refused): nothing to redo before the server gives other titles
-    var titles = layout.join(' ');
+    // (the next account in the same tab may be allowed what this one was refused)
+    var titles = signedIn() + ' ' + layout.join(' ');
     var done = container.__recoPlusDoneFor === marker && (first || (container.__recoPlusPlaced <= 0 && container.__recoPlusTitles === titles));
     if (done || container.querySelector('.' + EXT)) { return; }
     var wanted = {};
