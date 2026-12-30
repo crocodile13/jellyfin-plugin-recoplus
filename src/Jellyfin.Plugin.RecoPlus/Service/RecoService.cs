@@ -95,6 +95,8 @@ public sealed partial class RecoService : IDisposable
 
     private LibrarySnapshot? _library;
 
+    private GenreAgreement? _genres;
+
     public RecoService(LibraryIndex index, UserHistory history, UserDataReader userData, PlaybackReportingReader pr, SeerrService seerr,
         JellyfinEnhancedReader je, ImpressionStore impressions, RecoLedger ledger, IUserManager users, ILocalizationManager loc, ILogger<RecoService> log, IServiceProvider services,
         Notifier notifier, UserPrefsStore prefs, ActivityStore activity, AccountData accountData)
@@ -146,7 +148,7 @@ public sealed partial class RecoService : IDisposable
                     try
                     {
                         var lib = _index.Get();
-                        (_library, _vectors) = (lib, Core.BuildVectors(lib.Titles, Settings));
+                        (_library, _genres, _vectors) = (lib, new GenreAgreement(lib.Titles.Values), Core.BuildVectors(lib.Titles, Settings));
                     }
                     catch (Exception ex) when (Faults.Contained(ex))
                     {
@@ -172,6 +174,16 @@ public sealed partial class RecoService : IDisposable
         {
             _ = Vectors; // construits ensemble
             return _library;
+        }
+    }
+
+    /// <summary>Genre agreement of the titles of the vectors above (« More like this »).</summary>
+    public GenreAgreement? GenresInCommon
+    {
+        get
+        {
+            _ = Vectors; // built together
+            return _genres;
         }
     }
 

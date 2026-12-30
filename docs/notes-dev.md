@@ -11,7 +11,11 @@ removed in the same commit as the change.
   - `Model.cs`: `Title`, `Interaction` (what an account did with a title, with its dates), `Dataset`, `Exposure`.
   - `Core.cs`: signal of an interaction (`Signal`: watched, abandon, favorite, rewatched, rating, hidden, request),
     content vectors (TF-IDF / BM25, `SparseVector`), « watched together » (`ItemCooc`).
-  - `Recommender.cs`: `Context` (signals of every account at an instant), `Compute` (its content terms read from the account's
+  - `Context.cs`: signals of every account at an instant, shared read-only by the threads.
+  - `GenreAgreement.cs`: shared genres of two titles, weighed by rarity. Used wherever a title is said to be like another
+    (« Because you liked », Jellyfin's categories, « More like this », reasons): no genre in common, no likeness shown.
+    Never in the score of an account: no gain measured there.
+  - `Recommender.cs`: `Compute` (its content terms read from the account's
     `TasteProfile`, `Recommender.TasteProfile.cs`; ingredients: overall taste, closest
     liked title, watched together, gap to abandons, current taste, time of day, novelty, popularity, rating, release,
     household reviews), `Score` (taste + bonuses reserved to the first N by taste: the safeguard), `ScoreAll` (titles
