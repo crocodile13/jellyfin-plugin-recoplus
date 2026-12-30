@@ -19,7 +19,8 @@ public class AccountComputationTests
     private const string Explored = "tmdb:movie:9004";
 
     internal static (RecoService.Run Run, RecoService.Job Job, HashSet<string> Watched) Snapshot(bool extended = false, string? hidden = null,
-        Action<PluginConfiguration>? settings = null, Action<Dataset, Dictionary<string, Interaction>>? change = null, Dictionary<string, string[]>? copies = null)
+        Action<PluginConfiguration>? settings = null, Action<Dataset, Dictionary<string, Interaction>>? change = null, Dictionary<string, string[]>? copies = null,
+        SeerrSnapshot? seerr = null, bool forgetExploration = false)
     {
         var (ctx, _, _, _) = HomeRowsTests.Setup();
         var ds = ctx.Ds;
@@ -60,11 +61,11 @@ public class AccountComputationTests
 
         var run = new RecoService.Run
         {
-            Cfg = cfg, Settings = new EngineSettings(), ListOptions = cfg.Lists.Sanitized(cfg.RowSize), Seerr = new SeerrSnapshot(),
+            Cfg = cfg, Settings = new EngineSettings(), ListOptions = cfg.Lists.Sanitized(cfg.RowSize), Seerr = seerr ?? new SeerrSnapshot(),
             Library = new LibrarySnapshot { Titles = ds.Titles, Collections = new(), ByTmdb = new(), EpisodeSeries = new(), Copies = copies ?? new() },
             Histories = ds.Users, UserData = new(), Titles = ds.Titles, Now = ds.Now, Dataset = ds, Context = c,
             HiddenTmdb = hidden is null ? new() : new() { [key] = new HashSet<string>(StringComparer.Ordinal) { hidden[5..] } },
-            Lists = lists, ExtendedCandidates = explored, LibraryAgreement = new(), Vectors = vec, Similarities = new SimilarityIndex(vec, 1_000_000),
+            Lists = lists, ExtendedCandidates = forgetExploration ? new() : explored, LibraryAgreement = new(), Vectors = vec, Similarities = new SimilarityIndex(vec, 1_000_000),
             Sections = sections.ToDictionary(x => x.Id, StringComparer.Ordinal), MainTop = cfg.MainTop(sections),
             MarkedOffered = sections.Any(x => x.Enabled && x.ProposeMarked), MarkedPresented = cfg.PresentedOffersMarked(sections),
             OtherVersionsAsked = sections.Any(x => x.Enabled && x.OtherVersionPercent > 0),

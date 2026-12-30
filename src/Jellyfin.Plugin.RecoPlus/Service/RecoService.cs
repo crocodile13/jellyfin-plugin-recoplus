@@ -80,6 +80,7 @@ public sealed partial class RecoService : IDisposable
     private static readonly TimeSpan ExtendedRefresh = TimeSpan.FromDays(7);
 
     private DateTime _prAt;
+    private readonly ConcurrentDictionary<string, bool> _deleted = new(StringComparer.Ordinal);
 
     private readonly object _loadLock = new();
 
@@ -344,6 +345,7 @@ public sealed partial class RecoService : IDisposable
     public void ForgetAccount(Guid user)
     {
         var key = user.ToString("N");
+        _deleted[key] = true;   // a computation under way does not bring it back
         if (_recs.TryRemove(key, out _))
         {
             Persist();

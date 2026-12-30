@@ -15,7 +15,11 @@ namespace Jellyfin.Plugin.RecoPlus.Service;
 public sealed partial class RecoService
 {
     /// <summary>Playback Reporting dates: real first and last start of each item per account.</summary>
-    private sealed record PrDates(IReadOnlyDictionary<(Guid, Guid), double> First, IReadOnlyDictionary<(Guid, Guid), double> Last);
+    private sealed record PrDates(IReadOnlyDictionary<(Guid, Guid), double> First, IReadOnlyDictionary<(Guid, Guid), double> Last)
+    {
+        /// <summary>Up to when these dates are complete (<see cref="HistoryMath.LastPlay"/>).</summary>
+        public double Until { get; init; }
+    }
 
     private PrDates? PlaybackReporting(bool force)
     {
@@ -54,7 +58,9 @@ public sealed partial class RecoService
             status = Texts.Pack("{0}, {1} plays from old files reattached", status, remapped);
         }
 
-        return new PrDates(map, HistoryMath.MapPlaybackLasts(rows, Known, movies, series));
+        // an uninstalled Playback Reporting leaves its database: complete up to its newest play (a day of margin), not up to now
+        double until = Math.Min(Core.Unix(DateTime.UtcNow), rows.Select(x => x.Last).DefaultIfEmpty(0).Max() + Core.Day);
+        return new PrDates(map, HistoryMath.MapPlaybackLasts(rows, Known, movies, series)) { Until = until };
     }
 
     /// <summary>
@@ -99,7 +105,7 @@ public sealed partial class RecoService
         }
 
         // Seerr requests → signal (title wanted); requested titles missing → external titles (profile only)
-        if (seerr.Ok)
+        if (seerr.Known)
         {
             await AddRequests(cat, lib, hist, seerr, cl, ct).ConfigureAwait(false);
             if (cfg.UseSeerrWatchlist)
@@ -304,7 +310,7 @@ public sealed partial class RecoService
         var rows = _userData.ReadAll();
         foreach (var u in users)
         {
-            hist[u.Id.ToString("N")] = _history.Build(u.Id, rows.GetValueOrDefault(u.Id), lib, pr?.First, pr?.Last).ToDictionary(kv => kv.Key, kv => kv.Value.Copy(), StringComparer.Ordinal);
+            hist[u.Id.ToString("N")] = _history.Build(u.Id, rows.GetValueOrDefault(u.Id), lib, pr?.First, pr?.Last, pr?.Until ?? 0).ToDictionary(kv => kv.Key, kv => kv.Value.Copy(), StringComparer.Ordinal);
         }
 
         var seerr = _seerr.Configured ? _seerr.Last : new SeerrSnapshot { Status = "disabled or not configured" };
