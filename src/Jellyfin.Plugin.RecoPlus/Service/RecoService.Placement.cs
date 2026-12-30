@@ -73,7 +73,7 @@ public sealed partial class RecoService
         var layouts = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var pinnedSet = new HashSet<string>(pinned, StringComparer.Ordinal);
         var placing = new Placing(vec, secs, rowOpts, general, recs, poolIdx, pools, joint, jointExt, libKeys, discoveryVotes, taken, placed,
-            layouts, pinnedSet, cfg, noiseSeed, titles, now);
+            layouts, pinnedSet, cfg, noiseSeed, titles, now, ctx.Sig.GetValueOrDefault(key));
         var home = HomeRows.Allocate(ctx, vec, key, pinned.Concat(hv.Shaped).ToList(), hv.Ordered, hv.Sc, rowOpts, placing.Fit);
         (hv.View.Rows, hv.View.RowAnchors, hv.View.RowAnchorIds, hv.View.Layouts) = (home.Rows, home.Anchors, home.AnchorIds, layouts);
         return placed;
@@ -87,7 +87,8 @@ public sealed partial class RecoService
         List<(string Id, ExternalRec Rec)> general, List<(string Id, ExternalRec Rec)> recs, Dictionary<string, HashSet<int>> poolIdx,
         Dictionary<string, ListPool> pools, Dictionary<string, double> joint, Dictionary<string, double> jointExt, double[] libKeys,
         int discoveryVotes, HashSet<int> taken, List<(ExternalRec, string, int)> placed, Dictionary<string, List<string>> layouts,
-        HashSet<string> pinnedSet, Configuration.PluginConfiguration cfg, string noiseSeed, IReadOnlyDictionary<string, Title> titles, double now)
+        HashSet<string> pinnedSet, Configuration.PluginConfiguration cfg, string noiseSeed, IReadOnlyDictionary<string, Title> titles, double now,
+        IReadOnlyDictionary<string, double>? signals)
     {
         /// <summary>A row's titles outside the library: callback of <see cref="HomeRows.Allocate"/> (see its <c>fit</c>).</summary>
         public int Fit(string row, string? anchor, IReadOnlyList<string> shown)
@@ -128,7 +129,7 @@ public sealed partial class RecoService
             return (hs.Source != SectionSource.New || ReleasedRecently(t)) && (fromList || PassesThresholds(t));
         }
         // minimum taste: a title outside the library must suit the account too
-        double floor = TasteBar(hs.TasteFloor);
+        double floor = Exploration.TasteBar(libKeys, hs.TasteFloor, signals);
         var cand = Enumerable.Range(0, recs.Count).Where(i => !taken.Contains(i) && (fromList ? poolIdx[hs.Id].Contains(i) : i < general.Count)
             && titles.TryGetValue(recs[i].Id, out var t) && Fits(t) && Key(recs[i].Id) >= floor).ToList();
             return cand;
@@ -220,21 +221,6 @@ public sealed partial class RecoService
         }
 
         private double Key(string id) => jointExt.TryGetValue(id, out var e) ? e : joint.GetValueOrDefault(id);
-
-        // minimum taste: common score of the account's library title placed at the wanted quantile (0 = none; 0.5 = the
-        // median; 1 = the best), interpolated between two places
-        private double TasteBar(double q)
-        {
-            if (q <= 0 || libKeys.Length == 0)
-            {
-                return double.NegativeInfinity;
-            }
-
-            double pos = Math.Clamp(q, 0, 1) * (libKeys.Length - 1);
-            int lo = (int)Math.Floor(pos);
-            int hi = Math.Min(lo + 1, libKeys.Length - 1);
-            return libKeys[lo] + ((pos - lo) * (libKeys[hi] - libKeys[lo]));
-        }
     }
 
     /// <summary>« Because you liked X » categories: each recommended movie goes under the liked title it is closest to.</summary>

@@ -37,6 +37,26 @@ public class ExplorationTests
     }
 
     [Fact]
+    public void TheMinimumTasteGrowsWithWhatIsKnownOfTheAccount()
+    {
+        var keys = Enumerable.Range(0, 101).Select(i => i / 100.0).ToArray();
+        Dictionary<string, double> Liked(int n) => Enumerable.Range(0, n).ToDictionary(i => "t" + i, _ => 1.0);
+
+        // nothing known (or only an abandon): nothing asked, the row fills up
+        Assert.Equal(double.NegativeInfinity, Exploration.TasteBar(keys, 0.5, null));
+        Assert.Equal(double.NegativeInfinity, Exploration.TasteBar(keys, 0.5, new Dictionary<string, double> { ["a"] = -1 }));
+        // then more and more, without a step, up to the section's setting
+        var bars = new[] { 1, 2, 3, 5, 10, 40 }.Select(n => Exploration.TasteBar(keys, 0.5, Liked(n))).ToList();
+        Assert.Equal(bars.OrderBy(x => x), bars);
+        Assert.InRange(bars[0], 0.05, 0.15);
+        Assert.InRange(bars[1], 0.2, 0.3);
+        Assert.InRange(bars[^1], 0.49, 0.5);
+        // no minimum set, or an empty library: nothing asked
+        Assert.Equal(double.NegativeInfinity, Exploration.TasteBar(keys, 0, Liked(40)));
+        Assert.Equal(double.NegativeInfinity, Exploration.TasteBar(Array.Empty<double>(), 0.5, Liked(40)));
+    }
+
+    [Fact]
     public void GaussianIsReproducibleAndRoughlyStandard()
     {
         Assert.Equal(Exploration.Gaussian("a"), Exploration.Gaussian("a"));

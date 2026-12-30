@@ -128,6 +128,27 @@ public static class Exploration
     }
 
     /// <summary>
+    /// Minimum taste asked of a title outside the library: the common score of the account's library title at the wanted
+    /// share of its ranking (0 = none, 0.5 = the median, 1 = the best), interpolated between two places. The share grows with
+    /// what is known of the account (the inverse of <see cref="Recommender.ColdStart"/>): without history the library is not
+    /// ranked by taste, the bar only emptied the row (1 or 2 upcoming titles for each new account).
+    /// </summary>
+    /// <param name="keys">Common scores of the library titles, ascending.</param>
+    public static double TasteBar(double[] keys, double share, IReadOnlyDictionary<string, double>? signals)
+    {
+        double q = Math.Clamp(share, 0, 1) * (1.0 - (Recommender.ColdStart(signals) / Recommender.ColdStartWeight));
+        if (!(q > 0) || keys.Length == 0)
+        {
+            return double.NegativeInfinity;
+        }
+
+        double pos = q * (keys.Length - 1);
+        int lo = (int)Math.Floor(pos);
+        int hi = Math.Min(lo + 1, keys.Length - 1);
+        return keys[lo] + ((pos - lo) * (keys[hi] - keys[lo]));
+    }
+
+    /// <summary>
     /// Adds Gaussian noise to the scores with standard deviation <paramref name="level"/> × (standard deviation of the
     /// scores), specific to each title and the seed (account, day). 0 = no noise. Close titles swap places, a much worse
     /// title does not pass a very good one.

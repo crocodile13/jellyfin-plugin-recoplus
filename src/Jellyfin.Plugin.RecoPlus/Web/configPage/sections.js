@@ -95,7 +95,7 @@ var SF = [
     ['MinVotesSeries', 'Minimum TMDb votes: series', 'int', 'Same rule for a series. TMDb counts about four times fewer votes for series than for movies. 0 = no minimum.', 5, 0, 1000000, 'ext', '3', '0'],
     ['MinTmdbRating', 'Minimum TMDb rating', 'num', 'A title rated lower is not offered. Reliable rating: with few votes, it is pulled towards 6.8 (the usual rating of a recent release) rather than trusted, so a brand-new title passes a threshold of 6 and a title rated poorly by many people does not. 0 = no minimum.', 0.1, 0, 10, 'ext', '3', '0'],
     ['MinPopularity', 'Minimum TMDb popularity', 'num', 'TMDb popularity index (recent activity: page views, votes, watchlists). 0 = no minimum.', 1, 0, 100000, 'ext', '3', '0 (Trending: 25; Upcoming: 5)', 'List'],
-    ['TasteFloor', 'Minimum taste', 'share', 'A title outside the library must rank, for this account, at least as well as this share of its library: 0 = no minimum, 0.5 = better than half its titles.', 0.05, 0, 1, 'ext', '3', '0']
+    ['TasteFloor', 'Minimum taste', 'share', 'A title outside the library must rank, for this account, at least as well as this share of its library: 0 = no minimum, 0.5 = better than half its titles. Less is asked of an account that has watched little.', 0.05, 0, 1, 'ext', '3', '0']
 ];
 // subsets of a group, each in its frame under the group's settings
 var SEC_SUB = { ProposeMarked: 'seen', OtherVersionPercent: 'seen', OtherVersionUnlessBetter: 'seen', Saga: 'seen', LongAgoWatched: 'seen', LongAgoYears: 'seen', TopRandomPercent: 'top', TopMinMovies: 'top', TopMinSeries: 'top', TopWindow: 'top', Anchored: 'anchor', SimilarityShare: 'anchor', AnchorRows: 'anchor',
