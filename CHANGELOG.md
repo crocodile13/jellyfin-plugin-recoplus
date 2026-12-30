@@ -9,6 +9,21 @@ pre-releases.
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-30
+
+Jellyfin 12.2 to 12.4. Fixes for the settings page: it says when it is older than the server, and the Status tab is
+right after a restart.
+
+### Fixed
+- A settings page left open during an update now says so and asks to be reloaded before saving; until now it kept
+  showing the settings of the previous version. (#346)
+- After a restart, the Status tab no longer says that Seerr is disabled or not responding: it says that Seerr will be
+  read at the next computation. (#344)
+- The Status tab no longer lists deleted sections without figures. (#346)
+- Home tab: the reason why a section has no effect (Seerr not used, plugin off) is no longer written over the section's
+  labels. (#347)
+- "Stop" is greyed when no calibration runs, and the log filter follows the Jellyfin theme. (#344)
+
 ## [1.9.0] - 2026-12-30
 
 Jellyfin 12.2 to 12.4. A complete review of the plugin: an account no longer sees titles of a library it cannot open,
@@ -488,7 +503,8 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.2** (2026-10-19) — mode étendu mélangé dans la rangée « Pour toi » de Home Screen Sections (un titre hors bibliothèque toutes les N cartes, réglable), avec les cartes, la fiche et le bouton Demander de Jellyfin Enhanced et l'état Seerr du moment ; sans HSS, rangée à part sans barre de défilement ; l'option « Sur l'accueil » est enfin respectée.
 - **1.0.1** (2026-10-19) — historique lu en une seule requête légère (corrige la saturation mémoire de Jellyfin causée par les requêtes favoris par compte) ; demandes = signal de court terme, en tête seulement après une arrivée récente ; calculs visibles dans Tâches planifiées ; tests Seerr/webhook avec les valeurs saisies ; un seul bouton Enregistrer ; page réorganisée en onglets ; Jellyseerr → Seerr.
 
-[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.9.0.0...HEAD
+[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.9.1.0...HEAD
+[1.9.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.9.0.0...v1.9.1.0
 [1.9.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.1.0...v1.9.0.0
 [1.8.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.0.0...v1.8.1.0
 [1.8.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.7.1.0...v1.8.0.0
