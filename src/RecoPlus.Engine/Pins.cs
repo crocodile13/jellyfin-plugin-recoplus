@@ -11,7 +11,11 @@ namespace RecoPlus.Engine;
 /// <param name="Filters">List filters (excluded genres, minimum rating and year): a filtered title is never placed in front.</param>
 /// <param name="ArrivedDays">Title requested by the account (Seerr) that arrived in the library: in front for this many days
 /// after its arrival, ahead of the other new titles (0 = never).</param>
-public sealed record PinOptions(int Max, double MaxDays, int SagaMax, ListOptions? Filters = null, double ArrivedDays = 0);
+public sealed record PinOptions(int Max, double MaxDays, int SagaMax, ListOptions? Filters = null, double ArrivedDays = 0)
+{
+    /// <summary>Copies of a title in the library (HD and 4K…), itself included: watched in one, watched in all.</summary>
+    public IReadOnlyDictionary<string, string[]> Copies { get; init; } = new Dictionary<string, string[]>();
+}
 
 /// <summary>
 /// Titles placed in front: only what is new in what the account already follows. Something new it does not know yet but
@@ -61,7 +65,8 @@ public static class Pins
         double cut = now - (Math.Max(1.0, o.MaxDays) * Core.Day);
         var found = new Dictionary<string, double>(StringComparer.Ordinal);   // title → arrival date of the new item
 
-        static bool SeenHere(Interaction x) => x.Played || x.Episodes > 0 || x.Completion > 0;
+        // what the account did with a title: with the copy it watched if there is one, otherwise with this one
+        Interaction? Of(string id) => o.Copies.TryGetValue(id, out var all) && all.FirstOrDefault(c => h.TryGetValue(c, out var y) && SeenHere(y)) is { } seen ? h[seen] : h.GetValueOrDefault(id);
         bool Shown(Title t) => o.Filters is null || ListPolicy.Allows(t, o.Filters);
 
         // arrived requests: ahead of everything else, most recent first
@@ -70,7 +75,7 @@ public static class Pins
         {
             foreach (var (id, x) in h)
             {
-                if (x.Requested > 0 && !x.Hidden && !SeenHere(x) && ds.Titles.TryGetValue(id, out var t) && !t.External && allowed(id) && Shown(t)
+                if (x.Requested > 0 && !x.Hidden && !SeenHere(Of(id)!) && ds.Titles.TryGetValue(id, out var t) && !t.External && allowed(id) && Shown(t)
                     && Arrived(x, t) && now - (t.Added ?? 0) <= o.ArrivedDays * Core.Day)
                 {
                     arrived.Add((id, t.Added ?? 0));
@@ -112,23 +117,22 @@ public static class Pins
         foreach (var m in ds.Titles.Values)
         {
             if (m.External || m.Kind != TitleKind.Movie || (m.Added ?? 0) < cut || !allowed(m.Id) || !Shown(m)
-                || (h.TryGetValue(m.Id, out var mx) && (SeenHere(mx) || mx.Hidden || mx.Requested > 0 || mx.Watchlisted > 0 || mx.Favorite || mx.Rating is not null))
+                || (Of(m.Id) is { } mx && (SeenHere(mx) || mx.Hidden || mx.Requested > 0 || mx.Watchlisted > 0 || mx.Favorite || mx.Rating is not null))
                 || Recommender.Franchise(ds, m.Id) is not { } fr || !Sagas.IsSaga(ds, fr, o.SagaMax) || !ds.Collections.TryGetValue(fr.Id, out var parts))
             {
                 continue;
             }
 
-            double Order(Title t) => t.Released ?? (t.Year is int y ? new DateTimeOffset(y, 7, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() : double.MaxValue);
             var others = parts.Where(p => p != m.Id && ds.Titles.TryGetValue(p, out var pt) && !pt.External).Select(p => ds.Titles[p]).ToList();
             // the next part only: each part released before it was watched here or liked (watched elsewhere)
             // (films as series: a film that continues a series assumes the series watched)
-            if (others.Any(p => Order(p) < Order(m)
-                && !(h.TryGetValue(p.Id, out var px) && !px.Hidden && (SeenHere(px) || sig.GetValueOrDefault(p.Id) > 0))))
+            if (others.Any(p => Sagas.Key(p) < Sagas.Key(m)
+                && !(Of(p.Id) is { Hidden: false } px && (SeenHere(px) || sig.GetValueOrDefault(p.Id) > 0))))
             {
                 continue;
             }
 
-            bool follows = others.Any(p => h.TryGetValue(p.Id, out var px) && !px.Hidden && sig.GetValueOrDefault(p.Id) > 0
+            bool follows = others.Any(p => Of(p.Id) is { Hidden: false } px && sig.GetValueOrDefault(px.Title) > 0
                 && (SeenHere(px) ? px.Last <= 0 || px.Last < (m.Added ?? 0) : (m.Released ?? 0) >= cut));
             if (follows)
             {
@@ -163,6 +167,8 @@ public static class Pins
             ? eps.Where(e => After(e) && !replaced.Contains(e.Season)).ToList()
             : new List<Episode>();
     }
+
+    private static bool SeenHere(Interaction x) => x.Played || x.Episodes > 0 || x.Completion > 0;
 
     /// <summary>Requested title that arrived in the library after the request (within the clock gap).</summary>
     public static bool Arrived(Interaction x, Title t) => x.Requested > 0 && !t.External && t.Added is double added && added + Slack >= x.Requested;

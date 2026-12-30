@@ -29,10 +29,11 @@ public static partial class Recommender
             _negVec = neg.Where(e => vec.ContainsKey(e.Key)).Select(e => (S: e.Value, V: vec[e.Key])).ToList();
             (_prof, _pn) = Profile(_posVec, _negVec.Select(e => (w.WNegative * e.S, e.V)));
 
-            // current taste: the ShortTermTitles latest liked titles (last activity), profile of the liked ones only
+            // current taste: the ShortTermTitles latest liked titles (last activity), profile of the liked ones only; titles
+            // marked watched in bulk have the date of the marking, not of a viewing
             var hist = ctx.Hist.TryGetValue(user, out var hu) ? hu : null;
             _shortIds = w.WShortTerm > 0
-                ? pos.Where(e => vec.ContainsKey(e.Key))
+                ? pos.Where(e => vec.ContainsKey(e.Key) && !(hist is not null && hist.TryGetValue(e.Key, out var b) && b.Backfill))
                     .OrderByDescending(e => hist is not null && hist.TryGetValue(e.Key, out var x) ? x.Last : 0)
                     .ThenBy(e => e.Key, StringComparer.Ordinal)
                     .Take(w.ShortTermTitles).ToList()

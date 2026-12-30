@@ -49,7 +49,7 @@ public sealed class Context
     private Context(Context c)
     {
         (Ds, Now, P, Hist, Sig, Pos, Cooc) = (c.Ds, c.Now, c.P, c.Hist, c.Sig, c.Pos, c.Cooc);
-        Slot = c.Slot;
+        (Slot, Waiting) = (c.Slot, c.Waiting);
         _genres = c._genres;
     }
 
@@ -85,6 +85,12 @@ public sealed class Context
 
     /// <summary>Time slot imposed (0-3) for the « time of day » term; null = that of Now.</summary>
     public int? Slot { get; set; }
+
+    /// <summary>
+    /// Parts of a saga the account still has to watch and that no list offers (<see cref="SagaProgress.Waiting"/>): with the
+    /// saga rule, a later part waits for them. Empty: every part to watch is among the titles offered.
+    /// </summary>
+    public IReadOnlySet<string> Waiting { get; set; } = new HashSet<string>();
 
     /// <summary>Time slot of the computation.</summary>
     public int CurrentSlot => Slot ?? Recommender.Slot(Ds.HourOf(Now));

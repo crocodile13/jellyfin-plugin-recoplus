@@ -34,6 +34,8 @@ public static partial class HomeRows
         private IReadOnlyCollection<string> _above = Array.Empty<string>();
         private IReadOnlyCollection<string> _forbid = Array.Empty<string>();   // never repeated in the current row
         private readonly HashSet<string> _candidates;
+        private readonly HashSet<string> _pinned;    // put in front by the plugin, not by the ranking
+        private readonly HashSet<string> _waiting;   // parts of a saga to watch before the next ones, that no row can take here
         private readonly Dictionary<(string, KindFilter), List<string>> _diverse = new();
 
         // rows of the ranking sections that carry the pinned titles: the rest of the ranking never takes their titles again
@@ -43,7 +45,7 @@ public static partial class HomeRows
         // titles of its source most like it; a liked title without enough of them skips its turn
         private readonly double _scMin, _scSpan;
         private List<string>? _anchorList;
-        private int _anchorAt;
+        private readonly HashSet<string> _anchorsUsed = new(StringComparer.Ordinal);
         private readonly HashSet<string> _anchorSagas = new(StringComparer.Ordinal);
 
         public Allocation(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user, IReadOnlyList<string> pourToi,
@@ -54,6 +56,10 @@ public static partial class HomeRows
             _size = HomeSection.BoundRowSize(o.Size);
             _maxRows = Math.Clamp(o.RepeatMax, 1, 10);
             _candidates = new HashSet<string>(ordered, StringComparer.Ordinal);
+            _pinned = pourToi.Where(id => !_candidates.Contains(id)).ToHashSet(StringComparer.Ordinal);
+            var hist = ctx.Hist.GetValueOrDefault(user);
+            _waiting = ctx.Waiting.Concat(_pinned.Where(id => !(hist is not null && hist.TryGetValue(id, out var x) && Watched(x, _titles[id])))).Where(id => !_candidates.Contains(id))
+                .ToHashSet(StringComparer.Ordinal);
             _scMin = sc.Count > 0 ? sc.Values.Min() : 0;
             _scSpan = sc.Count > 0 ? sc.Values.Max() - _scMin : 0;
         }
@@ -160,7 +166,8 @@ public static partial class HomeRows
 
         // saga rule of a row (the section's setting): a single part per saga, and never a part with an earlier one not yet
         // watched — the first unwatched part replaces it if it is free and goes in the row (substitute), otherwise the title is
-        // set aside; a sequel whose beginning is missing from the library goes after the rest
+        // set aside; a sequel whose beginning is missing from the library goes after the rest. A pinned title, or one watched
+        // long ago that comes back, keeps its place: the rule chooses among the parts to watch
         private IEnumerable<string> Sagaed(SectionSpec s, IEnumerable<string> src, Func<string, bool>? substitute)
         {
             if (!s.Saga)
@@ -185,20 +192,25 @@ public static partial class HomeRows
 
                 if (Recommender.Franchise(_ctx.Ds, id) is { } f && Sagas.IsSaga(_ctx.Ds, f, _options.SagaMax))
                 {
+                    if (_pinned.Contains(id) || (!_candidates.Contains(id) && !sagas.Contains(f.Id)))
+                    {
+                        sagas.Add(f.Id);
+                        yield return id;
+                        continue;
+                    }
+
                     if (sagas.Contains(f.Id))
                     {
                         continue;
                     }
 
-                    // the saga's first candidate in the saga's order (the earlier one on a tie)
-                    var parts = _ctx.Ds.Collections[f.Id].Where(_candidates.Contains).ToList();
-                    string? first = parts.Count == 0 ? null : parts.Aggregate((a, b) => Sagas.Order(_titles[b], _titles[a]) < 0 ? b : a);
-
+                    // the saga's first part to watch in the saga's order (the earlier one on a tie)
+                    var first = Sagas.First(_titles, _ctx.Ds.Collections[f.Id].Where(p => _candidates.Contains(p) || _waiting.Contains(p)));
                     if (first is not null && first != id)
                     {
                         // part further on: replaced by the first unwatched one if it can go here, set aside otherwise (the first one may still
                         // come lower in the row)
-                        if (substitute is not null && !_used.Contains(first) && substitute(first))
+                        if (substitute is not null && _candidates.Contains(first) && !_used.Contains(first) && substitute(first))
                         {
                             sagas.Add(f.Id);
                             yield return first;
@@ -311,7 +323,8 @@ public static partial class HomeRows
         }
 
         // ranking section with the pinned titles (« For you »): the presented list as is, pinned titles first (already
-        // ranked, diversified and under the saga rule); filtered, it continues with the rest of the ranking to fill up. Not
+        // ranked, diversified and under the saga rule); filtered, it continues with the rest of the ranking to fill up, under
+        // the saga rule again (the ranking had left the other parts out). Not
         // shown to the account (HSS, section off): nothing held (before 1.4.0, hiding « For you » made its titles disappear
         // from the home screen)
         private void DoPins(SectionSpec s)
@@ -324,7 +337,7 @@ public static partial class HomeRows
                 list = Ordered(s, list);
             }
 
-            Emit(s, null, k => Versioned(s, list.Where(id => Kind(k, id))));
+            Emit(s, null, k => Versioned(s, list.Where(id => Kind(k, id))) is var own && s.Accept is null ? own : Sagaed(s, own, id => Kind(k, id) && Accepted(s, id)));
             _pinRows.AddRange(Expand(s.Id, s.Kind).Where(_rows.ContainsKey));
         }
 
@@ -388,13 +401,13 @@ public static partial class HomeRows
             double ws = Math.Clamp(s.SimilarityShare, 0, 1), wt = Complement(ws);
             int strong = Strong(s);
             var pool = Pool(s).ToList();
-            while (_anchorAt < _anchorList.Count)
+            // from the most liked again for each section: a title without enough close ones here may have some for another kind or filter
+            foreach (var a in _anchorList)
             {
-                var a = _anchorList[_anchorAt++];
                 var fr = Recommender.Franchise(_ctx.Ds, a);
-                if (fr is { } f && _anchorSagas.Contains(f.Id))
+                if (_anchorsUsed.Contains(a) || (fr is { } f && _anchorSagas.Contains(f.Id)))
                 {
-                    continue; // a single starting title per saga
+                    continue; // a single row per liked title, a single starting title per saga
                 }
 
                 var av = _vec[a];
@@ -417,6 +430,7 @@ public static partial class HomeRows
                     continue;
                 }
 
+                _anchorsUsed.Add(a);
                 if (fr is { } f2)
                 {
                     _anchorSagas.Add(f2.Id); // the saga is taken only if the row exists: another part can serve otherwise
