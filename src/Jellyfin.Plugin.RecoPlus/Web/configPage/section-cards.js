@@ -3,7 +3,7 @@ import { G } from './greying.js';
 import { LANG, t, tf } from './i18n.js';
 import { levelHints } from './modes.js';
 import { BULK, bulkPick, renderBulk } from './section-bulk.js';
-import { PRESETS, SAVED_KIND, SECS, SEC_GROUPS, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, TITLES, facets, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, setSecs, sfShows, sfWhy } from './sections.js';
+import { PRESETS, SAVED_KIND, SECS, SEC_GROUPS, SEC_SUB, SEC_SUB_NAMES, SF, TEMPLATES, TITLES, facets, mainTop, newSectionId, preset, secChips, secDefaultTitle, secIsOpen, secNormalize, secSetOpen, secTitle, setSecs, sfShows, sfWhy } from './sections.js';
 import { genres, tokenField } from './tokens.js';
 import { $, copy, el, numberOf, page } from './util.js';
 
@@ -81,7 +81,13 @@ function secChanged(c, rebuild) {
     var card = c && $('#rpSections .rp-section[data-id="' + c.Id + '"]');
     if (rebuild === 'all') { renderSections(); } else if (card && card.__shape !== cardShape(c)) { renderSection(c); } else { refreshHeads(c, card && card.__anchored); sectionsWhen(c); }
     if (card) { card.__anchored = c && c.Anchored; }
+    topChanged();
     secsTouch();
+}
+// the one reason of a card that depends on another section: the top of the list the account's follows
+var shownTop = '';
+function topChanged() {
+    if (shownTop !== mainTop()) { shownTop = mainTop(); sectionsWhen(); }
 }
 function secMove(i, d) {
     var j = i + d, x = SECS[i];
@@ -90,6 +96,7 @@ function secMove(i, d) {
     var card = $('#rpSections .rp-section[data-id="' + x.Id + '"]'), other = $('#rpSections .rp-section[data-id="' + SECS[i].Id + '"]');
     if (card && other) { card.parentNode.insertBefore(card, d < 0 ? other : other.nextSibling); refreshHeads(); } else { renderSections(); }
     usageOptions();
+    topChanged();
     secsTouch();   // the main section may change (StandaloneRow)
     // the focus follows the moved card (same arrow if still possible, otherwise the other one)
     var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector('button[data-move]:not(:disabled)'));
@@ -307,7 +314,7 @@ function buildCard(c) {
 
 // what has no effect in each section: greyed with the reason; reason common to the card said at the top
 // greying of the section settings (and the card's own reason), for one card or every card; a section's reasons
-// depend on its own settings and on the common ones (applyWhen), never on another section
+// depend on its own settings and on the common ones (applyWhen); one alone on another section (topChanged)
 function sectionsWhen(only) {
     page.querySelectorAll(only ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : '#rpSections .rp-section').forEach(function (card) {
         var c = SECS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];

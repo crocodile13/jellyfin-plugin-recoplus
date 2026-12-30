@@ -89,6 +89,7 @@ public class ExperimentsTests
         Assert.False(Experiments.Matters(forYou, Experiments.Setting.DiversityPercent, on, false), "the account's list as it is");
         Assert.True(Experiments.Matters(added, Experiments.Setting.DiversityPercent, on, false));
         Assert.False(Experiments.Matters(added, Experiments.Setting.DiversityPercent, off, false));
+        Assert.False(Experiments.Matters(added, Experiments.Setting.DiversityPercent, on, false, ownTop: true), "its own top of the list, kept as is");
         Assert.True(Experiments.Matters(list, Experiments.Setting.MixEvery, off, extended: true));
         Assert.False(Experiments.Matters(list, Experiments.Setting.MixEvery, off, extended: false));
         Assert.False(Experiments.Matters(list, Experiments.Setting.DiscoverySlots, off, true), "a title at a fixed interval");
