@@ -150,19 +150,18 @@ public static partial class HomeRows
     public static string SectionOf(string row) => SplitOf(row).Base;
 
     /// <summary>Stored section of a row, whichever of its rows it is: « ParceQue1_2Films » → « ParceQue1 » (its settings, its measure).</summary>
-    public static string StoredSectionOf(string row) => CopySuffix().Replace(SectionOf(row), string.Empty);
+    public static string StoredSectionOf(string row) => CopySuffix.Replace(SectionOf(row), string.Empty);
 
     /// <summary>
     /// Acceptable row identifier, from a request or a file: letters and digits, the rank of an extra anchored row, a half.
     /// The home script has the same pattern (<c>ROW</c> in client.js, checked by a test).
     /// </summary>
-    public static bool IsRowId(string? id) => id is not null && RowPattern().IsMatch(id);
+    public static bool IsRowId(string? id) => id is not null && RowPattern.IsMatch(id);
 
-    [GeneratedRegex("^[A-Za-z0-9]{1,40}(?:_[0-9]{1,2}(?:Films|Series)?)?\\z", RegexOptions.CultureInvariant)]
-    private static partial Regex RowPattern();
+    // not compiled at build time: the code generated for these optional parts raises alerts of the security analysis
+    private static readonly Regex RowPattern = new("^[A-Za-z0-9]{1,40}(?:_[0-9]{1,2}(?:Films|Series)?)?\\z", RegexOptions.CultureInvariant);
 
-    [GeneratedRegex("_[0-9]{1,2}\\z", RegexOptions.CultureInvariant)]
-    private static partial Regex CopySuffix();
+    private static readonly Regex CopySuffix = new("_[0-9]{1,2}\\z", RegexOptions.CultureInvariant);
 
     /// <summary>Row type, for summaries: « ParceQue2Films » → « ParceQue », « TendancesSeries » → « Tendances ».</summary>
     public static string KindOfRow(string row)
