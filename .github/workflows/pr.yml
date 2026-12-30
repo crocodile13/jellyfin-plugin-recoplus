@@ -35,6 +35,8 @@ jobs:
           EXTERNAL: ${{ github.event.pull_request.head.repo.full_name != github.repository && '1' || '' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PRIVACY_WORDS: ${{ secrets.PRIVACY_WORDS }}
         run: |
           python3 -W error tools/test_pr_check.py
           python3 -W error tools/test_labels.py
@@ -45,6 +47,7 @@ jobs:
           PR_BODY=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body -q .body)
           export PR_TITLE PR_BODY
           python3 tools/pr_check.py "$BASE_SHA..$HEAD_SHA"
+          python3 tools/privacy.py --pr
 
       - name: Label from the type
         if: github.event.pull_request.head.repo.full_name == github.repository
