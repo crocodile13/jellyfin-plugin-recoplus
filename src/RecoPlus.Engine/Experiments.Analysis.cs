@@ -28,7 +28,7 @@ public static partial class Experiments
         var accounts = new List<Account>();
         foreach (var (user, events) in byUser.Where(kv => kv.Key != HomeActivity.Anonymous).OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
-            var during = events.Where(e => HomeActivity.Valid(e) && e.T >= since && e.T <= end && sections.Contains(HomeRows.SectionOf(e.Row)));
+            var during = events.Where(e => HomeActivity.Valid(e) && e.T >= since && e.T <= end && sections.Contains(HomeRows.StoredSectionOf(e.Row)));
             foreach (var g in during.GroupBy(e => Assign(spec, user, e.T)).OrderBy(g => g.Key))
             {
                 var (exposure, gain) = Score(g, e => outcome(user, e));

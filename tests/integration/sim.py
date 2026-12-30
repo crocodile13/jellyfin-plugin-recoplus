@@ -1052,7 +1052,7 @@ def custom_section_check(lib, users):
                 problems.append(f"{name} : section C (nouveautés) vide")
             if bad := order_breaks(cards, meta, lambda m: (m.get("PremiereDate") or "")[:10] or None):
                 problems.append(f"{name} : section C pas rangée par date de sortie {bad[:3]}")
-            problems.extend(anchored.because_rows(name, rows))
+            problems.extend(anchored.because_rows(name, rows) + (anchored.served(name, rows, lambda x, n=name: hss_row(n, users[n], x)) if "hss" in EXPECT else []))
             # D off: nothing; E: only with Seerr, with titles outside the library
             if D in rows:
                 problems.append(f"{name} : section coupée calculée ({len(rows[D]['Cards'])} cartes)")

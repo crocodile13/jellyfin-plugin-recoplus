@@ -96,12 +96,9 @@ public static partial class HomeActivity
         public double Days { get; set; }
     }
 
-    [GeneratedRegex("^[A-Za-z0-9]{1,48}$", RegexOptions.CultureInvariant)]
-    private static partial Regex RowPattern();
-
     /// <summary>Acceptable event (known kind, well-formed row, bounded place, finite time).</summary>
     public static bool Valid(Event e)
-        => e.Kind is Shown or Open or Request && RowPattern().IsMatch(e.Row) && e.Pos is >= 1 and <= 500 && double.IsFinite(e.T) && e.T > 0
+        => e.Kind is Shown or Open or Request && HomeRows.IsRowId(e.Row) && e.Pos is >= 1 and <= 500 && double.IsFinite(e.T) && e.T > 0
            && e.Item.Length <= 40 && e.Fp.Length <= 16;
 
     /// <summary>
@@ -127,7 +124,7 @@ public static partial class HomeActivity
                     ? Outcome(e, h?.GetValueOrDefault(e.Item), titles.GetValueOrDefault(e.Item), startDays, finishDays)
                     : (false, false);
 
-                var section = HomeRows.SectionOf(e.Row);
+                var section = HomeRows.StoredSectionOf(e.Row);
                 foreach (var c in new[] { s.All, Get(s.BySection, section), Get(s.ByPosition, Measurement.Bucket(e.Pos)), Get(s.BySettings, section + " · " + e.Fp) })
                 {
                     c.Shown += e.Kind == Shown ? 1 : 0;

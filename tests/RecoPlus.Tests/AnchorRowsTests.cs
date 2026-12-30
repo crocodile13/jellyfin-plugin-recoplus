@@ -61,6 +61,39 @@ public class AnchorRowsTests
     }
 
     [Fact]
+    public void EveryRowDeclaredIsAcceptedWhereverItsIdentifierIsRead()
+    {
+        // 1.8.0 and 1.8.1: « ParceQue1_2 » was declared to Home Screen Sections, then refused by the method that serves it
+        // (letters and digits only): the second and third « Because » rows stayed empty, hence hidden
+        var c = new PluginConfiguration();
+        c.AddNewPresets(fresh: true);
+        c.HomeSections.Single(s => s.Id == "ParceQue1").Kind = KindFilter.Split;
+        c.ActivitySections = c.HomeSections.Select(s => s.Id).ToList();
+        var rows = HomeScreenSectionsIntegration.Sections(c, "en").Select(x => x.Row).ToList();
+        Assert.Contains("ParceQue1_3Films", rows);
+        var script = System.IO.File.ReadAllText(System.IO.Path.Join(TextsTests.Root(), "src/Jellyfin.Plugin.RecoPlus/Web/client.js"));
+        var inScript = new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Match(script, "var ROW = /(.+)/;").Groups[1].Value);
+        foreach (var row in rows.Append("ParceQue1_2"))
+        {
+            Assert.True(HomeRows.IsRowId(row), row);
+            Assert.Matches(inScript, HomeScreenSectionsIntegration.Prefix + row);
+            Assert.True(HomeActivity.Valid(new HomeActivity.Event { Kind = HomeActivity.Shown, Row = row, Pos = 1, T = 1 }), row);
+            Assert.True(c.ActivitySection(HomeRows.SectionOf(row)), row);
+            Assert.Contains(HomeRows.StoredSectionOf(row), c.HomeSections.Select(s => s.Id));
+            // found again in Home Screen Sections' table: a row less in the setting leaves it
+            Assert.Equal(HomeRows.SectionOf(row), HomeScreenSectionsIntegration.SectionBaseOf(HomeScreenSectionsIntegration.Prefix + row));
+        }
+
+        foreach (var bad in new[] { null, "", "a b", "_2", "ParceQue1_", "ParceQue1_123", "ParceQue1_2_3", "ParceQue1_2Autre", "é", "x\n", new string('a', 41) })
+        {
+            Assert.False(HomeRows.IsRowId(bad), bad);
+            Assert.Null(HomeScreenSectionsIntegration.SectionBaseOf(HomeScreenSectionsIntegration.Prefix + bad));
+        }
+
+        Assert.Null(HomeScreenSectionsIntegration.SectionBaseOf("RecoPlusInconnue_2"));
+    }
+
+    [Fact]
     public void EachCopyIsARowOfItsOwnWithItsOwnLikedTitleAndTitle()
     {
         var c = new PluginConfiguration { SectionsVersion = 1, HomeSections = { HomeSection.Preset(HomeRows.PourToi), HomeSection.Preset(HomeRows.ParceQue + 1) } };

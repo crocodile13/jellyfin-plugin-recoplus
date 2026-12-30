@@ -135,6 +135,23 @@ public class AccountComputationTests
     }
 
     [Fact]
+    public void AnExperimentVariesEveryRowOfAnAnchoredSection()
+    {
+        var experiment = new ExperimentConfig
+        {
+            Running = true, Id = "exp-1", Setting = Experiments.Setting.TasteShare, Values = { 0.2, 0.95 }, Sections = { "ParceQue1" }, HoldoutPercent = 0,
+        };
+        var (run, _, _) = Snapshot(settings: c => c.Experiment = experiment);   // a new installation: one « Because » section of three rows
+        var own = RecoService.SectionsOf(run, "account1");
+        var value = experiment.Values[Experiments.Assign(experiment.Draw()!, "account1", run.Now)];
+        foreach (var id in new[] { "ParceQue1", "ParceQue1_2", "ParceQue1_3" })
+        {
+            Assert.NotEqual(value, run.Sections[id].TasteShare);
+            Assert.Equal(value, own[id].TasteShare);
+        }
+    }
+
+    [Fact]
     public void AnExperimentGivesEachAccountItsVariantInItsSectionsOnly()
     {
         var experiment = new ExperimentConfig

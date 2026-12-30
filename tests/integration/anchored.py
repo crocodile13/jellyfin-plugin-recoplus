@@ -14,6 +14,13 @@ def because_rows(name: str, rows: dict) -> list[str]:
     return problems
 
 
+def served(name: str, rows: dict, hss_row) -> list[str]:
+    """Each « Because » row of the preview is served by Home Screen Sections too: the preview reads the lists, never the
+    method that serves them (1.8.0 and 1.8.1: rows 2 and 3 computed, previewed, and empty on the home screen)."""
+    return [f"{name} : rangée « {r.get('Title')} » de l'aperçu, vide à l'accueil (Home Screen Sections, {k})" for k, r in rows.items()
+            if k.startswith("ParceQue") and any(not c.get("External") for c in r.get("Cards", [])) and not hss_row("RecoPlus" + k)]
+
+
 def anchored_section(name: str, rows: dict, row: str) -> tuple[dict, list[str]]:
     """An anchored section of a list of the moment: default title « Because you liked X », never the liked title of a
     « Because » row. Returns what the report shows and the problems."""
