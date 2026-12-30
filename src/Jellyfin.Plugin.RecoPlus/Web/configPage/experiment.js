@@ -37,6 +37,15 @@ function typedValues() {
     return form.values.map(function (v) { return v.input.value.trim() === '' ? NaN : Number(v.input.value.replace(',', '.')); })
         .filter(function (x) { return isFinite(x); }).map(function (x) { return isShare(f) ? x / 100 : x; });
 }
+// the pace of the sections chosen (none: all of them): a section seldom seen takes much longer than the whole home screen
+function readPace() {
+    var ids = form.sections.__get().join(',');
+    return api('GET', 'Experiment/Results?sections=' + encodeURIComponent(ids)).then(function (r) {
+        if (form.sections.__get().join(',') !== ids) { return; }   // changed since: the next answer counts
+        weeksNeeded = (r && r.weeksNeeded) || {};
+        estimate();
+    }, function () { weeksNeeded = {}; estimate(); });
+}
 // time a test would take at this server's pace, by groups compared (values, plus the control group)
 function estimate() {
     var groups = Math.max(2, typedValues().length + (+form.holdout.input.value > 0 ? 1 : 0)), w = weeksNeeded[String(Math.min(groups, 5))];
@@ -65,7 +74,7 @@ function buildForm() {
     form.values = [1, 2, 3, 4].map(function (i) { var v = control(['ExpValue' + i, tf('Value {0}', i), 'int', '', 1, 0, 0], 'rpExpValue' + i); row.appendChild(v.box); return v; });
     box.appendChild(row);
     box.appendChild(el('p', { 'class': 'mute' }, t('2 to 4 values; one value alone is compared with the control group. An empty field is not used.')));
-    form.sections = tokenField({ id: 'rpExpSections', label: t('Sections tested'), empty: t('none'),
+    form.sections = tokenField({ id: 'rpExpSections', label: t('Sections tested'), empty: t('none'), onChange: readPace,
         options: function () { return SECS.map(function (c) { return { value: c.Id, label: secTitle(c) }; }); } });
     box.appendChild(form.sections);
     form.holdout = control(['ExpHoldout', 'Control group (current settings)', 'pct', '', 5, 0, 50], 'rpExpHoldout');
@@ -114,6 +123,13 @@ function act(what, body, question) {
     }, function () { say.className = 'rp-result ko'; say.textContent = t('call failed'); });
 }
 
+// enough activity seen: one value stands out, or none does (the activity would show a difference of 20 %)
+function conclusion(variants, f) {
+    var top = variants.slice().sort(function (a, b) { return b.probBest - a.probBest; })[0];
+    return top.probBest < 0.95 ? t('Enough activity, and no value stands out: the current settings do as well as the others.')
+        : tf('Enough activity to conclude: {0} does best.', top.variant < 0 ? t('control group (current settings)') : shown(f, top.value));
+}
+
 function renderState() {
     var x = (lastCfg && lastCfg.Experiment) || null, box = $('#rpExpState'), running = !!(x && x.Running);
     box.innerHTML = '';
@@ -137,7 +153,7 @@ function renderState() {
         })).forEach(function (row, i) { var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); tb.appendChild(tr); });
         box.appendChild(tb);
         box.appendChild(el('p', { 'class': 'mute' }, r.weeksLeft === null || r.weeksLeft === undefined ? t('Not enough activity yet to estimate the time left.')
-            : r.weeksLeft === 0 ? t('Enough activity to conclude: keep the value most likely to be the best.')
+            : r.weeksLeft === 0 ? conclusion(r.variants, f)
             : tf('About {0, plural, one {# more week} other {# more weeks}} to conclude.', Math.ceil(r.weeksLeft))));
     } else {
         box.appendChild(el('p', { 'class': 'mute' }, t('No result yet: they come with the cards the accounts see, at the next full computation.')));
@@ -166,8 +182,7 @@ function renderExperiment(s) {
         drawn = test;
         api('GET', 'Experiment/Results').then(function (r) {
             results = (r && r.results) || null;
-            weeksNeeded = (r && r.weeksNeeded) || {};
-            estimate();
+            if (form.sections.__get().length) { readPace(); } else { weeksNeeded = (r && r.weeksNeeded) || {}; estimate(); }
             renderState();
         }, function () { results = null; renderState(); });
     } else if (test !== drawn) {

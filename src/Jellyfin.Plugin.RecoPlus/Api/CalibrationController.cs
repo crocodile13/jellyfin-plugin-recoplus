@@ -94,8 +94,7 @@ public sealed class CalibrationController : RecoControllerBase
         }
 
         var p = Plugin.Instance!;
-        p.Configuration.PreviousEngine = p.Configuration.Engine.Clone();
-        p.Configuration.Engine = rep.ProposedSettings.Sanitized();
+        p.Configuration.ReplaceEngine(p.Configuration.Engine.WithChange(rep.Measured, rep.ProposedSettings));   // a setting changed since stays
         p.SaveConfiguration();
         return Ok(Msg("applied; “Recompute” for all accounts now, otherwise each one at its next activity"));
     }

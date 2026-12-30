@@ -89,7 +89,5 @@ public sealed partial class RecoService
     /// films of the week's box office). None in international mode.
     /// </summary>
     private List<string> LocalLanguages(IEnumerable<Jellyfin.Database.Implementations.Entities.User> users, Configuration.PluginConfiguration cfg)
-        => HomeOriginsOf(users, cfg).Values.SelectMany(o => o.Where(x => x.StartsWith("l:", StringComparison.Ordinal)).Select(x => x[2..]).Distinct(StringComparer.Ordinal))
-            .Where(l => l.Length == 2).GroupBy(l => l, StringComparer.Ordinal).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g => g.Key).Take(3).ToList();
+        => Regions.MostShared(HomeOriginsOf(users, cfg).Values.Select(o => o.Where(x => x.StartsWith("l:", StringComparison.Ordinal) && x.Length == 4).Select(x => x[2..])), 3);
 }

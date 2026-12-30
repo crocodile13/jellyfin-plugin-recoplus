@@ -108,6 +108,18 @@ await test('settings test: the time it would take at this server\'s pace, by gro
     assert.ok($(none.d, 'rpExpEstimate').classList.contains('mute'), 'nothing measured yet is not an error');
 });
 
+await test('settings test: the time it takes is that of the sections chosen', async () => {
+    const seldom = { 2: 40, 3: 60, 4: 80, 5: 99 };
+    const { d, calls } = await open(measured, { '/RecoPlus/Experiment/Results': (o) => ({ results: null, weeksNeeded: /sections=Tendances/.test(o.url) ? seldom : NEEDED }) });
+    await wait(50);
+    setv(d, $(d, 'rpExpHoldout'), '0', 'input');
+    assert.match($(d, 'rpExpEstimate').textContent, /environ 4 semaines/);
+    typeToken(d, 'rpExpSections', 'Tendances');
+    await wait(30);
+    assert.ok(calls.some((u) => u.includes('Experiment/Results') && u.includes('sections=Tendances')));
+    assert.match($(d, 'rpExpEstimate').textContent, /environ 40 semaines/);
+});
+
 const running = { ...measured, Experiment: { Running: true, Id: 'x', Setting: 'DiversityPercent', Values: [50, 200], Sections: ['Tendances'], HoldoutPercent: 10, ByPeriod: false, PeriodDays: 7, Since: 1800000000, Until: 0, Before: [] } };
 const variants = [
     { variant: -1, value: null, accounts: 3, exposure: 40, gain: 4, rate: 0.1, stdError: 0.05, probBest: 0.05 },
@@ -143,8 +155,12 @@ await test('settings test: stopped, its results stay; a value kept can be put ba
     await wait(60);
     assert.ok(!$(d, 'rpExpForm').classList.contains('rp-hidden'), 'a new test can be started');
     assert.match($(d, 'rpExpState').textContent, /Arrêté le .+ : Force de la diversité dans Tendances\./);
-    assert.match($(d, 'rpExpState').textContent, /Assez d'activité pour conclure/);
+    assert.match($(d, 'rpExpState').textContent, /Assez d'activité, et aucune valeur ne se détache/, '80 % is no conclusion');
     assert.equal($(d, 'rpExpStop'), null);
+    const clear = variants.map((v) => ({ ...v, probBest: v.variant === 1 ? 0.97 : 0.015 }));
+    const c = await open(stopped, results({ days: 10, weeksLeft: 0, variants: clear }));
+    await wait(60);
+    assert.match($(c.d, 'rpExpState').textContent, /Assez d'activité pour conclure : le mieux est 200 %\./);
     assert.ok($(d, 'rpExpAdopt'));
     const posted = [];
     const kept = { ...stopped, Experiment: { ...stopped.Experiment, Before: [{ Section: 'Tendances', Value: 100 }] } };

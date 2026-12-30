@@ -1101,6 +1101,19 @@
           return isShare(f) ? x / 100 : x;
         });
       }
+      function readPace() {
+        var ids = form.sections.__get().join(",");
+        return api("GET", "Experiment/Results?sections=" + encodeURIComponent(ids)).then(function(r) {
+          if (form.sections.__get().join(",") !== ids) {
+            return;
+          }
+          weeksNeeded = r && r.weeksNeeded || {};
+          estimate();
+        }, function() {
+          weeksNeeded = {};
+          estimate();
+        });
+      }
       function estimate() {
         var groups = Math.max(2, typedValues().length + (+form.holdout.input.value > 0 ? 1 : 0)), w = weeksNeeded[String(Math.min(groups, 5))];
         var out = $("#rpExpEstimate");
@@ -1131,6 +1144,7 @@
           id: "rpExpSections",
           label: t("Sections tested"),
           empty: t("none"),
+          onChange: readPace,
           options: function() {
             return SECS.map(function(c) {
               return { value: c.Id, label: secTitle(c) };
@@ -1201,6 +1215,12 @@
           say2.textContent = t("call failed");
         });
       }
+      function conclusion(variants, f) {
+        var top = variants.slice().sort(function(a, b) {
+          return b.probBest - a.probBest;
+        })[0];
+        return top.probBest < 0.95 ? t("Enough activity, and no value stands out: the current settings do as well as the others.") : tf("Enough activity to conclude: {0} does best.", top.variant < 0 ? t("control group (current settings)") : shown(f, top.value));
+      }
       function renderState() {
         var x = lastCfg && lastCfg.Experiment || null, box = $("#rpExpState"), running = !!(x && x.Running);
         box.innerHTML = "";
@@ -1232,7 +1252,7 @@
             tb.appendChild(tr);
           });
           box.appendChild(tb);
-          box.appendChild(el("p", { "class": "mute" }, r.weeksLeft === null || r.weeksLeft === void 0 ? t("Not enough activity yet to estimate the time left.") : r.weeksLeft === 0 ? t("Enough activity to conclude: keep the value most likely to be the best.") : tf("About {0, plural, one {# more week} other {# more weeks}} to conclude.", Math.ceil(r.weeksLeft))));
+          box.appendChild(el("p", { "class": "mute" }, r.weeksLeft === null || r.weeksLeft === void 0 ? t("Not enough activity yet to estimate the time left.") : r.weeksLeft === 0 ? conclusion(r.variants, f) : tf("About {0, plural, one {# more week} other {# more weeks}} to conclude.", Math.ceil(r.weeksLeft))));
         } else {
           box.appendChild(el("p", { "class": "mute" }, t("No result yet: they come with the cards the accounts see, at the next full computation.")));
         }
@@ -1278,8 +1298,12 @@
           drawn = test;
           api("GET", "Experiment/Results").then(function(r) {
             results = r && r.results || null;
-            weeksNeeded = r && r.weeksNeeded || {};
-            estimate();
+            if (form.sections.__get().length) {
+              readPace();
+            } else {
+              weeksNeeded = r && r.weeksNeeded || {};
+              estimate();
+            }
             renderState();
           }, function() {
             results = null;

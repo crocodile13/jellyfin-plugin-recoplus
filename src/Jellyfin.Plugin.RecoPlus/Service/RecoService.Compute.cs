@@ -318,7 +318,7 @@ public sealed partial class RecoService
         (bool, bool) Outcome(string user, HomeActivity.Event e)
             => HomeActivity.Outcome(e, hist.GetValueOrDefault(user)?.GetValueOrDefault(e.Item), titles.GetValueOrDefault(e.Item), startDays, finishDays);
         Status.Experiment = cfg.Experiment?.Analyse(activity, Outcome, now);
-        Status.ExperimentPace = Experiments.Pace(activity, Outcome, now);
+        Status.ExperimentPace = new Experiments.Pace(activity, Outcome, now);
         if (only is null)
         {
             Interlocked.Exchange(ref _dirty, 0);

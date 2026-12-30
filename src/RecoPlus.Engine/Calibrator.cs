@@ -110,95 +110,6 @@ public sealed class CalibrationOptions
     public double MinGain => MinGainPercent > 0 ? Math.Min(MinGainPercent, 50) / 100.0 : Calibrator.MinPracticalGain;
 }
 
-/// <summary>Calibration result.</summary>
-public sealed class CalibrationReport
-{
-    /// <summary>Groups of accounts for cross-validation (effective).</summary>
-    public int Folds { get; init; }
-
-    /// <summary>Minimum gain to recommend (share).</summary>
-    public double MinGain { get; init; } = Calibrator.MinPracticalGain;
-
-    /// <summary>Score of the current setting.</summary>
-    public required EvalResult Current { get; init; }
-
-    /// <summary>Score of the proposed setting.</summary>
-    public required EvalResult Proposed { get; init; }
-
-    /// <summary>Proposed setting.</summary>
-    public required EngineSettings ProposedSettings { get; init; }
-
-    /// <summary>95 % confidence interval of the top-10 gap (proposed − current), bootstrap by account.</summary>
-    public (double Low, double High) DeltaCi { get; init; }
-
-    /// <summary>Steps tried.</summary>
-    public required List<CalibrationStep> Steps { get; init; }
-
-    /// <summary>True if the gain is sure enough to be recommended.</summary>
-    public bool Recommended { get; init; }
-
-    /// <summary>Explanation, packed (<see cref="Texts.Pack"/>): see <see cref="VerdictIn"/>.</summary>
-    public required string Verdict { get; init; }
-
-    /// <summary>Verdict rendered in a language (« fr », « en »).</summary>
-    public string VerdictIn(string lang) => Texts.Render(Verdict, lang);
-
-    /// <summary>Quality gap in cross-validation over accounts (proposed learned without the account − current).</summary>
-    public double CvDelta { get; init; }
-
-    /// <summary>Method kept.</summary>
-    public CalibrationMethod Method { get; init; }
-
-    /// <summary>Result of each method tried.</summary>
-    public List<MethodResult> Methods { get; init; } = new();
-}
-
-/// <summary>Result of a calibration method.</summary>
-public sealed class MethodResult
-{
-    /// <summary>Method.</summary>
-    public CalibrationMethod Method { get; init; }
-
-    /// <summary>Name shown.</summary>
-    public string Name { get; init; } = string.Empty;
-
-    /// <summary>Proposed setting (learned on the whole history).</summary>
-    public required EngineSettings Settings { get; init; }
-
-    /// <summary>Score of the proposed setting on the whole history.</summary>
-    public required EvalResult Result { get; init; }
-
-    /// <summary>Changes proposed.</summary>
-    public List<CalibrationStep> Steps { get; init; } = new();
-
-    /// <summary>Gap in cross-validation over accounts.</summary>
-    public double CvDelta { get; init; }
-
-    /// <summary>CI95 of that gap.</summary>
-    public (double Low, double High) Ci { get; init; }
-
-    /// <summary>History sufficient, borderline or insufficient for this method.</summary>
-    public string Sufficiency { get; init; } = string.Empty;
-
-    /// <summary>Sure, generalizable gain of at least <see cref="Calibrator.MinPracticalGain"/>.</summary>
-    public bool Recommended { get; set; }
-
-    /// <summary>The method changed nothing in the current setting.</summary>
-    public bool NoChange { get; set; }
-
-    /// <summary>The method's path: quality gap with the current one, on the whole history, at each step (0 = current).</summary>
-    public double[] FitPath { get; init; } = Array.Empty<double>();
-
-    /// <summary>Same in cross-validation: learned without each group of accounts, measured on it.</summary>
-    public double[] CvPath { get; init; } = Array.Empty<double>();
-
-    /// <summary>Gain of each case, out of sample, at each step of the path (0 = current): serves the honest choice.</summary>
-    internal double[][] Oof { get; init; } = Array.Empty<double[]>();
-
-    /// <summary>Step kept (1-SE rule; 0 = keep the current one).</summary>
-    public int Picked { get; init; }
-}
-
 /// <summary>
 /// Temporal evaluation and manual calibration: each time an account started a new title, was the title in the
 /// recommendations computed just before, with only what was known then?
@@ -243,10 +154,11 @@ public static class Calibrator
     }
 
     /// <summary>
-    /// History known just before <paramref name="now"/>, with nothing later: a title started before but continued after is
+    /// History known just before <paramref name="now"/>: a title started before but continued after is
     /// seen as it was (in progress: last activity brought back to <paramref name="now"/>, film not finished yet); a
-    /// request or a watchlist entry counts from its date, even without viewing; later, it does not exist yet. (Favorites
-    /// and ratings have no date: kept as they are for a title already started.)
+    /// request or a watchlist entry counts from its date, even without viewing; later, it does not exist yet. What has
+    /// no date stays as it is today for a title already started: favorites, ratings, and the episodes of a series in progress
+    /// (Jellyfin does not keep when each was watched), so its share watched may be a little ahead of that date.
     /// </summary>
     public static Dictionary<string, Dictionary<string, Interaction>> Snapshot(Dataset ds, double now)
     {
@@ -997,7 +909,7 @@ public static class Calibrator
             {
                 Current = cur,
                 Proposed = cur,
-                ProposedSettings = current,
+                ProposedSettings = current, Measured = current,
                 Steps = new List<CalibrationStep>(),
                 Recommended = false,
                 Method = method,
@@ -1175,7 +1087,7 @@ public static class Calibrator
             MinGain = minGain,
             Current = cur,
             Proposed = pick.Result,
-            ProposedSettings = pick.Settings,
+            ProposedSettings = pick.Settings, Measured = current,
             DeltaCi = honest.Ci,
             Steps = pick.Steps,
             Recommended = pick.Recommended,
