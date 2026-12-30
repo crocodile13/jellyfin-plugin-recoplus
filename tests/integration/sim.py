@@ -2188,7 +2188,7 @@ def hostile_seerr_check(users):
     tok = as_user(name)
     img = re.compile(r"^/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|svg)$")
     try:
-        for m in ("html", "types", "big", "broken", "huge", "error", "slow"):
+        for m in ("html", "types", "odd", "big", "broken", "huge", "error", "slow"):
             mode(m)
             t0 = time.time()
             try:

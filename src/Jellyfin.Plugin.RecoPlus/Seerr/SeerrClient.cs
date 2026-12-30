@@ -59,6 +59,14 @@ public sealed class SeerrClient
     /// <summary>Largest size of a Seerr answer (a detail page or a list page weighs a few hundred KB).</summary>
     public const long MaxResponseBytes = 16 * 1024 * 1024;
 
+    /// <summary>Items read in a page of 100 (Seerr's accounts and requests): what a page holds beyond is not Seerr's.</summary>
+    private const int PageSize = 100;
+
+    // bounds of one answer, far above TMDb's (a film's crew: a few hundred people): 16 MB of one list would be kept in memory
+    private const int MaxItems = 5000;
+    private const int MaxText = 500;
+    private const double MaxNumber = 1e9;
+
     private readonly HttpClient _http;
     private readonly Uri _base;
     private readonly string _key;
@@ -104,7 +112,7 @@ public sealed class SeerrClient
 
         using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
         Redirected(res);
-        var body = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        var body = await res.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);   // JSON is UTF-8, whatever character set the header names
         if (!res.IsSuccessStatusCode)
         {
             throw new SeerrException(Texts.Pack("Seerr answered {0} on {1}", (int)res.StatusCode, path.Split('?')[0]), res.StatusCode);
@@ -113,31 +121,63 @@ public sealed class SeerrClient
         try
         {
             using var doc = JsonDocument.Parse(body);
-            return doc.RootElement.Clone();
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                return doc.RootElement.Clone();
+            }
         }
         catch (JsonException)
         {
-            throw new SeerrException(Texts.Pack("non-JSON response on {0} (wrong URL?)", path.Split('?')[0]));
+            // not JSON: said below, like JSON that is not one of Seerr's answers
         }
+
+        throw new SeerrException(Texts.Pack("non-JSON response on {0} (wrong URL?)", path.Split('?')[0]));
     }
 
-    private static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
+    // nothing below throws, whatever the answer holds: a value of the wrong kind, out of range or unreadable is a missing one
+    private static bool Prop(JsonElement e, string name, JsonValueKind kind, out JsonElement value)
+    {
+        value = default;
+        return e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out value) && value.ValueKind == kind;
+    }
+
+    /// <summary>Text of a value, without control characters (it goes to the log and to the pages) and of a bounded length.</summary>
+    private static string Str(JsonElement e, string name)
+    {
+        if (!Prop(e, name, JsonValueKind.String, out var v))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var text = v.GetString() ?? string.Empty;
+            return text.Length <= MaxText && !text.Any(char.IsControl) ? text : new string(text.Where(c => !char.IsControl(c)).Take(MaxText).ToArray());
+        }
+        catch (InvalidOperationException)
+        {
+            return string.Empty;   // half of a character (« \ud83d » alone): not a text
+        }
+    }
 
     // date yyyy-mm-dd at the start of a value, otherwise null
     private static string? Day(string s) => s.Length >= 10 && DateTime.TryParseExact(s[..10], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
         System.Globalization.DateTimeStyles.None, out _) ? s[..10] : null;
 
-    private static int Int(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
+    private static int Int(JsonElement e, string name) => Prop(e, name, JsonValueKind.Number, out var v) && v.TryGetInt32(out var i) ? i : 0;
 
-    private static double Dbl(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+    // « 1e999 » is read as infinity, which no JSON file can store
+    private static double Dbl(JsonElement e, string name)
+        => Prop(e, name, JsonValueKind.Number, out var v) && v.TryGetDouble(out var d) && double.IsFinite(d) ? Math.Clamp(d, -MaxNumber, MaxNumber) : 0;
 
-    private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    private static double Vote(JsonElement e) => Math.Clamp(Dbl(e, "voteAverage"), 0, 10);
 
-    private static IEnumerable<JsonElement> Arr(JsonElement e, string name)
-        => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : Enumerable.Empty<JsonElement>();
+    private static bool Bool(JsonElement e, string name) => Prop(e, name, JsonValueKind.True, out _);
 
-    private static int MediaStatusOf(JsonElement e)
-        => e.TryGetProperty("mediaInfo", out var m) && m.ValueKind == JsonValueKind.Object ? Int(m, "status") : 0;
+    private static IEnumerable<JsonElement> Arr(JsonElement e, string name, int max = MaxItems)
+        => Prop(e, name, JsonValueKind.Array, out var v) ? v.EnumerateArray().Take(max) : Enumerable.Empty<JsonElement>();
+
+    private static int MediaStatusOf(JsonElement e) => Prop(e, "mediaInfo", JsonValueKind.Object, out var m) ? Int(m, "status") : 0;
 
     /// <summary>Seerr's version (and key check: /status is public, /auth/me is not).</summary>
     public async Task<string> CheckAsync(CancellationToken ct)
@@ -159,17 +199,17 @@ public sealed class SeerrClient
         for (int skip = 0; skip < 10_000; skip += 100)
         {
             var page = await Get($"api/v1/user?take=100&skip={skip}", ct).ConfigureAwait(false);
-            var items = Arr(page, "results").ToList();
+            var items = Arr(page, "results", PageSize).ToList();
             foreach (var u in items)
             {
                 var jf = NormalizeGuid(Str(u, "jellyfinUserId"));
-                if (jf is not null)
+                if (jf is not null && Int(u, "id") is > 0 and var id)
                 {
-                    res.Add(new SeerrUser(Int(u, "id"), jf, Str(u, "displayName")));
+                    res.Add(new SeerrUser(id, jf, Str(u, "displayName")));
                 }
             }
 
-            if (items.Count < 100)
+            if (items.Count < PageSize)
             {
                 break;
             }
@@ -185,15 +225,15 @@ public sealed class SeerrClient
         for (int skip = 0; skip < 100_000; skip += 100)
         {
             var page = await Get($"api/v1/request?take=100&skip={skip}&filter=all&sort=added", ct).ConfigureAwait(false);
-            var items = Arr(page, "results").ToList();
+            var items = Arr(page, "results", PageSize).ToList();
             foreach (var r in items)
             {
-                if (!r.TryGetProperty("media", out var m) || m.ValueKind != JsonValueKind.Object)
+                if (!Prop(r, "media", JsonValueKind.Object, out var m))
                 {
                     continue;
                 }
 
-                int by = r.TryGetProperty("requestedBy", out var rb) && rb.ValueKind == JsonValueKind.Object ? Int(rb, "id") : 0;
+                int by = Prop(r, "requestedBy", JsonValueKind.Object, out var rb) ? Int(rb, "id") : 0;
                 var created = DateTime.TryParse(Str(r, "createdAt"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var c) ? c : DateTime.UtcNow;
                 var type = Str(m, "mediaType");
                 if (Int(m, "tmdbId") > 0 && (type == "movie" || type == "tv"))
@@ -202,7 +242,7 @@ public sealed class SeerrClient
                 }
             }
 
-            if (items.Count < 100)
+            if (items.Count < PageSize)
             {
                 break;
             }
@@ -255,9 +295,9 @@ public sealed class SeerrClient
                 var type = Str(r, "mediaType") is { Length: > 0 } t ? t : defaultType;
                 bool movie = type == "movie";
                 return new SeerrResult(type, Int(r, "id"), Str(r, movie ? "title" : "name"), Bool(r, "adult"), MediaStatusOf(r),
-                    Dbl(r, "voteAverage"), Str(r, "posterPath"), Str(r, movie ? "releaseDate" : "firstAirDate"), Int(r, "voteCount"), Dbl(r, "popularity"),
-                    r.TryGetProperty("genreIds", out var g) && g.ValueKind == JsonValueKind.Array
-                        ? g.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out _)).Select(x => x.GetInt32()).ToList()
+                    Vote(r), Str(r, "posterPath"), Str(r, movie ? "releaseDate" : "firstAirDate"), Int(r, "voteCount"), Dbl(r, "popularity"),
+                    Prop(r, "genreIds", JsonValueKind.Array, out _)
+                        ? Arr(r, "genreIds").Where(x => x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out _)).Select(x => x.GetInt32()).ToList()
                         : null);
             })
             .Where(r => r.TmdbId > 0 && r.MediaType is "movie" or "tv")
@@ -322,12 +362,12 @@ public sealed class SeerrClient
         bool movie = mediaType == "movie";
         var date = Str(d, movie ? "releaseDate" : "firstAirDate");
         int? year = date.Length >= 4 && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var y) ? y : null;
-        var credits = d.TryGetProperty("credits", out var cr) ? cr : default;
-        var cast = credits.ValueKind == JsonValueKind.Object ? Arr(credits, "cast").OrderBy(c => Int(c, "order")).Select(c => Str(c, "name")).Where(n => n.Length > 0).Distinct().ToList() : new();
-        var crew = credits.ValueKind == JsonValueKind.Object ? Arr(credits, "crew").ToList() : new();
+        var credits = Prop(d, "credits", JsonValueKind.Object, out var cr) ? cr : default;
+        var cast = Arr(credits, "cast").OrderBy(c => Int(c, "order")).Select(c => Str(c, "name")).Where(n => n.Length > 0).Distinct().ToList();
+        var crew = Arr(credits, "crew").ToList();
         var (certs, local) = CountryReleases(d, movie);
 
-        int? coll = movie && d.TryGetProperty("collection", out var co) && co.ValueKind == JsonValueKind.Object && Int(co, "id") > 0 ? Int(co, "id") : null;
+        int? coll = movie && Prop(d, "collection", JsonValueKind.Object, out var co) && Int(co, "id") > 0 ? Int(co, "id") : null;
         static List<SeerrRef> Refs(IEnumerable<JsonElement> items)
             => items.Select(g => new SeerrRef(Int(g, "id"), Str(g, "name"))).Where(r => r.Id > 0 && r.Name.Length > 0).DistinctBy(r => r.Id).ToList();
         var authors = crew.Where(IsAuthorCredit).Concat(Arr(d, "createdBy"));
@@ -345,7 +385,7 @@ public sealed class SeerrClient
             Year = year,
             Adult = Bool(d, "adult"),
             MediaStatus = MediaStatusOf(d),
-            Vote = Dbl(d, "voteAverage"),
+            Vote = Vote(d),
             PosterPath = Str(d, "posterPath"),
             BackdropPath = Str(d, "backdropPath") is { Length: > 0 } bp ? bp : null,
             Genres = Arr(d, "genres").Select(g => Str(g, "name")).Where(n => n.Length > 0).ToList(),
@@ -359,7 +399,7 @@ public sealed class SeerrClient
             CollectionId = coll,
             Certifications = certs,
             LocalReleases = local,
-            VoteCount = d.TryGetProperty("voteCount", out var vc) && vc.ValueKind == JsonValueKind.Number && vc.TryGetInt32(out var vcn) ? vcn : null,
+            VoteCount = Prop(d, "voteCount", JsonValueKind.Number, out var vc) && vc.TryGetInt32(out var vcn) ? vcn : null,
             ReleaseDate = date.Length >= 10 ? date[..10] : null,
             SeasonStart = movie ? null : Arr(d, "seasons").Where(x => Int(x, "seasonNumber") > 0).Select(x => Day(Str(x, "airDate")))
                 .Where(x => x is not null && string.CompareOrdinal(x, DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)) <= 0)
@@ -375,7 +415,7 @@ public sealed class SeerrClient
     {
         var certs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var local = movie ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) : null;
-        if (movie && d.TryGetProperty("releases", out var rel))
+        if (movie && Prop(d, "releases", JsonValueKind.Object, out var rel))
         {
             foreach (var c in Arr(rel, "results"))
             {
@@ -398,7 +438,7 @@ public sealed class SeerrClient
                 }
             }
         }
-        else if (!movie && d.TryGetProperty("contentRatings", out var cra))
+        else if (!movie && Prop(d, "contentRatings", JsonValueKind.Object, out var cra))
         {
             foreach (var c in Arr(cra, "results"))
             {
@@ -427,7 +467,7 @@ public sealed class SeerrClient
         req.Headers.Add("X-Api-User", asUser.ToString(CultureInfo.InvariantCulture));
         using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
         Redirected(res);
-        var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        var text = await res.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
         if (res.StatusCode == HttpStatusCode.Created)
         {
             try
@@ -445,7 +485,8 @@ public sealed class SeerrClient
         try
         {
             using var doc = JsonDocument.Parse(text);
-            msg = new string(Str(doc.RootElement, "message").Where(c => !char.IsControl(c)).Take(SeerrException.MaxSeerrText).ToArray());
+            msg = Str(doc.RootElement, "message");
+            msg = msg[..Math.Min(msg.Length, SeerrException.MaxSeerrText)];
         }
         catch (JsonException)
         {

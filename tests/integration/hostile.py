@@ -4,6 +4,8 @@ real Seerr (UPSTREAM), then damages the answer by the mode the test chose (POST 
 
 - html   : HTML and scripts in every text, javascript: addresses and paths outside TMDb for the images;
 - types  : wrong types (text instead of a number or an object, object instead of a list), absurd numbers;
+- odd    : JSON that parses but holds what no field can: infinite numbers (1e999), half a character, numbers and nulls in
+           the lists of people, an unknown character set;
 - big    : inflated lists (each item repeated), huge texts;
 - huge   : an answer over 20 MB;
 - broken : truncated JSON;
@@ -46,12 +48,18 @@ def mutate(node, mode, depth=0):
                 out[k] = "pas un objet"
             elif mode == "types" and isinstance(v, list) and k in ("genres", "keywords", "productionCountries", "results"):
                 out[k] = {"pas": "une liste"} if depth > 0 else v
+            elif mode == "odd" and k in ("voteAverage", "popularity"):
+                out[k] = float("inf")   # written « Infinity » by Python, replaced below by a number JSON accepts
+            elif mode == "odd" and k == "overview":
+                out[k] = "\ud83d"
             elif mode == "big" and isinstance(v, str) and k in TEXT_KEYS:
                 out[k] = v + "x" * 100_000
             else:
                 out[k] = mutate(v, mode, depth + 1)
         return out
     if isinstance(node, list):
+        if mode == "odd" and depth > 0:
+            node = [1, None, *node]
         items = [mutate(x, mode, depth + 1) for x in node]
         return items * 50 if mode == "big" and depth < 3 else items
     return node
@@ -92,11 +100,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(code, b'{"pad":"' + b"x" * (21 * 1024 * 1024) + b'"}')
         if m == "broken":
             return self._send(code, raw[: max(1, len(raw) // 2)])
-        if m in ("html", "types", "big"):
+        if m in ("html", "types", "odd", "big"):
             try:
-                raw = json.dumps(mutate(json.loads(raw), m)).encode()
+                raw = json.dumps(mutate(json.loads(raw), m)).replace("Infinity", "1e999").encode()
             except ValueError:
                 pass
+        if m == "odd":
+            return self._send(code, raw, "application/json; charset=nope")
         return self._send(code, raw)
 
     do_GET = do_POST = do_PUT = do_DELETE = _relay

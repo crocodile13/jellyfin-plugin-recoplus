@@ -280,6 +280,70 @@ public class SeerrTests
         Assert.Equal(new DateTime(2026, 10, 1, 10, 0, 0, DateTimeKind.Utc), w[0].CreatedAt);
     }
 
+    private static SeerrClient Answering(string json, string type = "application/json")
+        => new(new HttpClient(new Fake(_ =>
+        {
+            var c = new ByteArrayContent(Encoding.UTF8.GetBytes(json));
+            c.Headers.TryAddWithoutValidation("Content-Type", type);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = c };
+        })), "http://seerr:5055", "k");
+
+    [Fact]
+    public async Task AnAnswerThatIsNotSeerrsIsAnErrorSaid()
+    {
+        foreach (var body in new[] { "[]", "null", "3", "\"x\"", "<html>", "" })
+        {
+            await Assert.ThrowsAsync<SeerrException>(() => Answering(body).CheckAsync(CancellationToken.None));
+            await Assert.ThrowsAsync<SeerrException>(() => Answering(body).DetailsAsync("movie", 1, "en", CancellationToken.None));
+        }
+
+        // a character set .NET does not know: JSON is UTF-8 anyway
+        Assert.Equal("Été", (await Answering("{\"title\":\"Été\"}", "application/json; charset=nope").DetailsAsync("movie", 1, "en", CancellationToken.None)).Name);
+    }
+
+    [Fact]
+    public async Task NumbersAndTextsOfAnAnswerAreBounded()
+    {
+        // 1e999 is read as infinity: no JSON file could store the lists any more
+        const string page = "{\"id\":5,\"title\":\"A\\nB\",\"voteAverage\":1e999,\"popularity\":1e999,\"voteCount\":1e999}";
+        var d = await Answering(page).DetailsAsync("movie", 5, "en", CancellationToken.None);
+        Assert.Equal(0, d.Vote);
+        Assert.Null(d.VoteCount);
+        Assert.Equal("AB", d.Name);
+        var r = Assert.Single(await Answering("{\"results\":[" + page + "]}").RelatedAsync("movie", 1, "similar", "en", 1, CancellationToken.None));
+        Assert.True(double.IsFinite(r.Vote) && double.IsFinite(r.Popularity));
+        Assert.Contains("\"Vote\"", JsonSerializer.Serialize(d), StringComparison.Ordinal);   // can be stored
+        Assert.Equal(10, (await Answering("{\"voteAverage\":1e308}").DetailsAsync("movie", 5, "en", CancellationToken.None)).Vote);
+        Assert.True((await Answering("{\"title\":\"" + new string('x', 100_000) + "\"}").DetailsAsync("movie", 5, "en", CancellationToken.None)).Name.Length <= 500);
+    }
+
+    [Fact]
+    public async Task ValuesOfTheWrongKindAreMissingValues()
+    {
+        var d = await Answering("""
+            {"title":"\ud83d","mediaInfo":[],"collection":3,"credits":{"cast":[1,null,{"name":"A"}],"crew":["x",{"job":"Director","name":"D"}]},
+             "genres":[7,{"id":1,"name":"Drama"}],"keywords":{},"releases":[],"productionCountries":[[]],"createdBy":4}
+            """).DetailsAsync("movie", 5, "en", CancellationToken.None);
+        Assert.Equal(string.Empty, d.Name);   // half of a character: not a text
+        Assert.Equal(new[] { "A" }, d.Actors);
+        Assert.Equal(new[] { "D" }, d.Directors.Where(x => x.Length > 0).ToArray());
+        Assert.Equal(new[] { "Drama" }, d.Genres);
+        Assert.Empty(await Answering("{\"results\":[1,null,\"x\",[],{\"id\":null}]}").RelatedAsync("movie", 1, "similar", "en", 1, CancellationToken.None));
+        Assert.Empty(await Answering("{\"results\":[1,{\"media\":3},{\"media\":{\"tmdbId\":\"5\"}}]}").RequestsAsync(CancellationToken.None));
+        // an account without a readable identifier is no account
+        var id = Guid.NewGuid();
+        Assert.Empty(await Answering($"{{\"results\":[{{\"jellyfinUserId\":\"{id}\"}},{{\"id\":99999999999,\"jellyfinUserId\":\"{id}\"}}]}}").UsersAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EndlessPagesStopAtTheirBound()
+    {
+        // each page ignores the 100 items asked for, and there is always another one
+        var item = "{\"status\":2,\"media\":{\"tmdbId\":5,\"mediaType\":\"movie\"},\"requestedBy\":{\"id\":1}}";
+        var requests = await Answering("{\"results\":[" + string.Join(',', Enumerable.Repeat(item, 300)) + "]}").RequestsAsync(CancellationToken.None);
+        Assert.Equal(100_000, requests.Count);
+    }
+
     [Fact]
     public void RejectsBadConfiguration()
     {
