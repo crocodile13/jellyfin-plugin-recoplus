@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import anchored
+import closed_library
 import eco
 import new_season
 import status_checks
@@ -3060,17 +3061,9 @@ def run():
             res["téléphone"] = phone_check("navigateur, rangée à part sans HSS", users["action"], "action", OUT / "accueil-cartes-recoplus-telephone.jpg")
         except Exception as e:
             problems.append(f"navigateur, cartes Reco+ sans HSS : {type(e).__name__}: {e}")
-    if os.environ.get("SIM_GALLERY") and os.environ.get("SIM_BROWSER"):
-        try:
-            r["galerie"] = gallery_take()
-        except Exception as e:
-            problems.append(f"galerie : {type(e).__name__}: {e}")
-    if os.environ.get("SIM_SHOTS"):
-        try:
-            r["captures"] = shots_take()
-        except Exception as e:
-            problems.append(f"captures : {e}")
     for label, fn, when in (
+            ("galerie", gallery_take, bool(os.environ.get("SIM_GALLERY") and os.environ.get("SIM_BROWSER"))),
+            ("captures", shots_take, bool(os.environ.get("SIM_SHOTS"))),
             ("plugins manquants", dependencies_check, True),
             ("Plus comme ceci", lambda: similar_check(lib, users), True),
             ("nouvelle saison", lambda: new_season.run(call, wait, recompute, lib, users, problems), True),
@@ -3084,7 +3077,8 @@ def run():
             ("Seerr arrêté", lambda: seerr_outage_check(users), "seerr" in EXPECT and "hss" not in EXPECT),
             ("entrées hostiles sur l'API", lambda: api_fuzz_check(users), True),
             ("Seerr malveillant", lambda: hostile_seerr_check(users), "seerr" in EXPECT and bool(os.environ.get("SIM_HOSTILE_SEERR"))),
-            ("fichiers des autres plugins abîmés", lambda: corrupted_files_check(users), "je" in EXPECT or "pr" in EXPECT)):
+            ("fichiers des autres plugins abîmés", lambda: corrupted_files_check(users), "je" in EXPECT or "pr" in EXPECT),
+            ("bibliothèque fermée à un compte", lambda: closed_library.run(call, wait, recompute, lib, problems), True)):
         if not when:
             continue
         try:

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.RecoPlus.Data;
 using Jellyfin.Plugin.RecoPlus.Service;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Dto;
@@ -116,13 +117,7 @@ public sealed class HssSectionHandler
                 return new QueryResult<BaseItemDto>();
             }
 
-            var allowed = _lib.GetItemList(new InternalItemsQuery(user)
-            {
-                ItemIds = ids,
-                IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series },
-                Recursive = true,
-                IsVirtualItem = false,
-            }).ToDictionary(i => i.Id);
+            var allowed = AccountTitles.Read(_lib, user, ids);
             var items = ids.Where(allowed.ContainsKey).Select(x => allowed[x]).Take(size).ToList();
             // fields the cards need only (like HSS's rows): no actors, chapters nor sources per title
             var dtos = _dto.GetBaseItemDtos(items, new DtoOptions { Fields = CardFields }, user);

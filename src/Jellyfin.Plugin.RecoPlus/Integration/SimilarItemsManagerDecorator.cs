@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Plugin.RecoPlus.Data;
 using Jellyfin.Plugin.RecoPlus.Service;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
@@ -91,10 +92,12 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
         double pers = Math.Clamp(Plugin.Instance!.Configuration.SimilarPersonalization, 0, 1);
         // common filters (excluded everywhere, minimum rating and year): « More like this » reads no section
         var filters = (Plugin.Instance!.Configuration.Lists ?? new ListOptions()).Sanitized();
+        // the account's libraries first: a title it cannot open takes no place
+        var open = user is null ? null : AccountTitles.Accessible(Lib, user);
         var scored = new List<(string Id, double S)>();
         foreach (var (tid, t) in lib.Titles)
         {
-            if (t.Kind != src.Kind || tid == id || !vec.TryGetValue(tid, out var tv) || !ListPolicy.Allows(t, filters))
+            if (t.Kind != src.Kind || tid == id || open?.Contains(tid) == false || !vec.TryGetValue(tid, out var tv) || !ListPolicy.Allows(t, filters))
             {
                 continue;
             }
@@ -125,14 +128,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
             return Array.Empty<BaseItem>();
         }
 
-        // the account's rights (libraries, parental control) applied by Jellyfin itself
-        var allowed = Lib.GetItemList(new InternalItemsQuery(user)
-        {
-            ItemIds = ids,
-            IncludeItemTypes = new[] { item is Series ? BaseItemKind.Series : BaseItemKind.Movie },
-            Recursive = true,
-            IsVirtualItem = false,
-        }).ToDictionary(i => i.Id);
+        var allowed = AccountTitles.Read(Lib, user, ids, new[] { item is Series ? BaseItemKind.Series : BaseItemKind.Movie });
         return ids.Where(allowed.ContainsKey).Select(g => allowed[g]).Take(Math.Clamp(limit, 1, 200)).ToList();
     }
 
@@ -197,22 +193,9 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
             return null;
         }
 
-        // library filter (parentId) + the account's rights, in one query
         var pins = SuggestionsFilter.PinsFor(r, cfg?.PinsWholeList(section) ?? true, cfg?.MovieRecsArrivedFirst ?? true);
         var all = categories.SelectMany(c => c.Items).Concat(pins).Distinct().Select(x => Guid.ParseExact(x, "N")).ToArray();
-        var q = new InternalItemsQuery(user)
-        {
-            ItemIds = all,
-            IncludeItemTypes = new[] { BaseItemKind.Movie },
-            Recursive = true,
-            IsVirtualItem = false,
-        };
-        if (parentId != Guid.Empty)
-        {
-            q.ParentId = parentId;
-        }
-
-        var allowed = Lib.GetItemList(q).ToDictionary(i => i.Id.ToString("N"), StringComparer.Ordinal);
+        var allowed = AccountTitles.Read(Lib, user, all, new[] { BaseItemKind.Movie }, parentId).ToDictionary(kv => kv.Key.ToString("N"), kv => kv.Value, StringComparer.Ordinal);
         var res = new List<SimilarItemsRecommendation>();
         var pinned = pins.Where(allowed.ContainsKey).Select(x => allowed[x]).ToList();
         foreach (var c in categories)
