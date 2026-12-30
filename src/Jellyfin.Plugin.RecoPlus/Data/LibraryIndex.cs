@@ -48,8 +48,8 @@ public sealed class LibrarySnapshot
     /// <summary>Series → dates added of its episodes (Unix seconds, sorted): new episodes since the last viewing.</summary>
     public Dictionary<Guid, double[]> EpisodeAdded { get; init; } = new();
 
-    /// <summary>Series → its episodes: identifier, date added and first air date (0 if unknown), sorted by addition.</summary>
-    public Dictionary<Guid, (Guid Id, double Added, double Aired)[]> EpisodeDates { get; init; } = new();
+    /// <summary>Series → its episodes: identifier, date added, first air date (0 if unknown) and season (0: specials, 1 if unknown), sorted by addition.</summary>
+    public Dictionary<Guid, (Guid Id, double Added, double Aired, int Season)[]> EpisodeDates { get; init; } = new();
 
     /// <summary>Title → Jellyfin libraries that contain it (« N » identifiers): filter of the custom sections.</summary>
     public Dictionary<string, string[]> Libraries { get; init; } = new(StringComparer.Ordinal);
@@ -157,7 +157,7 @@ public sealed class LibraryIndex
         var epSeries = new Dictionary<Guid, Guid>();
         var epCount = new Dictionary<Guid, int>();
         var epAdded = new Dictionary<Guid, List<double>>();
-        var epDates = new Dictionary<Guid, List<(Guid, double, double)>>();
+        var epDates = new Dictionary<Guid, List<(Guid, double, double, int)>>();
         var runtime = new Dictionary<Guid, long>();
         var epHours = new Dictionary<Guid, (double Sum, int N)>();
         foreach (var e in episodes.OfType<Episode>())
@@ -184,10 +184,10 @@ public sealed class LibraryIndex
                     l.Add(Core.Unix(e.DateCreated));
                     if (!epDates.TryGetValue(e.SeriesId, out var dl))
                     {
-                        epDates[e.SeriesId] = dl = new List<(Guid, double, double)>();
+                        epDates[e.SeriesId] = dl = new List<(Guid, double, double, int)>();
                     }
 
-                    dl.Add((e.Id, Core.Unix(e.DateCreated), e.PremiereDate is DateTime pd && pd != default ? Core.Unix(pd) : 0));
+                    dl.Add((e.Id, Core.Unix(e.DateCreated), e.PremiereDate is DateTime pd && pd != default ? Core.Unix(pd) : 0, e.ParentIndexNumber ?? 1));
                 }
             }
         }

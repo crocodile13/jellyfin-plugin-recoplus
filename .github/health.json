@@ -30,7 +30,7 @@
   "src/RecoPlus.Engine/Calibrator.cs::Calibrate": 228,
   "src/RecoPlus.Engine/ChoiceModel.cs::Eval": 103,
   "src/RecoPlus.Engine/Core.cs::Signal": 95,
-  "src/RecoPlus.Engine/Pins.cs::Select": 97,
+  "src/RecoPlus.Engine/Pins.cs::Select": 96,
   "src/RecoPlus.Engine/Reasons.cs::For": 83,
   "src/RecoPlus.Engine/Recommender.cs::Greedy": 84,
   "src/RecoPlus.Engine/Sagas.cs::Refine": 115,

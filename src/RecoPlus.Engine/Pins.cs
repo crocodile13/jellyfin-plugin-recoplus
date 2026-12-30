@@ -20,8 +20,8 @@ public sealed record PinOptions(int Max, double MaxDays, int SagaMax, ListOption
 /// requested title that has not arrived yet.
 /// <list type="bullet">
 /// <item>Title watched on this server (even without liking it, as long as its weight is positive: neither abandoned nor
-/// hidden): the new item arrived after its last play; for a series, the account had watched almost everything that
-/// existed then (a series left halfway is not « followed »).</item>
+/// hidden): the new item arrived after its last play; for a series, the account had watched almost all of the last season
+/// that existed then (a series left halfway is not « followed », one started at its second season is).</item>
 /// <item>Title liked without being watched here (watched elsewhere): how far it was watched is unknown, so the new item
 /// must have been released recently (episode air date, film release), not only added.</item>
 /// </list>
@@ -32,6 +32,13 @@ public static class Pins
     /// <summary>The titles placed in front, in order, and among them the arrived requests (the others: something new in what it follows).</summary>
     public sealed record Selection(List<string> All, List<string> Arrived);
 
+    /// <summary>One episode of the library.</summary>
+    /// <param name="Added">Date added.</param>
+    /// <param name="Aired">First air date, 0 if unknown.</param>
+    /// <param name="Season">Season number, 0 for the specials.</param>
+    /// <param name="Seen">The account watched it.</param>
+    public readonly record struct Episode(double Added, double Aired, int Season, bool Seen);
+
     /// <summary>Gap tolerated between the last play and an episode's addition (same import, clocks).</summary>
     private const double Slack = 3600;
 
@@ -40,11 +47,11 @@ public static class Pins
     /// <param name="h">The account's history.</param>
     /// <param name="sig">The account's signals.</param>
     /// <param name="allowed">The account may see this title (libraries, parental control).</param>
-    /// <param name="episodes">Series → its episodes (date added, air date or 0), or null.</param>
+    /// <param name="episodes">Series → its episodes, watched or not, or null.</param>
     /// <param name="now">Time of the computation.</param>
     /// <param name="o">Settings.</param>
     public static Selection Select(Dataset ds, IReadOnlyDictionary<string, Interaction> h, IReadOnlyDictionary<string, double> sig,
-        Func<string, bool> allowed, Func<string, IReadOnlyList<(double Added, double Aired)>?> episodes, double now, PinOptions o)
+        Func<string, bool> allowed, Func<string, IReadOnlyList<Episode>?> episodes, double now, PinOptions o)
     {
         if (o.Max <= 0)
         {
@@ -80,7 +87,8 @@ public static class Pins
                 continue;
             }
 
-            List<(double Added, double Aired)> fresh;
+            // an episode already watched is never news (its file replaced by a better version)
+            List<Episode> fresh;
             if (x.Episodes > 0)
             {
                 if (x.Last <= 0)
@@ -88,18 +96,16 @@ public static class Pins
                     continue; // unknown date: no way to know what is new for it
                 }
 
-                int before = eps.Count(e => e.Added <= x.Last + Slack);
-                // almost up to date at its last play (tolerance of about 10 %, at least one episode)
-                if (before == 0 || x.Episodes < before - Math.Max(1, (int)Math.Round(0.1 * before)))
+                if (!UpToDate(eps, x.Last))
                 {
                     continue;
                 }
 
-                fresh = eps.Where(e => e.Added > x.Last + Slack && e.Added >= cut).ToList();
+                fresh = eps.Where(e => !e.Seen && e.Added > x.Last + Slack && e.Added >= cut).ToList();
             }
             else
             {
-                fresh = eps.Where(e => e.Added >= cut && e.Aired >= cut).ToList();
+                fresh = eps.Where(e => !e.Seen && e.Added >= cut && e.Aired >= cut).ToList();
             }
 
             if (fresh.Count > 0)
@@ -139,6 +145,24 @@ public static class Pins
         var first = arrived.OrderByDescending(a => a.At).ThenBy(a => a.Id, StringComparer.Ordinal).Select(a => a.Id).ToList();
         return new Selection(first.Concat(found.Where(kv => !first.Contains(kv.Key)).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal)
                 .Take(o.Max).Select(kv => kv.Key)).ToList(), first);
+    }
+
+    /// <summary>
+    /// The account was following the series at its last play: it had watched almost all (tolerance of about 10 %, at least one
+    /// episode) of the last season that existed then, the specials apart. A watched episode existed then, whatever the date
+    /// of its file.
+    /// </summary>
+    private static bool UpToDate(IReadOnlyList<Episode> eps, double last)
+    {
+        var then = eps.Where(e => e.Seen || e.Added <= last + Slack).ToList();
+        if (then.Count == 0)
+        {
+            return false;
+        }
+
+        int season = then.Max(e => e.Season);
+        int all = then.Count(e => e.Season == season), seen = then.Count(e => e.Season == season && e.Seen);
+        return seen > 0 && seen >= all - Math.Max(1, (int)Math.Round(0.1 * all));
     }
 
     /// <summary>Requested title that arrived in the library after the request (within the clock gap).</summary>
