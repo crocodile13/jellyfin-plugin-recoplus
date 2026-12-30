@@ -1,10 +1,11 @@
-// ESLint (CI: npx eslint@9.17.0 src/Jellyfin.Plugin.RecoPlus/Web/configPage tests/client): names in the settings page
-// modules and the jsdom tests, each imported or declared name used, each used name defined (an import left over or
+// ESLint (CI: npx eslint@9.17.0 src/Jellyfin.Plugin.RecoPlus/Web/configPage src/Jellyfin.Plugin.RecoPlus/Web/client
+// tests/client): names in the modules of the settings page and of the home script, and in the jsdom tests, each imported or declared name used, each used name defined (an import left over or
 // missing breaks nothing at build time).
 const browser = ['window', 'document', 'navigator', 'location', 'history', 'console', 'localStorage', 'sessionStorage', 'fetch',
     'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'getComputedStyle', 'confirm',
     'Promise', 'Intl', 'Event', 'KeyboardEvent', 'URL', 'Blob', 'CSS', 'NodeFilter', 'MutationObserver', 'HTMLElement',
     'performance'];
+const home = ['WeakMap', 'IntersectionObserver'];
 const jellyfin = ['ApiClient', 'Dashboard'];
 const node = ['process', 'console', 'URLSearchParams', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Promise', 'URL', 'Intl'];
 const rules = {
@@ -18,6 +19,14 @@ export default [{
         ecmaVersion: 2020,
         sourceType: 'module',
         globals: Object.fromEntries([...browser, ...jellyfin].map((g) => [g, 'readonly'])),
+    },
+    rules,
+}, {
+    files: ['src/Jellyfin.Plugin.RecoPlus/Web/client/*.js'],
+    languageOptions: {
+        ecmaVersion: 2015,
+        sourceType: 'module',
+        globals: Object.fromEntries([...browser, ...home].map((g) => [g, 'readonly'])),
     },
     rules,
 }, {

@@ -24,6 +24,7 @@ async function open(me, opts) {
             if (o.type === 'POST') { posts.push({ url: u, body: JSON.parse(o.data) }); return Promise.resolve({ message: 'ok' }); }
             // as a French server answers by default (the English text is the key, french.json its translation)
             if (u === '/RecoPlus/I18n') { return Promise.resolve((opts && opts.i18n) || { lang: 'fr', dict: JSON.parse(repoText('src/RecoPlus.Engine/french.json')) }); }
+            if (u === '/RecoPlus/Me' && opts && opts.down) { return Promise.reject({ status: 500 }); }
             if (u === '/RecoPlus/Me') { return Promise.resolve(JSON.parse(JSON.stringify(me))); }
             return Promise.reject(new Error('inattendu : ' + u));
         },
@@ -138,6 +139,13 @@ await test('country: several countries already chosen are kept on save when thei
     d.getElementById('rpuSave').click();
     await wait(30);
     assert.equal(posts.find((p) => p.url === '/RecoPlus/Me').body.Region, 'BE,FR');
+});
+
+await test('settings that cannot be read: the page says it, instead of staying empty', async () => {
+    const { d } = await open(ME, { down: true });
+    const msg = d.getElementById('rpuMsg');
+    assert.ok(msg.textContent.length > 0);
+    assert.equal(msg.closest('[hidden]'), null);
 });
 
 await test('language: each text of the page has its French, German and Spanish translation (same parameters)', async () => {

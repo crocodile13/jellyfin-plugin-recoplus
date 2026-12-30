@@ -26,7 +26,8 @@
     "tests/movielens/**",
     "**/RecoPlus.Tests/config-*.xml",
     "**/Legacy140.cs",
-    "src/Jellyfin.Plugin.RecoPlus/Web/configPage.html"
+    "src/Jellyfin.Plugin.RecoPlus/Web/configPage.html",
+    "**/Web/client.js"
   ],
   "reporters": [
     "console"
