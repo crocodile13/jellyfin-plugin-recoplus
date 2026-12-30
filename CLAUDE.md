@@ -87,8 +87,8 @@ diagnostics before and after. The real build is CI's.
   major = only a real break (new Jellyfin plugin interface, a setting dropped without carrying it over). A published
   version = a consistent whole: intermediate PRs are merged without a version, a fix that bothers users goes out right
   away. No public pre-release (trials: `sim-*` branches and PRs). A published version is never changed.
-- **Bumping a version**: `Version`, `AssemblyVersion`, `FileVersion` of the csproj; `meta.json` (version, catalogue
-  text); in `CHANGELOG.md`, « Unreleased » renamed `## [1.x.y] - YYYY-MM-DD` (sentence « Jellyfin A to B. summary » on
+- **Bumping a version**: `Version`, `AssemblyVersion`, `FileVersion` of the csproj, then `python3 tools/web.py build`
+  (the settings page carries the version); `meta.json` (version, catalogue text); in `CHANGELOG.md`, « Unreleased » renamed `## [1.x.y] - YYYY-MM-DD` (sentence « Jellyfin A to B. summary » on
   top), its comparison reference at the bottom, an empty « Unreleased » above. **`manifest.json` is never touched**
   (except to withdraw a version, below): publishing (`release.yml`, after a green CI on `main`) adds the entry once the
   zip is published. CI checks the format, the catalogue (`tools/catalogue.py`: order, address of its own release,

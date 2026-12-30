@@ -3,13 +3,13 @@ import { t } from './i18n.js';
 import { BULK } from './section-bulk.js';
 import { SAVED_KIND, SECS } from './sections.js';
 import { F } from './settings.js';
-import { $, api, copy, el } from './util.js';
+import { $, api, copy, el, page } from './util.js';
 
 // The form between the server and the administrator: saved only once it shows the configuration (a form left blank by a
 // slow or failed reading would otherwise replace every setting by nothing), one save at a time, and nothing typed is
 // dropped without a word.
 var pluginId = '6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8';
-var loaded = false, saving = false, kept = '', asked = 0;
+var loaded = false, saving = false, outdated = false, kept = '', asked = 0;
 // secrets: where each is typed, and the address the Seerr key and the webhook token are bound to (never sent to another one)
 var SECRETS = [['SeerrApiKey', '#rpSeerrKey', '#rp_c_SeerrUrl'], ['WebhookUrl', '#rpHookUrl', ''], ['WebhookToken', '#rpHookToken', '#rpHookUrl']];
 
@@ -29,7 +29,13 @@ function agreed(question) {
     return !(question || lost) || window.confirm([question, lost].filter(Boolean).join(' '));
 }
 function state() {
-    $('#rpSaveBar').querySelector('[type="submit"]').disabled = !loaded || saving;
+    $('#rpSaveBar').querySelector('[type="submit"]').disabled = !loaded || saving || outdated;
+}
+// the server runs another version than this page (left open across an update): its settings are not the ones shown here
+function otherVersion(server) {
+    outdated = !!server && server !== page.getAttribute('data-version');
+    state();
+    return outdated;
 }
 function notLoaded(on) {
     var box = $('#rpNotLoaded');
@@ -56,7 +62,7 @@ function loadForm() {
 }
 // the settings and the secrets typed; done(languageChanged) once written
 function saveForm(done) {
-    if (!loaded || saving) { return; }
+    if (!loaded || saving || outdated) { return; }
     if (BULK && BULK.dirty && BULK.apply) {
         if (!window.confirm(t('The changes made to the chosen sections are not applied yet. Apply them and save?'))) { return; }
         BULK.apply();
@@ -85,4 +91,4 @@ function saveForm(done) {
         .then(function () { saving = false; state(); });
 }
 
-export { agreed, loadForm, pluginId, saveForm };
+export { agreed, loadForm, otherVersion, pluginId, saveForm };

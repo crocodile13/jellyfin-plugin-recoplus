@@ -6,7 +6,7 @@
 </head>
 <body>
 <div id="RecoPlusConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
-     data-require="emby-input,emby-button,emby-select,emby-checkbox">
+     data-version="1.9.0.0" data-require="emby-input,emby-button,emby-select,emby-checkbox">
     <div data-role="content">
         <div class="content-primary">
             <style>
@@ -745,6 +745,11 @@
             LANG = r.lang;
             DICT = r.dict || {};
           }
+          if (LANG === "fr") {
+            Object.keys(DICT).forEach(function(k) {
+              DICT[k] = DICT[k].replace(/« /g, "« ").replace(/ »/g, " »");
+            });
+          }
         }, function() {
         }).then(function() {
           LOCALE = new RegExp("^" + LANG + "(-|$)", "i").test(CLIENT_LANG) ? CLIENT_LANG : { fr: "fr-FR", en: "en-US", de: "de-DE", es: "es-ES" }[LANG];
@@ -1325,14 +1330,146 @@
         buildForm();
       }
     
+      // src/Jellyfin.Plugin.RecoPlus/Web/configPage/form.js
+      var pluginId = "6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8";
+      var loaded = false;
+      var saving = false;
+      var outdated = false;
+      var kept = "";
+      var asked = 0;
+      var SECRETS = [["SeerrApiKey", "#rpSeerrKey", "#rp_c_SeerrUrl"], ["WebhookUrl", "#rpHookUrl", ""], ["WebhookToken", "#rpHookToken", "#rpHookUrl"]];
+      function written(cfg) {
+        read(cfg);
+        F.forEach(function(f) {
+          if (f[7] === "calib") {
+            delete cfg[f[0]];
+          }
+        });
+        delete cfg.CalibrationMethod;
+        return JSON.stringify(cfg);
+      }
+      function unsaved() {
+        return loaded && (written(copy(lastCfg)) !== kept || !!(BULK && BULK.dirty) || SECRETS.some(function(x) {
+          return $(x[1]).value;
+        }));
+      }
+      function agreed2(question) {
+        var lost = unsaved() ? t("The settings changed and not saved will be lost.") : "";
+        return !(question || lost) || window.confirm([question, lost].filter(Boolean).join(" "));
+      }
+      function state() {
+        $("#rpSaveBar").querySelector('[type="submit"]').disabled = !loaded || saving || outdated;
+      }
+      function otherVersion(server) {
+        outdated = !!server && server !== page.getAttribute("data-version");
+        state();
+        return outdated;
+      }
+      function notLoaded(on2) {
+        var box = $("#rpNotLoaded");
+        if (!on2) {
+          if (box) {
+            box.remove();
+          }
+          return;
+        }
+        if (box) {
+          return;
+        }
+        box = el("p", { "class": "rp-badcode ko", id: "rpNotLoaded", role: "alert" }, t("The settings could not be read: nothing can be saved until they are.") + " ");
+        var again = el("button", { is: "emby-button", type: "button", "class": "raised" }, t("Try again"));
+        again.addEventListener("click", loadForm);
+        box.appendChild(again);
+        $("#rpForm").before(box);
+      }
+      function loadForm() {
+        var mine = ++asked;
+        loaded = false;
+        state();
+        Dashboard.showLoadingMsg();
+        return ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
+          if (mine !== asked) {
+            return;
+          }
+          fill(cfg);
+          kept = written(copy(cfg));
+          loaded = true;
+          notLoaded(false);
+        }).catch(function() {
+          if (mine === asked) {
+            notLoaded(true);
+          }
+        }).then(function() {
+          if (mine === asked) {
+            state();
+            Dashboard.hideLoadingMsg();
+          }
+        });
+      }
+      function saveForm(done) {
+        if (!loaded || saving || outdated) {
+          return;
+        }
+        if (BULK && BULK.dirty && BULK.apply) {
+          if (!window.confirm(t("The changes made to the chosen sections are not applied yet. Apply them and save?"))) {
+            return;
+          }
+          BULK.apply();
+        }
+        saving = true;
+        state();
+        Dashboard.showLoadingMsg();
+        var typed = SECRETS.map(function(x) {
+          return { name: x[0], field: $(x[1]), value: $(x[1]).value, address: x[2] ? $(x[2]).value : "" };
+        }).filter(function(x) {
+          return x.value;
+        });
+        var before = "System", now = "";
+        typed.reduce(function(chain, x) {
+          return chain.then(function() {
+            return api("POST", "Secret", { Name: x.name, Value: x.value, For: x.address });
+          });
+        }, Promise.resolve()).then(function() {
+          return ApiClient.getPluginConfiguration(pluginId);
+        }).then(function(cfg) {
+          before = cfg.Language || "System";
+          read(cfg);
+          cfg.SettingsLost = false;
+          setLastCfg(cfg);
+          now = written(copy(cfg));
+          return ApiClient.updatePluginConfiguration(pluginId, cfg);
+        }).then(function(r) {
+          kept = now;
+          typed.forEach(function(x) {
+            if (x.field.value === x.value) {
+              x.field.value = "";
+            }
+          });
+          SECS.forEach(function(c) {
+            SAVED_KIND[c.Id] = c.Kind;
+          });
+          Dashboard.processPluginConfigurationUpdateResult(r);
+          done((lastCfg.Language || "System") !== before);
+        }).catch(function() {
+          Dashboard.hideLoadingMsg();
+          Dashboard.alert(t("Could not save."));
+        }).then(function() {
+          saving = false;
+          state();
+        });
+      }
+    
       // src/Jellyfin.Plugin.RecoPlus/Web/configPage/status.js
       var users = [];
       var COUNTRIES = null;
       var HALVES = { Films: "Movies", Series: "Series" };
-      function sectionName(id) {
-        var sc = SECS.filter(function(x) {
+      function sectionOf(id) {
+        return SECS.filter(function(x) {
           return x.Id === id;
         })[0] || preset(id) || (id === "ParceQue" ? { Anchored: true } : null);
+      }
+      function sectionName(id) {
+        var sc = sectionOf(id);
         if (HALVES[id]) {
           return t(TITLES[HALVES[id]]);
         }
@@ -1351,8 +1488,10 @@
         var tb = el("table", { "class": "rp-table" });
         var rows = [[t("Group"), t("Started within 7 d"), t("Finished within 30 d")], [t("All rows"), rate(m.All.StartRate, m.All.Proposed7), rate(m.All.FinishRate, m.All.Proposed30)]];
         Object.keys(m.ByRow || {}).forEach(function(k) {
-          var c = m.ByRow[k];
-          rows.push([sectionName(k), rate(c.StartRate, c.Proposed7), rate(c.FinishRate, c.Proposed30)]);
+          var c = m.ByRow[k], start = rate(c.StartRate, c.Proposed7), finish = rate(c.FinishRate, c.Proposed30);
+          if (HALVES[k] || sectionOf(k) || start !== "—" || finish !== "—") {
+            rows.push([sectionName(k), start, finish]);
+          }
         });
         ["1-5", "6-10", "11-20", "21+"].forEach(function(k) {
           var c = (m.ByPosition || {})[k];
@@ -1535,6 +1674,9 @@
         $("#rpVersion").textContent = tf("version {0}", s.version);
         var al = $("#rpAlerts");
         al.innerHTML = "";
+        if (otherVersion(s.version)) {
+          alertBox(al, "⚠ " + t("This page is from another version of Reco+"), t("Reload it: nothing can be saved until then. If this persists, empty the cache of the proxy in front of Jellyfin.")).classList.add("rp-alert-big");
+        }
         (s.dependencies || []).forEach(function(a) {
           alertBox(al, "⚠ " + a.Title, a.Message).classList.add("rp-alert-big");
         });
@@ -3855,129 +3997,6 @@
             note.textContent = bad ? tf("Unknown country code: {0} (two ISO letters, e.g. US, GB, CA, FR).", codes.join(", ")) : "";
             note.classList.toggle("rp-hidden", !bad);
           }
-        });
-      }
-    
-      // src/Jellyfin.Plugin.RecoPlus/Web/configPage/form.js
-      var pluginId = "6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8";
-      var loaded = false;
-      var saving = false;
-      var kept = "";
-      var asked = 0;
-      var SECRETS = [["SeerrApiKey", "#rpSeerrKey", "#rp_c_SeerrUrl"], ["WebhookUrl", "#rpHookUrl", ""], ["WebhookToken", "#rpHookToken", "#rpHookUrl"]];
-      function written(cfg) {
-        read(cfg);
-        F.forEach(function(f) {
-          if (f[7] === "calib") {
-            delete cfg[f[0]];
-          }
-        });
-        delete cfg.CalibrationMethod;
-        return JSON.stringify(cfg);
-      }
-      function unsaved() {
-        return loaded && (written(copy(lastCfg)) !== kept || !!(BULK && BULK.dirty) || SECRETS.some(function(x) {
-          return $(x[1]).value;
-        }));
-      }
-      function agreed2(question) {
-        var lost = unsaved() ? t("The settings changed and not saved will be lost.") : "";
-        return !(question || lost) || window.confirm([question, lost].filter(Boolean).join(" "));
-      }
-      function state() {
-        $("#rpSaveBar").querySelector('[type="submit"]').disabled = !loaded || saving;
-      }
-      function notLoaded(on2) {
-        var box = $("#rpNotLoaded");
-        if (!on2) {
-          if (box) {
-            box.remove();
-          }
-          return;
-        }
-        if (box) {
-          return;
-        }
-        box = el("p", { "class": "rp-badcode ko", id: "rpNotLoaded", role: "alert" }, t("The settings could not be read: nothing can be saved until they are.") + " ");
-        var again = el("button", { is: "emby-button", type: "button", "class": "raised" }, t("Try again"));
-        again.addEventListener("click", loadForm);
-        box.appendChild(again);
-        $("#rpForm").before(box);
-      }
-      function loadForm() {
-        var mine = ++asked;
-        loaded = false;
-        state();
-        Dashboard.showLoadingMsg();
-        return ApiClient.getPluginConfiguration(pluginId).then(function(cfg) {
-          if (mine !== asked) {
-            return;
-          }
-          fill(cfg);
-          kept = written(copy(cfg));
-          loaded = true;
-          notLoaded(false);
-        }).catch(function() {
-          if (mine === asked) {
-            notLoaded(true);
-          }
-        }).then(function() {
-          if (mine === asked) {
-            state();
-            Dashboard.hideLoadingMsg();
-          }
-        });
-      }
-      function saveForm(done) {
-        if (!loaded || saving) {
-          return;
-        }
-        if (BULK && BULK.dirty && BULK.apply) {
-          if (!window.confirm(t("The changes made to the chosen sections are not applied yet. Apply them and save?"))) {
-            return;
-          }
-          BULK.apply();
-        }
-        saving = true;
-        state();
-        Dashboard.showLoadingMsg();
-        var typed = SECRETS.map(function(x) {
-          return { name: x[0], field: $(x[1]), value: $(x[1]).value, address: x[2] ? $(x[2]).value : "" };
-        }).filter(function(x) {
-          return x.value;
-        });
-        var before = "System", now = "";
-        typed.reduce(function(chain, x) {
-          return chain.then(function() {
-            return api("POST", "Secret", { Name: x.name, Value: x.value, For: x.address });
-          });
-        }, Promise.resolve()).then(function() {
-          return ApiClient.getPluginConfiguration(pluginId);
-        }).then(function(cfg) {
-          before = cfg.Language || "System";
-          read(cfg);
-          cfg.SettingsLost = false;
-          setLastCfg(cfg);
-          now = written(copy(cfg));
-          return ApiClient.updatePluginConfiguration(pluginId, cfg);
-        }).then(function(r) {
-          kept = now;
-          typed.forEach(function(x) {
-            if (x.field.value === x.value) {
-              x.field.value = "";
-            }
-          });
-          SECS.forEach(function(c) {
-            SAVED_KIND[c.Id] = c.Kind;
-          });
-          Dashboard.processPluginConfigurationUpdateResult(r);
-          done((lastCfg.Language || "System") !== before);
-        }).catch(function() {
-          Dashboard.hideLoadingMsg();
-          Dashboard.alert(t("Could not save."));
-        }).then(function() {
-          saving = false;
-          state();
         });
       }
     
