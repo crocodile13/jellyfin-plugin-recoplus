@@ -88,7 +88,9 @@ class T(unittest.TestCase):
         self.assertEqual(len([i for i in d["items"] if i["type"] == "Movie"]), 950)   # pagination
         self.assertEqual(len(d["episodes"]), 30)
         self.assertNotIn("BoxSet", {i["type"] for i in d["items"]})                    # films hors collections
-        self.assertEqual(d["collections"], [{"id": BOX["Id"], "name": "Saga", "items": [m["Id"] for m in MOVIES[:5]]}])
+        self.assertEqual(d["collections"], [{"id": BOX["Id"], "items": [m["Id"] for m in MOVIES[:5]]}])
+        self.assertNotIn("Saga", raw.decode())                                         # typed by hand: collection names, tags
+        self.assertEqual(d["items"][0]["tags"], ["tag1"])
         self.assertEqual(len(d["items"][0]["people"]["Actor"]), 15)                    # actors capped
         a1 = d["accounts"][0]
         self.assertEqual(a1["user"], "u01"); self.assertTrue(a1["admin"])

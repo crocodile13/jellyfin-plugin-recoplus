@@ -18,7 +18,8 @@ Content exported:
     name; for a film or an episode no longer in the library (file replaced by
     Radarr/Sonarr), its name, to attach it to the current
     title.
-Never exported: account names and identifiers, addresses, devices, API key.
+Never exported: account names and identifiers, addresses, devices, API key; nor what
+is typed by hand: tags are numbered (tag1, tag2…), collections have no name.
 No write to Jellyfin (GET requests only)."""
 from __future__ import annotations
 
@@ -35,7 +36,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 PAGE = 400
 ITEM_FIELDS = "Genres,Tags,People,Studios,ProviderIds,DateCreated,OfficialRating,RunTimeTicks,ProductionLocations"
 PEOPLE_KEEP = {"Actor": 15, "Director": 5, "Writer": 5, "Creator": 5, "Producer": 3, "Composer": 2}
@@ -110,7 +111,8 @@ def read_env(p: Path) -> dict:
     return env
 
 
-def slim_item(it: dict) -> dict:
+def slim_item(it: dict, tags: dict[str, str]) -> dict:
+    """A title as exported; `tags`: number given to each tag so far (completed here)."""
     people = {}
     for p in it.get("People") or []:
         t = p.get("Type") or "Other"
@@ -120,7 +122,7 @@ def slim_item(it: dict) -> dict:
     return {
         "id": it["Id"], "type": it.get("Type"), "name": it.get("Name"),
         "year": it.get("ProductionYear"), "genres": it.get("Genres") or [],
-        "tags": it.get("Tags") or [], "studios": [s.get("Name") for s in it.get("Studios") or []],
+        "tags": [tags.setdefault(t.lower(), f"tag{len(tags) + 1}") for t in it.get("Tags") or []], "studios": [s.get("Name") for s in it.get("Studios") or []],
         "people": people, "community": it.get("CommunityRating"), "critic": it.get("CriticRating"),
         "official": it.get("OfficialRating"), "runtime": it.get("RunTimeTicks"),
         "added": it.get("DateCreated"), "premiere": it.get("PremiereDate"),
@@ -154,7 +156,8 @@ def export(api: Api, playback_db: Path | None, log=print) -> tuple[dict, dict]:
     mapping = {pseudo[u["Id"]]: {"name": u.get("Name"), "id": u["Id"]} for u in users}
 
     log(f"Jellyfin {info.get('Version')} — {len(users)} comptes ; lecture de la bibliothèque…")
-    items = [slim_item(i) for i in api.paged("/Items", Recursive="true", IncludeItemTypes="Movie,Series",
+    tags: dict[str, str] = {}
+    items = [slim_item(i, tags) for i in api.paged("/Items", Recursive="true", IncludeItemTypes="Movie,Series",
                                              Fields=ITEM_FIELDS, EnableUserData="false", EnableImages="false")]
     episodes = [slim_episode(i) for i in api.paged("/Items", Recursive="true", IncludeItemTypes="Episode",
                                                    Fields="DateCreated,RunTimeTicks", EnableUserData="false",
@@ -169,7 +172,7 @@ def export(api: Api, playback_db: Path | None, log=print) -> tuple[dict, dict]:
     for b in api.paged("/Items", Recursive="true", IncludeItemTypes="BoxSet", EnableImages="false",
                        userId=admins[0]):
         kids = [k["Id"] for k in api.paged("/Items", ParentId=b["Id"], userId=admins[0], EnableImages="false")]
-        collections.append({"id": b["Id"], "name": b.get("Name"), "items": kids})
+        collections.append({"id": b["Id"], "items": kids})
     if collections and not any(c["items"] for c in collections):
         raise ApiError(f"{len(collections)} collections toutes vides : contenu non lisible, export incomplet")
     stray = sum(i["type"] not in ("Movie", "Series") for i in items)
