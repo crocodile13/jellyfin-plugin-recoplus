@@ -5,7 +5,7 @@
     'use strict';
     // hash of this file without this line (tools/web.py), repeated by each page that loads it: a page asks for this
     // version and refuses another one, such as the copy of an older Reco+ left in the browser or a cache after an update
-    var STAMP = 'a0e094292ef0';
+    var STAMP = 'f656abbc90e4';
     if (window.RecoPlusUi && window.RecoPlusUi.stamp === STAMP) { return; }
 
     // flat CSS (jsdom does not read nesting), prefixed by the page; no hard-coded color outside the --rp-* variables
@@ -78,19 +78,20 @@
         function same(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
         function has(v) { return values.some(function (x) { return same(x, v); }); }
         function labelOf(v) { var m = opts().filter(function (x) { return same(x.value, v); })[0]; return m ? String(m.label) : String(v); }
+        // editor of several sections: held by only some of them; typed, it goes to all
+        function some(v) { var n = o.partial && o.partial.counts[String(v).toLowerCase()]; return n && n < o.partial.total ? n : 0; }
         function renderOptions() {
             dl.innerHTML = '';
-            sortByLabel(opts(), env.locale).forEach(function (x) { if (!has(x.value)) { dl.appendChild(el('option', { value: String(x.label) })); } });
+            sortByLabel(opts(), env.locale).forEach(function (x) { if (!has(x.value) || some(x.value)) { dl.appendChild(el('option', { value: String(x.label) })); } });
         }
         function render() {
             chips.innerHTML = '';
             values.forEach(function (v, i) {
                 var li = el('li', { 'class': 'rp-chip' });
                 // editor of several sections: a token only some of them have, dotted, and how many on hover
-                var part = o.partial && o.partial.counts[String(v).toLowerCase()];
-                var some = part && part < o.partial.total;
-                if (some) { li.classList.add('rp-chip-partial'); }
-                li.appendChild(el('span', { title: some ? env.tf('{0}: {1} sections out of {2}', labelOf(v), part, o.partial.total) : labelOf(v) }, labelOf(v)));
+                var part = some(v);
+                if (part) { li.classList.add('rp-chip-partial'); }
+                li.appendChild(el('span', { title: part ? env.tf('{0}: {1} sections out of {2}', labelOf(v), part, o.partial.total) : labelOf(v) }, labelOf(v)));
                 var x = el('button', { type: 'button', 'class': 'rp-chip-x', 'aria-label': env.tf('Remove {0}', labelOf(v)) }, '×');
                 x.addEventListener('click', function () { remove(i); inp.focus(); });
                 li.appendChild(x);
@@ -108,7 +109,10 @@
             if (!s) { return; }
             var m = opts().filter(function (x) { return same(x.label, s) || same(x.value, s); })[0];
             var v = m ? m.value : s;
-            if (!has(v)) { values.push(v); changed(); }
+            var spread = some(v);
+            if (spread) { o.partial.counts[String(v).toLowerCase()] = o.partial.total; }
+            if (!has(v)) { values.push(v); } else if (!spread) { return; }
+            changed();
         }
         function remove(i) { values.splice(i, 1); changed(); }
         inp.addEventListener('keydown', function (e) {

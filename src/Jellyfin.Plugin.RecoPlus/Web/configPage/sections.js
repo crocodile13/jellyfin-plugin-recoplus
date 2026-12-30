@@ -1,4 +1,4 @@
-import { idOf, num, secsRead, sw } from './fields.js';
+import { idOf, num, secsRead, sw, val } from './fields.js';
 import { G } from './greying.js';
 import { t, tf } from './i18n.js';
 import { renderSections, usageOptions } from './section-cards.js';
@@ -201,7 +201,7 @@ function sfWhy(c, k) {
         case 'SimilarityShare':
         case 'AnchorRows': return c.Anchored ? '' : t('section not anchored');
         case 'DiversityPercent':
-            return !sw('SectionDiversity') ? t('diversity applied to the account\'s list (common settings)') : !sw('Mmr') ? t('diversity off (common settings)')
+            return !sw('SectionDiversity') ? t('diversity applied to the account\'s list (common settings)') : !(val('Diversity') === 'Calibrated' ? num('CalibrationStrength') > 0 : sw('Mmr')) ? t('diversity off (common settings)')
                 : c.Anchored ? t('anchored section: similarity and taste make the order') : list ? t('current list: trend and taste order')
                 : c.Pins ? t('section with pinned titles: the account\'s list as is') : c.OrderBy !== 'Taste' ? t('another order chosen') : '';
         case 'Title': return c.Kind === 'Split' && (c.TitleMovies || '').trim() && (c.TitleSeries || '').trim() ? t('both rows have their own title') : '';

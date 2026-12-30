@@ -80,7 +80,7 @@ function buildForm() {
     var start = el('button', { is: 'emby-button', type: 'button', 'class': 'raised button-submit', id: 'rpExpStart' }, t('Start the test'));
     box.appendChild(start);
     box.appendChild(el('span', { 'class': 'rp-result', id: 'rpExpEstimate' }));
-    box.appendChild(el('p', { 'class': 'rp-result', id: 'rpExpSay' }));
+    box.after(el('p', { 'class': 'rp-result', id: 'rpExpSay', role: 'status' }));   // not in the form: a running test hides it
 
     form.setting.addEventListener('change', valueBounds);
     form.values.forEach(function (v) { v.input.addEventListener('input', estimate); });
@@ -118,7 +118,7 @@ function renderState() {
     var x = (lastCfg && lastCfg.Experiment) || null, box = $('#rpExpState'), running = !!(x && x.Running);
     box.innerHTML = '';
     $('#rpExpForm').classList.toggle('rp-hidden', running);
-    var why = blocked();
+    var why = running ? '' : blocked();
     $('#rpExpStart').disabled = !!why || running;
     $('#rpExpStart').title = why;
     var say = $('#rpExpSay');

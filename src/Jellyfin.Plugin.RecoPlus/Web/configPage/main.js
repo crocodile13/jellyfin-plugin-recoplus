@@ -11,7 +11,7 @@ import { BULK, bulkMode } from './section-bulk.js';
 import { renderSections, secAdd, secReset } from './section-cards.js';
 import { loadBlank, loadFacets, loadPresets } from './sections.js';
 import { F, SOURCE_NAMES, SOURCE_ORDER, fid } from './settings.js';
-import { recomputeAndPreview, refresh } from './status.js';
+import { recomputeAndPreview, refresh, sayWait } from './status.js';
 import { globalOptions, loadGenres, tokenField } from './tokens.js';
 import { $, UI_STALE, api, download, el, loadUi, numberOf, page, stored } from './util.js';
 
@@ -122,7 +122,8 @@ function wireCalibration() {
     $('#rpCalMethod').addEventListener('change', function () {
         var v = $('#rpCalMethod').value;
         calWarn();
-        ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { cfg.CalibrationMethod = v; if (lastCfg) { lastCfg.CalibrationMethod = v; } return ApiClient.updatePluginConfiguration(pluginId, cfg); });
+        ApiClient.getPluginConfiguration(pluginId).then(function (cfg) { cfg.CalibrationMethod = v; if (lastCfg) { lastCfg.CalibrationMethod = v; } return ApiClient.updatePluginConfiguration(pluginId, cfg); })
+            .then(null, function () { $('#rpCalData').className = 'rp-result ko'; $('#rpCalData').textContent = t('saving failed'); });
     });
     page.querySelector('.rp-tab[data-tab="calibrage"]').addEventListener('click', calLoad);
     $('#rpCalStart').addEventListener('click', function () { api('POST', 'Calibration/Start').then(refresh, refresh); });
@@ -201,6 +202,7 @@ function wire() {
     });
     wireCalibration();
     $('#rpPreviewBtn').addEventListener('click', function () {
+        sayWait('');
         api('GET', 'Preview?userId=' + encodeURIComponent($('#rpPreviewUser').value)).then(function (r) {
             renderCards(r.cards || []);
             // rows Home Screen Sections does not show to this account: they are neither on its home screen nor here
@@ -219,6 +221,12 @@ function wire() {
                     tb.appendChild(tr);
                 });
             }
+        }, function () {
+            // the rows of the previous account do not stay under the name of this one
+            renderCards([]);
+            $('#rpPreviewHidden').hidden = true;
+            $('#rpPreviewSourcesBox').classList.add('rp-hidden');
+            sayWait(t('call failed'));
         });
     });
 }

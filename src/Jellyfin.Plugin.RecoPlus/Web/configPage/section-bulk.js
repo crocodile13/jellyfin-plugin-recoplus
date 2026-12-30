@@ -37,11 +37,10 @@ function bulkAll(bar) {
     bar.appendChild(el('span', { 'class': 'fieldDescription', role: 'status' }, tf('{0} of {1} sections chosen', n, SECS.length)));
 }
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
-function lowSet(list) { return (list || []).map(function (x) { return String(x).toLowerCase(); }).sort(); }
 // The chosen sections seen as one virtual section: a setting's common value, otherwise nothing (said "different values"
 // on screen); a token filter holds every token present, with how many sections have each. start: the values shown first.
 function bulkModel(picked) {
-    var V = { Id: 'bulk', __bulk: true, __partial: {} }, start = {}, differ = {};
+    var V = { Id: 'bulk', __bulk: true, __partial: {} }, start = {}, differ = {}, some = {};
     SF.forEach(function (f) {
         var k = f[0], vals = picked.map(function (c) { return c[k]; });
         if (f[2] === 'tokens') {
@@ -50,6 +49,8 @@ function bulkModel(picked) {
             V[k] = union.slice();
             start[k] = union.slice();
             V.__partial[k] = { counts: counts, total: picked.length };
+            // held by only some sections at first: typed again, a token goes to all of them
+            some[k] = union.filter(function (x) { return counts[String(x).toLowerCase()] < picked.length; });
             return;
         }
         var common = vals.every(function (v) { return same(v, vals[0]); });
@@ -57,19 +58,22 @@ function bulkModel(picked) {
         start[k] = V[k];
         if (!common) { differ[k] = true; }
     });
-    return { V: V, start: start, differ: differ };
+    return { V: V, start: start, differ: differ, some: some };
 }
 function low(list) { return (list || []).map(function (x) { return String(x).toLowerCase(); }); }
 function without(list, others) { var o = low(others); return (list || []).filter(function (x) { return o.indexOf(String(x).toLowerCase()) < 0; }); }
 function isTokens(k) { return SF.some(function (f) { return f[0] === k && f[2] === 'tokens'; }); }
 // A change not applied yet, and the same change put back on the sections chosen now
 function bulkChange(M, k) {
-    return isTokens(k) ? { added: without(M.V[k], M.start[k]), removed: without(M.start[k], M.V[k]) } : { value: M.V[k] };
+    if (!isTokens(k)) { return { value: M.V[k] }; }
+    var part = M.V.__partial[k], spread = M.some[k].filter(function (x) { return part.counts[String(x).toLowerCase()] === part.total; });
+    return { added: without(M.V[k], without(M.start[k], spread)), removed: without(M.start[k], M.V[k]) };
 }
 function bulkAgain(M, pending) {
     Object.keys(pending).forEach(function (k) {
         var p = pending[k];
         M.V[k] = p.added ? without(M.V[k], p.removed.concat(p.added)).concat(p.added) : p.value;
+        (p.added || []).forEach(function (x) { M.V.__partial[k].counts[String(x).toLowerCase()] = M.V.__partial[k].total; });
         delete M.differ[k];
     });
 }
@@ -135,7 +139,8 @@ function renderBulk() {
     var changed = function (k) {
         var f = SF.filter(function (x) { return x[0] === k; })[0];
         if (!f) { return false; }
-        return f[2] === 'tokens' ? !same(lowSet(V[k]), lowSet(start[k])) : V[k] !== undefined && !same(V[k], start[k]);
+        var p = bulkChange(M, k);
+        return p.added ? p.added.length + p.removed.length > 0 : V[k] !== undefined && !same(V[k], start[k]);
     };
     var states = stateLabels(body);
     var apply = el('button', { is: 'emby-button', type: 'button', 'class': 'raised button-submit' });

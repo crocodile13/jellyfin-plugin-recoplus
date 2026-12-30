@@ -19,6 +19,7 @@ var WHY = {
     HomeArrivedFirst: function () { return num('RequestArrivedDays') > 0 ? '' : t('no arrived request placed on top'); },
     SuggestionsArrivedFirst: function () { return val('SuggestionsSection') === 'Jellyfin' ? t('Jellyfin answers') : num('RequestArrivedDays') > 0 ? '' : t('no arrived request placed on top'); },
     MovieRecsArrivedFirst: function () { return val('MovieRecsSection') === 'Jellyfin' ? t('Jellyfin answers') : num('RequestArrivedDays') > 0 ? '' : t('no arrived request placed on top'); },
+    TmdbLibraryAnchors: function () { return srcOff('UseTmdbLibrarySignal') || factorOff('WTmdbAgreement'); },
     TrendingShare: function () { return factorOff('WPopularity'); },
     ExtendedTopRatedMinVotes: function () { return srcOff('ExtendedTopRated'); },
     ExtendedTopRatedPages: function () { return srcOff('ExtendedTopRated'); },
@@ -56,7 +57,6 @@ var WHY = {
     RequestMaxDays: function () { return sw('WatchlistWeight') && sw('UseSeerrWatchlist') ? '' : factorOff('RequestWeight'); },
     RowRepeatMax: function () { return secsRead().some(function (c) { return c.Enabled !== false && c.RepeatPercent > 0; }) ? '' : t('no section repeats titles already shown'); },
     NewEpisodesMaxDays: function () { return num('NewEpisodesPinned') > 0 ? '' : t('nothing placed first'); },
-    SagaMax: function () { return secsRead().some(function (c) { return c.Enabled !== false && c.Saga !== false; }) ? '' : t('no section applies the saga rule'); },
     CalibrationPasses: function () { return /^(ChoiceModel|Neural)$/.test(v('rpCalMethod') || '') ? t('no slider search with the chosen method') : ''; },
     CalibrationRefine: function () { return /^(ChoiceModel|Neural)$/.test(v('rpCalMethod') || '') ? t('no slider search with the chosen method') : ''; },
     CalibrationSlowFolds: function () { return v('rpCalMethod') === 'ChoiceModel' ? t('neither slider search nor network with the chosen method') : ''; },
@@ -82,10 +82,11 @@ var G = {
 function reason(f) {
     var name = f[0];
     if (name === 'Enabled') { return ''; }
+    if (name === 'Language') { return ''; }   // the pages and the messages keep it
     if (!G.enabled) { return t('plugin off (General tab)'); }
     var ext = EXT_GROUPS.indexOf(f[7]) >= 0;
     if ((ext || NEEDS_SEERR.indexOf(name) >= 0) && !G.seerr) { return t('Seerr not used (Seerr tab)'); }
-    if (ext && name !== 'ExtendedEnabled' && !G.ext) { return t('extended mode off (Extended mode tab)'); }
+    if (ext && name !== 'ExtendedEnabled' && !G.ext && !(name === 'ExtendedPages' && !WHY.TmdbLibraryAnchors())) { return t('extended mode off (Extended mode tab)'); }   // its pages also rank the library
     if (f[7] === 'activity' && name !== 'TrackActivity' && !sw('TrackActivity')) { return t('home activity measurement off'); }
     var fx = name !== 'RequestHalfLifeDays' && name !== 'RequestMaxDays' && /^fx_(.+)$/.exec(f[7]);   // these two: also the watchlists
     if (fx && factorOff(fx[1])) { return factorOff(fx[1]); }

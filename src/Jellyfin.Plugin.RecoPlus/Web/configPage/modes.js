@@ -8,6 +8,7 @@ function setExp(on) {
     store('recoplus.exp', on ? '1' : '0');
     page.classList.toggle('rp-expmode', on);
     $('#rpExp').checked = on;
+    levelHints();
 }
 function devStored() { return stored('recoplus.dev') === '1'; }
 function setDev(on) {
@@ -24,7 +25,7 @@ function levelStored() { var v = stored('recoplus.level'); return /^[123]$/.test
 function levelHints() {
     var lvl = +($('#rpLevel') ? $('#rpLevel').value : 1) || 1;
     page.querySelectorAll('#rpSections .rp-levelhint').forEach(function (h) {
-        var n2 = lvl < 2 ? h.__n2 : 0, n3 = lvl < 3 ? h.__n3 : 0;
+        var exp = page.classList.contains('rp-expmode'), n2 = lvl < 2 ? h.__at('2', exp) : 0, n3 = lvl < 3 ? h.__at('3', exp) : 0;
         h.textContent = '';
         h.classList.toggle('rp-hidden', !(n2 + n3));
         if (!(n2 + n3)) { return; }

@@ -77,6 +77,61 @@ function renderKpis(s) {
     k.appendChild(kpi(t('Home rows'), String(s.hss || '').replace(/\s*\(.*$/, ''), s.hss));
     k.appendChild(kpi(t('User page'), s.userPage || '—'));
 }
+// the report as it came: drawn once, not at each status read (a path unfolded in it stays so)
+var calShown = null;
+function renderCalibration(s) {
+    var cal = s.calibration || {};
+    $('#rpCalState').textContent = cal.running ? tf('running: {0}', percent(dec(String(cal.progress).replace('.', ',')))) : (cal.error ? tf('error: {0}', cal.error) : (cal.at ? tf('last result: {0}', when(cal.at)) : t('never run')));
+    $('#rpCalReportBox').style.display = cal.report ? '' : 'none';
+    $('#rpCalApply').disabled = !(cal.report && !cal.running && !(cal.report.methods || []).every(function (m) { return m.noChange; }));
+    $('#rpCalApply').__recommended = !!(cal.report && cal.report.recommended);
+    $('#rpCalRollback').disabled = !s.canRollback;
+    var key = JSON.stringify([cal.report, cal.running, cal.at]);
+    if (key !== calShown) { calShown = key; renderReport(cal, $('#rpCalReport')); }
+}
+function renderReport(cal, rep) {
+    rep.innerHTML = '';
+    if (!cal.report) { return; }
+    var r = cal.report, g0 = r.current.gain || 1;
+    var rel = function (x) { return percent((x >= 0 ? '+' : '') + fixed(100 * x / g0, 1)); };
+    if (cal.running) { rep.appendChild(el('p', { 'class': 'mute' }, tf('Result of the previous computation ({0}): a new computation is running.', when(cal.at)))); }
+    var tb = el('table');
+    [['', t('Ranking quality'), t('Found in the top 10'), t('top 20')],
+     [t('Current settings'), fixed(r.current.gain || 0, 4), pct(r.current.hit10), pct(r.current.hit20)],
+     [t('Proposed settings'), fixed(r.proposed.gain || 0, 4) + ' (' + rel((r.proposed.gain || 0) - (r.current.gain || 0)) + ')', pct(r.proposed.hit10), pct(r.proposed.hit20)]].forEach(function (row, i) {
+        var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); tb.appendChild(tr);
+    });
+    rep.appendChild(tb);
+    rep.appendChild(el('p', { 'class': 'mute' }, tf('{0} cases across {1} accounts at computation time. Ranking quality = mean of 1/log2(1 + rank of the adopted title), weighted (richer history = more weight, accounts balanced). All differences are relative to the current settings; “cross-validation” = learned without one group of accounts, measured on that group, for each group', r.current.events, r.current.accounts)
+        + (r.folds ? tf(' ({0} groups)', r.folds) : '') + (r.minGain ? tf('; minimum gain to recommend: {0}', percent(fixed(100 * r.minGain, 1))) : '') + '.'));
+    rep.appendChild(el('p', { 'class': r.recommended ? 'ok' : '' }, r.verdict));
+    if (r.methods && r.methods.length) {
+        var mt = el('table');
+        [[t('Method'), t('On history'), t('Cross-validation'), t('95% CI'), t('History'), '']].concat(r.methods.map(function (m) {
+            var tag = (m.method === r.method ? t('kept') : '') + (m.recommended ? ' ✔' : '');
+            if (m.noChange) { return [m.name, ((m.cvPath || []).length > 1 ? t('no step holds up in cross-validation') : t('no change learned')), '—', '—', t(m.sufficiency), tag]; }
+            return [m.name, rel((m.gain || 0) - (r.current.gain || 0)), rel(m.cvDelta), '[' + rel(m.ciLow) + (comma() ? ' ; ' : ', ') + rel(m.ciHigh) + ']', t(m.sufficiency), tag];
+        })).forEach(function (row, i) { var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); mt.appendChild(tr); });
+        rep.appendChild(mt);
+        // path of each method: what it gains on the history and what remains of it in cross-validation
+        r.methods.forEach(function (m) {
+            var n = (m.cvPath || []).length;
+            if (n < 2) { return; }
+            var det = el('details', { 'class': 'rp-dev' });   // detail for development
+            det.appendChild(el('summary', {}, tf(n > 2 ? '{0}: path ({1} steps, kept: {2})' : '{0}: path ({1} step, kept: {2})', m.name, n - 1, m.picked ? m.picked : t('none|feminine'))));
+            var pt = el('table');
+            [[t('Step'), t('On history'), t('Cross-validation')]].concat(m.cvPath.map(function (cv, i) {
+                return [(i === 0 ? t('current') : String(i)) + (i === m.picked ? ' ◀' : ''), rel(m.fitPath[i] || 0), rel(cv)];
+            })).forEach(function (row, i) { var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); pt.appendChild(tr); });
+            det.appendChild(pt);
+            rep.appendChild(det);
+        });
+    }
+    if (r.steps && r.steps.length) {
+        var ul = el('ul'); r.steps.forEach(function (st) { ul.appendChild(el('li', {}, st.Parameter + ' → ' + st.Value)); });
+        rep.appendChild(el('div', { 'class': 'mute' }, t('Proposed changes:'))); rep.appendChild(ul);
+    }
+}
 function renderStatus(s) {
     lastStatus = s;
     // countries: only when the list changed. The status is read every 5 s, and redoing each token field (sorted
@@ -86,11 +141,7 @@ function renderStatus(s) {
         COUNTRIES = s.countries; fillCountrySelects(); refreshTokens(); checkCountries(); statusTouch(); sectionsWhen();
     }
     renderHealth(s);
-    if (waitPreview && s.engine && !s.engine.Running && s.engine.LastFullRun && s.engine.LastFullRun !== waitPreview.last) {
-        waitPreview = null;
-        $('#rpPreviewWait').classList.add('rp-hidden');
-        $('#rpPreviewBtn').click();
-    }
+    previewAwaited(s.engine || {});
     $('#rpVersion').textContent = tf('version {0}', s.version);
     var al = $('#rpAlerts'); al.innerHTML = '';
     // missing plugins first, larger (a part set up cannot work), then the server's alerts
@@ -111,55 +162,7 @@ function renderStatus(s) {
     $('#rpHookUrlState').textContent = s.secrets.webhookUrl;
     $('#rpHookTokenState').textContent = s.secrets.webhookToken;
 
-    var cal = s.calibration || {};
-    $('#rpCalState').textContent = cal.running ? tf('running: {0}', percent(dec(String(cal.progress).replace('.', ',')))) : (cal.error ? tf('error: {0}', cal.error) : (cal.at ? tf('last result: {0}', when(cal.at)) : t('never run')));
-    var box = $('#rpCalReportBox'), rep = $('#rpCalReport');
-    box.style.display = cal.report ? '' : 'none';
-    rep.innerHTML = '';
-    if (cal.report) {
-        var r = cal.report, g0 = r.current.gain || 1;
-        var rel = function (x) { return percent((x >= 0 ? '+' : '') + fixed(100 * x / g0, 1)); };
-        if (cal.running) { rep.appendChild(el('p', { 'class': 'mute' }, tf('Result of the previous computation ({0}): a new computation is running.', when(cal.at)))); }
-        var tb = el('table');
-        [['', t('Ranking quality'), t('Found in the top 10'), t('top 20')],
-         [t('Current settings'), fixed(r.current.gain || 0, 4), pct(r.current.hit10), pct(r.current.hit20)],
-         [t('Proposed settings'), fixed(r.proposed.gain || 0, 4) + ' (' + rel((r.proposed.gain || 0) - (r.current.gain || 0)) + ')', pct(r.proposed.hit10), pct(r.proposed.hit20)]].forEach(function (row, i) {
-            var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); tb.appendChild(tr);
-        });
-        rep.appendChild(tb);
-        rep.appendChild(el('p', { 'class': 'mute' }, tf('{0} cases across {1} accounts at computation time. Ranking quality = mean of 1/log2(1 + rank of the adopted title), weighted (richer history = more weight, accounts balanced). All differences are relative to the current settings; “cross-validation” = learned without one group of accounts, measured on that group, for each group', r.current.events, r.current.accounts)
-            + (r.folds ? tf(' ({0} groups)', r.folds) : '') + (r.minGain ? tf('; minimum gain to recommend: {0}', percent(fixed(100 * r.minGain, 1))) : '') + '.'));
-        rep.appendChild(el('p', { 'class': r.recommended ? 'ok' : '' }, r.verdict));
-        if (r.methods && r.methods.length) {
-            var mt = el('table');
-            [[t('Method'), t('On history'), t('Cross-validation'), t('95% CI'), t('History'), '']].concat(r.methods.map(function (m) {
-                var tag = (m.method === r.method ? t('kept') : '') + (m.recommended ? ' ✔' : '');
-                if (m.noChange) { return [m.name, ((m.cvPath || []).length > 1 ? t('no step holds up in cross-validation') : t('no change learned')), '—', '—', t(m.sufficiency), tag]; }
-                return [m.name, rel((m.gain || 0) - (r.current.gain || 0)), rel(m.cvDelta), '[' + rel(m.ciLow) + (comma() ? ' ; ' : ', ') + rel(m.ciHigh) + ']', t(m.sufficiency), tag];
-            })).forEach(function (row, i) { var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); mt.appendChild(tr); });
-            rep.appendChild(mt);
-            // path of each method: what it gains on the history and what remains of it in cross-validation
-            r.methods.forEach(function (m) {
-                var n = (m.cvPath || []).length;
-                if (n < 2) { return; }
-                var det = el('details', { 'class': 'rp-dev' });   // detail for development
-                det.appendChild(el('summary', {}, tf(n > 2 ? '{0}: path ({1} steps, kept: {2})' : '{0}: path ({1} step, kept: {2})', m.name, n - 1, m.picked ? m.picked : t('none|feminine'))));
-                var pt = el('table');
-                [[t('Step'), t('On history'), t('Cross-validation')]].concat(m.cvPath.map(function (cv, i) {
-                    return [(i === 0 ? t('current') : String(i)) + (i === m.picked ? ' ◀' : ''), rel(m.fitPath[i] || 0), rel(cv)];
-                })).forEach(function (row, i) { var tr = el('tr'); row.forEach(function (c) { tr.appendChild(el(i === 0 ? 'th' : 'td', {}, c)); }); pt.appendChild(tr); });
-                det.appendChild(pt);
-                rep.appendChild(det);
-            });
-        }
-        if (r.steps && r.steps.length) {
-            var ul = el('ul'); r.steps.forEach(function (st) { ul.appendChild(el('li', {}, st.Parameter + ' → ' + st.Value)); });
-            rep.appendChild(el('div', { 'class': 'mute' }, t('Proposed changes:'))); rep.appendChild(ul);
-        }
-    }
-    $('#rpCalApply').disabled = !(cal.report && !cal.running && !(cal.report.methods || []).every(function (m) { return m.noChange; }));
-    $('#rpCalApply').__recommended = !!(cal.report && cal.report.recommended);
-    $('#rpCalRollback').disabled = !s.canRollback;
+    renderCalibration(s);
 
     var sel = $('#rpPreviewUser'), cur = sel.value; sel.innerHTML = '';
     sortByLabel((s.users || []).map(function (u) { return { u: u, label: u.name }; })).forEach(function (x) { var u = x.u; sel.appendChild(el('option', { value: u.id }, u.name + (u.ready ? '' : ' ' + t('(no list)')))); });
@@ -180,57 +183,77 @@ function refresh() {
 var lastStatus = null, waitPreview = null;
 function goTab(name) { page.querySelector('.rp-tab[data-tab="' + name + '"]').click(); }
 function step(list, state, text, label, action) {
+    list.push({ state: state, text: text, label: label, action: action });
+}
+function stepItem(x) {
     var li = el('li');
-    li.appendChild(el('b', { 'class': state === 'ok' ? 'ok' : state === 'warn' ? 'ko' : 'mute' }, state === 'ok' ? '✔' : state === 'warn' ? '⚠' : 'ℹ'));
-    li.appendChild(el('span', { 'class': 'rp-step-text' }, text));
-    if (label) {
-        var b = el('button', { type: 'button', 'class': 'raised' }, label);
-        b.classList.add('emby-button');
-        var out = el('span', { 'class': 'rp-result mute' });
-        b.addEventListener('click', function () { action(b, out); });
+    li.appendChild(el('b', { 'class': x.state === 'ok' ? 'ok' : x.state === 'warn' ? 'ko' : 'mute' }, x.state === 'ok' ? '✔' : x.state === 'warn' ? '⚠' : 'ℹ'));
+    li.appendChild(el('span', { 'class': 'rp-step-text' }, x.text));
+    if (x.label) {
+        var b = el('button', { type: 'button', 'class': 'raised emby-button' }, x.label), out = el('span', { 'class': 'rp-result mute', role: 'status' });
+        b.addEventListener('click', function () { x.action(b, out); });
         li.appendChild(b);
         li.appendChild(out);
     }
-    list.appendChild(li);
-    return state === 'warn' ? 1 : 0;
+    return li;
 }
+var stepsShown = null;
 function renderHealth(s) {
-    var e = s.engine || {}, list = $('#rpSteps'), warn = 0;
-    list.innerHTML = '';
+    var e = s.engine || {}, list = [];
     var total = (s.users || []).length, ready = (s.users || []).filter(function (u) { return u.ready; }).length;
-    if (e.Running) { warn += step(list, 'info', t('Computing…')); }
+    if (e.Running) { step(list, 'info', t('Computing…')); }
     else if (!e.UsersWithRecs) {
-        warn += step(list, 'warn', t('No recommendations yet: run the first computation.'), t('Run the computation'), function (b, out) {
+        step(list, 'warn', t('No recommendations yet: run the first computation.'), t('Run the computation'), function (b, out) {
             b.disabled = true; api('POST', 'Recompute').then(function () { out.textContent = t('started'); refresh(); }, function () { b.disabled = false; });
         });
-    } else { warn += step(list, 'ok', tf('Recommendations ready: {0, plural, one {# account} other {# accounts}} out of {1}.', ready, total)); }
-    if (e.LastError) { warn += step(list, 'warn', t('The last computation failed: see “Last computation error” above.')); }
+    } else { step(list, 'ok', tf('Recommendations ready: {0, plural, one {# account} other {# accounts}} out of {1}.', ready, total)); }
+    if (e.LastError) { step(list, 'warn', t('The last computation failed: see “Last computation error” above.')); }
     var optional = /Home Screen Sections|Jellyfin Enhanced|Media Bar|LocalRecs/;
     var bad = (s.checks || []).filter(function (c) { return !c.ok && !optional.test(c.check); }).length + Object.keys(s.disabled || {}).length;
-    warn += bad ? step(list, 'warn', tf('{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.', bad))
-        : step(list, 'ok', t('Every Jellyfin hook is in place.'));
+    if (bad) { step(list, 'warn', tf('{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.', bad)); }
+    else { step(list, 'ok', t('Every Jellyfin hook is in place.')); }
     var h = s.hssSetup || {};
     var addRows = function (b, out) {
         b.disabled = true;
-        api('POST', 'HomeSections/Setup').then(function (r) { out.textContent = r.message; refresh(); }, function () { b.disabled = false; out.textContent = t('call failed'); });
+        api('POST', 'HomeSections/Setup').then(function (r) { b.disabled = false; out.textContent = r.message; refresh(); }, function () { b.disabled = false; out.textContent = t('call failed'); });
     };
-    if (!h.Present) { warn += step(list, 'warn', t('Home Screen Sections not installed: the sections of the Home tab are not shown (see the warning at the top of the page).')); }
-    else if (!h.Enabled || !h.InTable) { warn += step(list, 'warn', t('The Reco+ rows are not in Home Screen Sections: nothing shows on the home screen.'), t('Add them for me'), addRows); }
-    else if (h.InTable < h.Declared) { warn += step(list, 'info', tf('{0} Reco+ rows out of {1} in Home Screen Sections.', h.InTable, h.Declared), t('Add the others'), addRows); }
-    else { warn += step(list, 'ok', tf('{0} Reco+ rows in Home Screen Sections: each account picks its own.', h.InTable)); }
-    if (!s.seerrEnabled) { warn += step(list, 'info', t('Seerr not connected: library titles only (optional).'), t('Connect Seerr'), function () { goTab('seerr'); }); }
-    else if (!s.seerrOk) { warn += step(list, 'warn', t('Seerr is not responding: titles outside the library and requests are paused.'), t('Check'), function () { goTab('seerr'); }); }
-    else { warn += step(list, 'ok', t('Seerr connected.')); }
+    if (!h.Present) { step(list, 'warn', t('Home Screen Sections not installed: the sections of the Home tab are not shown (see the warning at the top of the page).')); }
+    else if (!h.Enabled || !h.InTable) { step(list, 'warn', t('The Reco+ rows are not in Home Screen Sections: nothing shows on the home screen.'), t('Add them for me'), addRows); }
+    else if (h.InTable < h.Declared) { step(list, 'info', tf('{0} Reco+ rows out of {1} in Home Screen Sections.', h.InTable, h.Declared), t('Add the others'), addRows); }
+    else { step(list, 'ok', tf('{0} Reco+ rows in Home Screen Sections: each account picks its own.', h.InTable)); }
+    if (!s.seerrEnabled) { step(list, 'info', t('Seerr not connected: library titles only (optional).'), t('Connect Seerr'), function () { goTab('seerr'); }); }
+    else if (!s.seerrOk) { step(list, 'warn', t('Seerr is not responding: titles outside the library and requests are paused.'), t('Check'), function () { goTab('seerr'); }); }
+    else { step(list, 'ok', t('Seerr connected.')); }
+    var warn = list.filter(function (x) { return x.state === 'warn'; }).length, key = JSON.stringify(list);
+    // the same steps as at the last read: left as they are (the focus, the answer to a click)
+    if (key !== stepsShown) {
+        stepsShown = key;
+        $('#rpSteps').innerHTML = '';
+        list.forEach(function (x) { $('#rpSteps').appendChild(stepItem(x)); });
+    }
     $('#rpHealth').classList.toggle('warn', warn > 0);
     $('#rpHealthHead').textContent = warn ? tf('{0, plural, one {# point} other {# points}} to look at', warn) : t('Everything works');
 }
-// "Recompute now and see the preview": the preview refreshes at the end of the computation
+// "Recompute now and see the preview": the preview refreshes at the end of the computation, or says that it failed
 function recomputeAndPreview() {
-    waitPreview = { last: lastStatus && lastStatus.engine ? lastStatus.engine.LastFullRun : null };
+    var e = (lastStatus && lastStatus.engine) || {};
+    waitPreview = { last: e.LastFullRun, error: e.LastError };
     $('#rpSaved').classList.add('rp-hidden');
-    $('#rpPreviewWait').classList.remove('rp-hidden');
+    sayWait(t('Computing… the preview will show as soon as it is done.'));
     goTab('apercu');
-    api('POST', 'Recompute').then(refresh, refresh);
+    api('POST', 'Recompute').then(refresh, function () { waitPreview = null; sayWait(t('call failed')); });
+}
+function sayWait(text) {
+    $('#rpPreviewWait').textContent = text;
+    $('#rpPreviewWait').classList.toggle('rp-hidden', !text);
+}
+function previewAwaited(e) {
+    if (!waitPreview || e.Running) { return; }
+    if (e.LastError && e.LastError !== waitPreview.error) { waitPreview = null; sayWait(t('Last computation error') + ' — ' + e.LastError); return; }
+    if (!e.LastFullRun || e.LastFullRun === waitPreview.last) { return; }
+    waitPreview = null;
+    sayWait('');
+    $('#rpPreviewBtn').click();
 }
 
-export { COUNTRIES, recomputeAndPreview, refresh, users };
+export { COUNTRIES, recomputeAndPreview, refresh, sayWait, users };

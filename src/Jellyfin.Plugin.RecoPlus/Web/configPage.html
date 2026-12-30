@@ -495,6 +495,9 @@
                         <button is="emby-button" type="button" class="raised" id="rpCalCancel"><span>Stop</span></button>
                         <span id="rpCalState" class="mute rp-result"></span>
                     </div>
+                    <div class="rp-row">
+                        <button is="emby-button" type="button" class="raised" id="rpCalRollback"><span>Go back to the previous settings</span></button>
+                    </div>
                     <div class="rp-row rp-dev">
                         <button is="emby-button" type="button" class="raised" id="rpCalExport" title="The exact calibration data, to evaluate it elsewhere. Accounts renamed u01, u02… (no name or identifier); what remains is the library and, per account, what it did with each title, with dates."><span>Export the calibration dataset (pseudonymized)</span></button>
                         <span id="rpCalExportState" class="mute rp-result"></span>
@@ -505,7 +508,6 @@
                     <div id="rpCalReport"></div>
                     <div class="rp-row">
                         <button is="emby-button" type="button" class="raised" id="rpCalApply"><span>Apply the proposed settings</span></button>
-                        <button is="emby-button" type="button" class="raised" id="rpCalRollback"><span>Go back to the previous settings</span></button>
                     </div>
                 </div>
             </div>
@@ -578,7 +580,7 @@
           b.disabled = false;
         });
       }
-      var UI_STAMP = "a0e094292ef0";
+      var UI_STAMP = "f656abbc90e4";
       var UI_STALE = "stale";
       function loadUi() {
         if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) {
@@ -996,6 +998,7 @@
         store("recoplus.exp", on2 ? "1" : "0");
         page.classList.toggle("rp-expmode", on2);
         $("#rpExp").checked = on2;
+        levelHints();
       }
       function devStored() {
         return stored("recoplus.dev") === "1";
@@ -1016,7 +1019,7 @@
       function levelHints() {
         var lvl = +($("#rpLevel") ? $("#rpLevel").value : 1) || 1;
         page.querySelectorAll("#rpSections .rp-levelhint").forEach(function(h) {
-          var n2 = lvl < 2 ? h.__n2 : 0, n3 = lvl < 3 ? h.__n3 : 0;
+          var exp = page.classList.contains("rp-expmode"), n2 = lvl < 2 ? h.__at("2", exp) : 0, n3 = lvl < 3 ? h.__at("3", exp) : 0;
           h.textContent = "";
           h.classList.toggle("rp-hidden", !(n2 + n3));
           if (!(n2 + n3)) {
@@ -1147,7 +1150,7 @@
         var start = el("button", { is: "emby-button", type: "button", "class": "raised button-submit", id: "rpExpStart" }, t("Start the test"));
         box.appendChild(start);
         box.appendChild(el("span", { "class": "rp-result", id: "rpExpEstimate" }));
-        box.appendChild(el("p", { "class": "rp-result", id: "rpExpSay" }));
+        box.after(el("p", { "class": "rp-result", id: "rpExpSay", role: "status" }));
         form.setting.addEventListener("change", valueBounds);
         form.values.forEach(function(v2) {
           v2.input.addEventListener("input", estimate);
@@ -1202,7 +1205,7 @@
         var x = lastCfg && lastCfg.Experiment || null, box = $("#rpExpState"), running = !!(x && x.Running);
         box.innerHTML = "";
         $("#rpExpForm").classList.toggle("rp-hidden", running);
-        var why = blocked();
+        var why = running ? "" : blocked();
         $("#rpExpStart").disabled = !!why || running;
         $("#rpExpStart").title = why;
         var say2 = $("#rpExpSay");
@@ -1398,6 +1401,95 @@
         k.appendChild(kpi(t("Home rows"), String(s.hss || "").replace(/\s*\(.*$/, ""), s.hss));
         k.appendChild(kpi(t("User page"), s.userPage || "—"));
       }
+      var calShown = null;
+      function renderCalibration(s) {
+        var cal = s.calibration || {};
+        $("#rpCalState").textContent = cal.running ? tf("running: {0}", percent(dec(String(cal.progress).replace(".", ",")))) : cal.error ? tf("error: {0}", cal.error) : cal.at ? tf("last result: {0}", when(cal.at)) : t("never run");
+        $("#rpCalReportBox").style.display = cal.report ? "" : "none";
+        $("#rpCalApply").disabled = !(cal.report && !cal.running && !(cal.report.methods || []).every(function(m) {
+          return m.noChange;
+        }));
+        $("#rpCalApply").__recommended = !!(cal.report && cal.report.recommended);
+        $("#rpCalRollback").disabled = !s.canRollback;
+        var key = JSON.stringify([cal.report, cal.running, cal.at]);
+        if (key !== calShown) {
+          calShown = key;
+          renderReport(cal, $("#rpCalReport"));
+        }
+      }
+      function renderReport(cal, rep) {
+        rep.innerHTML = "";
+        if (!cal.report) {
+          return;
+        }
+        var r = cal.report, g0 = r.current.gain || 1;
+        var rel = function(x) {
+          return percent((x >= 0 ? "+" : "") + fixed(100 * x / g0, 1));
+        };
+        if (cal.running) {
+          rep.appendChild(el("p", { "class": "mute" }, tf("Result of the previous computation ({0}): a new computation is running.", when(cal.at))));
+        }
+        var tb = el("table");
+        [
+          ["", t("Ranking quality"), t("Found in the top 10"), t("top 20")],
+          [t("Current settings"), fixed(r.current.gain || 0, 4), pct(r.current.hit10), pct(r.current.hit20)],
+          [t("Proposed settings"), fixed(r.proposed.gain || 0, 4) + " (" + rel((r.proposed.gain || 0) - (r.current.gain || 0)) + ")", pct(r.proposed.hit10), pct(r.proposed.hit20)]
+        ].forEach(function(row, i) {
+          var tr = el("tr");
+          row.forEach(function(c) {
+            tr.appendChild(el(i === 0 ? "th" : "td", {}, c));
+          });
+          tb.appendChild(tr);
+        });
+        rep.appendChild(tb);
+        rep.appendChild(el("p", { "class": "mute" }, tf("{0} cases across {1} accounts at computation time. Ranking quality = mean of 1/log2(1 + rank of the adopted title), weighted (richer history = more weight, accounts balanced). All differences are relative to the current settings; “cross-validation” = learned without one group of accounts, measured on that group, for each group", r.current.events, r.current.accounts) + (r.folds ? tf(" ({0} groups)", r.folds) : "") + (r.minGain ? tf("; minimum gain to recommend: {0}", percent(fixed(100 * r.minGain, 1))) : "") + "."));
+        rep.appendChild(el("p", { "class": r.recommended ? "ok" : "" }, r.verdict));
+        if (r.methods && r.methods.length) {
+          var mt = el("table");
+          [[t("Method"), t("On history"), t("Cross-validation"), t("95% CI"), t("History"), ""]].concat(r.methods.map(function(m) {
+            var tag = (m.method === r.method ? t("kept") : "") + (m.recommended ? " ✔" : "");
+            if (m.noChange) {
+              return [m.name, (m.cvPath || []).length > 1 ? t("no step holds up in cross-validation") : t("no change learned"), "—", "—", t(m.sufficiency), tag];
+            }
+            return [m.name, rel((m.gain || 0) - (r.current.gain || 0)), rel(m.cvDelta), "[" + rel(m.ciLow) + (comma() ? " ; " : ", ") + rel(m.ciHigh) + "]", t(m.sufficiency), tag];
+          })).forEach(function(row, i) {
+            var tr = el("tr");
+            row.forEach(function(c) {
+              tr.appendChild(el(i === 0 ? "th" : "td", {}, c));
+            });
+            mt.appendChild(tr);
+          });
+          rep.appendChild(mt);
+          r.methods.forEach(function(m) {
+            var n = (m.cvPath || []).length;
+            if (n < 2) {
+              return;
+            }
+            var det = el("details", { "class": "rp-dev" });
+            det.appendChild(el("summary", {}, tf(n > 2 ? "{0}: path ({1} steps, kept: {2})" : "{0}: path ({1} step, kept: {2})", m.name, n - 1, m.picked ? m.picked : t("none|feminine"))));
+            var pt = el("table");
+            [[t("Step"), t("On history"), t("Cross-validation")]].concat(m.cvPath.map(function(cv, i) {
+              return [(i === 0 ? t("current") : String(i)) + (i === m.picked ? " ◀" : ""), rel(m.fitPath[i] || 0), rel(cv)];
+            })).forEach(function(row, i) {
+              var tr = el("tr");
+              row.forEach(function(c) {
+                tr.appendChild(el(i === 0 ? "th" : "td", {}, c));
+              });
+              pt.appendChild(tr);
+            });
+            det.appendChild(pt);
+            rep.appendChild(det);
+          });
+        }
+        if (r.steps && r.steps.length) {
+          var ul = el("ul");
+          r.steps.forEach(function(st) {
+            ul.appendChild(el("li", {}, st.Parameter + " → " + st.Value));
+          });
+          rep.appendChild(el("div", { "class": "mute" }, t("Proposed changes:")));
+          rep.appendChild(ul);
+        }
+      }
       function renderStatus(s) {
         lastStatus = s;
         if (Array.isArray(s.countries) && JSON.stringify(s.countries) !== countriesSeen) {
@@ -1410,11 +1502,7 @@
           sectionsWhen();
         }
         renderHealth(s);
-        if (waitPreview && s.engine && !s.engine.Running && s.engine.LastFullRun && s.engine.LastFullRun !== waitPreview.last) {
-          waitPreview = null;
-          $("#rpPreviewWait").classList.add("rp-hidden");
-          $("#rpPreviewBtn").click();
-        }
+        previewAwaited(s.engine || {});
         $("#rpVersion").textContent = tf("version {0}", s.version);
         var al = $("#rpAlerts");
         al.innerHTML = "";
@@ -1455,85 +1543,7 @@
         $("#rpSeerrKeyState").textContent = s.secrets.seerrApiKey;
         $("#rpHookUrlState").textContent = s.secrets.webhookUrl;
         $("#rpHookTokenState").textContent = s.secrets.webhookToken;
-        var cal = s.calibration || {};
-        $("#rpCalState").textContent = cal.running ? tf("running: {0}", percent(dec(String(cal.progress).replace(".", ",")))) : cal.error ? tf("error: {0}", cal.error) : cal.at ? tf("last result: {0}", when(cal.at)) : t("never run");
-        var box = $("#rpCalReportBox"), rep = $("#rpCalReport");
-        box.style.display = cal.report ? "" : "none";
-        rep.innerHTML = "";
-        if (cal.report) {
-          var r = cal.report, g0 = r.current.gain || 1;
-          var rel = function(x) {
-            return percent((x >= 0 ? "+" : "") + fixed(100 * x / g0, 1));
-          };
-          if (cal.running) {
-            rep.appendChild(el("p", { "class": "mute" }, tf("Result of the previous computation ({0}): a new computation is running.", when(cal.at))));
-          }
-          var tb = el("table");
-          [
-            ["", t("Ranking quality"), t("Found in the top 10"), t("top 20")],
-            [t("Current settings"), fixed(r.current.gain || 0, 4), pct(r.current.hit10), pct(r.current.hit20)],
-            [t("Proposed settings"), fixed(r.proposed.gain || 0, 4) + " (" + rel((r.proposed.gain || 0) - (r.current.gain || 0)) + ")", pct(r.proposed.hit10), pct(r.proposed.hit20)]
-          ].forEach(function(row, i) {
-            var tr = el("tr");
-            row.forEach(function(c) {
-              tr.appendChild(el(i === 0 ? "th" : "td", {}, c));
-            });
-            tb.appendChild(tr);
-          });
-          rep.appendChild(tb);
-          rep.appendChild(el("p", { "class": "mute" }, tf("{0} cases across {1} accounts at computation time. Ranking quality = mean of 1/log2(1 + rank of the adopted title), weighted (richer history = more weight, accounts balanced). All differences are relative to the current settings; “cross-validation” = learned without one group of accounts, measured on that group, for each group", r.current.events, r.current.accounts) + (r.folds ? tf(" ({0} groups)", r.folds) : "") + (r.minGain ? tf("; minimum gain to recommend: {0}", percent(fixed(100 * r.minGain, 1))) : "") + "."));
-          rep.appendChild(el("p", { "class": r.recommended ? "ok" : "" }, r.verdict));
-          if (r.methods && r.methods.length) {
-            var mt = el("table");
-            [[t("Method"), t("On history"), t("Cross-validation"), t("95% CI"), t("History"), ""]].concat(r.methods.map(function(m) {
-              var tag = (m.method === r.method ? t("kept") : "") + (m.recommended ? " ✔" : "");
-              if (m.noChange) {
-                return [m.name, (m.cvPath || []).length > 1 ? t("no step holds up in cross-validation") : t("no change learned"), "—", "—", t(m.sufficiency), tag];
-              }
-              return [m.name, rel((m.gain || 0) - (r.current.gain || 0)), rel(m.cvDelta), "[" + rel(m.ciLow) + (comma() ? " ; " : ", ") + rel(m.ciHigh) + "]", t(m.sufficiency), tag];
-            })).forEach(function(row, i) {
-              var tr = el("tr");
-              row.forEach(function(c) {
-                tr.appendChild(el(i === 0 ? "th" : "td", {}, c));
-              });
-              mt.appendChild(tr);
-            });
-            rep.appendChild(mt);
-            r.methods.forEach(function(m) {
-              var n = (m.cvPath || []).length;
-              if (n < 2) {
-                return;
-              }
-              var det = el("details", { "class": "rp-dev" });
-              det.appendChild(el("summary", {}, tf(n > 2 ? "{0}: path ({1} steps, kept: {2})" : "{0}: path ({1} step, kept: {2})", m.name, n - 1, m.picked ? m.picked : t("none|feminine"))));
-              var pt = el("table");
-              [[t("Step"), t("On history"), t("Cross-validation")]].concat(m.cvPath.map(function(cv, i) {
-                return [(i === 0 ? t("current") : String(i)) + (i === m.picked ? " ◀" : ""), rel(m.fitPath[i] || 0), rel(cv)];
-              })).forEach(function(row, i) {
-                var tr = el("tr");
-                row.forEach(function(c) {
-                  tr.appendChild(el(i === 0 ? "th" : "td", {}, c));
-                });
-                pt.appendChild(tr);
-              });
-              det.appendChild(pt);
-              rep.appendChild(det);
-            });
-          }
-          if (r.steps && r.steps.length) {
-            var ul = el("ul");
-            r.steps.forEach(function(st) {
-              ul.appendChild(el("li", {}, st.Parameter + " → " + st.Value));
-            });
-            rep.appendChild(el("div", { "class": "mute" }, t("Proposed changes:")));
-            rep.appendChild(ul);
-          }
-        }
-        $("#rpCalApply").disabled = !(cal.report && !cal.running && !(cal.report.methods || []).every(function(m) {
-          return m.noChange;
-        }));
-        $("#rpCalApply").__recommended = !!(cal.report && cal.report.recommended);
-        $("#rpCalRollback").disabled = !s.canRollback;
+        renderCalibration(s);
         var sel = $("#rpPreviewUser"), cur = sel.value;
         sel.innerHTML = "";
         sortByLabel((s.users || []).map(function(u) {
@@ -1570,32 +1580,32 @@
         page.querySelector('.rp-tab[data-tab="' + name + '"]').click();
       }
       function step(list, state2, text, label, action) {
+        list.push({ state: state2, text, label, action });
+      }
+      function stepItem(x) {
         var li = el("li");
-        li.appendChild(el("b", { "class": state2 === "ok" ? "ok" : state2 === "warn" ? "ko" : "mute" }, state2 === "ok" ? "✔" : state2 === "warn" ? "⚠" : "ℹ"));
-        li.appendChild(el("span", { "class": "rp-step-text" }, text));
-        if (label) {
-          var b = el("button", { type: "button", "class": "raised" }, label);
-          b.classList.add("emby-button");
-          var out = el("span", { "class": "rp-result mute" });
+        li.appendChild(el("b", { "class": x.state === "ok" ? "ok" : x.state === "warn" ? "ko" : "mute" }, x.state === "ok" ? "✔" : x.state === "warn" ? "⚠" : "ℹ"));
+        li.appendChild(el("span", { "class": "rp-step-text" }, x.text));
+        if (x.label) {
+          var b = el("button", { type: "button", "class": "raised emby-button" }, x.label), out = el("span", { "class": "rp-result mute", role: "status" });
           b.addEventListener("click", function() {
-            action(b, out);
+            x.action(b, out);
           });
           li.appendChild(b);
           li.appendChild(out);
         }
-        list.appendChild(li);
-        return state2 === "warn" ? 1 : 0;
+        return li;
       }
+      var stepsShown = null;
       function renderHealth(s) {
-        var e = s.engine || {}, list = $("#rpSteps"), warn = 0;
-        list.innerHTML = "";
+        var e = s.engine || {}, list = [];
         var total = (s.users || []).length, ready2 = (s.users || []).filter(function(u) {
           return u.ready;
         }).length;
         if (e.Running) {
-          warn += step(list, "info", t("Computing…"));
+          step(list, "info", t("Computing…"));
         } else if (!e.UsersWithRecs) {
-          warn += step(list, "warn", t("No recommendations yet: run the first computation."), t("Run the computation"), function(b, out) {
+          step(list, "warn", t("No recommendations yet: run the first computation."), t("Run the computation"), function(b, out) {
             b.disabled = true;
             api("POST", "Recompute").then(function() {
               out.textContent = t("started");
@@ -1605,20 +1615,25 @@
             });
           });
         } else {
-          warn += step(list, "ok", tf("Recommendations ready: {0, plural, one {# account} other {# accounts}} out of {1}.", ready2, total));
+          step(list, "ok", tf("Recommendations ready: {0, plural, one {# account} other {# accounts}} out of {1}.", ready2, total));
         }
         if (e.LastError) {
-          warn += step(list, "warn", t("The last computation failed: see “Last computation error” above."));
+          step(list, "warn", t("The last computation failed: see “Last computation error” above."));
         }
         var optional = /Home Screen Sections|Jellyfin Enhanced|Media Bar|LocalRecs/;
         var bad = (s.checks || []).filter(function(c) {
           return !c.ok && !optional.test(c.check);
         }).length + Object.keys(s.disabled || {}).length;
-        warn += bad ? step(list, "warn", tf("{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.", bad)) : step(list, "ok", t("Every Jellyfin hook is in place."));
+        if (bad) {
+          step(list, "warn", tf("{0, plural, one {# hook} other {# hooks}} to look at: see “Compatibility and dependencies” below.", bad));
+        } else {
+          step(list, "ok", t("Every Jellyfin hook is in place."));
+        }
         var h = s.hssSetup || {};
         var addRows = function(b, out) {
           b.disabled = true;
           api("POST", "HomeSections/Setup").then(function(r) {
+            b.disabled = false;
             out.textContent = r.message;
             refresh();
           }, function() {
@@ -1627,34 +1642,68 @@
           });
         };
         if (!h.Present) {
-          warn += step(list, "warn", t("Home Screen Sections not installed: the sections of the Home tab are not shown (see the warning at the top of the page)."));
+          step(list, "warn", t("Home Screen Sections not installed: the sections of the Home tab are not shown (see the warning at the top of the page)."));
         } else if (!h.Enabled || !h.InTable) {
-          warn += step(list, "warn", t("The Reco+ rows are not in Home Screen Sections: nothing shows on the home screen."), t("Add them for me"), addRows);
+          step(list, "warn", t("The Reco+ rows are not in Home Screen Sections: nothing shows on the home screen."), t("Add them for me"), addRows);
         } else if (h.InTable < h.Declared) {
-          warn += step(list, "info", tf("{0} Reco+ rows out of {1} in Home Screen Sections.", h.InTable, h.Declared), t("Add the others"), addRows);
+          step(list, "info", tf("{0} Reco+ rows out of {1} in Home Screen Sections.", h.InTable, h.Declared), t("Add the others"), addRows);
         } else {
-          warn += step(list, "ok", tf("{0} Reco+ rows in Home Screen Sections: each account picks its own.", h.InTable));
+          step(list, "ok", tf("{0} Reco+ rows in Home Screen Sections: each account picks its own.", h.InTable));
         }
         if (!s.seerrEnabled) {
-          warn += step(list, "info", t("Seerr not connected: library titles only (optional)."), t("Connect Seerr"), function() {
+          step(list, "info", t("Seerr not connected: library titles only (optional)."), t("Connect Seerr"), function() {
             goTab("seerr");
           });
         } else if (!s.seerrOk) {
-          warn += step(list, "warn", t("Seerr is not responding: titles outside the library and requests are paused."), t("Check"), function() {
+          step(list, "warn", t("Seerr is not responding: titles outside the library and requests are paused."), t("Check"), function() {
             goTab("seerr");
           });
         } else {
-          warn += step(list, "ok", t("Seerr connected."));
+          step(list, "ok", t("Seerr connected."));
+        }
+        var warn = list.filter(function(x) {
+          return x.state === "warn";
+        }).length, key = JSON.stringify(list);
+        if (key !== stepsShown) {
+          stepsShown = key;
+          $("#rpSteps").innerHTML = "";
+          list.forEach(function(x) {
+            $("#rpSteps").appendChild(stepItem(x));
+          });
         }
         $("#rpHealth").classList.toggle("warn", warn > 0);
         $("#rpHealthHead").textContent = warn ? tf("{0, plural, one {# point} other {# points}} to look at", warn) : t("Everything works");
       }
       function recomputeAndPreview() {
-        waitPreview = { last: lastStatus && lastStatus.engine ? lastStatus.engine.LastFullRun : null };
+        var e = lastStatus && lastStatus.engine || {};
+        waitPreview = { last: e.LastFullRun, error: e.LastError };
         $("#rpSaved").classList.add("rp-hidden");
-        $("#rpPreviewWait").classList.remove("rp-hidden");
+        sayWait(t("Computing… the preview will show as soon as it is done."));
         goTab("apercu");
-        api("POST", "Recompute").then(refresh, refresh);
+        api("POST", "Recompute").then(refresh, function() {
+          waitPreview = null;
+          sayWait(t("call failed"));
+        });
+      }
+      function sayWait(text) {
+        $("#rpPreviewWait").textContent = text;
+        $("#rpPreviewWait").classList.toggle("rp-hidden", !text);
+      }
+      function previewAwaited(e) {
+        if (!waitPreview || e.Running) {
+          return;
+        }
+        if (e.LastError && e.LastError !== waitPreview.error) {
+          waitPreview = null;
+          sayWait(t("Last computation error") + " — " + e.LastError);
+          return;
+        }
+        if (!e.LastFullRun || e.LastFullRun === waitPreview.last) {
+          return;
+        }
+        waitPreview = null;
+        sayWait("");
+        $("#rpPreviewBtn").click();
       }
     
       // src/Jellyfin.Plugin.RecoPlus/Web/configPage/tokens.js
@@ -2008,7 +2057,7 @@
           case "AnchorRows":
             return c.Anchored ? "" : t("section not anchored");
           case "DiversityPercent":
-            return !sw("SectionDiversity") ? t("diversity applied to the account's list (common settings)") : !sw("Mmr") ? t("diversity off (common settings)") : c.Anchored ? t("anchored section: similarity and taste make the order") : list ? t("current list: trend and taste order") : c.Pins ? t("section with pinned titles: the account's list as is") : c.OrderBy !== "Taste" ? t("another order chosen") : "";
+            return !sw("SectionDiversity") ? t("diversity applied to the account's list (common settings)") : !(val("Diversity") === "Calibrated" ? num("CalibrationStrength") > 0 : sw("Mmr")) ? t("diversity off (common settings)") : c.Anchored ? t("anchored section: similarity and taste make the order") : list ? t("current list: trend and taste order") : c.Pins ? t("section with pinned titles: the account's list as is") : c.OrderBy !== "Taste" ? t("another order chosen") : "";
           case "Title":
             return c.Kind === "Split" && (c.TitleMovies || "").trim() && (c.TitleSeries || "").trim() ? t("both rows have their own title") : "";
           case "RepeatPercent":
@@ -2137,13 +2186,8 @@
       function same(a, b) {
         return JSON.stringify(a) === JSON.stringify(b);
       }
-      function lowSet(list) {
-        return (list || []).map(function(x) {
-          return String(x).toLowerCase();
-        }).sort();
-      }
       function bulkModel(picked) {
-        var V = { Id: "bulk", __bulk: true, __partial: {} }, start = {}, differ = {};
+        var V = { Id: "bulk", __bulk: true, __partial: {} }, start = {}, differ = {}, some = {};
         SF.forEach(function(f) {
           var k = f[0], vals = picked.map(function(c) {
             return c[k];
@@ -2163,6 +2207,9 @@
             V[k] = union.slice();
             start[k] = union.slice();
             V.__partial[k] = { counts, total: picked.length };
+            some[k] = union.filter(function(x) {
+              return counts[String(x).toLowerCase()] < picked.length;
+            });
             return;
           }
           var common = vals.every(function(v2) {
@@ -2174,7 +2221,7 @@
             differ[k] = true;
           }
         });
-        return { V, start, differ };
+        return { V, start, differ, some };
       }
       function low(list) {
         return (list || []).map(function(x) {
@@ -2193,12 +2240,21 @@
         });
       }
       function bulkChange(M, k) {
-        return isTokens(k) ? { added: without(M.V[k], M.start[k]), removed: without(M.start[k], M.V[k]) } : { value: M.V[k] };
+        if (!isTokens(k)) {
+          return { value: M.V[k] };
+        }
+        var part = M.V.__partial[k], spread = M.some[k].filter(function(x) {
+          return part.counts[String(x).toLowerCase()] === part.total;
+        });
+        return { added: without(M.V[k], without(M.start[k], spread)), removed: without(M.start[k], M.V[k]) };
       }
       function bulkAgain(M, pending) {
         Object.keys(pending).forEach(function(k) {
           var p = pending[k];
           M.V[k] = p.added ? without(M.V[k], p.removed.concat(p.added)).concat(p.added) : p.value;
+          (p.added || []).forEach(function(x) {
+            M.V.__partial[k].counts[String(x).toLowerCase()] = M.V.__partial[k].total;
+          });
           delete M.differ[k];
         });
       }
@@ -2291,7 +2347,8 @@
           if (!f) {
             return false;
           }
-          return f[2] === "tokens" ? !same(lowSet(V[k]), lowSet(start[k])) : V[k] !== void 0 && !same(V[k], start[k]);
+          var p = bulkChange(M, k);
+          return p.added ? p.added.length + p.removed.length > 0 : V[k] !== void 0 && !same(V[k], start[k]);
         };
         var states = stateLabels(body);
         var apply = el("button", { is: "emby-button", type: "button", "class": "raised button-submit" });
@@ -2485,8 +2542,11 @@
         } else if (card && card.__shape !== cardShape(c)) {
           renderSection(c);
         } else {
-          refreshHeads(c);
+          refreshHeads(c, card && card.__anchored);
           sectionsWhen(c);
+        }
+        if (card) {
+          card.__anchored = c && c.Anchored;
         }
         secsTouch();
       }
@@ -2575,12 +2635,11 @@
         });
         var shownHere = SF.filter(shows);
         var hint = el("p", { "class": "rp-levelhint" });
-        hint.__n2 = shownHere.filter(function(f) {
-          return f[8] === "2";
-        }).length;
-        hint.__n3 = shownHere.filter(function(f) {
-          return f[8] === "3";
-        }).length;
+        hint.__at = function(level, exp) {
+          return shownHere.filter(function(f) {
+            return f[8] === level && (exp || !EXPERIMENTAL[f[0]]);
+          }).length;
+        };
         body.appendChild(hint);
         tagExp(body);
       }
@@ -2633,8 +2692,8 @@
         }
         sectionsWhen(c);
       }
-      function refreshHeads(only) {
-        page.querySelectorAll(only && !only.Anchored ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : "#rpSections .rp-section").forEach(function(card) {
+      function refreshHeads(only, wasAnchored) {
+        page.querySelectorAll(only && !only.Anchored && !wasAnchored ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : "#rpSections .rp-section").forEach(function(card) {
           var c = SECS.filter(function(x) {
             return x.Id === card.getAttribute("data-id");
           })[0];
@@ -2680,6 +2739,10 @@
             tog.setAttribute("aria-label", tf("Section settings: {0}", name));
           }
         });
+      }
+      function focusCard(id) {
+        var tog = id && $('#rpSections .rp-section[data-id="' + id + '"] .rp-toggle') || $("#rpSectionAdd");
+        tog.focus({ preventScroll: true });
       }
       function buildCard(c) {
         var card = el("div", { "class": "rp-section" + (c.Enabled !== false ? "" : " rp-cs-off"), "data-id": c.Id });
@@ -2735,6 +2798,7 @@
           SECS.splice(SECS.indexOf(c) + 1, 0, cp);
           secReveal(cp.Id);
           secChanged(cp, "all");
+          focusCard(cp.Id);
         });
         var del = el("button", { is: "emby-button", type: "button", "class": "raised" });
         del.appendChild(el("span", {}, t("Delete")));
@@ -2742,10 +2806,12 @@
           if (!window.confirm(tf("Delete the section “{0}”? It also leaves Home Screen Sections.", secTitle(c)))) {
             return;
           }
+          var at = SECS.indexOf(c);
           setSecs(SECS.filter(function(x) {
             return x.Id !== c.Id;
           }));
           secChanged(c, "all");
+          focusCard((SECS[at] || SECS[at - 1] || {}).Id);
         });
         head.appendChild(dup);
         head.appendChild(del);
@@ -2772,6 +2838,7 @@
           return sfShows(c, f);
         });
         card.__shape = cardShape(c);
+        card.__anchored = c.Anchored;
         return card;
       }
       function sectionsWhen(only) {
@@ -2930,6 +2997,9 @@
         MovieRecsArrivedFirst: function() {
           return val("MovieRecsSection") === "Jellyfin" ? t("Jellyfin answers") : num("RequestArrivedDays") > 0 ? "" : t("no arrived request placed on top");
         },
+        TmdbLibraryAnchors: function() {
+          return srcOff("UseTmdbLibrarySignal") || factorOff("WTmdbAgreement");
+        },
         TrendingShare: function() {
           return factorOff("WPopularity");
         },
@@ -3041,11 +3111,6 @@
         NewEpisodesMaxDays: function() {
           return num("NewEpisodesPinned") > 0 ? "" : t("nothing placed first");
         },
-        SagaMax: function() {
-          return secsRead().some(function(c) {
-            return c.Enabled !== false && c.Saga !== false;
-          }) ? "" : t("no section applies the saga rule");
-        },
         CalibrationPasses: function() {
           return /^(ChoiceModel|Neural)$/.test(v("rpCalMethod") || "") ? t("no slider search with the chosen method") : "";
         },
@@ -3101,6 +3166,9 @@
         if (name === "Enabled") {
           return "";
         }
+        if (name === "Language") {
+          return "";
+        }
         if (!G.enabled) {
           return t("plugin off (General tab)");
         }
@@ -3108,7 +3176,7 @@
         if ((ext || NEEDS_SEERR.indexOf(name) >= 0) && !G.seerr) {
           return t("Seerr not used (Seerr tab)");
         }
-        if (ext && name !== "ExtendedEnabled" && !G.ext) {
+        if (ext && name !== "ExtendedEnabled" && !G.ext && !(name === "ExtendedPages" && !WHY.TmdbLibraryAnchors())) {
           return t("extended mode off (Extended mode tab)");
         }
         if (f[7] === "activity" && name !== "TrackActivity" && !sw("TrackActivity")) {
@@ -3335,7 +3403,7 @@
         var m = el("span", { "class": "rp-mult" });
         var sync = function() {
           var on2 = $("#" + id + "_on").checked;
-          range.disabled = !on2;
+          range.disabled = !on2 || !!row.getAttribute("data-why");
           row.classList.toggle("off", !on2);
           if (on2) {
             m.removeAttribute("aria-disabled");
@@ -3616,6 +3684,7 @@
         sectionsFill(cfg);
         applyWhen();
         boldLabel();
+        checkCountries();
       }
       function read(cfg) {
         F.forEach(function(f) {
@@ -4126,6 +4195,9 @@
               lastCfg.CalibrationMethod = v2;
             }
             return ApiClient.updatePluginConfiguration(pluginId, cfg);
+          }).then(null, function() {
+            $("#rpCalData").className = "rp-result ko";
+            $("#rpCalData").textContent = t("saving failed");
           });
         });
         page.querySelector('.rp-tab[data-tab="calibrage"]').addEventListener("click", calLoad);
@@ -4240,6 +4312,7 @@
         });
         wireCalibration();
         $("#rpPreviewBtn").addEventListener("click", function() {
+          sayWait("");
           api("GET", "Preview?userId=" + encodeURIComponent($("#rpPreviewUser").value)).then(function(r) {
             renderCards(r.cards || []);
             var hid = $("#rpPreviewHidden"), hr = r.hiddenRows || [];
@@ -4266,6 +4339,11 @@
                 tb.appendChild(tr);
               });
             }
+          }, function() {
+            renderCards([]);
+            $("#rpPreviewHidden").hidden = true;
+            $("#rpPreviewSourcesBox").classList.add("rp-hidden");
+            sayWait(t("call failed"));
           });
         });
       }

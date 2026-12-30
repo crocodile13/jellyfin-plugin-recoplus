@@ -1,4 +1,4 @@
-import { control, idOf, secsTouch, sliderText, tagExp, tip, touch } from './fields.js';
+import { EXPERIMENTAL, control, idOf, secsTouch, sliderText, tagExp, tip, touch } from './fields.js';
 import { G } from './greying.js';
 import { LANG, t, tf } from './i18n.js';
 import { levelHints } from './modes.js';
@@ -79,7 +79,8 @@ function secChanged(c, rebuild) {
     if (c && c.__bulk) { c.__changed(); return; }   // editor of several sections: nothing changes before "Apply", it only says what will
     usageOptions();
     var card = c && $('#rpSections .rp-section[data-id="' + c.Id + '"]');
-    if (rebuild === 'all') { renderSections(); } else if (card && card.__shape !== cardShape(c)) { renderSection(c); } else { refreshHeads(c); sectionsWhen(c); }
+    if (rebuild === 'all') { renderSections(); } else if (card && card.__shape !== cardShape(c)) { renderSection(c); } else { refreshHeads(c, card && card.__anchored); sectionsWhen(c); }
+    if (card) { card.__anchored = c && c.Anchored; }
     secsTouch();
 }
 function secMove(i, d) {
@@ -148,8 +149,8 @@ function secBody(c, body, shows) {
     // settings of this section the display level hides: said discreetly, at the bottom of the unfolded card
     var shownHere = SF.filter(shows);
     var hint = el('p', { 'class': 'rp-levelhint' });
-    hint.__n2 = shownHere.filter(function (f) { return f[8] === '2'; }).length;
-    hint.__n3 = shownHere.filter(function (f) { return f[8] === '3'; }).length;
+    // the experimental ones only count when they can be shown (experimental mode)
+    hint.__at = function (level, exp) { return shownHere.filter(function (f) { return f[8] === level && (exp || !EXPERIMENTAL[f[0]]); }).length; };
     body.appendChild(hint);
     tagExp(body);
 }
@@ -191,9 +192,9 @@ function renderSection(c) {
 }
 // What a card shows from the others, updated in place: its name and summary (the rank of an anchored section counts
 // the active anchored ones before it), the labels naming it, and which moves are possible
-// only: the card that changed; an anchored one also renumbers the liked titles of the anchored cards after it
-function refreshHeads(only) {
-    page.querySelectorAll(only && !only.Anchored ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : '#rpSections .rp-section').forEach(function (card) {
+// only: the card that changed; one that is or was anchored also renumbers the liked titles of the anchored cards after it
+function refreshHeads(only, wasAnchored) {
+    page.querySelectorAll(only && !only.Anchored && !wasAnchored ? '#rpSections .rp-section[data-id="' + only.Id + '"]' : '#rpSections .rp-section').forEach(function (card) {
         var c = SECS.filter(function (x) { return x.Id === card.getAttribute('data-id'); })[0];
         if (!c) { return; }
         var i = SECS.indexOf(c), name = secTitle(c);
@@ -218,6 +219,11 @@ function refreshHeads(only) {
         var tog = card.querySelector('.rp-toggle');
         if (tog) { tog.setAttribute('aria-label', tf('Section settings: {0}', name)); }
     });
+}
+// the keyboard goes on from the card made, or from the one that takes the place of a deleted one
+function focusCard(id) {
+    var tog = (id && $('#rpSections .rp-section[data-id="' + id + '"] .rp-toggle')) || $('#rpSectionAdd');
+    tog.focus({ preventScroll: true });
 }
 function buildCard(c) {
         var card = el('div', { 'class': 'rp-section' + (c.Enabled !== false ? '' : ' rp-cs-off'), 'data-id': c.Id });
@@ -266,12 +272,15 @@ function buildCard(c) {
             SECS.splice(SECS.indexOf(c) + 1, 0, cp);
             secReveal(cp.Id);
             secChanged(cp, 'all');
+            focusCard(cp.Id);
         });
         var del = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }); del.appendChild(el('span', {}, t('Delete')));
         del.addEventListener('click', function () {
             if (!window.confirm(tf('Delete the section “{0}”? It also leaves Home Screen Sections.', secTitle(c)))) { return; }
+            var at = SECS.indexOf(c);
             setSecs(SECS.filter(function (x) { return x.Id !== c.Id; }));
             secChanged(c, 'all');
+            focusCard((SECS[at] || SECS[at - 1] || {}).Id);
         });
         head.appendChild(dup);
         head.appendChild(del);
@@ -292,6 +301,7 @@ function buildCard(c) {
         card.appendChild(body);
         secBody(c, body, function (f) { return sfShows(c, f); });
         card.__shape = cardShape(c);
+        card.__anchored = c.Anchored;
         return card;
 }
 
