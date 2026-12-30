@@ -293,7 +293,7 @@ public sealed partial class RecoService
     {
         lock (_vecLock)
         {
-            (_library, _vectors) = (lib, vec);
+            (_library, _genres, _vectors) = (lib, new GenreAgreement(lib.Titles.Values), vec);
         }
 
         Status.UsersWithRecs = _recs.Count;

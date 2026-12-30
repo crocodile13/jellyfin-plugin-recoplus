@@ -80,8 +80,9 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
 
         var vec = Reco.Vectors;
         var lib = Reco.Library;
+        var genres = Reco.GenresInCommon;
         var id = item.Id.ToString("N");
-        if (vec is null || lib is null || !vec.TryGetValue(id, out var v) || !lib.Titles.TryGetValue(id, out var src))
+        if (vec is null || lib is null || genres is null || !vec.TryGetValue(id, out var v) || !lib.Titles.TryGetValue(id, out var src))
         {
             return null; // not computed yet: Jellyfin's answer
         }
@@ -99,7 +100,7 @@ public sealed class SimilarItemsManagerDecorator : ISimilarItemsManager
                 continue;
             }
 
-            double sim = v.Dot(tv);
+            double sim = GenreAgreement.Weigh(v.Dot(tv), genres.Of(src, t));
             if (sim <= 0.02)
             {
                 continue;

@@ -73,7 +73,7 @@ public sealed partial class RecoService
         var layouts = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var pinnedSet = new HashSet<string>(pinned, StringComparer.Ordinal);
         var placing = new Placing(vec, secs, rowOpts, general, recs, poolIdx, pools, joint, jointExt, libKeys, discoveryVotes, taken, placed,
-            layouts, pinnedSet, cfg, noiseSeed, titles, now);
+            layouts, pinnedSet, cfg, noiseSeed, titles, ctx.Genres, now);
         var home = HomeRows.Allocate(ctx, vec, key, pinned.Concat(hv.Shaped).ToList(), hv.Ordered, hv.Sc, rowOpts, placing.Fit);
         (hv.View.Rows, hv.View.RowAnchors, hv.View.RowAnchorIds, hv.View.Layouts) = (home.Rows, home.Anchors, home.AnchorIds, layouts);
         return placed;
@@ -87,7 +87,7 @@ public sealed partial class RecoService
         List<(string Id, ExternalRec Rec)> general, List<(string Id, ExternalRec Rec)> recs, Dictionary<string, HashSet<int>> poolIdx,
         Dictionary<string, ListPool> pools, Dictionary<string, double> joint, Dictionary<string, double> jointExt, double[] libKeys,
         int discoveryVotes, HashSet<int> taken, List<(ExternalRec, string, int)> placed, Dictionary<string, List<string>> layouts,
-        HashSet<string> pinnedSet, Configuration.PluginConfiguration cfg, string noiseSeed, IReadOnlyDictionary<string, Title> titles, double now)
+        HashSet<string> pinnedSet, Configuration.PluginConfiguration cfg, string noiseSeed, IReadOnlyDictionary<string, Title> titles, GenreAgreement genres, double now)
     {
         /// <summary>A row's titles outside the library: callback of <see cref="HomeRows.Allocate"/> (see its <c>fit</c>).</summary>
         public int Fit(string row, string? anchor, IReadOnlyList<string> shown)
@@ -156,8 +156,10 @@ public sealed partial class RecoService
         Func<string, double> rank = Key;
         if (anchor is not null && vec.TryGetValue(anchor, out var av))
         {
-            double Sim(string id) => vec.TryGetValue(id, out var v) ? av.Dot(v) : 0;
-            cand = cand.Where(i => Sim(recs[i].Id) >= HomeRows.MinSimilarity).ToList();
+            // like the row's library titles: close enough, with a genre in common, the shared genres weighing in the order
+            double Agreement(string id) => genres.Of(titles[anchor], titles[id]);
+            double Sim(string id) => vec.TryGetValue(id, out var v) ? GenreAgreement.Weigh(av.Dot(v), Agreement(id)) : 0;
+            cand = cand.Where(i => vec.TryGetValue(recs[i].Id, out var v) && av.Dot(v) >= HomeRows.MinSimilarity && Agreement(recs[i].Id) > 0).ToList();
             var taste = Normalized(0.0);
             double ws = hs.SimilarityShare, wt = HomeRows.Complement(ws);
             rank = id => (ws * Sim(id)) + (wt * taste(id));
@@ -258,10 +260,12 @@ public sealed partial class RecoService
         foreach (var id in ranked.Where(id => titles[id].Kind == TitleKind.Movie))
         {
             int best = -1;
-            double bs = 0.05;
+            double bs = 0;
             for (int i = 0; i < cats.Count; i++)
             {
-                double sim = vec[cats[i].AnchorId].Dot(vec[id]);
+                double content = vec[cats[i].AnchorId].Dot(vec[id]);
+                double agreement = content > HomeRows.MinSimilarity ? ctx.Genres.Of(titles[cats[i].AnchorId], titles[id]) : 0;
+                double sim = agreement > 0 ? GenreAgreement.Weigh(content, agreement) : 0;
                 if (sim > bs)
                 {
                     bs = sim;

@@ -398,13 +398,17 @@ public static partial class HomeRows
                 }
 
                 var av = _vec[a];
-                var free = pool.Where(id => id != a && Kind(kb, id))     // never the liked title in its own row
-                    .Select(id => (Id: id, Sim: _vec.TryGetValue(id, out var iv) ? av.Dot(iv) : 0)).ToList();
-                double best = free.Where(x => !_used.Contains(x.Id)).Select(x => x.Sim).DefaultIfEmpty(0).Max();
+                // never the liked title in its own row, nor a title without a genre in common with it
+                var free = pool.Where(id => id != a && Kind(kb, id))
+                    .Select(id => (Id: id, Sim: _vec.TryGetValue(id, out var iv) ? av.Dot(iv) : 0)).Where(x => x.Sim >= MinSimilarity)
+                    .Select(x => (x.Id, x.Sim, Genres: _ctx.Genres.Of(_titles[a], _titles[x.Id]))).Where(x => x.Genres > 0).ToList();
+                // the other parts of its saga are far closer than anything else: they do not set the bar for the rest
+                double best = free.Where(x => !_used.Contains(x.Id) && (fr is not { } own || Recommender.Franchise(_ctx.Ds, x.Id)?.Id != own.Id))
+                    .Select(x => x.Sim).DefaultIfEmpty(0).Max();
                 double floor = Math.Max(MinSimilarity, RelativeSimilarity * best);
                 var near = Sagaed(s, Versioned(s, free
                     .Where(x => x.Sim >= floor)
-                    .OrderByDescending(x => (ws * x.Sim) + (wt * (_scSpan > 0 ? (_scores.GetValueOrDefault(x.Id, _scMin) - _scMin) / _scSpan : 0)))
+                    .OrderByDescending(x => (ws * GenreAgreement.Weigh(x.Sim, x.Genres)) + (wt * (_scSpan > 0 ? (_scores.GetValueOrDefault(x.Id, _scMin) - _scMin) / _scSpan : 0)))
                     .ThenBy(x => x.Id, StringComparer.Ordinal)
                     .Select(x => x.Id)), null).ToList();
                 // titles the row would show: free, or repeated (among its first, not in the row above)
