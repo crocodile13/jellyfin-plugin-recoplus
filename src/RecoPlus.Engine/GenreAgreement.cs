@@ -62,24 +62,8 @@ public sealed class GenreAgreement
             return Unknown;
         }
 
-        double common = 0, nx = 0, ny = 0;
-        foreach (var g in x)
-        {
-            double w = Weight(g);
-            nx += w * w;
-            if (y.Contains(g))
-            {
-                common += w * w;
-            }
-        }
-
-        foreach (var g in y)
-        {
-            double w = Weight(g);
-            ny += w * w;
-        }
-
-        return common / Math.Sqrt(nx * ny);
+        double Squares(IEnumerable<string> genres) => genres.Select(Weight).Sum(w => w * w);
+        return Squares(x.Where(y.Contains)) / Math.Sqrt(Squares(x) * Squares(y));
     }
 
     /// <summary>The content likeness of two titles, weighed by their genre agreement.</summary>
