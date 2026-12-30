@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Net.Mime;
 using System.Reflection;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.RecoPlus.Data;
@@ -550,18 +549,8 @@ public sealed partial class RecoController : RecoControllerBase
     [Authorize(Policy = Policies.RequiresElevation)]
     public ActionResult ExportActivity()
     {
-        var events = _activity.Snapshot();
-        var names = events.Keys.Where(k => k != HomeActivity.Anonymous).OrderBy(k => k, StringComparer.Ordinal)
-            .Select((k, i) => (k, n: "u" + (i + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture))).ToDictionary(x => x.k, x => x.n, StringComparer.Ordinal);
-        var body = new
-        {
-            format = 1,
-            exported = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            settings = _activity.Settings().ToDictionary(kv => kv.Key, kv => new { section = kv.Value.Section, first = kv.Value.First, settings = JsonDocument.Parse(kv.Value.Json).RootElement }, StringComparer.Ordinal),
-            accounts = events.ToDictionary(kv => names.GetValueOrDefault(kv.Key, "totals"), kv => kv.Value, StringComparer.Ordinal),
-        };
         Response.Headers.CacheControl = "no-store";
-        return File(JsonSerializer.SerializeToUtf8Bytes(body), "application/json", "reco-activity-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".json");
+        return File(ActivityExport.Write(_activity.Snapshot(), _activity.Settings(), DateTimeOffset.UtcNow.ToUnixTimeSeconds()), "application/json", "reco-activity-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".json");
     }
 
     /// <summary>

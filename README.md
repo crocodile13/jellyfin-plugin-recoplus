@@ -134,7 +134,9 @@ LocalRecs, if installed, produces duplicate recommendations: uninstalling it is 
 
 ## Privacy
 
-Nothing leaves the server, except calls to **your** Seerr instance when you configure it and, in extended mode, posters loaded by the web client from `image.tmdb.org`. Titles shown but never opened stay on the server (one year at most) and only affect that account's ranking; the list of titles offered to each account (for the Status tab's measurement) stays on the server too and is forgotten 120 days after a title was last offered. The home activity measurement (off by default) keeps on the server what each account sees, opens and requests in the Reco+ rows, 90 days by default; it can be erased per account and, with Plugin Pages, each user can opt out from their Reco+ page.
+Nothing leaves the server, except what you turn on yourself: calls to **your** Seerr instance, in extended mode the posters loaded by the web client from `image.tmdb.org`, and the plugin's alerts if you give a webhook address (they contain no viewing data). Titles shown but never opened stay on the server (one year at most) and only affect that account's ranking; the list of titles offered to each account (for the Status tab's measurement) stays on the server too and is forgotten 120 days after a title was last offered. The home activity measurement (off by default) keeps on the server what each account sees, opens and requests in the Reco+ rows, 90 days by default; with Plugin Pages, each user can opt out from their Reco+ page. The date each title was first played is kept too, because Jellyfin only keeps the last one.
+
+These four kinds of data can be erased from the settings page, for one account or for all. The last computed lists and each user's own Reco+ choices are also kept on the server: the lists are replaced at every computation. All of it is deleted with the Jellyfin account.
 
 ## Documentation
 
