@@ -598,8 +598,7 @@ public sealed partial class RecoController : RecoControllerBase
     public ActionResult EngineReset()
     {
         var p = Plugin.Instance!;
-        p.Configuration.PreviousEngine = p.Configuration.Engine.Clone();
-        p.Configuration.Engine = new EngineSettings();
+        p.Configuration.ReplaceEngine(new EngineSettings());
         p.SaveConfiguration();
         return Ok(Msg("default settings; “Recompute” for all accounts now"));
     }

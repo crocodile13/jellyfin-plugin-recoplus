@@ -58,7 +58,7 @@ public class MeasurementTests
                 ["m3"] = E("Films", 8, 40),     // played 10 d after: not « within 7 d », finished within 30 d
                 ["m4"] = E("Films", 25, 40),    // already played BEFORE the offer: nothing
                 ["m5"] = E("PourToi", 3, 3),    // too recent, not played: not counted yet
-                ["m6"] = E("PourToi", 4, 3),    // too recent but already started: counted (known success)
+                ["m6"] = E("PourToi", 4, 3),    // too recent: started already, not counted before the others of its age either
                 ["s1"] = E("Series", 12, 40),   // series started, not finished (10 %)
                 ["k1"] = E("PourToi", 5, 40),   // only liked (watchlist): not a play
             },
@@ -84,15 +84,16 @@ public class MeasurementTests
         };
 
         var r = Measurement.Compute(ledger, hist, titles, Now);
-        // within 7 d: m1, m2, m3, m4, s1, k1 (≥ 7 d) + m6 (already started); started: m1, s1, m6
-        Assert.Equal((7, 3), (r.All.Proposed7, r.All.Started7));
+        // within 7 d: m1, m2, m3, m4, s1, k1 (≥ 7 d); started: m1, s1. Not m6: a recent success without the recent failures
+        // (m5) would raise the share
+        Assert.Equal((6, 2), (r.All.Proposed7, r.All.Started7));
         // within 30 d: m1, m2, m3, m4, s1, k1; finished: m1, m3 (the series at 10 % is not)
         Assert.Equal((6, 2), (r.All.Proposed30, r.All.Finished30));
-        Assert.Equal(Math.Round(3.0 / 7, 4), r.All.StartRate);
-        Assert.Equal((4, 2), (r.ByRow["PourToi"].Proposed7, r.ByRow["PourToi"].Started7));
+        Assert.Equal(Math.Round(2.0 / 6, 4), r.All.StartRate);
+        Assert.Equal((3, 1), (r.ByRow["PourToi"].Proposed7, r.ByRow["PourToi"].Started7));
         Assert.Equal((2, 0, 2, 1), (r.ByRow["Films"].Proposed7, r.ByRow["Films"].Started7, r.ByRow["Films"].Proposed30, r.ByRow["Films"].Finished30));
         Assert.Equal(new[] { "1-5", "11-20", "21+", "6-10" }, r.ByPosition.Keys.ToArray());
-        Assert.Equal(2, r.ByPosition["1-5"].Started7);              // m1, m6
+        Assert.Equal(1, r.ByPosition["1-5"].Started7);              // m1
         // plays of the last 30 days: m3 (30 d ago), m6, z; offered shortly before: m3, m6
         Assert.Equal((3, 2), (r.RecentStarts, r.RecentFromReco));
         Assert.Equal(40, r.Days);

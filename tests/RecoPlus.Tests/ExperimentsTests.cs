@@ -57,10 +57,44 @@ public class ExperimentsTests
             new() { Kind = HomeActivity.Open, Item = "a", Row = "PourToi", Pos = 1, T = 4 },
             new() { Kind = HomeActivity.Request, Item = "b", Row = "PourToi", Pos = 3, T = 5 },
         };
-        var (exp, gain) = Experiments.Score(events, e => (Started: true, Finished: false));
-        Assert.Equal(1 + Experiments.Exposure(3), exp, 9);
+        var a = Experiments.Score(0, events, e => (Started: true, Finished: false));
+        Assert.Equal(1 + Experiments.Exposure(3), a.Exposure, 9);
         // two opens (1 + 1), a request (2), a title started credited once (3)
-        Assert.Equal(1 + 1 + 2 + 3, gain);
+        Assert.Equal(1 + 1 + 2 + 3, a.Gain);
+        Assert.Equal((5 * 5) + (2 * 2), a.Squares);   // by title: what one title alone may bring
+    }
+
+    [Fact]
+    public void GainsThatVaryMoreTakeLongerToTellApart()
+    {
+        // the same gain per card seen: many openings worth 1, or a few titles opened, started and finished (worth 9)
+        Assert.Equal(9, Experiments.WeeksNeeded(1000, 0.05, 2, variance: 0.45) / Experiments.WeeksNeeded(1000, 0.05, 2), 9);
+        var even = new List<Experiments.Account> { new(0, 1000, 50, 50), new(1, 1000, 72, 72) };
+        var few = new List<Experiments.Account> { new(0, 1000, 50, 450), new(1, 1000, 72, 648) };
+        double Best(List<Experiments.Account> l) => Experiments.Compare(l, "exp").Single(x => x.Variant == 1).ProbBest;
+        Assert.True(Best(even) > 0.95);
+        Assert.True(Best(few) < 0.9);
+    }
+
+    [Fact]
+    public void ASettingIsTestedOnlyWhereItChangesSomething()
+    {
+        var on = new EngineSettings { SectionDiversity = true };
+        var off = new EngineSettings { SectionDiversity = false };
+        HomeSection list = HomeSection.Preset(HomeRows.Tendances), forYou = HomeSection.Preset(HomeRows.PourToi), added = HomeSection.Blank();
+        Assert.True(Experiments.Matters(list, Experiments.Setting.TasteShare, off, extended: false));
+        Assert.True(Experiments.Matters(list, Experiments.Setting.Rotation, off, false));
+        Assert.False(Experiments.Matters(forYou, Experiments.Setting.TasteShare, off, false), "not a list of the moment");
+        Assert.False(Experiments.Matters(list, Experiments.Setting.DiversityPercent, on, false), "a list keeps its order");
+        Assert.False(Experiments.Matters(forYou, Experiments.Setting.DiversityPercent, on, false), "the account's list as it is");
+        Assert.True(Experiments.Matters(added, Experiments.Setting.DiversityPercent, on, false));
+        Assert.False(Experiments.Matters(added, Experiments.Setting.DiversityPercent, off, false));
+        Assert.True(Experiments.Matters(list, Experiments.Setting.MixEvery, off, extended: true));
+        Assert.False(Experiments.Matters(list, Experiments.Setting.MixEvery, off, extended: false));
+        Assert.False(Experiments.Matters(list, Experiments.Setting.DiscoverySlots, off, true), "a title at a fixed interval");
+        list.MixMode = MixMode.Score;
+        Assert.True(Experiments.Matters(list, Experiments.Setting.DiscoverySlots, off, true));
+        Assert.False(Experiments.Matters(list, Experiments.Setting.MixEvery, off, true));
     }
 
     [Fact]

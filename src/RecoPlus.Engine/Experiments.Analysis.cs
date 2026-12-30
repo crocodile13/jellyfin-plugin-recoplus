@@ -33,8 +33,7 @@ public static partial class Experiments
             var during = events.Where(e => HomeActivity.Valid(e) && e.T >= since && e.T <= end && e.Made >= since && sections.Contains(HomeRows.StoredSectionOf(e.Row)));
             foreach (var g in during.GroupBy(e => Assign(spec, user, e.Made)).OrderBy(g => g.Key))
             {
-                var (exposure, gain) = Score(g, e => outcome(user, e));
-                accounts.Add(new Account(g.Key, exposure, gain));
+                accounts.Add(Score(g.Key, g, e => outcome(user, e)));
             }
         }
 
@@ -44,29 +43,52 @@ public static partial class Experiments
         double rate = attention > 0 ? results.Sum(r => r.Gain) / attention : 0;
         int groups = spec.Variants + (spec.Holdout > 0 ? 1 : 0);
         // attention per week over at least a day: the first hours say little about a whole week
-        double needed = WeeksNeeded(attention / (Math.Max(days, 1) / 7), rate, groups);
+        // the variance as observed, each variant around its own rate
+        double variance = attention > 0 ? results.Where(r => r.Exposure > 0).Sum(r => r.StdError * r.StdError * r.Exposure * r.Exposure) / attention : 0;
+        double needed = WeeksNeeded(attention / (Math.Max(days, 1) / 7), rate, groups, variance);
         return new Analysis(spec.Id, results, days, double.IsFinite(needed) ? Math.Max(0, needed - (days / 7)) : needed);
     }
 
     /// <summary>
-    /// The server's pace before any experiment: attention per week and gain per unit of attention over the last
-    /// <paramref name="days"/> days of every account's activity (one week at least). Gives the time an experiment would
-    /// take (<see cref="WeeksNeeded"/>), said before it starts.
+    /// The server's pace before any experiment: what each account saw and did in each section over the last weeks. Gives the
+    /// time an experiment would take in the sections chosen, said before it starts.
     /// </summary>
-    public static (double PerWeek, double Rate) Pace(IReadOnlyDictionary<string, List<HomeActivity.Event>> byUser,
-        Func<string, HomeActivity.Event, (bool Started, bool Finished)> outcome, double now, double days = 28)
+    public sealed class Pace
     {
-        double from = now - (days * Core.Day), exposure = 0, gain = 0, oldest = now;
-        foreach (var (user, events) in byUser)
+        private readonly List<(string User, string Section, Account Activity)> _parts = new();
+        private readonly double _weeks = 1;
+
+        /// <summary>Pace of the last <paramref name="days"/> days of every account's activity.</summary>
+        public Pace(IReadOnlyDictionary<string, List<HomeActivity.Event>> byUser,
+            Func<string, HomeActivity.Event, (bool Started, bool Finished)> outcome, double now, double days = 28)
         {
-            var recent = events.Where(e => HomeActivity.Valid(e) && e.T >= from && e.T <= now).ToList();
-            oldest = recent.Count > 0 ? Math.Min(oldest, recent.Min(e => e.T)) : oldest;
-            var (x, g) = Score(recent, e => outcome(user, e));
-            (exposure, gain) = (exposure + x, gain + g);
+            double from = now - (days * Core.Day), oldest = now;
+            foreach (var (user, events) in byUser)
+            {
+                foreach (var g in events.Where(e => HomeActivity.Valid(e) && e.T >= from && e.T <= now).GroupBy(e => HomeRows.StoredSectionOf(e.Row), StringComparer.Ordinal))
+                {
+                    oldest = Math.Min(oldest, g.Min(e => e.T));
+                    _parts.Add((user, g.Key, Score(0, g, e => outcome(user, e))));
+                }
+            }
+
+            // over the days actually measured (a measure turned on last week), one week at least
+            _weeks = Math.Max(now - oldest, 7 * Core.Day) / (7 * Core.Day);
         }
 
-        // over the days actually measured (a measure turned on last week), one week at least
-        double weeks = Math.Max(now - oldest, 7 * Core.Day) / (7 * Core.Day);
-        return (exposure / weeks, exposure > 0 ? gain / exposure : 0);
+        /// <summary>
+        /// Attention per week, gain per unit of attention and its variance, in these sections (none given: in all).
+        /// </summary>
+        public (double PerWeek, double Rate, double Variance) In(IReadOnlyCollection<string> sections)
+        {
+            var accounts = _parts.Where(p => sections.Count == 0 || sections.Contains(p.Section)).GroupBy(p => p.User, StringComparer.Ordinal)
+                .Select(g => new Account(0, g.Sum(p => p.Activity.Exposure), g.Sum(p => p.Activity.Gain), g.Sum(p => p.Activity.Squares))).ToList();
+            double exposure = accounts.Sum(a => a.Exposure), rate = exposure > 0 ? accounts.Sum(a => a.Gain) / exposure : 0;
+            return (exposure / _weeks, rate, exposure > 0 ? Variance(accounts, exposure, rate) : 0);
+        }
+
+        /// <summary>Weeks an experiment comparing <paramref name="groups"/> groups would take in these sections.</summary>
+        public double Weeks(IReadOnlyCollection<string> sections, int groups)
+            => In(sections) is var (perWeek, rate, variance) ? WeeksNeeded(perWeek, rate, groups, variance) : double.PositiveInfinity;
     }
 }
