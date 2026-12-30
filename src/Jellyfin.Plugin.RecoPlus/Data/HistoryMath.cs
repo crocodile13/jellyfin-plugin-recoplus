@@ -190,4 +190,12 @@ public static partial class HistoryMath
         int after = added.Length - before;
         return after > 0 && before > 0 && played >= before - 1 ? after : 0;
     }
+
+    /// <summary>
+    /// Last play (Unix seconds, 0 = unknown): Playback Reporting's comes before Jellyfin's, which « mark as watched » rewrites
+    /// without viewing; but a date of Jellyfin after <paramref name="until"/>, up to when Playback Reporting's are complete, is
+    /// a play they miss (read a few hours ago, or a plugin uninstalled whose database stayed).
+    /// </summary>
+    public static double LastPlay(double jellyfin, double reported, double until)
+        => reported > 0 && jellyfin <= until ? reported : Math.Max(jellyfin, reported);
 }

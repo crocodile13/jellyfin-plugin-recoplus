@@ -6,7 +6,7 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Seerr;
 
 /// <summary>Seerr snapshot useful to the engine: account matching and requests.</summary>
-public sealed class SeerrSnapshot
+public sealed record SeerrSnapshot
 {
     /// <summary>Compte Jellyfin (« N ») → compte Seerr.</summary>
     public Dictionary<string, int> UserMap { get; init; } = new(StringComparer.Ordinal);
@@ -37,6 +37,15 @@ public sealed class SeerrSnapshot
 
     /// <summary>Read succeeded.</summary>
     public bool Ok { get; init; }
+
+    /// <summary>
+    /// Something was read, now or before a failure (<see cref="Ok"/> false): what the accounts asked for stays true while
+    /// Seerr does not answer.
+    /// </summary>
+    public bool Known => Ok || UserMap.Count > 0;
+
+    /// <summary>Address it was read from: another server's accounts and requests say nothing about this one.</summary>
+    public string Server { get; init; } = string.Empty;
 
     /// <summary>Readable status (packed: <see cref="Texts.Pack"/>).</summary>
     public string Status { get; init; } = "disabled";

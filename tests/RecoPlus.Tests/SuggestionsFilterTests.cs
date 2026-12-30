@@ -36,4 +36,41 @@ public class SuggestionsFilterTests
         asked.ActionArguments["userId"] = Guid.Empty;
         Assert.Null(filter.TryAnswer(asked));
     }
+
+    /// <summary>The accounts, noting who is looked for.</summary>
+    public class WatchedUsers : DispatchProxy
+    {
+        internal List<Guid> Asked { get; } = new();
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            Asked.Add((Guid)args![0]!);
+            return null;
+        }
+    }
+
+    [Fact]
+    public void AnAccountCannotReadTheSuggestionsOfAnother()
+    {
+        Guid me = Guid.NewGuid(), other = Guid.NewGuid();
+        foreach (var (role, whose, answered) in new[] { ("User", me, true), ("User", other, false), ("Administrator", other, true) })
+        {
+            var users = DispatchProxy.Create<IUserManager, WatchedUsers>();
+            var who = new ClaimsIdentity(new[] { new Claim("Jellyfin-UserId", me.ToString("N")), new Claim(ClaimTypes.Role, role) }, "token");
+            var asked = new ActionExecutingContext(new ActionContext(new DefaultHttpContext { User = new ClaimsPrincipal(who) }, new RouteData(), new ActionDescriptor()),
+                new List<IFilterMetadata>(), new Dictionary<string, object?> { ["userId"] = whose }, new object());
+            Assert.Null(new SuggestionsFilter(null!, null!, users, null!).TryAnswer(asked));
+            // left to Jellyfin, which refuses, before this account's list is even looked for
+            Assert.Equal(answered ? new[] { whose } : Array.Empty<Guid>(), ((WatchedUsers)(object)users).Asked);
+        }
+    }
+
+    [Fact]
+    public void NothingToOfferIsLeftToJellyfin()
+    {
+        var r = new Jellyfin.Plugin.RecoPlus.Service.UserRecs();
+        Assert.Null(SuggestionsFilter.Feed(r, "PourToi", ranked: true));
+        r.Pinned.Add("a");
+        Assert.NotNull(SuggestionsFilter.Feed(r, "PourToi", ranked: true));
+    }
 }

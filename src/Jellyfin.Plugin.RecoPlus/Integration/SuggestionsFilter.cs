@@ -83,11 +83,11 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
     /// <summary>
     /// A section's titles for a use (library only): the presented list (<paramref name="ranked"/>, ranking section with
     /// pinned titles and no filter); another section = its own computation (<see cref="UserRecs.Feeds"/>); null = no Reco+
-    /// answer (Jellyfin, or not computed yet).
+    /// answer (Jellyfin, nothing to offer, or not computed yet).
     /// </summary>
     public static IReadOnlyList<string>? Feed(UserRecs r, string section, bool ranked)
         => section == Configuration.PluginConfiguration.JellyfinAnswers ? null
-            : ranked ? r.Ranked
+            : ranked ? (r.Ranked.Count + r.Pinned.Count > 0 ? r.Ranked : null)
             : r.Feeds.TryGetValue(section, out var f) && f.Count > 0 ? f : null;
 
     private static T? Arg<T>(ActionExecutingContext c, string name)

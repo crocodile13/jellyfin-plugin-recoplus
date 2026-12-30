@@ -28,11 +28,27 @@ public sealed partial class RecoService
     /// </summary>
     public void DropExtended(Guid user, string mediaType, int tmdbId)
     {
+        _seerr.Pending.Add(mediaType + ":" + tmdbId);   // before: a computation under way must not offer it again
         if (_recs.TryGetValue(user.ToString("N"), out var r))
         {
             r.Extended = r.Extended.Where(e => !(e.MediaType == mediaType && e.TmdbId == tmdbId)).ToList();
             Interlocked.Exchange(ref _dirty, 1);
         }
+    }
+
+    /// <summary>
+    /// Titles outside the library the account may be shown now: its parental control may have been tightened since they were
+    /// computed (Jellyfin applies it to the library titles, nobody else does to these).
+    /// </summary>
+    public List<ExternalRec> ExtendedOf(Guid user, UserRecs? r)
+    {
+        if (r is null || r.Extended.Count == 0 || _users.GetUserById(user) is not { } u || Plugin.Instance is not { } pl)
+        {
+            return new List<ExternalRec>();
+        }
+
+        var (policy, country) = (PolicyOf(u), pl.Configuration.ClassificationCountry());
+        return r.Extended.Where(e => StillAllowed(_loc.GetRatingScore, policy, _seerr.CachedDetails(e.MediaType, e.TmdbId), country)).ToList();
     }
 
     /// <summary>TMDb recommendations and similar titles of a title (key « movie:123 »); empty list for a malformed key.</summary>
@@ -115,7 +131,11 @@ public sealed partial class RecoService
     }
 
     /// <summary>An account's parental control, read as Jellyfin (and Jellyfin Enhanced) reads it.</summary>
-    private sealed record ParentalPolicy(int? Max, int? MaxSub, bool BlockUnratedMovies, bool BlockUnratedSeries, string[] Blocked, string[] Allowed);
+    private sealed record ParentalPolicy(int? Max, int? MaxSub, bool BlockUnratedMovies, bool BlockUnratedSeries, string[] Blocked, string[] Allowed)
+    {
+        /// <summary>The account has a limit of some kind.</summary>
+        public bool Restricts => Max is not null || BlockUnratedMovies || BlockUnratedSeries || Blocked.Length > 0 || Allowed.Length > 0;
+    }
 
     private static ParentalPolicy PolicyOf(User u)
     {
@@ -146,24 +166,47 @@ public sealed partial class RecoService
                && Parental.TagsAllowed(d.Keywords, d.Genres, p.Blocked, p.Allowed);
     }
 
+    /// <summary>The same for a title offered earlier: without its detail page any more, only an account without any limit keeps it.</summary>
+    private static bool StillAllowed(Func<string, string, ParentalRatingScore?> rating, ParentalPolicy p, SeerrDetails? d, string country)
+        => d is null ? !p.Restricts : ParentalAllowed(rating, p, d, country);
+
     /// <summary>An account's candidates outside the library: identifiers, TMDb agreement, liked title of origin and displayed reason.</summary>
     internal sealed record ExtCandidates(
         List<string> Ids, Dictionary<string, double> Agree, Dictionary<string, string> Because, Dictionary<string, string> Reasons,
         Dictionary<string, string> SourceOf, Dictionary<string, int> Found, Dictionary<string, SeerrDetails> Details);
 
     /// <summary>
-    /// Previous exploration reused: its titles outside the library are put back in the dataset, except those no longer to
-    /// offer (arrived in the library, requested, watched or marked since).
+    /// Accounts without an exploration this time: their previous titles outside the library go back into the dataset, before
+    /// the vectors are built, otherwise the lists of the moment placed again would push them all out of the rows.
     /// </summary>
-    private static ExtCandidates Reuse(ExtCandidates c, Corpus corpus, string key)
+    private void PutBackPrevious(IEnumerable<string> keys, Corpus corpus)
     {
+        foreach (var e in keys.SelectMany(k => _recs.GetValueOrDefault(k)?.Extended ?? new List<ExternalRec>()))
+        {
+            var id = "tmdb:" + e.MediaType + ":" + e.TmdbId;
+            if (!corpus.Titles.ContainsKey(id) && _seerr.CachedDetails(e.MediaType, e.TmdbId) is { } d)
+            {
+                corpus.Titles[id] = ExternalTitle(d, id, corpus.Collections);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Previous exploration reused: its titles outside the library are put back in the dataset, except those no longer to
+    /// offer (arrived in the library, requested, watched or marked since, or forbidden to the account by a parental control tightened since).
+    /// </summary>
+    internal static ExtCandidates Reuse(ExtCandidates c, Corpus corpus, User user, Func<string, string, ParentalRatingScore?> rating)
+    {
+        var key = user.Id.ToString("N");
+        var (policy, country) = (PolicyOf(user), corpus.Cfg.ClassificationCountry());
         var h = corpus.Histories.GetValueOrDefault(key) ?? new Dictionary<string, Interaction>();
         var wished = corpus.Seerr.Wished(key);
         var ids = new List<string>();
         foreach (var id in c.Ids)
         {
             var k = id[5..];
-            if (!c.Details.TryGetValue(id, out var d) || corpus.Library.ByTmdb.ContainsKey(k) || corpus.Seerr.Requested.Contains(k) || wished.Contains(k) || HistoryRules.Known(h, id, corpus.Cfg.PresentedOffersMarked()))
+            if (!c.Details.TryGetValue(id, out var d) || corpus.Library.ByTmdb.ContainsKey(k) || corpus.Seerr.Requested.Contains(k) || wished.Contains(k) || HistoryRules.Known(h, id, corpus.Cfg.PresentedOffersMarked())
+                || !ParentalAllowed(rating, policy, d, country))
             {
                 continue;
             }

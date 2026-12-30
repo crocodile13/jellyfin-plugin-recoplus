@@ -289,7 +289,7 @@ public sealed class RecoController : RecoControllerBase
             // public address only: Seerr's internal address has nothing to do with users
             seerrUrl = string.IsNullOrWhiteSpace(cfg.SeerrPublicUrl) ? string.Empty : cfg.SeerrPublicUrl.TrimEnd('/'),
             // with HSS: all (each row takes its own); without: those of the separate row only, at the main section's size
-            items = on ? (hss ? r?.Extended ?? new List<ExternalRec>() : ExternalRec.HomeRow(r?.Extended ?? new List<ExternalRec>(), cfg.MainSection() is { } main ? cfg.RowSizeOf(main.Id) : 0))
+            items = on ? (hss ? _reco.ExtendedOf(me.Value, r) : ExternalRec.HomeRow(_reco.ExtendedOf(me.Value, r), cfg.MainSection() is { } main ? cfg.RowSizeOf(main.Id) : 0))
                 .Select(e => e.In(Lang)).ToList() : new List<ExternalRec>(),
             // why each library title of the rows is offered (the title's page), in the account's language
             reasons = cfg.Enabled && r is not null ? r.Reasons.ToDictionary(kv => kv.Key, kv => L(kv.Value), StringComparer.Ordinal) : new Dictionary<string, string>(),
@@ -367,7 +367,7 @@ public sealed class RecoController : RecoControllerBase
         }
 
         // only titles actually offered to this account can be requested this way
-        if (!r.Extended.Any(e => e.MediaType == body.MediaType && e.TmdbId == body.TmdbId))
+        if (!_reco.ExtendedOf(me.Value, r).Any(e => e.MediaType == body.MediaType && e.TmdbId == body.TmdbId))
         {
             return BadRequest(Msg("title not suggested"));
         }
