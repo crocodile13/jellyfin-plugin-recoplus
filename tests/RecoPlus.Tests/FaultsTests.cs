@@ -71,7 +71,7 @@ public class FaultsTests
     {
         public static string? Received { get; private set; }
 
-        public static void RegisterPage(Payload page, bool hidden) => throw new InvalidOperationException("the wrong one" + page + hidden);
+        public static void RegisterPage(Payload page, bool hidden) => throw new InvalidOperationException("the wrong one" + page.Text + hidden);
 
         public static void RegisterPage(string page) => throw new InvalidOperationException("the wrong one" + page);
 
