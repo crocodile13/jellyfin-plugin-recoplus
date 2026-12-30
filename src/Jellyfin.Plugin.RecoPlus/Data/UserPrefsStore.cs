@@ -235,7 +235,7 @@ public sealed partial class UserPrefsStore : IDisposable
             var wait = _lastSave + SaveInterval - DateTime.UtcNow;
             if (wait > TimeSpan.Zero)
             {
-                _later ??= new Timer(_ => Save(), null, wait, Timeout.InfiniteTimeSpan);
+                _later ??= Faults.Repeat(Save, _log, wait, Timeout.InfiniteTimeSpan);
                 return;
             }
         }
@@ -284,7 +284,7 @@ public sealed partial class UserPrefsStore : IDisposable
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _log.LogWarning(ex, "Reco+: could not write the user preferences, tried again later");
-                _later = new Timer(_ => Save(), null, SaveInterval, Timeout.InfiniteTimeSpan);
+                _later = Faults.Repeat(Save, _log, SaveInterval, Timeout.InfiniteTimeSpan);
             }
         }
     }

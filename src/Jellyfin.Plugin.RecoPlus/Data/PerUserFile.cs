@@ -42,7 +42,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
         _path = path;
         _log = log;
         _what = what;
-        _flush = new Timer(_ => Flush(), null, flushEvery, flushEvery);
+        _flush = Faults.Repeat(() => Flush(), log, flushEvery, flushEvery);
     }
 
     /// <summary>Lock of the data (<see cref="ByUser"/>, <see cref="Dirty"/>).</summary>

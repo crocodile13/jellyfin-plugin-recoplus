@@ -30,7 +30,7 @@ public sealed class HistoryStore : IDisposable
     public HistoryStore(ILogger<HistoryStore> log)
     {
         _log = log;
-        _flush = new Timer(_ => Flush(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        _flush = Faults.Repeat(() => Flush(), log, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
 
     private static string PathOnDisk => System.IO.Path.Join(Plugin.Instance!.DataFolderPath, "premiers-lancements.json");
