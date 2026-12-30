@@ -130,12 +130,10 @@ public sealed partial class RecoService
         var r = new UserRecs { ComputedAt = run.At, SeerrUserId = seerr.UserMap.GetValueOrDefault(key) };
         // on top: the account's requests that just arrived, then what is new in what it follows (new episodes,
         // new season, next instalment of a saga), for a while
-        // episodes the account has not watched yet: a replaced file (better version) of a watched episode is
-        // not something new
         var urows = rows.GetValueOrDefault(u.Id);
         var pins = Pins.Select(ds, h, uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>(), accessible.Contains,
             id => Guid.TryParse(id, out var sg) && lib.EpisodeDates.TryGetValue(sg, out var ed)
-                ? ed.Where(e => !(urows is not null && urows.TryGetValue(e.Id, out var er) && er.Played)).Select(e => (e.Added, e.Aired)).ToList()
+                ? ed.Select(e => new Pins.Episode(e.Added, e.Aired, e.Season, urows is not null && urows.TryGetValue(e.Id, out var er) && er.Played)).ToList()
                 : null, now,
             new PinOptions(Math.Clamp(cfg.NewEpisodesPinned, 0, 20), Math.Clamp(cfg.NewEpisodesMaxDays, 1, 365), s.SagaMax, lo, Math.Clamp(cfg.RequestArrivedDays, 0, 30)));
         // arrived request: on top of « For you », of the suggestions (banners), or of both; r.Pinned serves the

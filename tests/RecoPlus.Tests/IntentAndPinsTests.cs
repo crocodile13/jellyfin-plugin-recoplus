@@ -190,7 +190,7 @@ public class IntentAndPinsTests
 
         public Dictionary<string, Interaction> H { get; } = new(StringComparer.Ordinal);
 
-        public Dictionary<string, List<(double Added, double Aired)>> Eps { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<Pins.Episode>> Eps { get; } = new(StringComparer.Ordinal);
 
         public Dictionary<string, List<string>> Colls { get; } = new(StringComparer.Ordinal);
 
@@ -198,10 +198,11 @@ public class IntentAndPinsTests
 
         public ListOptions? Filters { get; set; }
 
+        /// <summary>A series: its first season, then new episodes (of the second); the account watched its first ones (<see cref="Interaction.Episodes"/>).</summary>
         public void Series(string id, int old, double oldAt, int fresh, double freshAt, double aired = 0)
         {
             Titles[id] = new Title { Id = id, Kind = TitleKind.Series, Name = id, Added = oldAt };
-            Eps[id] = Enumerable.Repeat((oldAt, oldAt), old).Concat(Enumerable.Repeat((freshAt, aired), fresh)).ToList();
+            Eps[id] = Enumerable.Repeat(new Pins.Episode(oldAt, oldAt, 1, false), old).Concat(Enumerable.Repeat(new Pins.Episode(freshAt, aired, 2, false), fresh)).ToList();
         }
 
         public void Movie(string id, double added, double released, string? coll = null)
@@ -218,9 +219,9 @@ public class IntentAndPinsTests
             }
         }
 
-        public List<string> Pins(int max = 5, double arrivedDays = 0) => Front(max, arrivedDays).All;
+        public List<string> Ahead(int max = 5, double arrivedDays = 0) => Front(max, arrivedDays).All;
 
-        public RecoPlus.Engine.Pins.Selection Front(int max = 5, double arrivedDays = 0)
+        public Pins.Selection Front(int max = 5, double arrivedDays = 0)
         {
             var users = new Dictionary<string, Dictionary<string, Interaction>>(StringComparer.Ordinal) { ["u"] = H };
             var ds = new Dataset { Titles = Titles, Users = users, Now = Now };
@@ -232,12 +233,45 @@ public class IntentAndPinsTests
             ds.LinkCollections();
             var s = new EngineSettings();
             var sig = new Context(ds, Now, users, s).Sig["u"];
-            return RecoPlus.Engine.Pins.Select(ds, H, sig, id => !Denied.Contains(id), id => Eps.TryGetValue(id, out var e) ? e : null, Now, new PinOptions(max, 45, s.SagaMax, Filters, arrivedDays));
+            IReadOnlyList<Pins.Episode>? Episodes(string id) => Eps.TryGetValue(id, out var e)
+                ? e.Any(x => x.Seen) ? e : e.Select((x, i) => x with { Seen = i < H.GetValueOrDefault(id)?.Episodes }).ToList() : null;
+            return Pins.Select(ds, H, sig, id => !Denied.Contains(id), Episodes, Now, new PinOptions(max, 45, s.SagaMax, Filters, arrivedDays));
         }
     }
 
     private static Interaction Watched(string id, double last, int episodes = 0)
         => new() { Title = id, Played = true, Completion = 1, Episodes = episodes, Start = last - Day, Last = last };
+
+    [Fact]
+    public void ASeriesIsFollowedWhenItsLastSeasonIsWatchedAndNotWhenItWasLeftHalfway()
+    {
+        double old = Now - (300 * Day), last = Now - (60 * Day);
+        var w = new World();
+        // seasons (number, episodes, how many of them watched), then a new season that arrived two days ago
+        void Show(string id, params (int Season, int Count, int Seen)[] seasons)
+        {
+            w.Titles[id] = new Title { Id = id, Kind = TitleKind.Series, Name = id, Added = old };
+            w.Eps[id] = seasons.SelectMany(s => Enumerable.Range(0, s.Count).Select(i => new Pins.Episode(old, old, s.Season, i < s.Seen)))
+                .Concat(Enumerable.Repeat(new Pins.Episode(Now - (2 * Day), Now - (2 * Day), 9, false), 4)).ToList();
+            w.H[id] = Watched(id, last, seasons.Sum(s => s.Seen));
+        }
+
+        Show("all", (1, 10, 10), (2, 10, 10));
+        Show("started at season 2", (1, 10, 0), (2, 10, 10));
+        Show("one episode missing", (1, 10, 10), (2, 10, 9));
+        Show("specials not watched", (0, 12, 0), (1, 10, 10));
+        // the share watched used to be compared with what was left: seven of thirty passed for almost everything
+        Show("dropped after a week", (1, 15, 7), (2, 15, 0));
+        Show("last season not started", (1, 10, 10), (2, 10, 0));
+        Show("last season halfway", (1, 24, 24), (2, 8, 4));
+        Assert.Equal(new[] { "all", "one episode missing", "specials not watched", "started at season 2" }, w.Ahead(20));
+
+        // a watched episode whose file was replaced since: it existed, and it is not news
+        w = new World();
+        Show("replaced", (1, 10, 10));
+        w.Eps["replaced"] = w.Eps["replaced"].Take(10).Select(e => e with { Added = Now - Day }).ToList();
+        Assert.Empty(w.Ahead());
+    }
 
     [Fact]
     public void AnArrivedRequestGoesFirstForAFewDaysThenTakesItsNormalPlace()
@@ -254,10 +288,10 @@ public class IntentAndPinsTests
         w.H["vu"].Requested = Now - (10 * Day);
         w.Series("caught", 10, Now - (200 * Day), 3, Now - (2 * Day));
         w.H["caught"] = Watched("caught", Now - (30 * Day), 10);
-        Assert.Equal(new[] { "arrive", "caught" }, w.Pins(arrivedDays: 3));
-        Assert.Equal(new[] { "caught" }, w.Pins(arrivedDays: 0));           // 0 = never in front
+        Assert.Equal(new[] { "arrive", "caught" }, w.Ahead(arrivedDays: 3));
+        Assert.Equal(new[] { "caught" }, w.Ahead(arrivedDays: 0));           // 0 = never in front
         w.Denied.Add("arrive");                                               // forbidden to the account (parental control)
-        Assert.Equal(new[] { "caught" }, w.Pins(arrivedDays: 3));
+        Assert.Equal(new[] { "caught" }, w.Ahead(arrivedDays: 3));
     }
 
     [Fact]
@@ -290,8 +324,8 @@ public class IntentAndPinsTests
         w.Series("denied", 10, Now - (200 * Day), 3, Now - (2 * Day));
         w.H["denied"] = Watched("denied", Now - (30 * Day), 10);
         w.Denied.Add("denied");
-        Assert.Equal(new[] { "caught" }, w.Pins());
-        Assert.Empty(w.Pins(0));
+        Assert.Equal(new[] { "caught" }, w.Ahead());
+        Assert.Empty(w.Ahead(0));
     }
 
     [Fact]
@@ -301,16 +335,16 @@ public class IntentAndPinsTests
         var w = new World();
         w.Series("anime", 10, Now - (200 * Day), 3, Now - (2 * Day));
         w.H["anime"] = Watched("anime", Now - (30 * Day), 10);
-        Assert.Equal(new[] { "anime" }, w.Pins());
+        Assert.Equal(new[] { "anime" }, w.Ahead());
 
         var t = w.Titles["anime"];
         w.Titles["anime"] = new Title { Id = t.Id, Kind = t.Kind, Name = t.Name, Added = t.Added, Genres = new[] { "Animation" }, Year = 2001 };
         w.Filters = new ListOptions { ExcludedGenres = new() { "animation" } }.Sanitized();
-        Assert.Empty(w.Pins());
+        Assert.Empty(w.Ahead());
         w.Filters = new ListOptions { MinYear = 2010 }.Sanitized();
-        Assert.Empty(w.Pins());
+        Assert.Empty(w.Ahead());
         w.Filters = new ListOptions { MinYear = 1990 }.Sanitized();
-        Assert.Equal(new[] { "anime" }, w.Pins());
+        Assert.Equal(new[] { "anime" }, w.Ahead());
     }
 
     [Fact]
@@ -322,7 +356,7 @@ public class IntentAndPinsTests
         w.H["fresh"] = new Interaction { Title = "fresh", Favorite = true };
         w.Series("backlog", 10, Now - (200 * Day), 20, Now - (3 * Day), aired: Now - (2000 * Day));   // old season added
         w.H["backlog"] = new Interaction { Title = "backlog", Favorite = true };
-        Assert.Equal(new[] { "fresh" }, w.Pins());
+        Assert.Equal(new[] { "fresh" }, w.Ahead());
     }
 
     [Fact]
@@ -334,15 +368,15 @@ public class IntentAndPinsTests
         w.Movie("p3", Now - (5 * Day), Now - (300 * Day), "saga");           // next part, arrived recently
         w.H["p1"] = Watched("p1", Now - (100 * Day));
         w.H["p2"] = Watched("p2", Now - (90 * Day));
-        Assert.Equal(new[] { "p3" }, w.Pins());
+        Assert.Equal(new[] { "p3" }, w.Ahead());
 
         // requested by the account: it already knows it wants it
         w.H["p3"] = new Interaction { Title = "p3", Requested = Now - (40 * Day) };
-        Assert.Empty(w.Pins());
+        Assert.Empty(w.Ahead());
 
         // the whole saga watched: nothing to place
         w.H["p3"] = Watched("p3", Now - Day);
-        Assert.Empty(w.Pins());
+        Assert.Empty(w.Ahead());
 
         // an earlier part not watched: it is not the « next » one
         var v = new World();
@@ -350,7 +384,7 @@ public class IntentAndPinsTests
         v.Movie("a2", Now - (400 * Day), Now - (2000 * Day), "s");
         v.Movie("a3", Now - (5 * Day), Now - (300 * Day), "s");
         v.H["a1"] = Watched("a1", Now - (100 * Day));
-        Assert.Empty(v.Pins());
+        Assert.Empty(v.Ahead());
     }
 
     [Fact]
@@ -360,13 +394,13 @@ public class IntentAndPinsTests
         w.Movie("p1", Now - (400 * Day), Now - (3000 * Day), "saga");
         w.Movie("p2", Now - (5 * Day), Now - (2000 * Day), "saga");          // old film added recently
         w.H["p1"] = new Interaction { Title = "p1", Favorite = true };
-        Assert.DoesNotContain("p2", w.Pins());
+        Assert.DoesNotContain("p2", w.Ahead());
 
         var n = new World();
         n.Movie("p1", Now - (400 * Day), Now - (3000 * Day), "saga");
         n.Movie("p2", Now - (5 * Day), Now - (20 * Day), "saga");            // sorti il y a 20 jours
         n.H["p1"] = new Interaction { Title = "p1", Favorite = true };
-        Assert.Equal(new[] { "p2" }, n.Pins());
+        Assert.Equal(new[] { "p2" }, n.Ahead());
     }
 
     // ------------------------------------------------------------------ Playback Reporting, Seerr
