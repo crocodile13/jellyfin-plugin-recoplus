@@ -12,6 +12,10 @@ updates:
       day: monday
     cooldown:
       default-days: 7   # une version publiée depuis moins d'une semaine attend (version piégée retirée entre-temps)
+    groups:
+      codeql:   # its init and analyze steps refuse to run with different versions: one pull request for both
+        patterns:
+          - 'github/codeql-action*'
   - package-ecosystem: nuget
     directories:
       - /src/RecoPlus.Engine
