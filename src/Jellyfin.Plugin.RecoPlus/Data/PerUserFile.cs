@@ -88,6 +88,11 @@ public abstract class PerUserFile<TEntry> : IDisposable
         }
     }
 
+    /// <summary>Under the lock: data erased for this account (null: every account); what is only in memory goes too.</summary>
+    protected virtual void Forgotten(string? key)
+    {
+    }
+
     /// <summary>Forgets every account (erasure asked by the administrator); writes right away.</summary>
     /// <returns>Number of accounts forgotten.</returns>
     public int ForgetAll()
@@ -98,6 +103,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
         {
             n = ByUser.Count;
             ByUser.Clear();
+            Forgotten(null);
             Dirty = true;
         }
 
@@ -116,6 +122,7 @@ public abstract class PerUserFile<TEntry> : IDisposable
             foreach (var u in userKeys)
             {
                 n += ByUser.Remove(u) ? 1 : 0;
+                Forgotten(u);
             }
 
             Dirty |= n > 0;

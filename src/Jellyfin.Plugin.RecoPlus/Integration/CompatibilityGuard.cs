@@ -141,6 +141,11 @@ public sealed class CompatibilityGuard : IHostedService
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        if (Plugin.Instance is { } p)
+        {
+            p.ConfigurationChanged += OnConfigChanged;
+        }
+
         _ = Task.Run(async () =>
         {
             await Task.Delay(TimeSpan.FromSeconds(20), CancellationToken.None).ConfigureAwait(false);
@@ -158,7 +163,15 @@ public sealed class CompatibilityGuard : IHostedService
     }
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        if (Plugin.Instance is { } p)
+        {
+            p.ConfigurationChanged -= OnConfigChanged;
+        }
+
+        return Task.CompletedTask;
+    }
 
     /// <summary>
     /// The checks with the web clients connected now (a check run at start-up sees no browser yet): for the Status tab.
@@ -213,6 +226,14 @@ public sealed class CompatibilityGuard : IHostedService
     }
 
     // said at each start until settings are saved: the page shows the default settings meanwhile
+    private void OnConfigChanged(object? sender, MediaBrowser.Model.Plugins.BasePluginConfiguration e)
+    {
+        if (e is Configuration.PluginConfiguration { SettingsLost: false })
+        {
+            _notifier.Clear("settings");
+        }
+    }
+
     private void RaiseLostSettings()
     {
         if (Plugin.Instance is { Configuration.SettingsLost: true } p)

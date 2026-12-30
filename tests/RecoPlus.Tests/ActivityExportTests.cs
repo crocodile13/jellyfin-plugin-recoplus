@@ -13,7 +13,7 @@ public class ActivityExportTests
     [Fact]
     public void NoAccountNorTypedTextIsInTheExport()
     {
-        var a = new HomeSection { Id = "s1", TitleMovies = "Movies for Alice", TitleSeries = "Series for Alice", Tags = new() { "alice-list" }, Libraries = new() { "Alice's films" }, Genres = new() { "Drama" } };
+        var a = new HomeSection { Id = "s1", Title = "Alice's row", TitleMovies = "Movies for Alice", TitleSeries = "Series for Alice", Tags = new() { "alice-list" }, Libraries = new() { "Alice's films" }, Genres = new() { "Drama" } };
         var b = new HomeSection { Id = "s2", ExcludeTags = new() { "Alice-List" } };
         var json = Encoding.UTF8.GetString(ActivityExport.Write(
             new Dictionary<string, List<HomeActivity.Event>> { ["0123456789abcdef0123456789abcdef"] = new() { new() { Kind = "shown", Row = "s1", Item = "t1", Fp = "f1", T = 5 } }, [HomeActivity.Anonymous] = new() },

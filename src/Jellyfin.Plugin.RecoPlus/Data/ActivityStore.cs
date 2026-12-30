@@ -27,7 +27,7 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
     public const int MaxPerCall = 300;
 
     private readonly Dictionary<string, int> _today = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _shownToday = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _shownToday = new(StringComparer.Ordinal);
     private long _day;
     private long _totals;
 
@@ -71,13 +71,14 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
                 ByUser[key] = m = new Dictionary<string, HomeActivity.Event>(StringComparer.Ordinal);
             }
 
+            var shown = _shownToday.TryGetValue(userKey, out var cards) ? cards : _shownToday[userKey] = new(StringComparer.Ordinal);
             foreach (var raw in events.Take(MaxPerCall))
             {
                 raw.T = now;   // dated by the server: the browser's clock does not count
                 // a card seen counts once a day per title, whatever the number of tabs and reloads (counted in memory only)
                 var section = HomeActivity.Valid(raw) ? sectionOf(raw.Row) : null;
                 var item = ImpressionStore.Normalize(raw.Item);
-                if (section is null || item is null || n >= room || (raw.Kind == HomeActivity.Shown && !_shownToday.Add(userKey + "|" + item)))
+                if (section is null || item is null || n >= room || (raw.Kind == HomeActivity.Shown && (shown.Count >= maxPerUser || !shown.Add(item))))
                 {
                     continue;
                 }
@@ -190,6 +191,20 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
             _today.Clear();
             _shownToday.Clear();
         }
+    }
+
+    /// <inheritdoc />
+    protected override void Forgotten(string? key)
+    {
+        if (key is null)
+        {
+            _today.Clear();
+            _shownToday.Clear();
+            return;
+        }
+
+        _today.Remove(key);
+        _shownToday.Remove(key);
     }
 
     // under the lock: the settings of a fingerprint, once (the item keeps the JSON, the row keeps the section)

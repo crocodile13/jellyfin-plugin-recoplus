@@ -102,6 +102,17 @@ await test('a calibration setting changed is saved alone', async () => {
     assert.deepEqual(changed.filter((k) => 'rp_c_' + k !== field.id), []);
 });
 
+await test('settings lost: the whole form saved makes them the administrator\'s, a calibration setting alone does not', async () => {
+    const { d, saved } = await open({ ...cfg, SettingsLost: true });
+    await wait(50);
+    const field = d.querySelector('[data-fields="calib"] select, [data-fields="calib"] input[type="number"]');
+    field.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    await wait(50);
+    assert.equal(saved.at(-1).SettingsLost, true);
+    await submit(d);
+    assert.deepEqual([saved.length, saved.at(-1).SettingsLost], [2, false]);
+});
+
 await test('editing several sections: changes not applied follow the choice of sections, and Save asks to apply them', async () => {
     const secs = PRESETS.map((x) => (x.Id === 'Sorties' ? { ...x, ExcludeGenres: ['Horreur'] } : x));
     const { d, w, saved } = await open({ ...cfg, HomeSections: secs });
