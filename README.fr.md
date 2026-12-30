@@ -134,7 +134,9 @@ LocalRecs, s'il est installé, produit des recommandations en double : il est co
 
 ## Vie privée
 
-Rien ne quitte le serveur, sauf les appels à **votre** instance Seerr quand vous la configurez et, en mode étendu, les affiches chargées par le client web depuis `image.tmdb.org`. Les titres montrés sans être ouverts restent sur le serveur (un an au plus) et ne jouent que sur le classement de ce compte ; la liste des titres proposés à chaque compte (pour la mesure de l'onglet État) reste elle aussi sur le serveur et s'oublie 120 jours après la dernière proposition d'un titre. La mesure de l'activité de l'accueil (désactivée par défaut) garde sur le serveur ce que chaque compte voit, ouvre et demande dans les rangées Reco+, 90 jours par défaut ; elle s'efface par compte et, avec Plugin Pages, chaque utilisateur peut s'en retirer depuis sa page Reco+.
+Rien ne quitte le serveur, sauf ce que vous activez vous-même : les appels à **votre** instance Seerr, en mode étendu les affiches chargées par le client web depuis `image.tmdb.org`, et les alertes du plugin si vous donnez l'adresse d'un webhook (elles ne contiennent aucune donnée de visionnage). Les titres montrés sans être ouverts restent sur le serveur (un an au plus) et ne jouent que sur le classement de ce compte ; la liste des titres proposés à chaque compte (pour la mesure de l'onglet État) reste elle aussi sur le serveur et s'oublie 120 jours après la dernière proposition d'un titre. La mesure de l'activité de l'accueil (désactivée par défaut) garde sur le serveur ce que chaque compte voit, ouvre et demande dans les rangées Reco+, 90 jours par défaut ; avec Plugin Pages, chaque utilisateur peut s'en retirer depuis sa page Reco+. La date de première lecture de chaque titre est gardée aussi, car Jellyfin ne garde que la dernière.
+
+Ces quatre sortes de données s'effacent depuis la page de réglages, pour un compte ou pour tous. Les dernières listes calculées et les choix de chaque utilisateur dans Reco+ sont aussi gardés sur le serveur : les listes sont remplacées à chaque calcul. Tout est supprimé avec le compte Jellyfin.
 
 ## Documentation
 
