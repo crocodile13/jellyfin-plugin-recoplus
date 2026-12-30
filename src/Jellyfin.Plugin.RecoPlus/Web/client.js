@@ -29,7 +29,6 @@
     var JE_PARALLEL = 8;
     var SCROLLER_MS = 1500;   // time left to jellyfin-web to activate the scroller of the separate row
     var TTL = 5 * 60 * 1000;
-    var cache = { at: 0, user: null, data: null, pending: null };
 
     function api() { return window.ApiClient; }
     function je() { return window.JellyfinEnhanced; }
@@ -41,22 +40,38 @@
         return e;
     }
 
+    // What is kept for the account signed in: the server's answer, Jellyfin Enhanced's details, the cards it saw and
+    // opened. Another account in the same tab starts from nothing: neither shown to it nor recorded under its name.
+    var account = null, cache, jeDetails, track;
+    function signedIn() {
+        var a = api(), uid = (a && a.getCurrentUserId && a.getCurrentUserId()) || null;
+        if (uid !== account || !cache) {
+            account = uid;
+            cache = { at: 0, data: null, pending: null };
+            jeDetails = {};
+            // on: titles shown (engine factor); kinds: kinds recorded for the home activity measurement (empty: off, the default)
+            track = { on: false, kinds: [], day: '', sent: {}, shown: [], opened: [], events: [] };
+        }
+        return uid;
+    }
+
     function load() {
-        var a = api();
-        if (!a || !a.getCurrentUserId || !a.getCurrentUserId()) { return Promise.resolve(null); }
-        var uid = a.getCurrentUserId();
-        if (cache.data && cache.user === uid && Date.now() - cache.at < TTL) { return Promise.resolve(cache.data); }
-        if (cache.pending) { return cache.pending; }
+        var a = api(), uid = signedIn(), mine = cache;
+        if (!uid) { return Promise.resolve(null); }
+        if (mine.data && Date.now() - mine.at < TTL) { return Promise.resolve(mine.data); }
+        if (mine.pending) { return mine.pending; }
         // language of the Jellyfin interface (lang attribute set by the web interface), otherwise the browser's; the server
         // applies the plugin's language setting and renders every text in the chosen language
         var lang = document.documentElement.getAttribute('lang') || navigator.language || '';
-        cache.pending = a.getJSON(a.getUrl('RecoPlus/Extended', { lang: lang })).then(function (d) {
+        mine.pending = a.getJSON(a.getUrl('RecoPlus/Extended', { lang: lang })).then(function (d) {
+            signedIn();
+            if (mine !== cache) { return load(); }   // another account signed in meanwhile: its own answer
             if (d && d.texts) { TX = d.texts; }
             if (d && d.report) { report(a, uid); }
-            cache = { at: Date.now(), user: uid, data: d, pending: null };
+            mine.at = Date.now(); mine.data = d; mine.pending = null;
             return d;
-        }, function () { cache.pending = null; return null; });
-        return cache.pending;
+        }, function () { mine.pending = null; signedIn(); return mine !== cache ? load() : null; });
+        return mine.pending;
     }
 
     // Country of the account (dates of new releases): time zone and languages of the browser, nothing else, once per
@@ -92,17 +107,16 @@
         return !(s >= 2 && s <= 6);
     }
 
+    // fn on each item, `size` at a time; one that fails does not stop the others
     function pool(items, size, fn) {
-        var out = new Array(items.length);
         var next = 0;
         function worker() {
             if (next >= items.length) { return Promise.resolve(); }
-            var i = next++;
-            return Promise.resolve(fn(items[i])).then(function (r) { out[i] = r; }, function () { out[i] = null; }).then(worker);
+            return Promise.resolve(fn(items[next++])).then(null, function () { /* the next one */ }).then(worker);
         }
         var ws = [];
         for (var k = 0; k < Math.min(size, items.length); k++) { ws.push(worker()); }
-        return Promise.all(ws).then(function () { return out; });
+        return Promise.all(ws);
     }
 
     // Jellyfin Enhanced (12.17 and later) only loads its Seerr module on its own pages: we ask its public loader
@@ -168,13 +182,12 @@
     }
 
     // Jellyfin Enhanced details of a title, kept JE_DETAILS_MS (null: unreadable, asked again the next time)
-    var jeDetails = {};
     function jeFetch(j, it) {
-        var k = keyOf(it), hit = jeDetails[k];
+        var kept = jeDetails, k = keyOf(it), hit = kept[k];
         if (hit && Date.now() - hit.at < JE_DETAILS_MS) { return Promise.resolve(hit.det); }
         var f = it.MediaType === 'tv' ? j.jellyseerrAPI.fetchTvShowDetails : j.jellyseerrAPI.fetchMovieDetails;
         return Promise.resolve(f(it.TmdbId)).then(function (det) {
-            if (det) { jeDetails[k] = { at: Date.now(), det: det }; }
+            if (det) { kept[k] = { at: Date.now(), det: det }; }
             return det;
         });
     }
@@ -224,10 +237,6 @@
 
     // ---- Reco+ cards (without Jellyfin Enhanced)
 
-    function poster(p) {
-        return isTmdbPath(p) ? 'https://image.tmdb.org/t/p/w300' + p : '';
-    }
-
     // page of the title: Seerr's if its public address is set (the title can be requested there), otherwise TMDb's.
     // Always a link: a Jellyfin card (.card, .cardContent) promises a click by its cursor, it must keep that promise
     function titleLink(d, it) {
@@ -270,8 +279,7 @@
         img.target = '_blank';
         img.rel = 'noopener noreferrer';
         img.setAttribute('aria-label', it.Name || '');
-        var p = poster(it.PosterPath);
-        if (p) { img.style.backgroundImage = 'url("' + p + '")'; }
+        if (isTmdbPath(it.PosterPath)) { img.style.backgroundImage = 'url("https://image.tmdb.org/t/p/w300' + it.PosterPath + '")'; }
         img.title = reasonOf(it) || it.Name || '';
         sc.appendChild(img);
         box.appendChild(sc);
@@ -418,8 +426,7 @@
 
     // ---- impressions (seen on screen / opened)
 
-    // on: titles shown (engine factor); kinds: kinds recorded for the home activity measurement (empty: off, the default)
-    var track = { on: false, kinds: [], day: '', sent: {}, shown: [], opened: [], events: [], timers: new WeakMap(), io: null };
+    var timers = new WeakMap(), io = null;
 
     // home activity: the row, the place in the row and whether the title is outside the library; the server dates
     // the event and adds the settings of the section
@@ -455,7 +462,7 @@
 
     function markShown(card) {
         var id = cardId(card);
-        if (!id) { return; }
+        if (!id || !signedIn() || (!track.on && !track.kinds.length)) { return; }
         var d = today();
         if (track.day !== d) { track.day = d; track.sent = {}; }
         if (track.sent[id]) { return; }
@@ -466,34 +473,25 @@
 
     function flush() {
         var a = api();
-        if (!a || (!track.shown.length && !track.opened.length && !track.events.length)) { return; }
+        if (!signedIn() || (!track.shown.length && !track.opened.length && !track.events.length)) { return; }
         var body = { Shown: track.shown.splice(0, 100), Opened: track.opened.splice(0, 100), Events: track.events.splice(0, 200) };
         a.ajax({ type: 'POST', url: a.getUrl('RecoPlus/Impressions'), data: JSON.stringify(body), contentType: 'application/json' })
             .then(null, function () { /* lost: no matter */ });
     }
 
-    function observer() {
-        if (track.io || typeof IntersectionObserver !== 'function') { return track.io; }
-        track.io = new IntersectionObserver(function (entries) {
+    function watchCards() {
+        if ((!track.on && !track.kinds.length) || typeof IntersectionObserver !== 'function') { return; }
+        io = io || new IntersectionObserver(function (entries) {
             entries.forEach(function (e) {
                 var card = e.target;
-                var t = track.timers.get(card);
-                if (t) { clearTimeout(t); track.timers.delete(card); }
+                clearTimeout(timers.get(card));
                 if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-                    track.timers.set(card, setTimeout(function () {
-                        track.timers.delete(card);
+                    timers.set(card, setTimeout(function () {
                         if (document.visibilityState === 'visible' && card.isConnected) { markShown(card); }
                     }, SEEN_MS));
                 }
             });
         }, { threshold: [0, 0.5, 1] });
-        return track.io;
-    }
-
-    function watchCards() {
-        if (!track.on && !track.kinds.length) { return; }
-        var io = observer();
-        if (!io) { return; }
         var cards = document.querySelectorAll('.verticalSection[class*="' + SECTION_PREFIX + '"] .card, #' + ROW_ID + ' .card');
         Array.prototype.forEach.call(cards, function (c) {
             if (c.__rpObserved || !recoSection(c)) { return; }
@@ -508,6 +506,7 @@
         var id = cardId(card);
         if (!id) { return; }
         remember(id);
+        signedIn();
         if (track.on) { track.opened.push(id); }
         note('open', card);
         flush();
