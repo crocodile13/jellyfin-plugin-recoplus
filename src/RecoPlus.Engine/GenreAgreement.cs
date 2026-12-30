@@ -7,7 +7,7 @@ namespace RecoPlus.Engine;
 /// <summary>
 /// How far two titles share their genres, to say that one is like the other (« Because you liked … », « More like this »).
 /// The content likeness alone follows the people: one actor or director in common is enough to put « Jurassic Park » under
-/// « Catch Me If You Can », or « Alien » under a James Bond. Measured on a real library (1,145 titles, 33 accounts): 6 % of the
+/// « Catch Me If You Can », or « Alien » under a James Bond. Measured on a real library: 6 % of the
 /// titles of these rows had no genre in common with their starting title, and weighing the likeness by the genres brings
 /// back more of the other titles the same account liked (0.776 to 0.796). The ranking of an account does not use it: no gain
 /// measured there.
