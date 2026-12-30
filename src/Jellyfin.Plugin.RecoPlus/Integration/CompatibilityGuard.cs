@@ -212,13 +212,13 @@ public sealed class CompatibilityGuard : IHostedService
         }
     }
 
-    // said once per start: the page then shows the default settings
+    // said at each start until settings are saved: the page shows the default settings meanwhile
     private void RaiseLostSettings()
     {
-        if (Plugin.Instance is { SettingsLost: true } p)
+        if (Plugin.Instance is { Configuration.SettingsLost: true } p)
         {
             _notifier.Raise("settings", "settings unreadable",
-                Texts.Pack("The Reco+ settings file could not be read: the default settings took its place, and the file is kept as {0}. Corrected and put back under its name while Jellyfin is stopped, it is read again.", p.ConfigurationFilePath + ".unreadable"));
+                Texts.Pack("The Reco+ settings file could not be read: the default settings took its place, and the file is kept as {0}. Corrected and put back under its name while Jellyfin is stopped, it is read again. Until settings are saved, everyone's home screen keeps its rows.", p.ConfigurationFilePath + ".unreadable"));
         }
     }
 
