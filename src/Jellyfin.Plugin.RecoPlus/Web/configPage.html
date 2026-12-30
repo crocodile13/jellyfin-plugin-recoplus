@@ -34,6 +34,7 @@
                 #RecoPlusConfigPage .rp-h5 { margin: .6em 0 .2em; font-size: .82em; }
                 #RecoPlusConfigPage .ok { color: var(--rp-ok-text); } #RecoPlusConfigPage .ko { color: var(--rp-err-text); }
                 #RecoPlusConfigPage .rp-result { font-size: .9em; }
+                #RecoPlusConfigPage .rp-result.warn { color: var(--rp-warn-text); }
 
                 /* header, tabs, boxes */
                 #RecoPlusConfigPage .rp-head { display: flex; align-items: baseline; gap: .8em; flex-wrap: wrap; margin: 1em 0 .2em; }
@@ -172,6 +173,7 @@
                 #RecoPlusConfigPage .rp-toggle:focus-visible { outline: 2px solid var(--rp-accent); }
                 /* collapsible box: its title is a button (arrow on the right, like the section cards); collapsed, only the title stays */
                 #RecoPlusConfigPage .rp-boxtoggle { display: flex; align-items: center; justify-content: space-between; gap: 1em; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+                #RecoPlusConfigPage .rp-boxtoggle > .rp-exp { margin: 0 auto 0 -.55em; }
                 /* collapse arrow: the same for a box and a section card, drawn from the button's state (aria-expanded) */
                 #RecoPlusConfigPage .rp-boxtoggle::after, #RecoPlusConfigPage .rp-toggle::after { content: '▴'; color: var(--rp-mute); }
                 #RecoPlusConfigPage .rp-boxtoggle[aria-expanded="false"]::after, #RecoPlusConfigPage .rp-toggle[aria-expanded="false"]::after { content: '▾'; }
@@ -1050,6 +1052,7 @@
       var weeksNeeded = {};
       var seen = null;
       var drawn = null;
+      var reason = "";
       var form = {};
       function fieldOf(key) {
         return SF.filter(function(f) {
@@ -1098,7 +1101,7 @@
       function estimate() {
         var groups = Math.max(2, typedValues().length + (+form.holdout.input.value > 0 ? 1 : 0)), w = weeksNeeded[String(Math.min(groups, 5))];
         var out = $("#rpExpEstimate");
-        out.className = "rp-result " + (w === null || w === void 0 || w > 12 ? "ko" : "mute");
+        out.className = "rp-result " + (w > 12 ? "warn" : "mute");
         var keep = lastCfg && lastCfg.ActivityDays || 90, days = Math.ceil(w * 7);
         out.textContent = w === null || w === void 0 ? t("No home activity measured yet: the time a test needs cannot be estimated.") : tf("At this server's pace, about {0, plural, one {# week} other {# weeks}} to see a difference of 20 %.", Math.max(1, Math.ceil(w))) + (days > keep ? " " + tf("The activity is kept {0} days (General tab): raise it to at least {1}, otherwise the start of the test is forgotten.", keep, days) : "");
       }
@@ -1199,10 +1202,12 @@
         var why = blocked();
         $("#rpExpStart").disabled = !!why || running;
         $("#rpExpStart").title = why;
-        if (why) {
-          $("#rpExpSay").className = "rp-result mute";
-          $("#rpExpSay").textContent = why;
+        var say2 = $("#rpExpSay");
+        if (why || say2.textContent === reason) {
+          say2.className = "rp-result mute";
+          say2.textContent = why;
         }
+        reason = why;
         if (!x || !x.Since) {
           return;
         }
@@ -1259,7 +1264,7 @@
         if (!form.byChosen) {
           defaultDraw();
         }
-        var run = s.engine && s.engine.LastFullRun || "", test = JSON.stringify(lastCfg && lastCfg.Experiment || null);
+        var c = lastCfg || {}, run = s.engine && s.engine.LastFullRun || "", test = JSON.stringify([c.Experiment || null, c.ActivityDays, blocked()]);
         if (run !== seen) {
           seen = run;
           drawn = test;
@@ -1274,6 +1279,7 @@
           });
         } else if (test !== drawn) {
           drawn = test;
+          estimate();
           renderState();
         }
       }
@@ -3065,7 +3071,7 @@
           return sw("ExtendedEnabled");
         }
       };
-      function reason(f) {
+      function reason2(f) {
         var name = f[0];
         if (name === "Enabled") {
           return "";
@@ -3130,7 +3136,7 @@
               return;
             }
             var why = S.computed("why:" + f[0], function() {
-              return reason(f);
+              return reason2(f);
             });
             whyOf.set(h, why);
             S.effect("grey:" + f[0], function() {

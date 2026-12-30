@@ -34,6 +34,7 @@
                 #RecoPlusConfigPage .rp-h5 { margin: .6em 0 .2em; font-size: .82em; }
                 #RecoPlusConfigPage .ok { color: var(--rp-ok-text); } #RecoPlusConfigPage .ko { color: var(--rp-err-text); }
                 #RecoPlusConfigPage .rp-result { font-size: .9em; }
+                #RecoPlusConfigPage .rp-result.warn { color: var(--rp-warn-text); }
 
                 /* header, tabs, boxes */
                 #RecoPlusConfigPage .rp-head { display: flex; align-items: baseline; gap: .8em; flex-wrap: wrap; margin: 1em 0 .2em; }
@@ -172,6 +173,7 @@
                 #RecoPlusConfigPage .rp-toggle:focus-visible { outline: 2px solid var(--rp-accent); }
                 /* collapsible box: its title is a button (arrow on the right, like the section cards); collapsed, only the title stays */
                 #RecoPlusConfigPage .rp-boxtoggle { display: flex; align-items: center; justify-content: space-between; gap: 1em; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+                #RecoPlusConfigPage .rp-boxtoggle > .rp-exp { margin: 0 auto 0 -.55em; }
                 /* collapse arrow: the same for a box and a section card, drawn from the button's state (aria-expanded) */
                 #RecoPlusConfigPage .rp-boxtoggle::after, #RecoPlusConfigPage .rp-toggle::after { content: '▴'; color: var(--rp-mute); }
                 #RecoPlusConfigPage .rp-boxtoggle[aria-expanded="false"]::after, #RecoPlusConfigPage .rp-toggle[aria-expanded="false"]::after { content: '▾'; }

@@ -37,6 +37,19 @@ await test('settings test: without the activity measured per account, starting i
     assert.equal($(on.d, 'rpExpSay').textContent, '');
 });
 
+await test('settings test: the measurement turned on and saved frees the start at once, without a new computation', async () => {
+    const { d } = await open({ ...cfg, ActivityDays: 90 }, results(null));
+    await wait(50);
+    assert.ok($(d, 'rpExpStart').disabled);
+    $(d, 'rp_c_TrackActivity').checked = true;
+    $(d, 'rp_c_TrackActivity').dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    $(d, 'rpForm').dispatchEvent(new d.defaultView.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(80);
+    assert.ok(!$(d, 'rpExpStart').disabled);
+    assert.equal($(d, 'rpExpStart').title, '');
+    assert.equal($(d, 'rpExpSay').textContent, '', 'the reason leaves with its cause');
+});
+
 await test('settings test: the form sends the setting, its values in the server\'s unit, the sections and the draw', async () => {
     const posted = [];
     const { d } = await open(measured, { ...results(null), '/RecoPlus/Experiment/Start': (o) => { posted.push(JSON.parse(o.data)); return { ok: true, message: 'test lancé : chaque compte est recalculé' }; } });
@@ -83,15 +96,16 @@ await test('settings test: the time it would take at this server\'s pace, by gro
     setv(d, $(d, 'rpExpSetting'), 'DiversityPercent');
     setv(d, $(d, 'rpExpValue1'), '50', 'input');
     setv(d, $(d, 'rpExpValue2'), '200', 'input');
-    // two values and a control group of 10 %: three groups, 30.4 weeks → 31, said as a warning
+    // two values and a control group of 10 %: three groups, 30.4 weeks → 31, said as a caution
     assert.match($(d, 'rpExpEstimate').textContent, /environ 31 semaines pour voir une différence de 20 %\. L'activité est gardée 90 jours \(onglet Général\) : montez-la à 213 au moins/);
-    assert.ok($(d, 'rpExpEstimate').classList.contains('ko'));
+    assert.ok($(d, 'rpExpEstimate').classList.contains('warn'));
     setv(d, $(d, 'rpExpHoldout'), '0', 'input');
     assert.match($(d, 'rpExpEstimate').textContent, /environ 4 semaines pour voir une différence de 20 %\.$/);   // within the days kept
-    assert.ok(!$(d, 'rpExpEstimate').classList.contains('ko'));
+    assert.ok($(d, 'rpExpEstimate').classList.contains('mute'));
     const none = await open(measured, { '/RecoPlus/Experiment/Results': { results: null, weeksNeeded: { 2: null, 3: null, 4: null, 5: null } } });
     await wait(50);
     assert.equal($(none.d, 'rpExpEstimate').textContent, FR['No home activity measured yet: the time a test needs cannot be estimated.']);
+    assert.ok($(none.d, 'rpExpEstimate').classList.contains('mute'), 'nothing measured yet is not an error');
 });
 
 const running = { ...measured, Experiment: { Running: true, Id: 'x', Setting: 'DiversityPercent', Values: [50, 200], Sections: ['Tendances'], HoldoutPercent: 10, ByPeriod: false, PeriodDays: 7, Since: 1800000000, Until: 0, Before: [] } };
