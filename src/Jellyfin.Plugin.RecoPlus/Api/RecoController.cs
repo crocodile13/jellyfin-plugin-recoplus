@@ -272,7 +272,7 @@ public sealed partial class RecoController : RecoControllerBase
             seerrEnabled = Plugin.Instance!.Configuration.SeerrEnabled,
             // valid country codes (page: an unknown code typed is reported under its field)
             countries = Regions.Countries,
-            seerrOk = _seerr.Configured && _seerr.Last.Ok,
+            seerrOk = _seerr.Configured ? _seerr.Last.Answered : false,
             secrets = new
             {
                 seerrApiKey = L(_secrets.BoundElsewhere(SecretStore.SeerrApiKey, Plugin.Instance!.Configuration.SeerrUrl) ? Texts.Pack("set for another address: enter it again") : _secrets.Describe(SecretStore.SeerrApiKey)),

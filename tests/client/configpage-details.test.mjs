@@ -59,6 +59,14 @@ await test('calibration: a path unfolded stays open at the next status; going ba
     assert.equal($(none.d, 'rpCalRollback').closest('#rpCalReportBox'), null, 'shown without a report');
 });
 
+await test('calibration: « Stop » is available only while one runs', async () => {
+    for (const running of [false, true]) {
+        const { d } = await open(cfg, { '/RecoPlus/Status': { ...status, calibration: { running, progress: 10 } } });
+        await wait(50);
+        assert.equal($(d, 'rpCalCancel').disabled, !running);
+    }
+});
+
 await test('settings test: a stop that fails is said while the test runs', async () => {
     const Experiment = { Running: true, Id: 'x', Setting: 'DiversityPercent', Values: [50, 200], Sections: ['Tendances'], HoldoutPercent: 10, ByPeriod: false, PeriodDays: 7, Since: 1800000000, Until: 0, Before: [] };
     const { d } = await open({ ...cfg, TrackActivity: true, Experiment }, { '/RecoPlus/Experiment/Results': { results: null, weeksNeeded: {} }, '/RecoPlus/Experiment/Stop': () => Promise.reject(new Error('500')) });
