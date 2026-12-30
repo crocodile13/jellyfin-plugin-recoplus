@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.RecoPlus.Data;
 using Jellyfin.Plugin.RecoPlus.Service;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
@@ -92,7 +93,7 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
     private static T? Arg<T>(ActionExecutingContext c, string name)
         => c.ActionArguments.TryGetValue(name, out var v) && v is T t ? t : default;
 
-    private QueryResult<BaseItemDto>? TryAnswer(ActionExecutingContext c)
+    internal QueryResult<BaseItemDto>? TryAnswer(ActionExecutingContext c)
     {
         // same account resolution as Jellyfin: userId parameter, otherwise the session's account
         var userId = Arg<Guid?>(c, "userId") ?? (c.ActionArguments.TryGetValue("userId", out var raw) && raw is Guid g ? g : (Guid?)null);
@@ -102,9 +103,9 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
             userId = Guid.TryParse(claim, out var cu) ? cu : null;
         }
 
-        if (userId is null)
+        if (userId is null || userId == Guid.Empty)
         {
-            return null;
+            return null;   // API key without an account: Jellyfin answers (looking for the empty identifier throws)
         }
 
         // an account reads only its own suggestions, unless administrator (like Jellyfin)
@@ -156,13 +157,7 @@ public sealed class SuggestionsFilter : IAsyncActionFilter, IOrderedFilter
         // a title removed or no longer accessible since), not the whole list; the total counts the identifiers
         int margin = Math.Max(10, limit / 2);
         var window = ordered.Skip(start).Take(limit + margin).ToArray();
-        var allowed = window.Length == 0 ? new Dictionary<Guid, BaseItem>() : _lib.GetItemList(new InternalItemsQuery(user)
-        {
-            ItemIds = window,
-            IncludeItemTypes = kinds,
-            Recursive = true,
-            IsVirtualItem = false,
-        }).ToDictionary(i => i.Id);
+        var allowed = AccountTitles.Read(_lib, user, window, kinds);
         var page = window.Where(allowed.ContainsKey).Select(x => allowed[x]).Take(limit).ToList();
         var dtos = _dto.GetBaseItemDtos(page, new DtoOptions(), user);
         return new QueryResult<BaseItemDto>(start, page.Count < limit ? start + page.Count : ordered.Length, dtos);

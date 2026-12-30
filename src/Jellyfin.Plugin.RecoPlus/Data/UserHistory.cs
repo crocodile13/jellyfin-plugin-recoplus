@@ -174,12 +174,5 @@ public sealed class UserHistory
 
     /// <summary>Titles the account may see (allowed libraries, parental control), applied by Jellyfin.</summary>
     public HashSet<string> Accessible(User user)
-        => _lib.GetItemIds(new InternalItemsQuery(user)                      // identifiers only: not whole objects
-            {
-                IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series },
-                Recursive = true,
-                IsVirtualItem = false,
-            })
-            .Select(i => i.ToString("N"))
-            .ToHashSet(StringComparer.Ordinal);
+        => AccountTitles.Accessible(_lib, user);
 }
