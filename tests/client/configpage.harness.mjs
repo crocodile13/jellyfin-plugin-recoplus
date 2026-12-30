@@ -36,10 +36,23 @@ const PROPS = {
 const users = [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'alice', ready: true }, { id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', name: 'bob', ready: false }];
 const status = { version: '1.0.3.0', engine: { UsersWithRecs: 1 }, alerts: [], checks: [], disabled: {}, hss: 'ok', secrets: { seerrApiKey: 'non défini', webhookUrl: 'non défini', webhookToken: 'non défini' }, calibration: {}, canRollback: false, users };
 
+// « #id » alone, what the page asks thousands of times: jsdom's selector engine walks the whole page for it (70 % of a
+// test's time), its index of identifiers answers at once. Same answer: the first in the page if it is inside, otherwise the walk
+function indexIds(w) {
+    const proto = w.Element.prototype, walk = proto.querySelector;
+    proto.querySelector = function (sel) {
+        const m = this.isConnected && /^#([\w-]+)$/.exec(sel);
+        const e = m && this.ownerDocument.getElementById(m[1]);
+        if (m && !e) { return null; }
+        return e && e !== this && this.contains(e) ? e : walk.call(this, sel);
+    };
+}
+
 async function open(cfg, extra) {
     // extra.__url: a page with an address, hence local storage (without an address jsdom gives none: the page does without)
     const dom = new JSDOM(HTML, { runScripts: 'outside-only', pretendToBeVisual: true, ...(extra && extra.__url ? { url: extra.__url } : {}) });
     const w = track(dom.window);
+    indexIds(w);
     // extra.__storage: local storage already filled (a page reloaded in the same browser)
     Object.entries((extra && extra.__storage) || {}).forEach(([k, v]) => w.localStorage.setItem(k, v));
     const saved = [], calls = [];
