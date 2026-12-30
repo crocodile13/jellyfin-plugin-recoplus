@@ -212,7 +212,13 @@ public static class Sagas
         return c != 0 ? c : string.CompareOrdinal(a.Id, b.Id);
     }
 
-    private static double Key(Title t) => t.Released ?? (t.Year is int y ? new DateTimeOffset(y, 7, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() : double.MaxValue);
+    /// <summary>The first of these parts in the saga's order; null without any.</summary>
+    public static string? First(IReadOnlyDictionary<string, Title> titles, IEnumerable<string> parts)
+        => parts.Aggregate((string?)null, (a, b) => a is null || Order(titles[b], titles[a]) < 0 ? b : a);
+
+    /// <summary>Release time that orders the parts: the date, otherwise the middle of the year; the end of time if unknown (or a year no calendar has: typing error).</summary>
+    public static double Key(Title t)
+        => t.Released ?? (t.Year is >= 1 and <= 9999 and var y ? new DateTimeOffset(y, 7, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() : double.MaxValue);
 
     /// <summary>Lowercase without accents, punctuation replaced by single spaces (« HAIKYÛ !! » → « haikyu »).</summary>
     public static string Normalize(string s)

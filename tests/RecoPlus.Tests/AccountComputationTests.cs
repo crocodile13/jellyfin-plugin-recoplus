@@ -18,8 +18,8 @@ public class AccountComputationTests
     private static readonly string[] InTrending = { "tmdb:movie:9001", "tmdb:movie:9002", "tmdb:movie:9003" };
     private const string Explored = "tmdb:movie:9004";
 
-    private static (RecoService.Run Run, RecoService.Job Job, HashSet<string> Watched) Snapshot(bool extended = false, string? hidden = null,
-        Action<PluginConfiguration>? settings = null)
+    internal static (RecoService.Run Run, RecoService.Job Job, HashSet<string> Watched) Snapshot(bool extended = false, string? hidden = null,
+        Action<PluginConfiguration>? settings = null, Action<Dataset, Dictionary<string, Interaction>>? change = null, Dictionary<string, string[]>? copies = null)
     {
         var (ctx, _, _, _) = HomeRowsTests.Setup();
         var ds = ctx.Ds;
@@ -28,6 +28,13 @@ public class AccountComputationTests
         // the fixture's history is the account « u »: the same, under the account's key
         var h = ds.Users["u"];
         ds.Users[key] = h;
+        if (change is not null)
+        {
+            ds.Users.Remove("u");
+            change(ds, h);
+            ds.LinkCollections();
+        }
+
         var details = new Dictionary<string, SeerrDetails>(StringComparer.Ordinal);
         var lists = new Dictionary<string, RecoService.TmdbList>(StringComparer.Ordinal);
         var explored = new Dictionary<string, RecoService.ExtCandidates>(StringComparer.Ordinal);
@@ -54,7 +61,7 @@ public class AccountComputationTests
         var run = new RecoService.Run
         {
             Cfg = cfg, Settings = new EngineSettings(), ListOptions = cfg.Lists.Sanitized(cfg.RowSize), Seerr = new SeerrSnapshot(),
-            Library = new LibrarySnapshot { Titles = ds.Titles, Collections = new(), ByTmdb = new(), EpisodeSeries = new() },
+            Library = new LibrarySnapshot { Titles = ds.Titles, Collections = new(), ByTmdb = new(), EpisodeSeries = new(), Copies = copies ?? new() },
             Histories = ds.Users, UserData = new(), Titles = ds.Titles, Now = ds.Now, Dataset = ds, Context = c,
             HiddenTmdb = hidden is null ? new() : new() { [key] = new HashSet<string>(StringComparer.Ordinal) { hidden[5..] } },
             Lists = lists, ExtendedCandidates = explored, LibraryAgreement = new(), Vectors = vec, Similarities = new SimilarityIndex(vec, 1_000_000),

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -88,6 +89,13 @@ class Title:
     countries: list = field(default_factory=list)
     language: str | None = None                 # langue originale (ISO 639-1)
     votes: int | None = None                    # votes behind the community rating (TMDb)
+
+    def release_key(self) -> tuple:
+        """Order of the parts of a saga: release date, otherwise the middle of the year, then name and identifier."""
+        when = self.released
+        if when is None:
+            when = datetime(self.year, 7, 1, tzinfo=timezone.utc).timestamp() if self.year and 1 <= self.year <= 9999 else math.inf
+        return when, self.name, self.id
 
 
 @dataclass

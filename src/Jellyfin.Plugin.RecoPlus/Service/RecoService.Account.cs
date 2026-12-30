@@ -135,7 +135,7 @@ public sealed partial class RecoService
             id => Guid.TryParse(id, out var sg) && lib.EpisodeDates.TryGetValue(sg, out var ed)
                 ? ed.Select(e => new Pins.Episode(e.Added, e.Aired, e.Season, urows is not null && urows.TryGetValue(e.Id, out var er) && er.Played)).ToList()
                 : null, now,
-            new PinOptions(Math.Clamp(cfg.NewEpisodesPinned, 0, 20), Math.Clamp(cfg.NewEpisodesMaxDays, 1, 365), s.SagaMax, lo, Math.Clamp(cfg.RequestArrivedDays, 0, 30)));
+            new PinOptions(Math.Clamp(cfg.NewEpisodesPinned, 0, 20), Math.Clamp(cfg.NewEpisodesMaxDays, 1, 365), s.SagaMax, lo, Math.Clamp(cfg.RequestArrivedDays, 0, 30)) { Copies = lib.Copies });
         // arrived request: on top of « For you », of the suggestions (banners), or of both; r.Pinned serves the
         // suggestions, homePins the « For you » row
         var homePins = cfg.HomeArrivedFirst ? pins.All : pins.All.Where(id => !pins.Arrived.Contains(id)).ToList();
@@ -144,9 +144,9 @@ public sealed partial class RecoService
         r.PinnedArrived = pins.Arrived;
 
         // what every step outside the library reads, known before any of them (a step never reads it before it is set)
-        var usig = uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
-        bool SeenPart(string p) => (h.TryGetValue(p, out var px) && titles.TryGetValue(p, out var pt) && HomeRows.Watched(px, pt)) || usig.GetValueOrDefault(p) > 0;
-        bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, SeenPart, s.SagaMax);
+        var progress = new SagaProgress(titles, h, lib.Copies);
+        bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, progress.Seen, s.SagaMax);
+        uc.Waiting = progress.Waiting(ds, cands.ToHashSet(StringComparer.Ordinal), id => accessible.Contains(id) && ListPolicy.Allows(titles[id], lo), s.SagaMax);
         return new Account(job, uc, key, h, r, cands, marked, versions, pins, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart)
         {
             Sections = SectionsOf(run, key),
