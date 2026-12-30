@@ -25,6 +25,14 @@ public sealed class AnchorCategory
 /// <summary>Title outside the library offered by the extended mode.</summary>
 public sealed class ExternalRec
 {
+    private string? _poster;
+    private string? _backdrop;
+
+    // Seerr gives the path, and what was read before is kept in files: checked here, where every title served passes.
+    // A TMDb image is one name at the root (« /abc.jpg »), the same rule as the home script's
+    private static string? TmdbImage(string? path)
+        => path is { Length: > 1 and <= 100 } && path[0] == '/' && path.Skip(1).All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-') ? path : null;
+
     public string MediaType { get; set; } = "movie";
 
     public int TmdbId { get; set; }
@@ -33,10 +41,11 @@ public sealed class ExternalRec
 
     public int? Year { get; set; }
 
-    public string? PosterPath { get; set; }
+    /// <summary>TMDb poster (null: none, or not the name of a TMDb image).</summary>
+    public string? PosterPath { get => _poster; set => _poster = TmdbImage(value); }
 
     /// <summary>TMDb backdrop image (landscape cards in the Home Screen Sections rows).</summary>
-    public string? BackdropPath { get; set; }
+    public string? BackdropPath { get => _backdrop; set => _backdrop = TmdbImage(value); }
 
     public double Vote { get; set; }
 
