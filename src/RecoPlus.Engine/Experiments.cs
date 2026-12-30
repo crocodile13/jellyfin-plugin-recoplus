@@ -79,17 +79,27 @@ public static partial class Experiments
     /// <param name="ProbBest">Probability of being the best.</param>
     public sealed record VariantResult(int Variant, int Accounts, double Exposure, double Gain, double Rate, double StdError, double ProbBest);
 
-    /// <summary>Activity of an account under a variant: attention received and gain.</summary>
-    public readonly record struct Account(int Variant, double Exposure, double Gain);
+    /// <summary>
+    /// Activity of an account under a variant: attention received, gain, and the sum of the squared gains of each title
+    /// (<paramref name="Squares"/>: a gain made of a few titles worth 9 varies more than one made of many openings worth 1).
+    /// </summary>
+    public readonly record struct Account(int Variant, double Exposure, double Gain, double Squares = 0);
 
     /// <summary>
     /// Attention and gain of an account for its events under a variant: a card shown → attention by its place; opened,
     /// requested → gain; opened then started or finished (from the history) → extra gain, once per title.
     /// </summary>
-    public static (double Exposure, double Gain) Score(IEnumerable<HomeActivity.Event> events, Func<HomeActivity.Event, (bool Started, bool Finished)> outcome)
+    public static Account Score(int variant, IEnumerable<HomeActivity.Event> events, Func<HomeActivity.Event, (bool Started, bool Finished)> outcome)
     {
-        double exposure = 0, gain = 0;
+        double exposure = 0, single = 0;   // single: squared gains of the events without a title
         var credited = new HashSet<string>(StringComparer.Ordinal);
+        var gains = new Dictionary<string, double>(StringComparer.Ordinal);
+        void Add(string item, double gain)
+        {
+            gains[item] = gains.GetValueOrDefault(item) + gain;
+            single += item.Length == 0 ? gain * gain : 0;
+        }
+
         foreach (var e in events.Where(HomeActivity.Valid).OrderBy(e => e.T))
         {
             switch (e.Kind)
@@ -98,21 +108,32 @@ public static partial class Experiments
                     exposure += Exposure(e.Pos);
                     break;
                 case HomeActivity.Request:
-                    gain += RequestGain;
+                    Add(e.Item, RequestGain);
                     break;
                 case HomeActivity.Open:
-                    gain += OpenGain;
+                    Add(e.Item, OpenGain);
                     if (e.Item.Length > 0 && credited.Add(e.Item))
                     {
                         var (started, finished) = outcome(e);
-                        gain += (started ? StartGain : 0) + (finished ? FinishGain : 0);
+                        Add(e.Item, (started ? StartGain : 0) + (finished ? FinishGain : 0));
                     }
 
                     break;
             }
         }
 
-        return (exposure, gain);
+        return new Account(variant, exposure, gains.Values.Sum(), single + gains.Where(g => g.Key.Length > 0).Sum(g => g.Value * g.Value));
+    }
+
+    /// <summary>
+    /// Variance of the gain per unit of attention: the larger of what single titles bring (<see cref="Account.Squares"/>) and
+    /// of what the differences between accounts show (accounts as clusters); a floor for a single account or identical
+    /// ones, otherwise a certainty without grounds.
+    /// </summary>
+    private static double Variance(IReadOnlyCollection<Account> accounts, double exposure, double rate)
+    {
+        double between = accounts.Count < 2 ? 0 : accounts.Sum(a => Math.Pow(a.Gain - (rate * a.Exposure), 2)) * accounts.Count / (accounts.Count - 1);
+        return new[] { between / exposure, accounts.Sum(a => a.Squares) / exposure, rate, 0.01 }.Max();
     }
 
     /// <summary>
@@ -127,10 +148,7 @@ public static partial class Experiments
             var list = g.Where(a => a.Exposure > 0).ToList();
             double exp = list.Sum(a => a.Exposure), gain = list.Sum(a => a.Gain);
             double rate = exp > 0 ? gain / exp : 0;
-            // standard error of a ratio estimator, accounts as clusters: √(Σ (gᵢ − r·eᵢ)²) / Σ eᵢ, with a floor for a single
-            // account or identical accounts (otherwise a certainty without grounds)
-            double resid = list.Sum(a => Math.Pow(a.Gain - (rate * a.Exposure), 2));
-            double se = exp > 0 ? Math.Max(Math.Sqrt(resid) / exp, Math.Sqrt(Math.Max(rate, 0.01) / exp)) : double.PositiveInfinity;
+            double se = exp > 0 ? Math.Sqrt(Variance(list, exp, rate) / exp) : double.PositiveInfinity;
             return (Variant: g.Key, Accounts: list.Count, Exposure: exp, Gain: gain, Rate: rate, Se: se);
         }).ToList();
 
@@ -165,10 +183,11 @@ public static partial class Experiments
 
     /// <summary>
     /// Weeks it would take to see a relative difference <paramref name="lift"/> between variants (risks of 5 % and 20 %),
-    /// from the attention received per week and the base rate (without data: 5 %). Serves the « not advised on this
-    /// server » warning and the time left of an experiment.
+    /// from the attention received per week, the base rate (without data: 5 %) and the variance of the gain per unit of
+    /// attention (without data: the rate, as if every gain were worth 1). Serves the « not advised on this server » warning
+    /// and the time left of an experiment.
     /// </summary>
-    public static double WeeksNeeded(double exposurePerWeek, double baseRate, int variants, double lift = 0.2)
+    public static double WeeksNeeded(double exposurePerWeek, double baseRate, int variants, double variance = 0, double lift = 0.2)
     {
         if (exposurePerWeek <= 0)
         {
@@ -176,7 +195,7 @@ public static partial class Experiments
         }
 
         double r = baseRate > 0 ? baseRate : 0.05;
-        double perVariant = 2 * Math.Pow(1.96 + 0.84, 2) / (lift * lift * r);
+        double perVariant = 2 * Math.Pow(1.96 + 0.84, 2) * Math.Max(variance, r) / (lift * lift * r * r);
         return perVariant * Math.Max(2, variants) / exposurePerWeek;
     }
 

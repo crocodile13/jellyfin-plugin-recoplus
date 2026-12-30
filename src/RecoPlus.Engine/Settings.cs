@@ -358,6 +358,27 @@ public sealed class EngineSettings
     /// <summary>Independent copy.</summary>
     public EngineSettings Clone() => (EngineSettings)MemberwiseClone();
 
+    /// <summary>
+    /// These settings with only what differs between <paramref name="from"/> and <paramref name="to"/>: a setting changed by
+    /// hand since <paramref name="from"/> was read stays.
+    /// </summary>
+    public EngineSettings WithChange(EngineSettings from, EngineSettings to)
+    {
+        var s = Clone();
+        foreach (var p in typeof(EngineSettings).GetProperties().Where(p => p is { CanRead: true, CanWrite: true } && !Alike(p.GetValue(from), p.GetValue(to))))
+        {
+            p.SetValue(s, p.GetValue(to));
+        }
+
+        return s.Sanitized();
+    }
+
+    /// <summary>Whether every setting has the same value.</summary>
+    public bool Same(EngineSettings other)
+        => typeof(EngineSettings).GetProperties().Where(p => p.CanRead).All(p => Alike(p.GetValue(this), p.GetValue(other)));
+
+    private static bool Alike(object? a, object? b) => a is double[] x && b is double[] y ? x.AsSpan().SequenceEqual(y) : Equals(a, b);
+
     /// <summary>Brings each value within a safe range (guards against a corrupted configuration or calibration).</summary>
     public EngineSettings Sanitized()
     {

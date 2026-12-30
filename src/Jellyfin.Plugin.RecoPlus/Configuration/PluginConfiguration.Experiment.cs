@@ -30,7 +30,10 @@ public sealed partial class PluginConfiguration
             return "choose one or more existing sections";
         }
 
-        var values = (wanted.Values ?? new List<double>()).Where(double.IsFinite).ToList();
+        // within the setting's bounds, each once: two values brought back to the same one would be the same test twice
+        var chosen = HomeSections.Where(c => c is not null && sections.Contains(c.Id, StringComparer.Ordinal)).ToList();
+        var values = (wanted.Values ?? new List<double>()).Where(double.IsFinite)
+            .Select(v => Experiments.ValueOf(Experiments.Apply(chosen[0], wanted.Setting, v), wanted.Setting)).Distinct().ToList();
         var x = new ExperimentConfig
         {
             Running = true, Id = Guid.NewGuid().ToString("N"), Setting = wanted.Setting, Values = values, Sections = sections,
@@ -39,6 +42,11 @@ public sealed partial class PluginConfiguration
         if (!Enum.IsDefined(wanted.Setting) || values.Count is < 1 or > 4 || x.Plan() is null)
         {
             return "enter 2 to 4 values, or a single one with a control group";
+        }
+
+        if (!chosen.All(c => Experiments.Matters(c, x.Setting, Engine, ExtendedEnabled && SeerrEnabled)))
+        {
+            return "this setting has no effect in one of these sections: its card says why";
         }
 
         if (!TrackActivity || !ActivityPerAccount || !ActivityShown || !ActivityOpens || !sections.All(ActivitySection))
@@ -69,7 +77,8 @@ public sealed partial class PluginConfiguration
     /// </summary>
     public bool Adopt(int variant, double now)
     {
-        if (Experiment is not { } x || variant < 0 || variant >= Math.Min(x.Values.Count, 4))
+        // a value already kept: a second click would take it for the one from before
+        if (Experiment is not { } x || x.Before is { Count: > 0 } || variant < 0 || variant >= Math.Min(x.Values.Count, 4))
         {
             return false;
         }

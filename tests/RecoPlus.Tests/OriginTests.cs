@@ -70,6 +70,27 @@ public class OriginTests
     }
 
     [Fact]
+    public void ACountrysOwnLanguagesComeFirstAndSmallOnesAreLeftOut()
+    {
+        static string Of(params string[] countries) => string.Join(",", Regions.LanguagesOf(new RegionGuess(countries, false, false, Array.Empty<RegionClue>())));
+        Assert.Equal("fr", Of("FR"));               // not br, ca, en, fr, oc
+        Assert.Equal("de", Of("DE"));
+        Assert.Equal("ja", Of("JP"));
+        Assert.Equal("no", Of("NO"));               // TMDb's code, not .NET's « nb »
+        Assert.Equal("fr,nl", Of("BE"));
+        Assert.Equal("de,fr,it", Of("CH"));
+        Assert.Equal("ko", Of("KR"));               // a single language: .NET's
+        Assert.Equal("fr,en", Of("FR", "CA"));
+        // every country known has at least one, in two letters
+        Assert.All(new[] { "HK", "IN", "PH", "ZA", "US" }, c => Assert.All(Of(c).Split(','), l => Assert.Equal(2, l.Length)));
+
+        // new releases read three languages: India's first ones, not the first ones of the alphabet
+        var india = Regions.LanguagesOf(new RegionGuess(new[] { "IN" }, false, false, Array.Empty<RegionClue>()));
+        Assert.Equal(new[] { "hi", "ta", "te" }, Regions.MostShared(new[] { india }, 3));
+        Assert.Equal(new[] { "fr", "de", "nl" }, Regions.MostShared(new[] { new[] { "fr" }, new[] { "fr", "nl" }, new[] { "de" } }, 3));
+    }
+
+    [Fact]
     public void OriginKeysAreNormalizedLikeThePrototype()
     {
         Assert.Equal(new[] { "l:en", "c:france", "c:japan" }, Origin.Keys(T("x", " EN-us ", " France ", "Japan", "france ")));

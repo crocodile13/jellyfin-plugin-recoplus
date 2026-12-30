@@ -122,6 +122,23 @@ public static class Regions
         return list.Count > 0 ? (false, list) : null;
     }
 
+    /// <summary>
+    /// Main languages of the countries for which .NET gives several, the most used in their cinema and television first:
+    /// .NET also lists small regional languages and English, in alphabetical order (France → br, ca, en, fr, oc). TMDb's
+    /// codes: « no » for Norwegian, « cn » for Cantonese, « tl » for Filipino.
+    /// </summary>
+    private const string MainLanguages = """
+        AE=ar AF=fa,ps AO=pt AT=de BA=bs,hr,sr BE=fr,nl BF=fr BI=rn,fr BJ=fr BO=es BR=pt BW=en,tn BY=ru,be BZ=en,es
+        CA=en,fr CD=fr,ln,sw CF=fr,sg CG=fr,ln CH=de,fr,it CM=fr,en CN=zh CY=el,tr CZ=cs DE=de DJ=fr,so,ar DK=da DZ=ar,fr
+        EC=es EE=et ER=ti,ar ES=es,ca,gl,eu ET=am,om FI=fi,sv FR=fr GB=en GE=ka GH=en,ak GL=kl,da GM=en GN=fr GQ=es GW=pt
+        HK=cn,zh HU=hu ID=id IE=en,ga IL=he,ar IM=en IN=hi,ta,te,ml,kn,bn,mr,pa IQ=ar,ku IT=it JP=ja KE=sw,en KG=ky,ru
+        KM=fr,ar KZ=kk,ru LK=si,ta LR=en LS=st,en LT=lt LU=fr,de,lb LV=lv MA=ar,fr MD=ro,ru MG=mg,fr MK=mk,sq ML=fr,bm
+        MO=cn,zh,pt MR=ar,fr MT=mt,en MU=fr,en MY=ms,zh,ta NA=en,af NE=fr,ha NG=en,yo,ha,ig NL=nl NO=no NZ=en,mi PE=es
+        PH=tl,en PK=ur,pa PL=pl PR=es,en PT=pt RO=ro RU=ru RW=rw,en,fr SC=fr,en SD=ar,en SE=sv SG=en,zh,ms,ta SI=sl SK=sk
+        SL=en SN=fr,wo SO=so,ar SS=en,ar SX=nl,en SY=ar TD=fr,ar TG=fr TN=ar,fr TO=to TR=tr TZ=sw,en UA=uk,ru UG=en,sw
+        US=en VU=fr,en XK=sq,sr ZA=en,af,zu,xh ZW=en,sn
+        """;
+
     private static readonly Lazy<Dictionary<string, string[]>> CountryLanguages = new(() =>
     {
         var res = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
@@ -142,12 +159,28 @@ public static class Regions
             }
         }
 
-        return res.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray(), StringComparer.Ordinal);
+        var all = res.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray(), StringComparer.Ordinal);
+        foreach (var country in MainLanguages.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            all[country[..2]] = country[3..].Split(',');
+        }
+
+        return all;
     });
 
     /// <summary>
-    /// Languages spoken in an account's countries (two letters, .NET cultures: France → fr; Belgium → fr, nl; Switzerland
-    /// → de, fr, it, rm); none in international mode. Starting preference for the titles' origin (<see cref="Origin"/>).
+    /// The <paramref name="count"/> languages most shared by the accounts; between equals, the one that comes first in
+    /// their countries.
+    /// </summary>
+    /// <param name="accounts">Each account's languages, the main one first.</param>
+    /// <param name="count">Most languages returned.</param>
+    public static List<string> MostShared(IEnumerable<IEnumerable<string>> accounts, int count)
+        => accounts.SelectMany(a => a.Distinct(StringComparer.Ordinal).Select((l, i) => (Language: l, Rank: i))).GroupBy(x => x.Language, StringComparer.Ordinal)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Average(x => x.Rank)).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key).Take(count).ToList();
+
+    /// <summary>
+    /// Languages of an account's countries (two letters, the main one first: France → fr; Belgium → fr, nl; Switzerland
+    /// → de, fr, it); none in international mode. Starting preference for the titles' origin (<see cref="Origin"/>).
     /// </summary>
     public static IReadOnlyList<string> LanguagesOf(RegionGuess region)
         => region.International ? Array.Empty<string>()
