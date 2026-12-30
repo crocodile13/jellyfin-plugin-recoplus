@@ -18,7 +18,7 @@ function pageTexts() {
     const doc = dom.window.document;
     const walker = doc.createTreeWalker(doc.body, dom.window.NodeFilter.SHOW_TEXT);
     let n; while ((n = walker.nextNode())) add(n.nodeValue);
-    doc.querySelectorAll('[title],[placeholder],[aria-label],[data-tpl]').forEach((e) => ['title', 'placeholder', 'aria-label', 'data-tpl'].forEach((a) => e.getAttribute(a) && add(e.getAttribute(a))));
+    doc.querySelectorAll('[title],[placeholder],[aria-label]').forEach((e) => ['title', 'placeholder', 'aria-label'].forEach((a) => e.getAttribute(a) && add(e.getAttribute(a))));
     const js = SRC;
     const unq = (x) => x.replace(/\\'/g, "'");
     for (const f of fieldsOf(SRC)) { add(unq(f.label)); add(unq(f.tip)); if (f.type.startsWith('enum:')) unq(f.type).slice(5).split(',').forEach((o) => add(o.split('=')[1])); }

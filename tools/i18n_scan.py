@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # attributes whose value is a key: those translateDom translates (configPage.html), and data-t (userPage.html)
-ATTRS = ("title", "placeholder", "aria-label", "data-tpl", "data-t")
+ATTRS = ("title", "placeholder", "aria-label", "data-t")
 
 
 @dataclass(frozen=True)

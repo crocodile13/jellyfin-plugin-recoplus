@@ -24,9 +24,7 @@ function comma() { return LANG !== 'en'; }
 function dec(s) { return comma() ? String(s) : String(s).replace(/(\d),(\d)/g, '$1.$2'); }
 function fixed(x, d) { var s = Number(x).toFixed(d); return comma() ? s.replace('.', ',') : s; }
 function percent(s) { return comma() ? s + ' %' : s + '%'; }
-// quoted title: « … » in French, „…“ in German, «…» in Spanish, “…” in English
-function quote(s) { return LANG === 'fr' ? '« ' + s + ' »' : LANG === 'de' ? '„' + s + '“' : LANG === 'es' ? '«' + s + '»' : '“' + s + '”'; }
-// texts of the page (text nodes, title, placeholder, aria-label, {ROW} templates): translated once, before build()
+// texts of the page (text nodes, title, placeholder, aria-label): translated once, before build()
 function translateDom(root) {
     if (LANG === 'en') { return; }
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { var p = n.parentNode && n.parentNode.nodeName; return p === 'SCRIPT' || p === 'STYLE' ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
@@ -36,8 +34,8 @@ function translateDom(root) {
         var raw = x.nodeValue, key = raw.trim(), at = raw.indexOf(key);
         if (key && t(key) !== key) { x.nodeValue = raw.slice(0, at) + t(key) + raw.slice(at + key.length); }
     });
-    root.querySelectorAll('[title],[placeholder],[aria-label],[data-tpl]').forEach(function (e) {
-        ['title', 'placeholder', 'aria-label', 'data-tpl'].forEach(function (a) { var v = e.getAttribute(a); if (v && t(v) !== v) { e.setAttribute(a, t(v)); } });
+    root.querySelectorAll('[title],[placeholder],[aria-label]').forEach(function (e) {
+        ['title', 'placeholder', 'aria-label'].forEach(function (a) { var v = e.getAttribute(a); if (v && t(v) !== v) { e.setAttribute(a, t(v)); } });
     });
 }
 function loadLanguage() {
@@ -52,4 +50,4 @@ function loadLanguage() {
     });
 }
 
-export { LANG, LOCALE, comma, dec, fixed, loadLanguage, percent, quote, t, tf, translateDom };
+export { LANG, LOCALE, comma, dec, fixed, loadLanguage, percent, t, tf, translateDom };

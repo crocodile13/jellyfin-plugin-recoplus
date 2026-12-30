@@ -709,9 +709,6 @@
       function percent(s) {
         return comma() ? s + " %" : s + "%";
       }
-      function quote(s) {
-        return LANG === "fr" ? "« " + s + " »" : LANG === "de" ? "„" + s + "“" : LANG === "es" ? "«" + s + "»" : "“" + s + "”";
-      }
       function translateDom(root) {
         if (LANG === "en") {
           return;
@@ -730,8 +727,8 @@
             x.nodeValue = raw.slice(0, at) + t(key) + raw.slice(at + key.length);
           }
         });
-        root.querySelectorAll("[title],[placeholder],[aria-label],[data-tpl]").forEach(function(e) {
-          ["title", "placeholder", "aria-label", "data-tpl"].forEach(function(a) {
+        root.querySelectorAll("[title],[placeholder],[aria-label]").forEach(function(e) {
+          ["title", "placeholder", "aria-label"].forEach(function(a) {
             var v2 = e.getAttribute(a);
             if (v2 && t(v2) !== v2) {
               e.setAttribute(a, t(v2));
@@ -2492,7 +2489,6 @@
           sectionsWhen(c);
         }
         secsTouch();
-        applyTpl();
       }
       function secMove(i, d) {
         var j = i + d, x = SECS[i];
@@ -2507,7 +2503,6 @@
         }
         usageOptions();
         secsTouch();
-        applyTpl();
         var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector("button[data-move]:not(:disabled)"));
         if (again) {
           again.focus({ preventScroll: true });
@@ -3246,33 +3241,6 @@
       function setLastCfg(cfg) {
         lastCfg = cfg;
       }
-      function rowName() {
-        var m = mainSection();
-        return quote(m ? secTitle(m) : t("For you"));
-      }
-      function fillTpl(t2) {
-        return t2.replace(/\{ROW\}/g, rowName());
-      }
-      function tpl(e, text, attr) {
-        if (!/\{ROW\}/.test(String(text))) {
-          if (attr) {
-            e.setAttribute(attr, text);
-          } else {
-            e.textContent = text;
-          }
-          return e;
-        }
-        e.setAttribute(attr ? "data-tpl-" + attr : "data-tpl", text);
-        return e;
-      }
-      function applyTpl() {
-        page.querySelectorAll("[data-tpl]").forEach(function(e) {
-          e.textContent = fillTpl(e.getAttribute("data-tpl"));
-        });
-        page.querySelectorAll("[data-tpl-aria-label]").forEach(function(e) {
-          e.setAttribute("aria-label", fillTpl(e.getAttribute("data-tpl-aria-label")));
-        });
-      }
       var EXPERIMENTAL = {
         SectionDiversity: "bench of December 6, 2026: small differences, both ways",
         DiversityPercent: "bench of December 6, 2026: small differences, both ways",
@@ -3302,11 +3270,11 @@
           var lab = el("label");
           input = el("input", { type: "checkbox", is: "emby-checkbox", id });
           lab.appendChild(input);
-          lab.appendChild(tpl(el("span"), t(f[1])));
+          lab.appendChild(el("span", null, t(f[1])));
           box.appendChild(lab);
         } else if (type.indexOf("enum:") === 0) {
           box = el("div", { "class": "selectContainer" });
-          box.appendChild(tpl(el("label", { "class": "selectLabel", "for": id }), t(f[1])));
+          box.appendChild(el("label", { "class": "selectLabel", "for": id }, t(f[1])));
           input = el("select", { is: "emby-select", id });
           type.substring(5).split(",").forEach(function(o) {
             var kv = o.split("="), opt = el("option", { value: kv[0] }, t(kv[1]));
@@ -3320,7 +3288,7 @@
           box = el("div", { "class": "inputContainer" });
           box.classList.add("rp-slider");
           var head = el("div", { "class": "rp-slider-head" });
-          head.appendChild(tpl(el("label", { "class": "inputLabel", "for": id }), t(f[1])));
+          head.appendChild(el("label", { "class": "inputLabel", "for": id }, t(f[1])));
           out = el("output", { "class": "rp-slider-value", id: id + "_val", "for": id });
           head.appendChild(out);
           box.appendChild(head);
@@ -3328,7 +3296,7 @@
           box.appendChild(input);
         } else {
           box = el("div", { "class": "inputContainer" });
-          box.appendChild(tpl(el("label", { "class": "inputLabel", "for": id }), t(f[1])));
+          box.appendChild(el("label", { "class": "inputLabel", "for": id }, t(f[1])));
           var a = { is: "emby-input", id, type: type === "text" ? "text" : "number" };
           if (type !== "text") {
             a.step = f[4];
@@ -3344,8 +3312,8 @@
       function tip(f) {
         var def = f[9] ? dec(t(f[9])) : "";
         var text = t(f[3]) + (def ? " " + (f[2] === "factor" ? tf("Evaluated value (×1): {0}.", def) : tf("Default: {0}.", def)) : "") + (EXPERIMENTAL[f[0]] ? " " + tf("Experimental: {0}.", t(EXPERIMENTAL[f[0]])) : "");
-        var b = tpl(el("span", { "class": "rp-tip", tabindex: "0", role: "note" }, "?"), text, "aria-label");
-        b.appendChild(tpl(el("span", { "class": "rp-bubble" }), text));
+        var b = el("span", { "class": "rp-tip", tabindex: "0", role: "note", "aria-label": text }, "?");
+        b.appendChild(el("span", { "class": "rp-bubble" }, text));
         return b;
       }
       var LEVELS = [[0.45, "much weakened"], [0.85, "weakened"], [1.15, "normal"], [1.75, "strengthened"], [99, "much strengthened"]];
@@ -3361,7 +3329,7 @@
         var id = fid(f), row = el("div", { "class": "rp-field rp-factor" });
         var lab = el("label", { "class": "checkboxContainer" });
         lab.appendChild(el("input", { type: "checkbox", is: "emby-checkbox", id: id + "_on" }));
-        lab.appendChild(tpl(el("span"), t(f[1])));
+        lab.appendChild(el("span", null, t(f[1])));
         markExp(f, lab);
         var range = el("input", { type: "range", id, min: "0.25", max: String(f[6]), step: "0.05", value: "1", "aria-label": tf("Strength: {0}", t(f[1])) });
         var m = el("span", { "class": "rp-mult" });
@@ -3446,7 +3414,7 @@
           if (type === "slider") {
             inner = el("div", { "class": "inputContainer" });
             inner.classList.add("rp-slider");
-            inner.appendChild(tpl(el("label", { "class": "inputLabel", "for": id }), t(f[1])));
+            inner.appendChild(el("label", { "class": "inputLabel", "for": id }, t(f[1])));
             inner.appendChild(el("input", { type: "range", id, step: f[4], min: f[5], max: f[6] }));
             var ends = el("div", { "class": "rp-slider-ends" });
             ends.appendChild(el("span", null, t("cautious")));
@@ -3464,7 +3432,7 @@
             }(f, wrap, cs.out, cs.input));
           } else if (type === "country") {
             inner = el("div", { "class": "selectContainer" });
-            inner.appendChild(tpl(el("label", { "class": "selectLabel", "for": id }), t(f[1])));
+            inner.appendChild(el("label", { "class": "selectLabel", "for": id }, t(f[1])));
             inner.appendChild(el("select", { is: "emby-select", id, "data-default": dec(t(f[9])) }));
           } else {
             var cg = control(f, id);
@@ -3487,7 +3455,6 @@
         BOLD.forEach(function(b) {
           $("#rp_c_" + b[0]).addEventListener("input", boldLabel);
         });
-        applyTpl();
       }
       var EL = {};
       function byId(id) {
@@ -3646,10 +3613,8 @@
         });
         $("#rpCalMethod").value = cfg.CalibrationMethod || "ChoiceModel";
         refreshTokens();
-        applyTpl();
         sectionsFill(cfg);
         applyWhen();
-        applyTpl();
         boldLabel();
       }
       function read(cfg) {
