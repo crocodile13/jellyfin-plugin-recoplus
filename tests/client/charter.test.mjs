@@ -34,6 +34,18 @@ await test('the accent colour is kept for the main action: one accent button per
     }
 });
 
+await test('a disabled button looks disabled, those built by the script included', async () => {
+    const { d } = await open(cfg);
+    const opacity = (b) => Number(d.defaultView.getComputedStyle(b).opacity || 1);
+    for (const id of ['rpExpStart', 'rpCalApply', 'rpRecompute']) {
+        const b = d.getElementById(id);
+        b.disabled = false;
+        assert.equal(opacity(b), 1, id + ', active');
+        b.disabled = true;
+        assert.equal(opacity(b), 0.3, id + ', disabled');
+    }
+});
+
 await test('our CSS takes its colours from the theme: a colour only as the fallback of a variable', () => {
     const withoutVars = (css) => {
         // drop every var(...) with its fallback (which may hold parentheses itself)
