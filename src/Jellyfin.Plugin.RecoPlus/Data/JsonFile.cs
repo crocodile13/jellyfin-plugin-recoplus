@@ -24,7 +24,16 @@ internal static class JsonFile
         {
             Clear(path);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path + ".tmp", json);
+            using (var file = new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                using (var text = new StreamWriter(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), leaveOpen: true))
+                {
+                    text.Write(json);
+                }
+
+                file.Flush(flushToDisk: true);   // on disk before the rename: a power cut never leaves the new name on an empty file
+            }
+
             File.Move(path + ".tmp", path, true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

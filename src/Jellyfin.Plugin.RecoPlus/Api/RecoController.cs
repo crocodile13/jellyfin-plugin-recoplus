@@ -333,7 +333,7 @@ public sealed class RecoController : RecoControllerBase
         var kinds = cfg.ActivityKinds();
         if (body.Events is { Count: > 0 } ev && kinds.Count > 0 && cfg.ActivityFor(key, _prefs.For(key).Activity is false))
         {
-            _activity.Record(cfg.ActivityPerAccount ? key : HomeActivity.Anonymous,
+            _activity.Record(key,
                 ev.Where(e => e is not null && kinds.Contains(e.Kind)),
                 row => (row == "Extended" ? cfg.MainSection()?.Id ?? string.Empty : HomeRows.SectionOf(row)) is var id && cfg.ActivitySection(id) ? cfg.Section(id) : null,
                 cfg.ActivityPerAccount, cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);

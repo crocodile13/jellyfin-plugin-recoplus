@@ -97,6 +97,25 @@ public class HomeActivityTests
     }
 
     [Fact]
+    public void InTotalsOnlyModeOneAccountDoesNotPushTheOthersOut()
+    {
+        var sec = HomeSection.Preset(HomeRows.Tendances);
+        using var st = new ActivityStore(() => null, NullLogger<ActivityStore>.Instance);
+        IEnumerable<HomeActivity.Event> Many(int call) => Enumerable.Range(1, 300).Select(i => Ev(HomeActivity.Shown, $"tmdb:movie:{(call * 1000) + i}", 1, "Tendances"));
+        st.Record(Bob, Many(0).Take(5), _ => sec, perAccount: false, days: 90, maxPerUser: 1000, Now);
+        for (int call = 1; call <= 10; call++)
+        {
+            st.Record(Alice, Many(call), _ => sec, perAccount: false, days: 90, maxPerUser: 1000, Now + call);
+        }
+
+        var totals = st.Snapshot()[HomeActivity.Anonymous];
+        Assert.Equal(5, totals.Count(e => e.T == Now));
+        Assert.Equal(100, totals.Count(e => e.T > Now));   // a tenth of the room a day
+        Assert.Equal(100, st.Record(Alice, Many(11), _ => sec, perAccount: false, days: 90, maxPerUser: 1000, Now + Core.Day));
+        Assert.Equal(new[] { HomeActivity.Anonymous }, st.Snapshot().Keys);   // the account itself is not kept
+    }
+
+    [Fact]
     public void TheStoreKeepsValidEventsWithTheirSettingsDropsOldOnesAndErasesOnRequest()
     {
         var file = TempFile();
@@ -107,7 +126,7 @@ public class HomeActivityTests
             using (var st = new ActivityStore(() => file, NullLogger<ActivityStore>.Instance))
             {
                 var n = st.Record(Alice, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances"), Ev(HomeActivity.Open, Film, 1, "Inconnue"), Ev(HomeActivity.Shown, "pas un titre", 1, "Tendances") },
-                    sectionOf, keepItem: true, days: 90, maxPerUser: 1000, Now);
+                    sectionOf, perAccount: true, days: 90, maxPerUser: 1000, Now);
                 Assert.Equal(1, n);
                 // dated by the server, bounded in number then in age
                 st.Record(Bob, new[] { Ev(HomeActivity.Open, Serie, 200, "Tendances"), Ev(HomeActivity.Shown, Serie, 1, "Tendances") }, sectionOf, true, 90, 1000, Now);
@@ -115,7 +134,7 @@ public class HomeActivityTests
                 st.Expire(90, 1, Now);
                 Assert.Single(st.Snapshot()[Bob]);
                 // totals only: neither account nor title
-                st.Record(HomeActivity.Anonymous, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances") }, sectionOf, keepItem: false, 90, 1000, Now);
+                st.Record(Alice, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances") }, sectionOf, perAccount: false, 90, 1000, Now);
                 Assert.Equal(string.Empty, st.Snapshot()[HomeActivity.Anonymous].Single().Item);
                 // the section's settings kept once, under the events' fingerprint
                 var fp = st.Snapshot()[Alice].Single().Fp;

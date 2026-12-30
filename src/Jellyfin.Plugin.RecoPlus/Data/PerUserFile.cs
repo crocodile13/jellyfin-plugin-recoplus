@@ -72,6 +72,22 @@ public abstract class PerUserFile<TEntry> : IDisposable
         }
     }
 
+    /// <summary>Forgets what last counted before <paramref name="before"/> (Unix seconds), for every account, even one no longer computed.</summary>
+    public void ForgetBefore(double before)
+    {
+        EnsureLoaded();
+        lock (Lock)
+        {
+            foreach (var m in ByUser.Where(u => !Reserved(u.Key)).Select(u => u.Value))
+            {
+                foreach (var old in m.Where(kv => LastAt(kv.Value) < before).Select(kv => kv.Key).ToList())
+                {
+                    Dirty |= m.Remove(old);
+                }
+            }
+        }
+    }
+
     /// <summary>Forgets every account (erasure asked by the administrator); writes right away.</summary>
     /// <returns>Number of accounts forgotten.</returns>
     public int ForgetAll()

@@ -100,7 +100,10 @@ public static class OtherVersions
            && (remake || (string.Equals(c.Language, w.Language, StringComparison.OrdinalIgnoreCase) && Authors(c).Overlaps(Authors(w))));
 
     // the TMDb keyword « remake » or « reboot » (also « anime remake », « tv reboot »)
-    private static bool Remake(Title t) => t.Tags.Any(tag => Normalize(tag).Split(' ') is var w && w.Length > 0 && w[^1] is "remake" or "reboot");
+    private static bool Remake(Title t) => t.Tags.Any(RemakeTag);
+
+    /// <summary>The tag says the title is a remake or a reboot.</summary>
+    public static bool RemakeTag(string tag) => Normalize(tag).Split(' ') is var w && w.Length > 0 && w[^1] is "remake" or "reboot";
 
     private static HashSet<string> Authors(Title t)
         => new[] { "Writer", "Creator" }.SelectMany(r => t.People.GetValueOrDefault(r) ?? Array.Empty<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);

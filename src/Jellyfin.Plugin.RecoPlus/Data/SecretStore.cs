@@ -203,6 +203,7 @@ public sealed class SecretStore
             }
 
             JsonSerializer.Serialize(fs, content);
+            fs.Flush(flushToDisk: true);   // on disk before the rename (JsonFile.Write)
         }
 
         File.Move(tmp, PathOnDisk, true);

@@ -297,6 +297,9 @@ public sealed partial class RecoService
         }
 
         Status.UsersWithRecs = _recs.Count;
+        // too old to count for anything: erased, also for the accounts this computation left out
+        _impressions.ForgetBefore(now - (ImpressionStore.ForgetDays * Core.Day));
+        _ledger.ForgetBefore(now - (Measurement.ForgetDays * Core.Day));
         Status.Measure = Measurement.Compute(_ledger.Snapshot(), hist, titles, now);
         // home activity: forgotten beyond the age kept, then summed up (plays matched with the history)
         _activity.Expire(cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);

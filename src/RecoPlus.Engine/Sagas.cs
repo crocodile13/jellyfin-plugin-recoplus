@@ -153,8 +153,11 @@ public static class Sagas
     /// account may not know the beginning).
     /// </summary>
     public static bool IsOrphanSequel(Dataset ds, string id)
-        => ds.Titles.TryGetValue(id, out var t) && t.Tags.Any(x => string.Equals(x, "sequel", StringComparison.OrdinalIgnoreCase))
+        => ds.Titles.TryGetValue(id, out var t) && t.Tags.Any(SequelTag)
            && !(Recommender.Franchise(ds, id) is { } f && !ds.Thematic.Contains(f.Id));
+
+    /// <summary>The tag says the title is a sequel (TMDb keyword).</summary>
+    public static bool SequelTag(string tag) => string.Equals(tag, "sequel", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// A title's next part in its saga (collections of <see cref="Refine"/>, in release order): the first title after it
