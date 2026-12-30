@@ -55,10 +55,10 @@ public sealed class PluginPagesIntegration : BackgroundService
     {
         // as for Home Screen Sections: the other plugins are loaded and started
         await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken).ConfigureAwait(false);
-        Register();
+        Register(_log);
     }
 
-    private void Register()
+    private static void Register(ILogger log)
     {
         var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).FirstOrDefault(a => a.GetName().Name == "Jellyfin.Plugin.PluginPages");
         if (asm is null)
@@ -83,13 +83,13 @@ public sealed class PluginPagesIntegration : BackgroundService
             });
             State = Texts.Pack("“Reco+” page registered in the users' menu");
             Volatile.Write(ref _registered, 1);
-            _log.LogInformation("Reco+: user page registered with Plugin Pages");
+            log.LogInformation("Reco+: user page registered with Plugin Pages");
         }
         catch (Exception ex) when (Faults.Contained(ex))   // a background service: a fault left to go up would stop Jellyfin
         {
             State = Texts.Pack("failed: {0}", (ex.InnerException ?? ex).Message);
             Volatile.Write(ref _registered, 2);
-            _log.LogWarning("Reco+: could not register the user page with Plugin Pages ({Msg})", (ex.InnerException ?? ex).Message);
+            log.LogWarning("Reco+: could not register the user page with Plugin Pages ({Msg})", (ex.InnerException ?? ex).Message);
         }
     }
 }

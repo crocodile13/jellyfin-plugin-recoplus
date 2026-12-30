@@ -26,11 +26,13 @@ function pageWithoutCode() {
     d.window.document.querySelectorAll('script, style').forEach((e) => e.remove());
     return d;
 }
-const csProps = (file) => new Set([...repoText(file).matchAll(/public\s+[\w<>?.,\s]+?\s+(\w+)\s*\{\s*get;\s*set;/g)].map((m) => m[1]));
+// today's settings (the old ones, read once at a migration, are in another file)
+const CONFIG_CS = ['PluginConfiguration.cs', 'PluginConfiguration.Activity.cs'].map((f) => repoText('src/Jellyfin.Plugin.RecoPlus/Configuration/' + f)).join('\n');
+const csProps = (text) => new Set([...text.matchAll(/public\s+[\w<>?.,\s]+?\s+(\w+)\s*\{\s*get;\s*set;/g)].map((m) => m[1]));
 const PROPS = {
-    c: csProps('src/Jellyfin.Plugin.RecoPlus/Configuration/PluginConfiguration.cs'),
-    e: csProps('src/RecoPlus.Engine/Settings.cs'),
-    l: csProps('src/RecoPlus.Engine/ListPolicy.cs'),
+    c: csProps(CONFIG_CS),
+    e: csProps(repoText('src/RecoPlus.Engine/Settings.cs')),
+    l: csProps(repoText('src/RecoPlus.Engine/ListPolicy.cs')),
 };
 
 const users = [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'alice', ready: true }, { id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', name: 'bob', ready: false }];
@@ -161,4 +163,4 @@ const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }
 // the section cards in their order on the page
 const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
 
-export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, DEFAULTS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, FACETS, cardIds };
+export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, CONFIG_CS, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, DEFAULTS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, FACETS, cardIds };

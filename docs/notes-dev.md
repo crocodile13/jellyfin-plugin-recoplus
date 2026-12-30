@@ -144,7 +144,7 @@ removed in the same commit as the change.
     circuit breaker after repeated failures).
   - `Data/`: reading the history (Jellyfin, Playback Reporting, Jellyfin Enhanced), first starts, titles shown, secrets,
     log (`LogTail`), export of the calibration dataset (`CalibrationExport`).
-  - `Api/RecoController.cs`: `RecoPlus/…` (the calibration routes in `CalibrationController.cs`, the shared answer language
+  - `Api/RecoController.cs`: `RecoPlus/…`, administration (the accounts' own routes in `RecoController.Account.cs`, the calibration routes in `CalibrationController.cs`, the shared answer language
     and calling account in `RecoControllerBase.cs`); everything touching the configuration requires administrator rights. On the
     user side (session only, identity from the token): `Extended` (including `activity`: kinds recorded for this account),
     `Impressions` (titles shown and, if the measure is on, the activity `Events`, dated by the server), `Request`,

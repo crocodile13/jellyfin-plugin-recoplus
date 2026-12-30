@@ -30,15 +30,11 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     {
         Instance = this;
         // before the first reading: Jellyfin replaces a file it cannot read by the default settings
-        SettingsLost = StoredSettings.Check(ConfigurationFilePath, path => xmlSerializer.DeserializeFromFile(typeof(PluginConfiguration), path)) == StoredSettings.State.SetAside;
-        Migrate();
+        Migrate(StoredSettings.Check(ConfigurationFilePath, path => xmlSerializer.DeserializeFromFile(typeof(PluginConfiguration), path)) == StoredSettings.State.SetAside);
     }
 
     /// <summary>Current instance (null before loading).</summary>
     public static Plugin? Instance { get; private set; }
-
-    /// <summary>The settings file could not be read at this start: set aside, the default settings took its place.</summary>
-    public bool SettingsLost { get; }
 
     /// <inheritdoc />
     public override string Name => "Reco+";
@@ -50,62 +46,32 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override string Description => Texts.T("Personal recommendations (full history, abandons, sagas, Seerr requests, extended mode) instead of Jellyfin's.", I18n.Lang());
 
     /// <summary>
-    /// Old settings: « On the home screen » off (before 1.0.21) = no row with titles outside the library; row titles left
-    /// at the French default values (before 1.0.25) = default titles, which follow the language; rows from before 1.5.0 =
-    /// sections (<see cref="Configuration.PluginConfiguration.MigrateSections"/>).
+    /// The settings saved by the page. A page left open since before an update posts the old settings, without what replaced
+    /// them: carried over as at a start, otherwise the replacements would silently go back to their defaults.
     /// </summary>
-    private void Migrate()
+    public override void UpdateConfiguration(BasePluginConfiguration configuration)
+    {
+        if (configuration is PluginConfiguration c)
+        {
+            c.Upgrade(fresh: false);
+            c.SettingsLost = false;   // the administrator saw these settings and saved them: they are theirs from now on
+        }
+
+        base.UpdateConfiguration(configuration);
+    }
+
+    // old settings carried over (PluginConfiguration.Upgrade), and what a lost file leaves to remember
+    private void Migrate(bool lost)
     {
         // before reading the configuration: Jellyfin creates and saves a default one when there is none
         bool fresh = !File.Exists(ConfigurationFilePath);
         var c = this.Configuration;
-        bool changed = StoredSettings.RepairNumbers(c);
-        if (c.ExtendedHomeRow is bool home)
+        bool changed = c.Upgrade(fresh);
+        if (lost)
         {
-            if (!home)
-            {
-                c.SourcePourToi = c.SourceNouveautes = c.SourceParceQue = c.SourceFilms = RowSource.Local;
-            }
-
-            c.ExtendedHomeRow = null;
-            changed = true;
+            c.SettingsLost = changed = true;
         }
 
-        // 1.4.0: the old « Suggestions » and « Movie recommendations » switches become the choice of a section
-        changed |= c.MigrateFeeds();
-
-        // 1.2.1: thresholds of the lists of the moment left at the old default values
-        changed |= c.MigrateOldListThresholds();
-
-        // 1.5.0: home rows become sections (once, after the migrations of the old settings they take over); valid and unique
-        // identifiers, next number never reused
-        changed |= c.RepairSections();
-
-        // 1.5.1: Trending and Upcoming thresholds left at the old default values: the new ones
-        changed |= c.MigrateListThresholds();
-
-        // 1.7.0: new default sections (on for a new installation, off otherwise)
-        changed |= c.AddNewPresets(fresh);
-
-        // 1.8.0: the saga rule becomes each section's (after the sections above exist: each one takes the value from before)
-        changed |= c.MigrateSectionRules();
-
-        // 1.7.0: separate row without Home Screen Sections, off on a new installation, kept otherwise
-        changed |= c.MigrateStandaloneRow(fresh);
-
-        // top of the list left equal to the row size (before 1.0.40): automatic, it now follows it
-        if (c.Lists is { } lists && lists.Window == c.RowSize)
-        {
-            lists.Window = 0;
-            changed = true;
-        }
-
-        // the French default title stored by an older version (French was the source language): no title, it follows the language
-        if ((c.ExtendedTitle ?? string.Empty).Trim() == Texts.T(Integration.HomeScreenSectionsIntegration.DefaultExtended, "fr"))
-        {
-            c.ExtendedTitle = string.Empty;
-            changed = true;
-        }
         if (!changed)
         {
             return;
