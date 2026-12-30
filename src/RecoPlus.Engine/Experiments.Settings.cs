@@ -38,6 +38,28 @@ public static partial class Experiments
         return s.Sanitized();
     }
 
+    /// <summary>
+    /// The setting changes something in this section: otherwise every variant would show the same titles and the test
+    /// could only conclude by chance. The same conditions as the greying of the section's card (<c>sfWhy</c>).
+    /// </summary>
+    /// <param name="section">The section.</param>
+    /// <param name="setting">The setting.</param>
+    /// <param name="engine">Common settings (diversity).</param>
+    /// <param name="extended">Titles outside the library offered.</param>
+    public static bool Matters(HomeSection section, Setting setting, EngineSettings engine, bool extended)
+    {
+        bool byTaste = !section.Anchored && section.OrderBy == SectionOrderBy.Taste, mixed = extended && section.Content == RowSource.Mix;
+        return setting switch
+        {
+            Setting.TasteShare or Setting.Rotation => section.Source == SectionSource.List && byTaste,
+            Setting.DiversityPercent => engine.SectionDiversity && (engine.Diversity == DiversityMode.Calibrated ? engine.CalibrationStrength > 0 : engine.Mmr > 0)
+                                        && section.Source != SectionSource.List && !section.Pins && byTaste,
+            Setting.MixEvery => mixed && section.MixMode != MixMode.Score,
+            Setting.DiscoverySlots => mixed && section.MixMode == MixMode.Score,
+            _ => false,
+        };
+    }
+
     /// <summary>The setting's value in a section, as stored.</summary>
     public static double ValueOf(HomeSection section, Setting setting) => setting switch
     {

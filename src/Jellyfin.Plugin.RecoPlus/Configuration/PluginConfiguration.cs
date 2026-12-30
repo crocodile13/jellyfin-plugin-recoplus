@@ -335,6 +335,18 @@ public sealed partial class PluginConfiguration : BasePluginConfiguration
     /// <summary>Previous settings (going back after an applied calibration).</summary>
     public EngineSettings? PreviousEngine { get; set; }
 
+    /// <summary>
+    /// Replaces the engine settings; those from before are kept for the way back, unless nothing changes (applied twice:
+    /// they would be lost).
+    /// </summary>
+    public void ReplaceEngine(EngineSettings next)
+    {
+        if (!next.Same(Engine))
+        {
+            (PreviousEngine, Engine) = (Engine, next);
+        }
+    }
+
     /// <summary>Path of the Playback Reporting database (empty = automatic detection).</summary>
     public string PlaybackReportingDbPath { get; set; } = string.Empty;
 

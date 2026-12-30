@@ -28,15 +28,16 @@ public sealed class ExperimentController : RecoControllerBase
     /// <summary>
     /// Results of the experiment as of the last full computation, one entry per variant seen (control group: variant −1,
     /// no value); an estimate that cannot be made yet (no card seen) is null. Null results: no experiment ever started.
-    /// Also the weeks a new experiment would take at the server's pace, by number of groups compared (2 to 5).
+    /// Also the weeks a new experiment would take at the server's pace, by number of groups compared (2 to 5), in the
+    /// sections given (identifiers separated by commas; none: in all).
     /// </summary>
     [HttpGet("Experiment/Results")]
     [Authorize(Policy = Policies.RequiresElevation)]
-    public ActionResult Results()
+    public ActionResult Results([FromQuery] string? sections = null)
     {
         var values = Plugin.Instance!.Configuration.Experiment?.Values;
-        var (perWeek, rate) = _reco.Status.ExperimentPace;
-        var weeksNeeded = Enumerable.Range(2, 4).ToDictionary(g => g.ToString(System.Globalization.CultureInfo.InvariantCulture), g => Finite(Experiments.WeeksNeeded(perWeek, rate, g)));
+        var wanted = (sections ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
+        var weeksNeeded = Enumerable.Range(2, 4).ToDictionary(g => g.ToString(System.Globalization.CultureInfo.InvariantCulture), g => Finite(_reco.Status.ExperimentPace?.Weeks(wanted, g) ?? double.PositiveInfinity));
         // those of the previous test until the first computation of a new one: not shown under its values
         var a = _reco.Status.Experiment is { } last && last.Id == Plugin.Instance.Configuration.Experiment?.Id ? last : null;
         return Ok(new

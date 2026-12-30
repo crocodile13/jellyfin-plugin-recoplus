@@ -209,13 +209,14 @@ public static class Measurement
                 };
                 foreach (var c in groups)
                 {
-                    if (now - e.First >= StartDays * Core.Day || started)
+                    // offers whose window is over only: a recent success counted without the recent failures would raise the share
+                    if (now - e.First >= StartDays * Core.Day)
                     {
                         c.Proposed7++;
                         c.Started7 += started ? 1 : 0;
                     }
 
-                    if (now - e.First >= FinishDays * Core.Day || finished)
+                    if (now - e.First >= FinishDays * Core.Day)
                     {
                         c.Proposed30++;
                         c.Finished30 += finished ? 1 : 0;
