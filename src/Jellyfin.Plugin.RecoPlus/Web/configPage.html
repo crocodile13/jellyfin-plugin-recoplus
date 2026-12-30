@@ -227,7 +227,7 @@
                 #RecoPlusConfigPage .rp-logline.lv-WRN b { color: var(--rp-warn-text); }
                 #RecoPlusConfigPage .rp-logline.lv-ERR b, #RecoPlusConfigPage .rp-logline.lv-FTL b { color: var(--rp-err-text); }
                 #RecoPlusConfigPage .rp-logline.lv-ERR, #RecoPlusConfigPage .rp-logline.lv-FTL { background: color-mix(in srgb, var(--rp-err) 10%, transparent); }
-                #RecoPlusConfigPage .rp-log input, #RecoPlusConfigPage #rpLogFilter { font: inherit; }
+                #RecoPlusConfigPage .rp-logfilter { flex: 0 1 16em; }
 
                 /* small screens */
                 @media (max-width: 600px) {
@@ -337,7 +337,7 @@
                 <!-- HOME -->
                 <div class="rp-pane" data-pane="accueil">
                     <div class="rp-box" id="rpUsages"><h3>What Reco+ fills in Jellyfin</h3>
-                        <p>Each use reads a home section and keeps its filters and order (« Jellyfin »: as without the plugin); its own settings are below it. For every account that is not ignored.</p>
+                        <p>Each use reads a home section and keeps its filters and order (“Jellyfin”: as without the plugin); its own settings are below it. For every account that is not ignored.</p>
                         <div class="rp-usages">
                             <div class="rp-usage"><h4 class="rp-h4">Suggestions</h4><p class="rp-sub">Banners such as Media Bar Enhanced (“Personalized Recommendations” option), some apps. Library titles only: a banner cannot show a missing title.</p><div class="rp-grid" data-fields="u_sugg"></div><p class="rp-usage-why ko rp-hidden"></p></div>
                             <div class="rp-usage"><h4 class="rp-h4">Movie recommendations</h4><p class="rp-sub">The “Suggestions” tab of the movie library (web and apps), and Media Bar Enhanced with the same option. Library movies only.</p><div class="rp-grid" data-fields="u_recs"></div><p class="rp-usage-why ko rp-hidden"></p></div>
@@ -525,7 +525,7 @@
                             <option value="WRN">Warnings and errors</option>
                             <option value="ERR">Errors only</option>
                         </select></div>
-                        <input type="search" id="rpLogFilter" placeholder="Filter (text)…" style="padding:.4em .6em">
+                        <div class="rp-logfilter"><input is="emby-input" type="search" id="rpLogFilter" placeholder="Filter (text)…" aria-label="Filter (text)…"></div>
                         <button is="emby-button" type="button" class="raised" id="rpLogPause"><span>Pause</span></button>
                         <button is="emby-button" type="button" class="raised" id="rpLogClear"><span>Erase</span></button>
                         <span id="rpLogState" class="mute rp-result"></span>
@@ -1438,6 +1438,7 @@
           return m.noChange;
         }));
         $("#rpCalApply").__recommended = !!(cal.report && cal.report.recommended);
+        $("#rpCalCancel").disabled = !cal.running;
         $("#rpCalRollback").disabled = !s.canRollback;
         var key = JSON.stringify([cal.report, cal.running, cal.at]);
         if (key !== calShown) {
@@ -1683,6 +1684,8 @@
           step(list, "info", t("Seerr not connected: library titles only (optional)."), t("Connect Seerr"), function() {
             goTab("seerr");
           });
+        } else if (s.seerrOk === null) {
+          step(list, "info", t("Seerr will be read at the next computation."));
         } else if (!s.seerrOk) {
           step(list, "warn", t("Seerr is not responding: titles outside the library and requests are paused."), t("Check"), function() {
             goTab("seerr");
@@ -4367,7 +4370,7 @@
             renderCards(r.cards || []);
             var hid = $("#rpPreviewHidden"), hr = r.hiddenRows || [];
             hid.hidden = !hr.length;
-            hid.textContent = hr.length ? tf("Home Screen Sections does not show these rows to this account: {0}. They are unticked in its home settings (user menu → Modular Home), or missing from the Home Screen Sections table.", hr.join(", ")) : "";
+            hid.textContent = hr.length ? tf("Rows Home Screen Sections does not show to this account (unticked in its home settings, user menu → Modular Home, or missing from the Home Screen Sections table): {0}", hr.join(", ")) : "";
             var st = r.sources || {}, tb = $("#rpPreviewSources"), keys = Object.keys(st);
             tb.innerHTML = "";
             $("#rpPreviewSourcesBox").classList.toggle("rp-hidden", !keys.length);

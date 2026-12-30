@@ -279,6 +279,13 @@ public sealed partial class RecoService : IDisposable
                 _log.LogWarning("Reco+: unreadable disk cache ({Type}), kept as .unreadable, it will be recomputed", ex.GetType().Name);
             }
 
+            // lists taken back from the disk: no computation has read Seerr yet, which does not make it « disabled »
+            if (_seerr.Configured)
+            {
+                Status.Seerr = Status.TmdbLists = "read at the next computation";
+                Status.TmdbLibrary = Plugin.Instance.Configuration.UseTmdbLibrarySignal ? Status.Seerr : Status.TmdbLibrary;
+            }
+
             _loaded = true;
         }
     }

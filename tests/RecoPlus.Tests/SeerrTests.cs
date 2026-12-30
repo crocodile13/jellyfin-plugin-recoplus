@@ -32,6 +32,14 @@ public class SeerrTests
         Assert.Empty(snap.Wished("inconnu"));
     }
 
+    [Fact]
+    public void SeerrNotAskedYetIsNotAFailure()
+    {
+        Assert.Null(new SeerrSnapshot().Answered);
+        Assert.False(new SeerrSnapshot { Server = "http://seerr" }.Answered);
+        Assert.True(new SeerrSnapshot { Server = "http://seerr", Ok = true }.Answered);
+    }
+
     private sealed class Fake : HttpMessageHandler
     {
         public readonly List<HttpRequestMessage> Seen = new();

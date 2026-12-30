@@ -208,7 +208,7 @@ function wire() {
             // rows Home Screen Sections does not show to this account: they are neither on its home screen nor here
             var hid = $('#rpPreviewHidden'), hr = r.hiddenRows || [];
             hid.hidden = !hr.length;
-            hid.textContent = hr.length ? tf('Home Screen Sections does not show these rows to this account: {0}. They are unticked in its home settings (user menu → Modular Home), or missing from the Home Screen Sections table.', hr.join(', ')) : '';
+            hid.textContent = hr.length ? tf('Rows Home Screen Sections does not show to this account (unticked in its home settings, user menu → Modular Home, or missing from the Home Screen Sections table): {0}', hr.join(', ')) : '';
             var st = r.sources || {}, tb = $('#rpPreviewSources'), keys = Object.keys(st);
             tb.innerHTML = '';
             $('#rpPreviewSourcesBox').classList.toggle('rp-hidden', !keys.length);
