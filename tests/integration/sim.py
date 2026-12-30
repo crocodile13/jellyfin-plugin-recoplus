@@ -1685,11 +1685,14 @@ def calibration_check():
     if not rep:
         problems.append(f"calibrage sans rapport : {st.get('error')} ({data.get('cases')} cas)")
     else:
+        # the current settings may be the best found: applying them replaces nothing, the way back stays what it was
+        same = out["rapport"]["sans changement"] = next(m["noChange"] for m in rep["methods"] if m["method"] == rep["method"])
         call("POST", "/RecoPlus/Calibration/Apply")
         a = call("GET", f"/Plugins/{pid}/Configuration")
-        if config_diff(a.get("PreviousEngine") or {}, original["Engine"]):
+        if config_diff(a.get("PreviousEngine") or {}, (original.get("PreviousEngine") or {}) if same else original["Engine"]):
             problems.append("calibrage appliqué : l'ancien réglage n'est pas gardé pour revenir en arrière")
-        call("POST", "/RecoPlus/Calibration/Rollback")
+        if not same:
+            call("POST", "/RecoPlus/Calibration/Rollback")
         if config_diff(call("GET", f"/Plugins/{pid}/Configuration")["Engine"], original["Engine"]):
             problems.append("calibrage : revenir en arrière ne remet pas le réglage d'avant")
     # default engine, then back
