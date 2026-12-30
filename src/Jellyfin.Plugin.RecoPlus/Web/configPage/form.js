@@ -71,6 +71,7 @@ function saveForm(done) {
     }, Promise.resolve()).then(function () { return ApiClient.getPluginConfiguration(pluginId); }).then(function (cfg) {
         before = cfg.Language || 'System';
         read(cfg);
+        cfg.SettingsLost = false;   // the whole form was seen and saved: these settings are the administrator's
         setLastCfg(cfg);
         now = written(copy(cfg));
         return ApiClient.updatePluginConfiguration(pluginId, cfg);

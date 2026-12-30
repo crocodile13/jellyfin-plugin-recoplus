@@ -927,7 +927,6 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
             Registered = true;
             if (!cfg.SettingsLost)
             {
-                _notifier.Clear("settings");
                 ReconcileSplits(asm, cfg);
                 SyncSectionRows(cfg);
                 EnableNewRows();
