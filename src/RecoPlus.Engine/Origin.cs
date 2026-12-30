@@ -14,6 +14,14 @@ namespace RecoPlus.Engine;
 /// </summary>
 public static class Origin
 {
+    /// <summary>
+    /// Virtual liked titles of no origin, counted beside those of the account's country: the starting preference is a hint, not
+    /// everything known of the account. Without them it made the whole familiarity of an account without history, and nine of
+    /// its first twenty titles out of ten came from its own country; three with them, the replayed cases of the other accounts
+    /// unchanged (0.2665 and 0.2663). Without a country (international mode) nothing is favored at the start: none.
+    /// </summary>
+    public const double Unknown = 5.0;
+
     /// <summary>A title's origins: « l:fr » (original language, two letters) and « c:france » (production country).</summary>
     public static List<string> Keys(Title t)
     {
@@ -68,7 +76,7 @@ public static class Origin
         var homes = (ds.HomeOrigins.GetValueOrDefault(user) ?? Array.Empty<string>())
             .Select(x => (x ?? string.Empty).Trim().ToLowerInvariant()).Where(x => x.Length > 2).Distinct(StringComparer.Ordinal).ToList();
         double p = Math.Max(0.0, prior);
-        double denom = total + (homes.Count > 0 ? p : 0.0);
+        double denom = total + (homes.Count > 0 ? p + Unknown : 0.0);
         var res = new double[cands.Count];
         if (!double.IsFinite(denom) || denom <= 0)
         {

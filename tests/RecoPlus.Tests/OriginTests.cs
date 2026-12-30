@@ -48,6 +48,28 @@ public class OriginTests
     }
 
     [Fact]
+    public void WithoutHistoryTheCountryIsAHintNotTheWholeTaste()
+    {
+        var titles = new Dictionary<string, Title>(StringComparer.Ordinal) { ["fr"] = T("fr", "fr", "France"), ["en"] = T("en", "en", "United States of America") };
+        for (int i = 0; i < 60; i++)
+        {
+            titles["f" + i] = T("f" + i, "fr", "France");
+        }
+
+        var ds = Ds(titles, new[] { "l:fr", "c:france" });
+        double Gap(int liked, double prior)
+        {
+            var d = Origin.Deviation(ds, "u", Enumerable.Range(0, liked).Select(i => new KeyValuePair<string, double>("f" + i, 1.0)), new[] { "fr", "en" }, prior);
+            return d[0] - d[1];
+        }
+
+        double start = new EngineSettings().OriginPrior;
+        Assert.InRange(Gap(0, start), 0.05, 0.5);                  // a preference, far from the whole familiarity (1)
+        Assert.True(Gap(3, start) > Gap(0, start));                // it grows with what the account really watches
+        Assert.True(Gap(60, start) > 0.9);                         // and an account that only watches French titles keeps them ahead
+    }
+
+    [Fact]
     public void OriginKeysAreNormalizedLikeThePrototype()
     {
         Assert.Equal(new[] { "l:en", "c:france", "c:japan" }, Origin.Keys(T("x", " EN-us ", " France ", "Japan", "france ")));
