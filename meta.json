@@ -1,6 +1,6 @@
 {
   "category": "General",
-  "changelog": "1.8.1 (Jellyfin 12.2 to 12.4): a fix for the settings page after the update to 1.8.0.\n\nSorry for the trouble: after updating to 1.8.0, the settings page could show its texts without any setting when the browser or a proxy in front of Jellyfin still kept a file of 1.7.\n\n- The settings page now always loads the components of its own version\n- If it is still given another version, it says so and tells what to do\n\nSettings are kept. Release notes: https://github.com/crocodile13/jellyfin-plugin-recoplus/releases/tag/v1.8.1.0",
+  "changelog": "1.9.0 (Jellyfin 12.2 to 12.4): a complete review of the plugin.\n\n- An account no longer sees suggestions from a library it cannot open\n- A new season goes in front for who finished the last one; sagas show the part to watch first\n- New accounts get varied titles, not only those of their country\n- An unreadable settings file no longer resets everything\n- Failures of Seerr or of a file no longer stop a computation\n- Experimental: a settings test compares the values of a setting\n\nSettings are kept. Release notes: https://github.com/crocodile13/jellyfin-plugin-recoplus/releases/tag/v1.9.0.0",
   "description": "Personal recommendations that replace Jellyfin's own.",
   "guid": "6b1f3c52-8d0e-4f7a-9c41-2e5d7a90c3b8",
   "imagePath": "thumb.png",
@@ -9,7 +9,7 @@
   "owner": "crocodile13",
   "targetAbi": "12.2.0.0",
   "timestamp": "2026-10-21T00:00:00.0000000Z",
-  "version": "1.8.1.0",
+  "version": "1.9.0.0",
   "status": "Active",
   "autoUpdate": true,
   "assemblies": [
