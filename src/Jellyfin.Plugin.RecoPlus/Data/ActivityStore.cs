@@ -123,8 +123,12 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
     protected override bool Reserved(string key) => key is SettingsKey or HomeActivity.Anonymous;
 
     /// <inheritdoc />
+    protected override double LastAt(HomeActivity.Event entry) => entry.T;
+
+    /// <inheritdoc />
     protected override bool Keep(string key, HomeActivity.Event entry)
-        => entry.Kind == "settings" ? entry.Item.Length is > 0 and <= 16384 && entry.Row.Length <= 48 : HomeActivity.Valid(entry);
+        => entry.Kind is not null && entry.Row is not null && entry.Item is not null && entry.Fp is not null
+            && (entry.Kind == "settings" ? entry.Item.Length is > 0 and <= 16384 && entry.Row.Length <= 48 : HomeActivity.Valid(entry));
 
     // under the lock: the settings of a fingerprint, once (the item keeps the JSON, the row keeps the section)
     private void RememberSettings(HomeSection section, string fp, double now)

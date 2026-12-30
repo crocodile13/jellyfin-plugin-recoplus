@@ -1984,7 +1984,7 @@ def plugin_off_check(users):
     recompute()
     present = call("GET", "/RecoPlus/Preview", query={"userId": u["Id"], "lang": "fr"}).get("items") is not None
     call("DELETE", f"/Users/{u['Id']}")
-    recompute()
+    time.sleep(5)   # forgotten by the deletion itself, without a computation
     d, key = data_dir(), u["Id"].replace("-", "")
     left = docker("exec", "jf", "grep", "-rl", key, d).split() if d else []
     out["compte supprimé"] = f"calculé avant : {present} ; fichiers qui le citent encore : {left or 'aucun'}"

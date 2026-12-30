@@ -25,6 +25,9 @@ public sealed class SecretStore
     /// <summary>Webhook token (Gotify).</summary>
     public const string WebhookToken = "WebhookToken";
 
+    /// <summary>Name of the file, in the plugin's folder.</summary>
+    internal const string FileName = "secrets.json";
+
     private static readonly string[] Known = { SeerrApiKey, WebhookUrl, WebhookToken };
 
     /// <summary>Suffix of the entry that remembers the address a secret is bound to.</summary>
@@ -35,7 +38,7 @@ public sealed class SecretStore
     private Dictionary<string, string>? _cache;
 
     public SecretStore(ILogger<SecretStore> log)
-        : this(log, () => Path.Join(Plugin.Instance!.DataFolderPath, "secrets.json"))
+        : this(log, () => Path.Join(Plugin.Instance!.DataFolderPath, FileName))
     {
     }
 
@@ -138,6 +141,12 @@ public sealed class SecretStore
             Load();
             // written first, kept in memory only once on disk: a failed write leaves both as they were, and goes up
             var next = new Dictionary<string, string>(_cache!, StringComparer.Ordinal);
+            // a token from before 1.4.0 (not bound yet) belongs to the webhook address it was sent to so far, not to a new one
+            if (name == WebhookUrl && next.ContainsKey(WebhookToken) && !next.ContainsKey(WebhookToken + BoundSuffix) && SavedUrlOf(WebhookToken) is { } sent)
+            {
+                next[WebhookToken + BoundSuffix] = sent.Trim();
+            }
+
             next.Remove(name + BoundSuffix);
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -163,6 +172,7 @@ public sealed class SecretStore
     {
         try
         {
+            JsonFile.Clear(PathOnDisk);
             WriteFile(content);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

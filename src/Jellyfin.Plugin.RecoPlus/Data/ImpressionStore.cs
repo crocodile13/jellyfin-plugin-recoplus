@@ -132,5 +132,8 @@ public sealed partial class ImpressionStore : PerUserFile<ImpressionStore.Entry>
     }
 
     /// <inheritdoc />
+    protected override double LastAt(Entry entry) => entry.Last;
+
+    /// <inheritdoc />
     protected override bool Keep(string key, Entry entry) => Normalize(key) == key && entry.Days > 0 && double.IsFinite(entry.Last);
 }

@@ -50,5 +50,8 @@ public sealed class RecoLedger : PerUserFile<Measurement.Entry>
     }
 
     /// <inheritdoc />
+    protected override double LastAt(Measurement.Entry entry) => entry.Last;
+
+    /// <inheritdoc />
     protected override bool Keep(string key, Measurement.Entry entry) => entry.Position > 0 && !string.IsNullOrEmpty(entry.Row) && double.IsFinite(entry.First) && double.IsFinite(entry.Last) && entry.First <= entry.Last;
 }
