@@ -268,11 +268,22 @@ public class IntentAndPinsTests
         Show("last season halfway", (1, 24, 24), (2, 8, 4));
         Assert.Equal(new[] { "all", "one episode missing", "specials not watched", "started at season 2" }, w.Ahead(20));
 
-        // a watched episode whose file was replaced since: it existed, and it is not news
+        // files replaced since (better version): a whole season, watched or not, is not news
+        double added = Now - Day;
         w = new World();
-        Show("replaced", (1, 10, 10));
-        w.Eps["replaced"] = w.Eps["replaced"].Take(10).Select(e => e with { Added = Now - Day }).ToList();
-        Assert.Empty(w.Ahead());
+        Show("replaced", (1, 10, 10), (2, 10, 10));
+        w.Eps["replaced"] = w.Eps["replaced"].Take(20).Select(e => e.Season == 2 ? e with { Added = added } : e).ToList();
+        Show("replaced halfway", (1, 10, 10), (2, 10, 5));
+        w.Eps["replaced halfway"] = w.Eps["replaced halfway"].Take(20).Select(e => e.Season == 2 ? e with { Added = added } : e).ToList();
+        // library rebuilt on another server, the history kept: every date is after the last play
+        Show("rebuilt", (1, 10, 10), (2, 10, 0));
+        w.Eps["rebuilt"] = w.Eps["rebuilt"].Select(e => e with { Added = added }).ToList();
+        Assert.Empty(w.Ahead(20));
+
+        // one file replaced in the first season does not hide the new one
+        Show("still followed", (1, 10, 10), (2, 10, 10));
+        w.Eps["still followed"][0] = w.Eps["still followed"][0] with { Added = added };
+        Assert.Equal(new[] { "still followed" }, w.Ahead(20));
     }
 
     [Fact]

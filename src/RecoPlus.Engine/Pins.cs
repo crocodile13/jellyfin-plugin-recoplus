@@ -87,7 +87,6 @@ public static class Pins
                 continue;
             }
 
-            // an episode already watched is never news (its file replaced by a better version)
             List<Episode> fresh;
             if (x.Episodes > 0)
             {
@@ -96,12 +95,7 @@ public static class Pins
                     continue; // unknown date: no way to know what is new for it
                 }
 
-                if (!UpToDate(eps, x.Last))
-                {
-                    continue;
-                }
-
-                fresh = eps.Where(e => !e.Seen && e.Added > x.Last + Slack && e.Added >= cut).ToList();
+                fresh = Since(eps, x.Last).Where(e => e.Added >= cut).ToList();
             }
             else
             {
@@ -148,21 +142,26 @@ public static class Pins
     }
 
     /// <summary>
-    /// The account was following the series at its last play: it had watched almost all (tolerance of about 10 %, at least one
-    /// episode) of the last season that existed then, the specials apart. A watched episode existed then, whatever the date
-    /// of its file.
+    /// What arrived since the last play in a series the account was following; nothing if it was not. Following: it had watched
+    /// almost all (tolerance of about 10 %, at least one episode) of the last season that existed then, the specials apart.
+    /// A watched episode dated after the last play had its file replaced: the dates of its season say nothing, all of it is
+    /// taken as already there. Without any episode older than the last play (library rebuilt on another server), nothing is known.
     /// </summary>
-    private static bool UpToDate(IReadOnlyList<Episode> eps, double last)
+    private static List<Episode> Since(IReadOnlyList<Episode> eps, double last)
     {
-        var then = eps.Where(e => e.Seen || e.Added <= last + Slack).ToList();
-        if (then.Count == 0)
+        bool After(Episode e) => e.Added > last + Slack;
+        var replaced = eps.Where(e => e.Seen && After(e)).Select(e => e.Season).ToHashSet();
+        var then = eps.Where(e => !After(e) || replaced.Contains(e.Season)).ToList();
+        if (!eps.Any(e => !After(e)))
         {
-            return false;
+            return new List<Episode>();
         }
 
         int season = then.Max(e => e.Season);
         int all = then.Count(e => e.Season == season), seen = then.Count(e => e.Season == season && e.Seen);
-        return seen > 0 && seen >= all - Math.Max(1, (int)Math.Round(0.1 * all));
+        return seen > 0 && seen >= all - Math.Max(1, (int)Math.Round(0.1 * all))
+            ? eps.Where(e => After(e) && !replaced.Contains(e.Season)).ToList()
+            : new List<Episode>();
     }
 
     /// <summary>Requested title that arrived in the library after the request (within the clock gap).</summary>
