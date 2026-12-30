@@ -907,19 +907,11 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
 
         try
         {
-            var iface = asm.GetType("Jellyfin.Plugin.HomeScreenSections.PluginInterface");
-            var register = iface?.GetMethod("RegisterSection", BindingFlags.Public | BindingFlags.Static);
-            var jobjType = register?.GetParameters().FirstOrDefault()?.ParameterType;
-            var parse = jobjType?.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, new[] { typeof(string) });
-            if (register is null || jobjType is null || parse is null || register.GetParameters().Length != 1)
-            {
-                throw new InvalidOperationException("PluginInterface.RegisterSection(JObject) not found");   // i18n:skip (another plugin's method name)
-            }
-
+            var register = PluginInterfaces.Door(asm, "Jellyfin.Plugin.HomeScreenSections.PluginInterface", "RegisterSection");
             var sections = Sections(cfg);
             foreach (var (id, title, method, row) in sections)
             {
-                var payload = JsonSerializer.Serialize(new
+                register(new
                 {
                     id,
                     displayText = title,
@@ -929,7 +921,6 @@ public sealed class HomeScreenSectionsIntegration : BackgroundService
                     resultsClass = typeof(HssSectionHandler).FullName,
                     resultsMethod = method,
                 });
-                register.Invoke(null, new[] { parse.Invoke(null, new object[] { payload }) });
             }
 
             Registered = true;
