@@ -60,6 +60,19 @@ public class SagaProgressTests
     }
 
     [Fact]
+    public void APartDoesNotWaitForOneTheAccountHid()
+    {
+        var r = Compute((ds, h) =>
+        {
+            ThreeParts(ds);
+            h["s1"] = Watched("s1", 30);
+            h["s2"] = new Interaction { Title = "s2", Hidden = true };
+        });
+        Assert.DoesNotContain("s2", Shown(r));
+        Assert.Contains("s3", Shown(r));
+    }
+
+    [Fact]
     public void APartWaitsForTheOneStoppedHalfway()
     {
         var r = Compute((ds, h) =>
