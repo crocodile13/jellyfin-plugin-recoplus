@@ -91,8 +91,8 @@ diagnostics before and after. The real build is CI's.
   text); in `CHANGELOG.md`, « Unreleased » renamed `## [1.x.y] - YYYY-MM-DD` (sentence « Jellyfin A to B. summary » on
   top), its comparison reference at the bottom, an empty « Unreleased » above. **`manifest.json` is never touched**
   (except to withdraw a version, below): publishing (`release.yml`, after a green CI on `main`) adds the entry once the
-  zip is published. CI checks the format, the catalogue (order, published versions only, nothing newer than
-  `meta.json`) and the dated section (`tools/changelog.py check`). Before publishing: a full review of the plugin, not
+  zip is published. CI checks the format, the catalogue (`tools/catalogue.py`: order, address of its own release,
+  no entry added or changed by hand) and the dated section (`tools/changelog.py check`). Before publishing: a full review of the plugin, not
   only of the changes.
 - **Defect in a published version**: by default, a patch `1.x.(y+1)` published as soon as possible, without touching the
   catalogue. **Withdrawal** only if the version really breaks (data loss, server that no longer starts, empty home for
