@@ -93,12 +93,10 @@ public sealed partial class PluginConfiguration
             return false;
         }
 
-        foreach (var b in x.Before)
+        // a section deleted since then has nothing to put back
+        foreach (var (c, b) in HomeSections.Where(c => c is not null).Join(x.Before, c => c.Id, b => b.Section, (c, b) => (c, b), StringComparer.Ordinal))
         {
-            if (HomeSections.FirstOrDefault(c => c is not null && c.Id == b.Section) is { } c)
-            {
-                Experiments.Put(c, x.Setting, b.Value);
-            }
+            Experiments.Put(c, x.Setting, b.Value);
         }
 
         x.Before = new List<SectionValue>();
