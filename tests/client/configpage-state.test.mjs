@@ -73,6 +73,16 @@ await test('getting started: what is missing is said and done in one click (HSS 
     assert.ok(!ok.d.getElementById('rpHealth').classList.contains('warn'));
 });
 
+await test('Seerr not read yet since the server started: said as such, neither connected nor failing', async () => {
+    const st = { ...status, engine: { UsersWithRecs: 2 }, hssSetup: { Present: true, Enabled: true, InTable: 7, Declared: 7 }, seerrEnabled: true, checks: [] };
+    for (const [seerrOk, head, text] of [[null, 'Tout fonctionne', /Seerr sera lu au prochain calcul/], [false, '1 point à regarder', /Seerr ne répond pas/]]) {
+        const { d } = await open(cfg, { '/RecoPlus/Status': { ...st, seerrOk } });
+        await wait(80);
+        assert.equal(d.getElementById('rpHealthHead').textContent, head);
+        assert.match(d.getElementById('rpSteps').textContent, text);
+    }
+});
+
 await test('missing plugins: a large warning at the top of each tab; separate row without HSS', async () => {
     const dependencies = [{ Key: 'hss', Title: 'Home Screen Sections n\'est pas installé', Message: 'Les sections de l\'onglet Accueil n\'apparaissent pas.' }];
     const st = { ...status, dependencies, alerts: [{ Title: 'Seerr', Message: 'injoignable' }], hssSetup: { Present: false, Declared: 7 } };

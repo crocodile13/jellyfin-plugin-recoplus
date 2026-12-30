@@ -44,6 +44,9 @@ public sealed record SeerrSnapshot
     /// </summary>
     public bool Known => Ok || UserMap.Count > 0;
 
+    /// <summary>Whether Seerr answered; null = not asked yet (server just started, only a computation reads Seerr).</summary>
+    public bool? Answered => Server.Length == 0 ? null : Ok;
+
     /// <summary>Address it was read from: another server's accounts and requests say nothing about this one.</summary>
     public string Server { get; init; } = string.Empty;
 

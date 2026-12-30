@@ -646,7 +646,7 @@ await test('visual preview: rows in order, posters, outside the library and top 
     // rows that HSS does not show to this account: said, with where to tick them (issue #80)
     const hid = d.getElementById('rpPreviewHidden');
     assert.equal(hid.hidden, false);
-    assert.match(hid.textContent, /Tendances, Populaires.*Modular Home/);
+    assert.match(hid.textContent, /Modular Home.*: Tendances, Populaires$/);
     const host = d.getElementById('rpPreviewCards');
     assert.deepEqual([...host.querySelectorAll('h4')].map((h) => h.textContent), ['Pour toi', 'Parce que tu as aimé Akira']);
     const c = [...host.querySelectorAll('.rp-pv-card')];
