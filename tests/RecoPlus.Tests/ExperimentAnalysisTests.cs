@@ -16,8 +16,9 @@ public class ExperimentAnalysisTests
     private const double Until = Since + (14 * Core.Day);
     private static readonly HashSet<string> Trending = new() { HomeRows.Tendances };
 
-    private static HomeActivity.Event Ev(string kind, double t, string row = HomeRows.Tendances, string item = "x")
-        => new() { Kind = kind, Item = item, Row = row, Pos = 1, T = t };
+    // seen at t, on lists computed at that moment or at « made »
+    private static HomeActivity.Event Ev(string kind, double t, string row = HomeRows.Tendances, string item = "x", double? made = null)
+        => new() { Kind = kind, Item = item, Row = row, Pos = 1, T = t, Made = made ?? t };
 
     [Fact]
     public void OnlyTheExperimentsSectionsAndTimeCountAndTheBetterVariantComesOut()
@@ -32,6 +33,7 @@ public class ExperimentAnalysisTests
                 Ev(HomeActivity.Shown, Since - Core.Day),                                            // before it started
                 Ev(HomeActivity.Shown, Until + Core.Day),                                            // after it stopped
                 Ev(HomeActivity.Shown, Since + Core.Day, HomeRows.PourToi),                          // another section
+                Ev(HomeActivity.Shown, Since + 60, made: Since - 60),                                // lists from before it: no variant
             };
         }
 
@@ -62,6 +64,28 @@ public class ExperimentAnalysisTests
         Assert.Equal(
             weeks.Count(t => Experiments.Assign(spec, "account1", t) == 0),
             a.Variants.Single(v => v.Variant == 0).Exposure, 9);
+    }
+
+    [Fact]
+    public void ACardCountsForTheValueItsListWasComputedWith()
+    {
+        // an account computed only after its plays keeps the previous value on screen when the period changes
+        var spec = new Experiments.Spec("exp-p", 2, 0, Experiments.Unit.Period, 7);
+        double week = 7 * Core.Day;
+        double made = Enumerable.Range(1, 50).Select(w => Since + (w * week)).First(t => Experiments.Assign(spec, "account1", t) != Experiments.Assign(spec, "account1", t + week));
+        var byUser = new Dictionary<string, List<HomeActivity.Event>> { ["account1"] = new() { Ev(HomeActivity.Shown, made + week, made: made) } };
+        var a = Experiments.Analyse(spec, Trending, Since, 0, byUser, (_, _) => (false, false), made + (2 * week));
+        Assert.Equal(Experiments.Assign(spec, "account1", made), Assert.Single(a.Variants).Variant);
+        Assert.Equal("exp-p", a.Id);
+        // every account is computed again when the period changes, and only then
+        var x = new ExperimentConfig { Running = true, Id = "exp-p", Values = { 0.2, 0.8 }, Sections = { HomeRows.Tendances }, ByPeriod = true, PeriodDays = 7 };
+        double start = System.Math.Ceiling(Since / week) * week;
+        Assert.True(x.Turned(start - 1, start));
+        Assert.False(x.Turned(start, start + week - 1));
+        x.ByPeriod = false;
+        Assert.False(x.Turned(start - 1, start));                         // one value per account: nothing turns
+        (x.ByPeriod, x.Running) = (true, false);
+        Assert.False(x.Turned(start - 1, start));                         // stopped
     }
 
     [Fact]

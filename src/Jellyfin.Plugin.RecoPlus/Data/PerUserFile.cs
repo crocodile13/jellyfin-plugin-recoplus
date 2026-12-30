@@ -214,6 +214,11 @@ public abstract class PerUserFile<TEntry> : IDisposable
     /// <summary>Entry read back from the file that is acceptable: a hand-edited file lets nothing invalid through.</summary>
     protected abstract bool Keep(string key, TEntry entry);
 
+    /// <summary>Once the file is read, under <see cref="Lock"/>: what an older version wrote is brought up to date.</summary>
+    protected virtual void AfterLoad()
+    {
+    }
+
     /// <summary>Reads the file on first use (once); unreadable: start from scratch, and the log says so.</summary>
     protected void EnsureLoaded()
     {
@@ -245,6 +250,8 @@ public abstract class PerUserFile<TEntry> : IDisposable
             {
                 _log.LogWarning("Reco+: unreadable {What} file ({Type}), kept as .unreadable, starting from scratch", _what, ex.GetType().Name);
             }
+
+            AfterLoad();
         }
     }
 }

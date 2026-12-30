@@ -191,6 +191,16 @@ public sealed partial class RecoService : IDisposable
 
     private static EngineSettings Settings => (Plugin.Instance?.Configuration ?? new Configuration.PluginConfiguration()).ComputationEngine();
 
+    /// <summary>When the account's lists were computed (Unix seconds; 0: it has none).</summary>
+    public double MadeAt(Guid user) => For(user) is { } r ? Core.Unix(r.ComputedAt) : 0;
+
+    /// <summary>When the oldest lists still served were computed (Unix seconds; now without any).</summary>
+    public double OldestMade()
+    {
+        EnsureLoaded();
+        return Core.Unix(_recs.Values.Select(r => r.ComputedAt).DefaultIfEmpty(DateTime.UtcNow).Min());
+    }
+
     /// <summary>Ready result for an account (null otherwise).</summary>
     public UserRecs? For(Guid user)
     {

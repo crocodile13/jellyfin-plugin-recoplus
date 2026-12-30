@@ -47,6 +47,9 @@ public static partial class HomeActivity
 
         /// <summary>Fingerprint of the section's settings at that time.</summary>
         public string Fp { get; set; } = string.Empty;
+
+        /// <summary>When the account's lists on screen were computed (Unix seconds; 0: unknown): what a settings test gave them then.</summary>
+        public double Made { get; set; }
     }
 
     /// <summary>Counters of a group.</summary>

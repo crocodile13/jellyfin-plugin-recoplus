@@ -159,8 +159,9 @@ removed in the same commit as the change.
   - Experiments on a section setting (experiment mode, off; `Experiments*.cs`, `ExperimentConfig`): each account's
     variant drawn from a hash (`Assign`, per account or per period), applied to a copy of its sections
     (`RecoService.SectionsOf`). Results at the full computation (`EngineStatus.Experiment`, `Experiments.Analyse`): the
-    activity of its sections between `Since` and `Until`, credited to the variant drawn again at each event's time
-    (nothing remembered), gain per unit of attention, probability of being the best, weeks left; read by
+    activity of its sections between `Since` and `Until`, credited to the variant its lists on screen were
+    computed with (`Event.Made`, the account's `ComputedAt`: an account computed late still sees the previous value),
+    every account computed again when the period changes (`RecoWorker.TurnExperiment`), gain per unit of attention, probability of being the best, weeks left; read by
     `GET RecoPlus/Experiment/Results` (with the weeks a new test would take at the server's pace, `Experiments.Pace`).
     Accounts in « totals only » mode cannot be credited to a variant. Actions (`ExperimentController`, configuration
     methods `StartExperiment` / `StopExperiment` / `Adopt` / `UndoAdoption`, each followed by a full computation):

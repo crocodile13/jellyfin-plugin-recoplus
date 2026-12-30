@@ -8,16 +8,18 @@ namespace RecoPlus.Engine;
 public static partial class Experiments
 {
     /// <summary>Where an experiment stands.</summary>
+    /// <param name="Id">The experiment these results are those of (<see cref="Spec.Id"/>).</param>
     /// <param name="Variants">Result of each variant seen (control group included), in variant order.</param>
     /// <param name="Days">Days it has run (until it was stopped).</param>
     /// <param name="WeeksLeft">Weeks still needed to see a difference of 20 % at the attention received so far: 0 when
     /// enough, infinite without any card seen.</param>
-    public sealed record Analysis(List<VariantResult> Variants, double Days, double WeeksLeft);
+    public sealed record Analysis(string Id, List<VariantResult> Variants, double Days, double WeeksLeft);
 
     /// <summary>
     /// The experiment's results: each account's events in its sections between <paramref name="since"/> and
-    /// <paramref name="until"/> (0: still running), credited to the variant the account had at that moment (drawn again,
-    /// nothing remembered), scored (<see cref="Score"/>) and compared (<see cref="Compare"/>). Events without an account
+    /// <paramref name="until"/> (0: still running), credited to the variant its lists on screen were computed with (drawn
+    /// again for that moment: an account not computed since the last change of period still sees the previous value; lists
+    /// from before the experiment belong to no variant), scored (<see cref="Score"/>) and compared (<see cref="Compare"/>). Events without an account
     /// (« totals only » mode) cannot be credited to a variant and are left out.
     /// </summary>
     /// <param name="outcome">What followed an opening, for an account (<see cref="HomeActivity.Outcome"/>).</param>
@@ -28,8 +30,8 @@ public static partial class Experiments
         var accounts = new List<Account>();
         foreach (var (user, events) in byUser.Where(kv => kv.Key != HomeActivity.Anonymous).OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
-            var during = events.Where(e => HomeActivity.Valid(e) && e.T >= since && e.T <= end && sections.Contains(HomeRows.StoredSectionOf(e.Row)));
-            foreach (var g in during.GroupBy(e => Assign(spec, user, e.T)).OrderBy(g => g.Key))
+            var during = events.Where(e => HomeActivity.Valid(e) && e.T >= since && e.T <= end && e.Made >= since && sections.Contains(HomeRows.StoredSectionOf(e.Row)));
+            foreach (var g in during.GroupBy(e => Assign(spec, user, e.Made)).OrderBy(g => g.Key))
             {
                 var (exposure, gain) = Score(g, e => outcome(user, e));
                 accounts.Add(new Account(g.Key, exposure, gain));
@@ -43,7 +45,7 @@ public static partial class Experiments
         int groups = spec.Variants + (spec.Holdout > 0 ? 1 : 0);
         // attention per week over at least a day: the first hours say little about a whole week
         double needed = WeeksNeeded(attention / (Math.Max(days, 1) / 7), rate, groups);
-        return new Analysis(results, days, double.IsFinite(needed) ? Math.Max(0, needed - (days / 7)) : needed);
+        return new Analysis(spec.Id, results, days, double.IsFinite(needed) ? Math.Max(0, needed - (days / 7)) : needed);
     }
 
     /// <summary>

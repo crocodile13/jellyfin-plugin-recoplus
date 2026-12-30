@@ -336,7 +336,7 @@ public sealed class RecoController : RecoControllerBase
             _activity.Record(key,
                 ev.Where(e => e is not null && kinds.Contains(e.Kind)),
                 row => (row == "Extended" ? cfg.MainSection()?.Id ?? string.Empty : HomeRows.SectionOf(row)) is var id && cfg.ActivitySection(id) ? cfg.Section(id) : null,
-                cfg.ActivityPerAccount, cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now);
+                cfg.ActivityPerAccount, cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now, _reco.MadeAt(me.Value));
         }
 
         return NoContent();

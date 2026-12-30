@@ -160,6 +160,12 @@ public sealed class ExperimentConfig
     public Experiments.Spec? Draw() => Running ? Plan() : null;
 
     /// <summary>
+    /// A running test drawn by period changed period between two times: every account is computed again, also those that
+    /// watch nothing (nothing else would give them their new value).
+    /// </summary>
+    public bool Turned(double from, double to) => Draw() is { } draw && Experiments.Period(draw, from) != Experiments.Period(draw, to);
+
+    /// <summary>
     /// The draw, bounded, running or not (what its results are read with once stopped); null without a seed or a section,
     /// or without anything to compare (a single value and no control group). Values beyond the fourth are not drawn.
     /// </summary>
