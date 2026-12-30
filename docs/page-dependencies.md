@@ -128,8 +128,8 @@ each one changed in turn.
 | RegionTimeZoneWeight | Enabled, Region, SeerrEnabled, WOrigin (on), known countries |
 | ReleaseDays | Enabled, WRelease (on) |
 | RequestArrivedDays | Enabled, SeerrEnabled |
-| RequestHalfLifeDays | Enabled, RequestWeight (on), SeerrEnabled |
-| RequestMaxDays | Enabled, RequestWeight (on), SeerrEnabled |
+| RequestHalfLifeDays | Enabled, SeerrEnabled |
+| RequestMaxDays | Enabled, RequestWeight (on), SeerrEnabled, UseSeerrWatchlist, WatchlistWeight (on) |
 | RequestWeight | Enabled, SeerrEnabled |
 | RewatchBoost | Enabled |
 | RowRepeatMax | Enabled, the sections |

@@ -341,8 +341,8 @@ removed in the same commit as the change.
   `/* SCRIPT */` marker) and ES modules bundled by esbuild: `i18n` (language), `util` (elements, calls, browser
   storage), `settings` (`F` definitions), `fields` (rendering, reading and writing of the settings, signals of the
   fields), `greying` (reasons and greying by signals), `countries`, `boldness`, `tokens`, `sections` (model),
-  `section-cards`, `section-bulk`, `status`, `modes` (levels, developer, experimental), `log`, `preview`, `main` (wiring
-  and start). A shared variable is reassigned only by its module (an import cannot be reassigned); a statement run at
+  `section-cards`, `section-bulk`, `form` (loading and saving, unsaved edits announced), `status`, `modes` (levels,
+  developer, experimental), `log`, `preview`, `main` (wiring and start). A shared variable is reassigned only by its module (an import cannot be reassigned); a statement run at
   load time reads only modules evaluated before it. The sources are edited, never the generated page (the hook refuses
   it); the tests run the generated page and read the sources for the structure.
 - Each setting: a row of the `F` table (key, label, type, help, step, min, max, group, target, default shown). The
