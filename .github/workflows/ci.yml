@@ -52,6 +52,9 @@ jobs:
           node-version: '24'
 
       - name: Version consistency (meta.json, csproj, manifest.json)
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
         run: |
           META=$(jq -r .version meta.json)
           CSPROJ=$(grep -oP '<Version>\K[^<]+' src/Jellyfin.Plugin.RecoPlus/Jellyfin.Plugin.RecoPlus.csproj)
@@ -68,16 +71,10 @@ jobs:
           # CHANGELOG.md (Keep a Changelog): Unreleased section, the version's dated section and its comparison link
           python3 -W error tools/test_changelog.py
           python3 tools/changelog.py check "$META"
-          python3 - "$META" <<'PY'
-          import json, sys
-          meta = sys.argv[1]
-          v = json.load(open("manifest.json"))[0]["versions"]
-          key = lambda x: tuple(int(p) for p in x.split("."))
-          assert all(key(a["version"]) > key(b["version"]) for a, b in zip(v, v[1:])), "versions not strictly decreasing"
-          bad = [e["version"] for e in v if not (e["sourceUrl"] and e["checksum"] and e["timestamp"])]
-          assert not bad, f"unpublished entries in the catalogue: {bad}"
-          assert not v or key(v[0]["version"]) <= key(meta), f"catalogue lists {v[0]['version']}, newer than meta.json {meta}"
-          PY
+          python3 -W error tools/test_catalogue.py
+          # against main before this PR (first parent of the merge tested) or before this push
+          BASE=$( [ -n "$PR" ] && git rev-parse HEAD^1 || git rev-parse -q --verify "$BEFORE^{commit}" || true)
+          python3 tools/catalogue.py check "$META" "$BASE"
 
       - name: Jellyfin compatibility window (compat.json, every place that repeats it)
         run: python tools/compat.py check

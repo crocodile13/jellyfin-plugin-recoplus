@@ -233,9 +233,12 @@ removed in the same commit as the change.
   `src/`, every Monday, by hand; no secret (random passwords, tokens and keys masked).
 - CI (`.github/workflows/ci.yml`): version consistency, `golden.py`, `build.sh`, build against the latest Jellyfin 12
   packages, repeated code (jscpd), jsdom tests (Node 24), reco-export tests (a `ResourceWarning` is an error).
-  Publication (`release.yml`): only after a successful CI on a push to `main` (`workflow_run`), for the commit `main` is
-  still at, if the version of `manifest.json` has no release yet; a bot commit then fills `sourceUrl`, `checksum`,
-  `timestamp` (it does not run CI again). A commit without a new version publishes nothing.
+  Publication (`release.yml`): only after a successful CI on a push to `main` (`workflow_run`, or by hand if CI succeeded), for
+  `main` as CI saw it (the bot's own commits, catalogue and screenshots, start no CI and do not count), if the version of
+  `meta.json` has no release yet; the tag is put on the commit built, then a bot commit adds the entry to `manifest.json`
+  from the zip published (again if `main` moved; a run that finds the release but no entry ever listed adds it, a
+  withdrawn version is not put back). A commit without a new version publishes nothing. CI refuses any other change of
+  the catalogue (`tools/catalogue.py check`: address of its own release, entries unchanged or withdrawn).
 
 ## Computation
 
