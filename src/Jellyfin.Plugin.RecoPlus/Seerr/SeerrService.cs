@@ -14,7 +14,7 @@ using RecoPlus.Engine;
 namespace Jellyfin.Plugin.RecoPlus.Seerr;
 
 /// <summary>Access to Seerr: configuration, cache of detail pages (disk, 14 days), TMDb recommendations (3 days).</summary>
-public sealed class SeerrService
+public sealed partial class SeerrService
 {
     // largest cache file read back; each file is kept to a quarter of it when written (the oldest entries left out first),
     // so the caches never reach it, in memory as on disk, however many titles the exploration reads
@@ -86,91 +86,6 @@ public sealed class SeerrService
         http.MaxResponseContentBufferSize = SeerrClient.MaxResponseBytes;
         // the key goes only to the address it was typed for
         return new SeerrClient(http, c.SeerrUrl, _secrets.GetFor(SecretStore.SeerrApiKey, c.SeerrUrl) ?? string.Empty);
-    }
-
-    /// <summary>Reads accounts and requests. Never fails: returns a « not available » snapshot on a problem.</summary>
-    public async Task<SeerrSnapshot> RefreshAsync(CancellationToken ct)
-    {
-        if (!Configured)
-        {
-            return Last = new SeerrSnapshot { Status = "disabled or not configured" };
-        }
-
-        // circuit breaker open: no waiting, the last successful read stays served
-        if (Down)
-        {
-            return Last.Ok ? Last : Last = new SeerrSnapshot { Status = "not responding (new attempt in a few minutes)" };
-        }
-
-        try
-        {
-            var cl = Client();
-            var version = await cl.CheckAsync(ct).ConfigureAwait(false);
-            var users = await cl.UsersAsync(ct).ConfigureAwait(false);
-            var reqs = await cl.RequestsAsync(ct).ConfigureAwait(false);
-            var map = users.GroupBy(u => u.JellyfinUserId).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
-            var rev = map.ToDictionary(kv => kv.Value, kv => kv.Key);
-            var byUser = new Dictionary<string, List<SeerrRequest>>(StringComparer.Ordinal);
-            foreach (var r in reqs)
-            {
-                if (rev.TryGetValue(r.RequestedBy, out var jf))
-                {
-                    if (!byUser.TryGetValue(jf, out var l))
-                    {
-                        byUser[jf] = l = new();
-                    }
-
-                    l.Add(r);
-                }
-            }
-
-            // watchlists: optional (Seerr version without this route, rights) — a failure cuts nothing else
-            var watch = new Dictionary<string, List<SeerrWatch>>(StringComparer.Ordinal);
-            int watchErrors = 0;
-            foreach (var (jf, sid) in map)
-            {
-                try
-                {
-                    var w = await cl.WatchlistAsync(sid, ct).ConfigureAwait(false);
-                    if (w.Count > 0)
-                    {
-                        watch[jf] = w;
-                    }
-                }
-                catch (Exception ex) when (ex is SeerrException or HttpRequestException or JsonException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
-                {
-                    watchErrors++;
-                    if (Unreachable(ex, ct))
-                    {
-                        break; // Seerr no longer answers: no point waiting 20 s per account
-                    }
-                }
-            }
-
-            return Last = new SeerrSnapshot
-            {
-                UserMap = map,
-                RequestsByUser = byUser,
-                WatchlistByUser = watch,
-                Requested = reqs.Where(r => r.RequestStatus is 1 or 2).Select(r => r.MediaType + ":" + r.TmdbId).ToHashSet(StringComparer.Ordinal),
-                Version = version,
-                Ok = true,
-                Status = watchErrors > 0
-                    ? Texts.Pack("connected (v{0}) — {1} linked accounts, {2} requests, {3} watchlisted titles ({4} unreadable lists)", version, map.Count, reqs.Count, watch.Values.Sum(l => l.Count), watchErrors)
-                    : Texts.Pack("connected (v{0}) — {1} linked accounts, {2} requests, {3} watchlisted titles", version, map.Count, reqs.Count, watch.Values.Sum(l => l.Count)),
-            };
-        }
-        catch (Exception ex) when (ex is SeerrException or HttpRequestException or TaskCanceledException or JsonException)
-        {
-            if (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-
-            Failed(ex, ct);
-            _log.LogWarning("Reco+: Seerr unavailable ({Msg}) — recommendations computed without it", ex.Message);
-            return Last = new SeerrSnapshot { Status = Texts.Pack("unavailable: {0}", SeerrException.TextOf(ex)) };
-        }
     }
 
     private void EnsureLoaded()
