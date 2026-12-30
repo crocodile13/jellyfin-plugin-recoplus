@@ -29,6 +29,9 @@ public sealed record PinOptions(int Max, double MaxDays, int SagaMax, ListOption
 /// </summary>
 public static class Pins
 {
+    /// <summary>The titles placed in front, in order, and among them the arrived requests (the others: something new in what it follows).</summary>
+    public sealed record Selection(List<string> All, List<string> Arrived);
+
     /// <summary>Gap tolerated between the last play and an episode's addition (same import, clocks).</summary>
     private const double Slack = 3600;
 
@@ -40,12 +43,12 @@ public static class Pins
     /// <param name="episodes">Series → its episodes (date added, air date or 0), or null.</param>
     /// <param name="now">Time of the computation.</param>
     /// <param name="o">Settings.</param>
-    public static List<string> Select(Dataset ds, IReadOnlyDictionary<string, Interaction> h, IReadOnlyDictionary<string, double> sig,
+    public static Selection Select(Dataset ds, IReadOnlyDictionary<string, Interaction> h, IReadOnlyDictionary<string, double> sig,
         Func<string, bool> allowed, Func<string, IReadOnlyList<(double Added, double Aired)>?> episodes, double now, PinOptions o)
     {
         if (o.Max <= 0)
         {
-            return new List<string>();
+            return new Selection(new List<string>(), new List<string>());
         }
 
         double cut = now - (Math.Max(1.0, o.MaxDays) * Core.Day);
@@ -134,8 +137,8 @@ public static class Pins
         }
 
         var first = arrived.OrderByDescending(a => a.At).ThenBy(a => a.Id, StringComparer.Ordinal).Select(a => a.Id).ToList();
-        return first.Concat(found.Where(kv => !first.Contains(kv.Key)).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal)
-                .Take(o.Max).Select(kv => kv.Key)).ToList();
+        return new Selection(first.Concat(found.Where(kv => !first.Contains(kv.Key)).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal)
+                .Take(o.Max).Select(kv => kv.Key)).ToList(), first);
     }
 
     /// <summary>Requested title that arrived in the library after the request (within the clock gap).</summary>
