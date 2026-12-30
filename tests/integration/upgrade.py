@@ -30,6 +30,10 @@ FROM = os.environ.get("UPGRADE_FROM", "?")
 # from the version published just before: same engine, the home screen must stay the same; from an older series, the
 # engine changed on purpose in between (rows compared for information)
 STRICT = bool(os.environ.get("UPGRADE_STRICT"))
+# rows that a wanted change of the engine adds since the version published just before: (version, account) → rows. Anything
+# else, a row lost included, stays a problem; an entry no longer serves once the next version is published.
+# 1.8.1: the country weighs less for everyone, a fourth new title enters the top of « famille » and its row reaches its minimum
+ROWS_ADDED = {("1.8.1.0", "famille"): {"Nouveautes"}}
 PLUGINS = Path(os.environ.get("SIM_PLUGINS", "jf/config/plugins"))
 OLD = Path(os.environ.get("SIM_OLD", "old"))
 NEW = Path(os.environ.get("SIM_NEW", "new"))
@@ -184,6 +188,11 @@ def snapshot(users) -> dict:
         snap["rows"][n] = sorted(rows)
         snap["pour_toi"][n] = [x["Name"] for r in ("PourToi", "PourToiFilms", "PourToiSeries") for x in sim.local_cards(rows.get(r))]
     return snap
+
+
+def rows_changed(account: str, before: list, after: list) -> bool:
+    """A row lost, or added without being declared in ROWS_ADDED."""
+    return [x for x in after if x in before or x not in ROWS_ADDED.get((FROM, account), ())] != before
 
 
 def served(users, label):
@@ -358,7 +367,7 @@ def main() -> int:
     report["accueil comparé"] = "strictement" if STRICT else "pour information (moteur changé depuis cette série)"
     for n in NAMES:
         a, b = old["pour_toi"][n][:10], new["pour_toi"][n][:10]
-        changed = new["rows"][n] != old["rows"][n] or (a and len(set(a) & set(b)) < 0.7 * len(a))
+        changed = rows_changed(n, old["rows"][n], new["rows"][n]) or (a and len(set(a) & set(b)) < 0.7 * len(a))
         if changed and STRICT:
             sim.problems.append(f"mise à jour, {n} : accueil changé, rangées {old['rows'][n]} → {new['rows'][n]}, Pour toi {a[:5]} → {b[:5]}")
     report["après"] = {"version": sim.call("GET", "/RecoPlus/Status").get("version"), "rangées": new["rows"],
