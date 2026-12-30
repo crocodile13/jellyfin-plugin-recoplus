@@ -13,13 +13,13 @@ public class SagaProgressTests
 {
     private const double Now = 1_790_000_000;
 
-    private static Title Film(string id, string name, int year, string genre = "Horror", double added = 300, double? released = null)
-        => new() { Id = id, Name = name, Year = year, Kind = TitleKind.Movie, Genres = new[] { genre }, Tags = new[] { "k0", "own" + id }, Added = Now - (added * Core.Day), Released = released };
+    internal static Title Film(string id, string name, int year, string genre = "Horror", double added = 300, double? released = null, params string[] tags)
+        => new() { Id = id, Name = name, Year = year, Kind = TitleKind.Movie, Genres = new[] { genre }, Tags = new[] { "k0", "own" + id }.Concat(tags).ToArray(), Added = Now - (added * Core.Day), Released = released };
 
-    private static Interaction Watched(string id, double days)
+    internal static Interaction Watched(string id, double days)
         => new() { Title = id, Played = true, Completion = 1, Start = Now - ((days + 1) * Core.Day), Last = Now - (days * Core.Day) };
 
-    private static UserRecs Compute(Action<Dataset, Dictionary<string, Interaction>> change, Action<PluginConfiguration>? settings = null, Dictionary<string, string[]>? copies = null)
+    internal static UserRecs Compute(Action<Dataset, Dictionary<string, Interaction>> change, Action<PluginConfiguration>? settings = null, Dictionary<string, string[]>? copies = null)
     {
         var (run, job, _) = AccountComputationTests.Snapshot(settings: settings, change: change, copies: copies);
         return RecoService.AccountRecs(run, job);

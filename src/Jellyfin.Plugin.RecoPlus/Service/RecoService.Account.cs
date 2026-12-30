@@ -134,7 +134,7 @@ public sealed partial class RecoService
         var marked = run.MarkedOffered ? cands.Where(Marked).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
         // other versions of the titles it watched (remake, reboot), looked for only when a section pushes them back
         var versions = run.OtherVersionsAsked ? OtherVersions.Of(titles, h.Where(x => x.Value.Played).Select(x => x.Key), cands) : new Dictionary<string, string>(StringComparer.Ordinal);
-        var r = new UserRecs { ComputedAt = run.At, SeerrUserId = seerr.Known ? seerr.UserMap.GetValueOrDefault(key) : job.Previous?.SeerrUserId ?? 0 };
+        var r = new UserRecs { ComputedAt = run.At, SeerrUserId = seerr.Known ? seerr.UserMap.GetValueOrDefault(key) : job.Previous?.SeerrUserOf(seerr.Server) ?? 0, SeerrServer = seerr.Server };
         // on top: the account's requests that just arrived, then what is new in what it follows (new episodes,
         // new season, next instalment of a saga), for a while
         var urows = rows.GetValueOrDefault(u.Id);
@@ -143,6 +143,8 @@ public sealed partial class RecoService
                 ? ed.Select(e => new Pins.Episode(e.Added, e.Aired, e.Season, urows is not null && urows.TryGetValue(e.Id, out var er) && er.Played)).ToList()
                 : null, now,
             new PinOptions(Math.Clamp(cfg.NewEpisodesPinned, 0, 20), Math.Clamp(cfg.NewEpisodesMaxDays, 1, 365), s.SagaMax, lo, Math.Clamp(cfg.RequestArrivedDays, 0, 30)) { Copies = lib.Copies });
+        // put in front, a title is not offered again in its other copy
+        cands.RemoveAll(id => !pins.All.Contains(id) && lib.Copies.TryGetValue(id, out var others) && others.Any(pins.All.Contains));
         // arrived request: on top of « For you », of the suggestions (banners), or of both; r.Pinned serves the
         // suggestions, homePins the « For you » row
         var homePins = cfg.HomeArrivedFirst ? pins.All : pins.All.Where(id => !pins.Arrived.Contains(id)).ToList();
@@ -153,7 +155,8 @@ public sealed partial class RecoService
         // what every step outside the library reads, known before any of them (a step never reads it before it is set)
         var progress = new SagaProgress(titles, h, lib.Copies);
         bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, progress.Seen, s.SagaMax);
-        uc.Waiting = progress.Waiting(ds, cands.ToHashSet(StringComparer.Ordinal), id => accessible.Contains(id) && ListPolicy.Allows(titles[id], lo), s.SagaMax);
+        // an arrived request the home screen does not put in front is shown there by no row: the next part waits for it too
+        uc.Waiting = progress.Waiting(ds, cands.Except(pins.All.Except(homePins)).ToHashSet(StringComparer.Ordinal), id => accessible.Contains(id) && ListPolicy.Allows(titles[id], lo), s.SagaMax);
         return new Account(job, uc, key, h, r, cands, marked, versions, pins, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart)
         {
             Sections = SectionsOf(run, key),
@@ -558,6 +561,8 @@ public sealed partial class RecoService
             var pools = ListPools(run, a);
             if (pools.Count > 0)
             {
+                // a title a list of the moment gave comes back only through the list: gone from it, it is no taste of the account
+                r.Extended.RemoveAll(e => e.Source == ExternalRec.ListSource);
                 var kept = r.Extended.Select(e => (Id: "tmdb:" + e.MediaType + ":" + e.TmdbId, Rec: e)).Where(p => titles.ContainsKey(p.Id)).ToList();
                 foreach (var (_, e) in kept)
                 {
