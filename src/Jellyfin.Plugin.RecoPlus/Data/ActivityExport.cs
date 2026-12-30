@@ -50,7 +50,7 @@ public static class ActivityExport
 
         if (s is not null)
         {
-            (s.TitleMovies, s.TitleSeries) = (string.Empty, string.Empty);
+            (s.Title, s.TitleMovies, s.TitleSeries) = (string.Empty, string.Empty, string.Empty);
             (s.Tags, s.ExcludeTags) = (Numbered(s.Tags), Numbered(s.ExcludeTags));
             (s.Libraries, s.ExcludeLibraries) = (Numbered(s.Libraries), Numbered(s.ExcludeLibraries));
         }

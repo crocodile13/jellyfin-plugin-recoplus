@@ -82,7 +82,11 @@ public sealed class SavedByThePageTests : IDisposable
 
         p.SaveConfiguration();   // the plugin's own writes do not count
         Assert.True(Start().Configuration.SettingsLost);
-        p.UpdateConfiguration(p.Configuration);   // « Save » on the settings page
+        p.Configuration.CalibrationMethod = CalibrationMethod.ChoiceModel;
+        p.UpdateConfiguration(p.Configuration);   // a calibration setting, saved alone: the settings are posted as found
+        Assert.True(Start().Configuration.SettingsLost);
+        p.Configuration.SettingsLost = false;
+        p.UpdateConfiguration(p.Configuration);   // « Save » of the whole form
         Assert.False(Start().Configuration.SettingsLost);
 
         // or the administrator puts the file back
@@ -96,13 +100,18 @@ public sealed class SavedByThePageTests : IDisposable
     public void APageLeftOpenSinceBeforeTheUpdateKeepsTheSettingsItKnew()
     {
         var p = Start();
-        // what the page of 1.7.1 holds and posts: common rules, and sections without theirs
-        var old = ConfigXml.Read(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "config-1.7.1.xml"))
+        // what the page of 1.7.1 loaded: common rules, and sections without theirs
+        var page = ConfigXml.Read(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "config-1.7.1.xml"))
             .Replace("<ListsLongAgoWatched>false<", "<ListsLongAgoWatched>true<", StringComparison.Ordinal)
             .Replace("<ProposeMarked>false</ProposeMarked>", "<ProposeMarked>true</ProposeMarked>", StringComparison.Ordinal));
-        Assert.Equal(0, old.SectionRulesVersion);
-        p.UpdateConfiguration(old);
-        Assert.All(p.Configuration.HomeSections, s => Assert.Equal((true, true), (s.LongAgoWatched, s.ProposeMarked)));
+        page.Engine.Saga = false;
+        // its « Save » reads the server's settings first (today's, with today's marker) and writes its own over them
+        var posted = ConfigXml.Read(ConfigXml.Write(p.Configuration));
+        Assert.Equal(3, posted.SectionRulesVersion);
+        (posted.HomeSections, posted.ProposeMarked, posted.ListsLongAgoWatched, posted.ListsLongAgoYears, posted.Engine.Saga)
+            = (page.HomeSections, page.ProposeMarked, page.ListsLongAgoWatched, page.ListsLongAgoYears, page.Engine.Saga);
+        p.UpdateConfiguration(posted);
+        Assert.All(p.Configuration.HomeSections, s => Assert.Equal((true, true, false), (s.LongAgoWatched, s.ProposeMarked, s.Saga)));
 
         // today's page: nothing is changed on its way
         var section = p.Configuration.HomeSections.First();

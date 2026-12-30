@@ -248,4 +248,19 @@ public class HomeActivityTests
         b.TasteShare = 0.4;
         Assert.NotEqual(ActivityStore.Fingerprint(a), ActivityStore.Fingerprint(b));
     }
+
+    [Fact]
+    public void ErasingForgetsTheCardsSeenTodayTooAndTheyAreBounded()
+    {
+        var sec = HomeSection.Preset(HomeRows.Tendances);
+        using var st = new ActivityStore(() => null, NullLogger<ActivityStore>.Instance);
+        int Seen(int from, int n, int max = 1000) => st.Record(Alice, Enumerable.Range(from, n).Select(i => Ev(HomeActivity.Shown, $"tmdb:movie:{i}", 1, "Tendances")).ToList(), _ => sec, true, 90, max, Now);
+        Assert.Equal((1, 0), (Seen(1, 1), Seen(1, 1)));
+        st.ForgetUsers(new[] { Alice });
+        Assert.Equal(1, Seen(1, 1));
+        st.ForgetAll();
+        Assert.Equal(1, Seen(1, 1));
+        Assert.Equal(299, Seen(1, 300));
+        Assert.Equal(100, Seen(1000, 300, max: 400));   // no more cards in a day than events kept
+    }
 }

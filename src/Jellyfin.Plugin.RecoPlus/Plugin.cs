@@ -47,14 +47,20 @@ public sealed class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     /// <summary>
     /// The settings saved by the page. A page left open since before an update posts the old settings, without what replaced
-    /// them: carried over as at a start, otherwise the replacements would silently go back to their defaults.
+    /// them: carried over as at a start, otherwise the replacements would silently go back to their defaults. The settings
+    /// stay « lost » until the form itself is saved (it posts them as found): a calibration setting, saved alone as soon as it
+    /// changes, says nothing of the others.
     /// </summary>
     public override void UpdateConfiguration(BasePluginConfiguration configuration)
     {
         if (configuration is PluginConfiguration c)
         {
+            if (c.ListsLongAgoWatched is not null || c.ListsLongAgoYears is not null || c.ProposeMarked is not null)
+            {
+                c.SectionRulesVersion = 0;   // that page keeps today's marker but writes its own sections: these three are only in it
+            }
+
             c.Upgrade(fresh: false);
-            c.SettingsLost = false;   // the administrator saw these settings and saved them: they are theirs from now on
         }
 
         base.UpdateConfiguration(configuration);
