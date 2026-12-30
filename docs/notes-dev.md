@@ -98,7 +98,8 @@ removed in the same commit as the change.
     (`FeatDecade`, likeness between titles).
   - `Origin.cs`: the title's origin (« l:fr » original language, « c:france » production country); the account's
     familiarity = its liked titles of that origin + `OriginPrior` virtual titles for each origin of its country
-    (`Dataset.HomeOrigins`, none in international mode); taste ingredient `WOrigin` = gap to the candidates' mean.
+    (`Dataset.HomeOrigins`, none in international mode), over the total with `Unknown` virtual titles of no origin (1.9.0:
+    without them, the country was the whole familiarity of an account without history); taste ingredient `WOrigin` = gap to the candidates' mean.
     **The maintainer's choice: on by default with a cautious weight**, an exception to the rule « without a proven gain,
     off ». Offline bench (`offline.run(w=…, home=…)`, accounts all French): 0.3 with 5 virtual titles lowers the share of
     tastes (0.63 → 0.58) and hit@10; hence 0.1 and 2 (`OriginPrior`): share of tastes unchanged, francophile account much
