@@ -1685,10 +1685,8 @@ def calibration_check():
     if not rep:
         problems.append(f"calibrage sans rapport : {st.get('error')} ({data.get('cases')} cas)")
     else:
-        # nothing better found, or too few plays to look for it (no method tried): applying replaces nothing, the way back
-        # stays what it was
-        kept = next((m for m in rep["methods"] if m["method"] == rep["method"]), None)
-        same = out["rapport"]["sans changement"] = kept is None or kept["noChange"]
+        # nothing better found, or too few plays (no method tried): applying replaces nothing, the way back stays as it was
+        same = out["rapport"]["sans changement"] = all(m["noChange"] for m in rep["methods"] if m["method"] == rep["method"])
         call("POST", "/RecoPlus/Calibration/Apply")
         a = call("GET", f"/Plugins/{pid}/Configuration")
         if config_diff(a.get("PreviousEngine") or {}, (original.get("PreviousEngine") or {}) if same else original["Engine"]):
