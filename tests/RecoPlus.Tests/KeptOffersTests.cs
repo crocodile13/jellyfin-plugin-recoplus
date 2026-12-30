@@ -167,4 +167,14 @@ public class KeptOffersTests
         Assert.Equal((7, 0), (previous.SeerrUserOf("http://seerr:5055"), previous.SeerrUserOf("http://other:5055")));   // the request button, before any computation
         Assert.Equal(7, new UserRecs { SeerrUserId = 7 }.SeerrUserOf("http://seerr:5055"));                              // written before 1.9.0
     }
+
+    [Fact]
+    public void AnImagePathThatIsNotOneOfTmdbIsNeverServed()
+    {
+        var hostile = new[] { "javascript:alert(1)//", "/../../x.jpg\" onerror=\"alert(1)", "//elsewhere.example/x.jpg", "https://elsewhere.example/x.jpg", "/", string.Empty, "/" + new string('a', 200) };
+        Assert.All(hostile, x => Assert.Equal((null, null), (new ExternalRec { PosterPath = x }.PosterPath, new ExternalRec { BackdropPath = x }.BackdropPath)));
+        // also what an earlier version wrote in the lists
+        var read = System.Text.Json.JsonSerializer.Deserialize<ExternalRec>("{\"PosterPath\":\"javascript:alert(1)//\",\"BackdropPath\":\"/a_B-1.jpg\"}")!;
+        Assert.Equal((null, "/a_B-1.jpg"), (read.PosterPath, read.BackdropPath));
+    }
 }
