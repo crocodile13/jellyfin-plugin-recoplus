@@ -766,21 +766,10 @@ public static partial class Recommender
                     if (saga)
                     {
                         // the first part not yet watched, film or series (the series first when the film continues it)
-                        string? first = null;
-                        (int, string)? fk = null;
-                        foreach (var t in ctx.Ds.Collections[f.Id])
+                        var first = Sagas.First(T, ctx.Ds.Collections[f.Id].Where(t => cset.Contains(t) || ctx.Waiting.Contains(t)));
+                        if (first is not null && !cset.Contains(first))
                         {
-                            if (!cset.Contains(t))
-                            {
-                                continue;
-                            }
-
-                            var key = (T[t].Year ?? 9999, T[t].Name);
-                            if (fk is null || key.Item1 < fk.Value.Item1 || (key.Item1 == fk.Value.Item1 && string.CompareOrdinal(key.Name, fk.Value.Item2) < 0))
-                            {
-                                fk = key;
-                                first = t;
-                            }
+                            continue;   // that part is to watch first, and it is not offered: neither are the next ones
                         }
 
                         if (first is not null && !outSet.Contains(first))

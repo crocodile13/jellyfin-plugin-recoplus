@@ -292,10 +292,10 @@ def score_engine(ctx, vec, user, cands, W=ENGINE_W, expo=None):
             prof[f] -= W["neg"] * s * x
     pn = math.sqrt(sum(x * x for x in prof.values())) or 1.0
     prof = {f: x / pn for f, x in prof.items()}
-    # taste of the moment: the last `short_n` liked titles (last activity), profile of the liked ones only
+    # taste of the moment: the last `short_n` liked titles (last activity), profile of the liked ones only; not those marked in bulk
     wst = W.get("short", 0.0)
     hist = ctx.hist.get(user, {})
-    short = sorted(pos, key=lambda t: (-(hist[t].last if t in hist else 0), t))[: int(W.get("short_n", 5))] if wst > 0 else []
+    short = sorted((t for t in pos if not (t in hist and hist[t].backfill)), key=lambda t: (-(hist[t].last if t in hist else 0), t))[: int(W.get("short_n", 5))] if wst > 0 else []
     stp = defaultdict(float)
     for t in short:
         for f, x in vec[t].items():
@@ -564,7 +564,7 @@ def _greedy(ctx, vec, cands, pool, k, saga, picker):
                     continue
                 if is_saga:
                     # first part not watched yet, movie or series (the series first when the movie continues it)
-                    first = min((t for t in colls[cid] if t in cset), key=lambda t: (T[t].year or 9999, T[t].name))
+                    first = min((t for t in colls[cid] if t in cset), key=lambda t: T[t].release_key())
                     if first not in out:
                         best = first
                 used[cid] += 1
