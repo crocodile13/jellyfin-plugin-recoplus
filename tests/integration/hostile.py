@@ -41,7 +41,7 @@ def mutate(node, mode, depth=0):
             if mode == "html" and k in TEXT_KEYS and isinstance(v, str):
                 out[k] = v + " " + XSS
             elif mode == "html" and k in IMAGE_KEYS:
-                out[k] = "javascript:window.__rpxss=1//" if hash(k) % 2 else '/../../x.jpg" onerror="window.__rpxss=1'
+                out[k] = "javascript:window.__rpxss=1//" if k.startswith("poster") else '/../../x.jpg" onerror="window.__rpxss=1'
             elif mode == "types" and isinstance(v, (int, float)) and not isinstance(v, bool):
                 out[k] = ["1e308", -999999999, "NaN", None, {"x": 1}][depth % 5]
             elif mode == "types" and isinstance(v, dict) and k in ("mediaInfo", "collection", "belongsToCollection"):

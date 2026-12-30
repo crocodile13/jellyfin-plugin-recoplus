@@ -258,11 +258,23 @@ await test('no row with titles outside the library: nothing is added', async () 
 });
 
 await test('poster refused if the path is not a TMDb path', async () => {
-    const items = [{ ...ext(1)[0], PosterPath: '/x.jpg") ; background:url(https://evil' }];
+    for (const path of ['/x.jpg") ; background:url(https://evil', '/../../x.jpg', '//evil/x.jpg', 'javascript:alert(1)//', '/x.jpg?q=1', { x: 1 }]) {
+        const items = [{ ...ext(1)[0], PosterPath: path }];
+        const p = page({ hssCards: 3, data: { ...base, items, layouts: pour(inter(3, items, 2)) } });
+        await wait(300);
+        assert.equal(p.sections.querySelector('.recoplus-ext .cardImageContainer').style.backgroundImage, '', String(path));
+    }
+});
+
+await test('a title outside the library with a hostile name: shown as text, nothing of it becomes an element', async () => {
+    const evil = '"><img src=x onerror="window.__rpxss=1"><script>window.__rpxss=1</script>';
+    const items = [{ ...ext(1)[0], Name: evil, Because: evil }];
     const p = page({ hssCards: 3, data: { ...base, items, layouts: pour(inter(3, items, 2)) } });
     await wait(700);
-    const img = p.sections.querySelector('.recoplus-ext .cardImageContainer');
-    assert.equal(img.style.backgroundImage, '');
+    const card = p.sections.querySelector('.recoplus-ext');
+    assert.ok(card.textContent.includes(evil), 'the name is shown whole, as text');
+    assert.equal(card.querySelectorAll('img, script, [onerror]').length, 0);
+    assert.equal(p.w.__rpxss, undefined);
 });
 
 await test('« Because you liked … » rows: each one of the section renamed for the account, its cards outside the library placed', async () => {
