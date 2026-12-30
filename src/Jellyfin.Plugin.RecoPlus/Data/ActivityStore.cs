@@ -157,7 +157,7 @@ public sealed class ActivityStore : PerUserFile<HomeActivity.Event>
             return;
         }
 
-        if (m.Values.Any(e => e.Made != 0) || m.Keys.Any(k => !k.StartsWith('#')))
+        if (m.Values.Any(e => e.Made > 0) || m.Keys.Any(k => !k.StartsWith('#')))
         {
             var events = m.Values.OrderBy(e => e.T).ToList();
             m.Clear();

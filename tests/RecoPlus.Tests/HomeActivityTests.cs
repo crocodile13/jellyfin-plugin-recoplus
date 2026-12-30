@@ -109,7 +109,7 @@ public class HomeActivityTests
         }
 
         var totals = st.Snapshot()[HomeActivity.Anonymous];
-        Assert.Equal(5, totals.Count(e => e.T == Now));
+        Assert.Equal(5, totals.Count(e => e.T <= Now));
         Assert.Equal(100, totals.Count(e => e.T > Now));   // a tenth of the room a day
         Assert.Equal(100, st.Record(Alice, Many(11), _ => sec, perAccount: false, days: 90, maxPerUser: 1000, Now + Core.Day));
         Assert.Equal(new[] { HomeActivity.Anonymous }, st.Snapshot().Keys);   // the account itself is not kept
