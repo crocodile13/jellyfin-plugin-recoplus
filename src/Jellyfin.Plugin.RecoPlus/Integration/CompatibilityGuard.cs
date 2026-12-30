@@ -146,6 +146,7 @@ public sealed class CompatibilityGuard : IHostedService
             await Task.Delay(TimeSpan.FromSeconds(20), CancellationToken.None).ConfigureAwait(false);
             try
             {
+                RaiseLostSettings();
                 RunChecks();
             }
             catch (Exception ex) when (Faults.Contained(ex))
@@ -208,6 +209,16 @@ public sealed class CompatibilityGuard : IHostedService
         catch (Exception ex) when (Faults.Contained(ex))
         {
             return new();
+        }
+    }
+
+    // said once per start: the page then shows the default settings
+    private void RaiseLostSettings()
+    {
+        if (Plugin.Instance is { SettingsLost: true } p)
+        {
+            _notifier.Raise("settings", "settings unreadable",
+                Texts.Pack("The Reco+ settings file could not be read: the default settings took its place, and the file is kept as {0}. Corrected and put back under its name while Jellyfin is stopped, it is read again.", p.ConfigurationFilePath + ".unreadable"));
         }
     }
 
