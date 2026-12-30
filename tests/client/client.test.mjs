@@ -1,100 +1,8 @@
 // Tests of the home script (extended mode) in a simulated DOM: node tests/client/client.test.mjs (jsdom required).
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { test, wait, finish, repoText, track } from './harness.mjs';
-
-const SCRIPT = repoText('src/Jellyfin.Plugin.RecoPlus/Web/client.js');
-
-
-function ext(n) {
-    return Array.from({ length: n }, (_, i) => ({ MediaType: i % 3 === 2 ? 'tv' : 'movie', TmdbId: 1000 + i, Name: 'Ext ' + i, Year: 2020, PosterPath: '/p' + i + '.jpg', Vote: 7.1, Because: 'Aimé ' + i }));
-}
-
-// Home page: a « Continue watching » section, then possibly the HSS « For you » section with `lib` cards.
-// jeHttp: HTTP status returned by Jellyfin Enhanced's Seerr proxy for a detail page (200 by default)
-function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, shape = 'Portrait', jeHttp = {} }) {
-    const dom = new JSDOM('<!doctype html><html><head></head><body><div id="indexPage"><div id="homeTab" class="tabContent" data-index="0"><div class="sections"></div></div></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true });
-    const w = track(dom.window);
-    const calls = { getJSON: 0, posts: [], je: [] };
-    w.ApiClient = {
-        getCurrentUserId: () => 'u1',
-        getUrl: (p, q) => '/' + p + (q ? '?' + new w.URLSearchParams(q).toString() : ''),
-        getJSON: (url) => {
-            const m = /JellyfinEnhanced\/jellyseerr\/(tv|movie)\/(\d+)$/.exec(url);
-            if (m) { calls.je.push(url); const st = jeHttp[m[2]] || 200; return st === 200 ? Promise.resolve({}) : Promise.reject({ status: st }); }
-            calls.getJSON++;
-            calls.urls = (calls.urls || []).concat(url);
-            return Promise.resolve(JSON.parse(JSON.stringify(data)));
-        },
-        ajax: (o) => { calls.posts.push(o); return Promise.resolve({}); },
-    };
-    if (je) { w.JellyfinEnhanced = je(w); }
-    if (io) { w.IntersectionObserver = io; }
-    w.__recoPlusJeWaitMs = jeWait;
-    w.__recoPlusScrollerMs = 0;
-    const sections = w.document.querySelector('.sections');
-    sections.innerHTML = '<div class="verticalSection ContinueWatchingNextUp section0"><div class="itemsContainer"><div class="card">r</div></div></div>';
-    const fill = (n) => {
-        let s = sections.querySelector('.RecoPlusPourToi');
-        if (!s) {
-            s = w.document.createElement('div');
-            s.className = 'verticalSection RecoPlusPourToi section1';
-            s.innerHTML = '<div is="emby-scroller"><div is="emby-itemscontainer" class="itemsContainer scrollSlider"></div></div>';
-            sections.appendChild(s);
-        }
-        s.querySelector('.itemsContainer').innerHTML = Array.from({ length: n }, (_, i) => `<div class="card overflow${shape}Card" data-lib="${i}" data-id="${String(i).padStart(32, 'a')}">L${i}</div>`).join('');
-    };
-    // another HSS section (Movies, Series…) with n library cards
-    const add = (cls, n) => {
-        const s = w.document.createElement('div');
-        s.className = 'verticalSection ' + cls + ' section9';
-        s.innerHTML = '<div is="emby-scroller"><div is="emby-itemscontainer" class="itemsContainer scrollSlider">'
-            + Array.from({ length: n }, (_, i) => `<div class="card overflowPortraitCard" data-id="${String(i).padStart(32, 'b')}">L${i}</div>`).join('') + '</div></div>';
-        sections.appendChild(s);
-        return s;
-    };
-    if (hssCards) { fill(hssCards); }
-    w.eval(SCRIPT);
-    const rowOf = (cls) => Array.from(sections.querySelectorAll('.' + cls + ' .itemsContainer > *')).map((c) => (c.classList.contains('recoplus-ext') ? 'E:' + (c.getAttribute('data-rp-id') || '').split(':').pop() : 'L'));
-    const row = () => rowOf('RecoPlusPourToi');
-    return { w, sections, calls, fill, row, rowOf, add };
-}
-
-// fail: 'null' (detail page not found, as JE after a 403) or 'reject' (error raised), for each listed title
-function jeStub({ active = true, userFound = true, status = {}, fail = { 1003: 'null' } } = {}) {
-    const answer = (id, d) => (fail[id] === 'reject' ? Promise.reject(new Error('HTTP 403')) : Promise.resolve(fail[id] === 'null' ? null : d));
-    const cnt = { n: 0 };
-    return (w) => ({
-        jellyseerrAPI: {
-            get fetched() { return cnt.n; },
-            checkUserStatus: () => Promise.resolve({ active, userFound }),
-            fetchMovieDetails: (id) => { cnt.n++; return answer(id, { id, title: 'M' + id, backdropPath: '/b' + id + '.jpg', mediaInfo: status[id] ? { status: status[id] } : undefined }); },
-            fetchTvShowDetails: (id) => { cnt.n++; return answer(id, { id, name: 'T' + id, backdropPath: '/b' + id + '.jpg', mediaInfo: status[id] ? { status: status[id] } : undefined }); },
-        },
-        jellyseerrUI: {
-            created: [],
-            createJellyseerrCard(item, a, u) {
-                this.created.push({ item, a, u });
-                const c = w.document.createElement('div');
-                c.className = 'card overflowPortraitCard jellyseerr-card';
-                c.dataset.tmdb = String(item.id);
-                c.innerHTML = '<div class="cardBox"><div class="cardScalable"><div class="cardPadder cardPadder-overflowPortrait"></div><div class="cardImageContainer" data-je-poster="https://image.tmdb.org/t/p/w400/p.jpg"></div></div></div>';
-                return c;
-            },
-        },
-    });
-}
-
-const keyOf = (it) => (it.MediaType === 'tv' ? 'tv' : 'movie') + ':' + it.TmdbId;
-// composition like the server's at a fixed interval: card p (1, 2, …) is outside the library if p is a multiple of `every`
-function inter(size, items, every = 3) {
-    const out = [];
-    let e = 0;
-    for (let p = 1; p <= size; p++) { out.push(p % every === 0 && e < items.length ? keyOf(items[e++]) : ''); }
-    return out;
-}
-const pour = (layout) => ({ RecoPlusPourToi: layout });
-const base = { enabled: true, homeRow: true, hss: true, rowSize: 6, canRequest: true, title: 'À découvrir', seerrUrl: 'https://seerr.example', items: ext(8), layouts: pour(inter(6, ext(8))) };
+import { test, wait, finish, track } from './harness.mjs';
+import { ext, page, jeStub, inter, pour, base, ioStub, SCRIPT } from './client.harness.mjs';
 
 await test('composition: library and outside the library in the server\'s order, size kept', async () => {
     const { w } = page({ data: { ...base, layouts: {} } });
@@ -356,20 +264,6 @@ await test('poster refused if the path is not a TMDb path', async () => {
     const img = p.sections.querySelector('.recoplus-ext .cardImageContainer');
     assert.equal(img.style.backgroundImage, '');
 });
-
-// simulated IntersectionObserver: the tests decide what is visible
-function ioStub() {
-    const all = [];
-    class IO {
-        constructor(cb) { this.cb = cb; this.els = []; all.push(this); }
-        observe(e) { this.els.push(e); }
-        unobserve() {}
-        disconnect() {}
-    }
-    IO.show = (el, ratio = 1) => all.forEach((o) => { if (o.els.includes(el)) { o.cb([{ target: el, isIntersecting: ratio > 0, intersectionRatio: ratio }]); } });
-    IO.watched = () => all.flatMap((o) => o.els);
-    return IO;
-}
 
 await test('« Because you liked … » rows: each one of the section renamed for the account, its cards outside the library placed', async () => {
     const id = 'RecoPlusParceQue1_2';   // second row of an anchored section
