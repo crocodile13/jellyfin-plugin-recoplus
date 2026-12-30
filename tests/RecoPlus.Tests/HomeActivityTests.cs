@@ -116,6 +116,63 @@ public class HomeActivityTests
     }
 
     [Fact]
+    public void InTotalsOnlyModeTheFileNamesNeitherTheTitleNorTheAccount()
+    {
+        var file = TempFile();
+        try
+        {
+            var sec = HomeSection.Preset(HomeRows.Tendances);
+            using (var st = new ActivityStore(() => file, NullLogger<ActivityStore>.Instance))
+            {
+                // two events of the same second: both counted
+                Assert.Equal(2, st.Record(Alice, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances"), Ev(HomeActivity.Open, Serie, 1, "Tendances") }, _ => sec, perAccount: false, 90, 1000, Now, made: Now - 1234));
+            }
+
+            var text = File.ReadAllText(file);
+            Assert.DoesNotContain(Film, text);
+            Assert.DoesNotContain(Serie, text);
+            Assert.DoesNotContain(Alice, text);
+            Assert.DoesNotContain((Now - 1234).ToString("F0", System.Globalization.CultureInfo.InvariantCulture), text);
+
+            // a file of an older version, whose keys held the title: cleaned when read, and on disk at the next write
+            File.WriteAllText(file, text.Replace("\"#1\"", $"\"{Now:F0}:open:Tendances:{Film}\"", StringComparison.Ordinal));
+            Assert.Contains(Film, File.ReadAllText(file));
+            using (var st = new ActivityStore(() => file, NullLogger<ActivityStore>.Instance))
+            {
+                Assert.Equal(2, st.Snapshot()[HomeActivity.Anonymous].Count);
+            }
+
+            Assert.DoesNotContain(Film, File.ReadAllText(file));
+
+            // read again, the numbers go on: nothing already counted is replaced
+            using (var st = new ActivityStore(() => file, NullLogger<ActivityStore>.Instance))
+            {
+                st.Record(Bob, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances") }, _ => sec, perAccount: false, 90, 1000, Now);
+                Assert.Equal(3, st.Snapshot()[HomeActivity.Anonymous].Count);
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void ACardSeenCountsOnceADayPerTitleWhateverTheReloads()
+    {
+        var sec = HomeSection.Preset(HomeRows.Tendances);
+        foreach (var perAccount in new[] { true, false })
+        {
+            using var st = new ActivityStore(() => null, NullLogger<ActivityStore>.Instance);
+            int See(string who, double at) => st.Record(who, new[] { Ev(HomeActivity.Shown, Film, 1, "Tendances") }, _ => sec, perAccount, 90, 1000, at);
+            double morning = Math.Floor(Now / Core.Day) * Core.Day;
+            Assert.Equal((1, 0, 1), (See(Alice, morning), See(Alice, morning + 3600), See(Bob, morning + 3600)));
+            Assert.Equal(1, See(Alice, morning + Core.Day));
+            Assert.Equal(1, st.Record(Alice, new[] { Ev(HomeActivity.Open, Film, 1, "Tendances") }, _ => sec, perAccount, 90, 1000, morning + Core.Day + 5));
+        }
+    }
+
+    [Fact]
     public void TheStoreKeepsValidEventsWithTheirSettingsDropsOldOnesAndErasesOnRequest()
     {
         var file = TempFile();

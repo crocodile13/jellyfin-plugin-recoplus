@@ -37,7 +37,8 @@ public sealed class ExperimentController : RecoControllerBase
         var values = Plugin.Instance!.Configuration.Experiment?.Values;
         var (perWeek, rate) = _reco.Status.ExperimentPace;
         var weeksNeeded = Enumerable.Range(2, 4).ToDictionary(g => g.ToString(System.Globalization.CultureInfo.InvariantCulture), g => Finite(Experiments.WeeksNeeded(perWeek, rate, g)));
-        var a = _reco.Status.Experiment;
+        // those of the previous test until the first computation of a new one: not shown under its values
+        var a = _reco.Status.Experiment is { } last && last.Id == Plugin.Instance.Configuration.Experiment?.Id ? last : null;
         return Ok(new
         {
             results = a is null ? null : new

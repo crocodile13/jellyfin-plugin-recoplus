@@ -59,9 +59,12 @@ public static partial class Experiments
             return Control;
         }
 
-        string slot = e.By == Unit.Period ? Math.Floor(now / (Math.Max(1, e.PeriodDays) * Core.Day)).ToString(CultureInfo.InvariantCulture) : string.Empty;
+        string slot = e.By == Unit.Period ? Period(e, now).ToString(CultureInfo.InvariantCulture) : string.Empty;
         return (int)(Exploration.Hash(e.Id + "|" + account + "|" + slot) % (ulong)k);
     }
+
+    /// <summary>Period of a time (0 with one variant per account): the accounts change variant with it.</summary>
+    public static double Period(Spec e, double now) => e.By == Unit.Period ? Math.Floor(now / (Math.Max(1, e.PeriodDays) * Core.Day)) : 0;
 
     /// <summary>Share of attention of a place (position model): the 1st card is always seen, the 10th about once in 3.5.</summary>
     public static double Exposure(int position) => 1.0 / Math.Log2(1 + Math.Max(1, position));

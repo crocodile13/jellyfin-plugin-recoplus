@@ -13,6 +13,7 @@ using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Service;
 
@@ -140,6 +141,20 @@ public sealed class RecoWorker : BackgroundService
         }
     }
 
+    // time of the last round: a settings test drawn by period gives every account its new value when the period changes
+    private double _lastRound;
+
+    private void TurnExperiment(double now)
+    {
+        if (Plugin.Instance?.Configuration.Experiment?.Turned(_lastRound, now) == true)
+        {
+            _log.LogInformation("Reco+: new period of the settings test, computing all accounts");
+            ScheduleAll(TimeSpan.Zero);
+        }
+
+        _lastRound = now;
+    }
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -183,6 +198,7 @@ public sealed class RecoWorker : BackgroundService
     // at startup: what the lists taken back from the disk cache miss
     private Task Started()
     {
+        _lastRound = _reco.OldestMade();   // a period of a settings test may have changed while the server was off
         if (!Enabled)
         {
             return Task.CompletedTask;
@@ -222,6 +238,7 @@ public sealed class RecoWorker : BackgroundService
         }
 
         var now = DateTime.UtcNow;
+        TurnExperiment(Core.Unix(now));
         bool runAll = false;
         // a full computation already running does not take the changes made since its start (settings, Seerr): the request
         // waits for its end, instead of being lost (Jellyfin ignores a task already started)
