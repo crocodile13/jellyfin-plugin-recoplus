@@ -60,7 +60,7 @@ public class ReasonsTests
             ["Nouveautes"] = new() { "new" },
         };
         var anchors = new Dictionary<string, string>(StringComparer.Ordinal) { ["ParceQue1"] = "chihiro", ["ParceQue2"] = "wanted" };
-        var r = Reasons.For(ctx, vec, "u", rows, anchors, new[] { "ts3", "show" }, row => row == HomeRows.Tendances ? Texts.Pack("En tendance cette semaine") : row == HomeRows.Nouveautes ? Texts.Pack("Arrivé récemment") : null);
+        var r = Reasons.For(ctx, vec, "u", rows, anchors, Front("ts3", "show"), row => row == HomeRows.Tendances ? Texts.Pack("En tendance cette semaine") : row == HomeRows.Nouveautes ? Texts.Pack("Arrivé récemment") : null);
         string R(string id) => Texts.Render(r[id], "fr");
 
         Assert.Equal("Suite de Toy Story 2", R("ts3"));                   // the last part watched before it
@@ -74,7 +74,19 @@ public class ReasonsTests
 
         // « Because … » row started from a title only requested: « you're waiting for »
         var r2 = Reasons.For(ctx, vec, "u", new Dictionary<string, List<string>>(StringComparer.Ordinal) { ["ParceQue2"] = new() { "ponyo" } },
-            anchors, Array.Empty<string>(), _ => null);
+            anchors, Front(), _ => null);
         Assert.Equal("Parce que tu attends Wanted", Texts.Render(r2["ponyo"], "fr"));
+
+        // « it just arrived » only for the arrived requests: a series requested long ago is in front for its new episodes
+        h["show"].Requested = Now - (300 * 86400.0);
+        titles["show"].Added = Now - (290 * 86400.0);
+        titles["wanted"].Added = Now;
+        var none = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var r3 = Reasons.For(ctx, vec, "u", none, anchors, new Pins.Selection(new() { "wanted", "show" }, new() { "wanted" }), _ => null);
+        Assert.Equal("Tu l'as demandé : il vient d'arriver", Texts.Render(r3["wanted"], "fr"));
+        Assert.Equal("Nouveaux épisodes", Texts.Render(r3["show"], "fr"));
     }
+
+    // titles in front, none of them an arrived request
+    private static Pins.Selection Front(params string[] ids) => new(ids.ToList(), new List<string>());
 }

@@ -218,7 +218,9 @@ public class IntentAndPinsTests
             }
         }
 
-        public List<string> Pins(int max = 5, double arrivedDays = 0)
+        public List<string> Pins(int max = 5, double arrivedDays = 0) => Front(max, arrivedDays).All;
+
+        public RecoPlus.Engine.Pins.Selection Front(int max = 5, double arrivedDays = 0)
         {
             var users = new Dictionary<string, Dictionary<string, Interaction>>(StringComparer.Ordinal) { ["u"] = H };
             var ds = new Dataset { Titles = Titles, Users = users, Now = Now };
@@ -256,6 +258,20 @@ public class IntentAndPinsTests
         Assert.Equal(new[] { "caught" }, w.Pins(arrivedDays: 0));           // 0 = never in front
         w.Denied.Add("arrive");                                               // forbidden to the account (parental control)
         Assert.Equal(new[] { "caught" }, w.Pins(arrivedDays: 3));
+    }
+
+    [Fact]
+    public void ASeriesRequestedLongAgoIsInFrontForItsNewEpisodesNotAsAnArrivedRequest()
+    {
+        var w = new World();
+        w.Series("caught", 10, Now - (200 * Day), 3, Now - (2 * Day));        // requested, arrived and watched long ago; a new season since
+        w.H["caught"] = Watched("caught", Now - (30 * Day), 10);
+        w.H["caught"].Requested = Now - (210 * Day);
+        w.Movie("arrive", Now - Day, Now - (30 * Day));
+        w.H["arrive"] = new Interaction { Title = "arrive", Requested = Now - (10 * Day) };
+        var front = w.Front(arrivedDays: 3);
+        Assert.Equal(new[] { "arrive", "caught" }, front.All);
+        Assert.Equal(new[] { "arrive" }, front.Arrived);
     }
 
     [Fact]

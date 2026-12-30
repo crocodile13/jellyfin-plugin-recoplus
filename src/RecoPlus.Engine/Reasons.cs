@@ -31,10 +31,11 @@ public static class Reasons
     /// <param name="user">Account.</param>
     /// <param name="rows">Rows (identifier → titles), in allocation order.</param>
     /// <param name="anchorIds">Liked title of each anchored row (« Because … »).</param>
-    /// <param name="pinned">Titles placed in front.</param>
+    /// <param name="pins">Titles placed in front: only its arrived requests « just arrived » (a series requested long ago is in
+    /// front for its new episodes).</param>
     /// <param name="rowReason">A row's own reason from its section's source (list of the moment, new titles); null: none.</param>
     public static Dictionary<string, string> For(Context ctx, IReadOnlyDictionary<string, SparseVector> vec, string user,
-        IReadOnlyDictionary<string, List<string>> rows, IReadOnlyDictionary<string, string> anchorIds, IReadOnlyCollection<string> pinned,
+        IReadOnlyDictionary<string, List<string>> rows, IReadOnlyDictionary<string, string> anchorIds, Pins.Selection pins,
         Func<string, string?> rowReason)
     {
         var T = ctx.Ds.Titles;
@@ -42,14 +43,14 @@ public static class Reasons
         var sig = ctx.Sig.TryGetValue(user, out var s) ? s : new Dictionary<string, double>();
         var res = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (var id in pinned)
+        foreach (var id in pins.All)
         {
             if (!T.TryGetValue(id, out var t))
             {
                 continue;
             }
 
-            if (hist.TryGetValue(id, out var px) && Pins.Arrived(px, t))
+            if (pins.Arrived.Contains(id))
             {
                 res[id] = Texts.Pack("You requested it: it just arrived");
                 continue;

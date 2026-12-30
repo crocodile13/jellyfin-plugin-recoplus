@@ -16,7 +16,7 @@ public sealed partial class RecoService
     /// One account being computed (one thread): its inputs, then what each step of <see cref="ComputeAccount"/> adds, in
     /// order. Never shared between threads.
     /// </summary>
-    private sealed class Account(Job job, Context uc, string key, Dictionary<string, Interaction> h, UserRecs r, List<string> cands, HashSet<string> marked, Dictionary<string, string> versions, List<string> pinned,
+    private sealed class Account(Job job, Context uc, string key, Dictionary<string, Interaction> h, UserRecs r, List<string> cands, HashSet<string> marked, Dictionary<string, string> versions, Pins.Selection front,
         List<string> homePins, HashSet<string>? hid, HashSet<string> wished, Func<string, bool> nextPart)
     {
         public Job Job { get; } = job;
@@ -44,7 +44,10 @@ public sealed partial class RecoService
         /// <summary>The sections as this account sees them (<see cref="SectionsOf"/>): read everywhere its rows are made.</summary>
         public required IReadOnlyDictionary<string, HomeSection> Sections { get; init; }
 
-        public List<string> Pinned { get; } = pinned;
+        /// <summary>Titles placed in front: the arrived requests, then what is new in what it follows.</summary>
+        public Pins.Selection Front { get; } = front;
+
+        public List<string> Pinned => Front.All;
 
         public List<string> HomePins { get; } = homePins;
 
@@ -96,7 +99,7 @@ public sealed partial class RecoService
         var (vec, secs) = (run.Vectors, a.Sections);
         var r = a.R;
         // why each title is there (the title's page, when reached from a Reco+ row)
-        r.Reasons = Reasons.For(a.Uc, vec, a.Key, r.Rows, r.RowAnchorIds, a.Pinned, row => secs.TryGetValue(HomeRows.SectionOf(row), out var rs) && RowReason(rs) is { } why ? Texts.Pack(why) : null);
+        r.Reasons = Reasons.For(a.Uc, vec, a.Key, r.Rows, r.RowAnchorIds, a.Front, row => secs.TryGetValue(HomeRows.SectionOf(row), out var rs) && RowReason(rs) is { } why ? Texts.Pack(why) : null);
         return r;
     }
 
@@ -130,24 +133,23 @@ public sealed partial class RecoService
         // episodes the account has not watched yet: a replaced file (better version) of a watched episode is
         // not something new
         var urows = rows.GetValueOrDefault(u.Id);
-        var pinned = Pins.Select(ds, h, uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>(), accessible.Contains,
+        var pins = Pins.Select(ds, h, uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>(), accessible.Contains,
             id => Guid.TryParse(id, out var sg) && lib.EpisodeDates.TryGetValue(sg, out var ed)
                 ? ed.Where(e => !(urows is not null && urows.TryGetValue(e.Id, out var er) && er.Played)).Select(e => (e.Added, e.Aired)).ToList()
                 : null, now,
             new PinOptions(Math.Clamp(cfg.NewEpisodesPinned, 0, 20), Math.Clamp(cfg.NewEpisodesMaxDays, 1, 365), s.SagaMax, lo, Math.Clamp(cfg.RequestArrivedDays, 0, 30)));
         // arrived request: on top of « For you », of the suggestions (banners), or of both; r.Pinned serves the
         // suggestions, homePins the « For you » row
-        var arrivedPins = pinned.Where(id => h.TryGetValue(id, out var px) && titles.TryGetValue(id, out var pt) && Pins.Arrived(px, pt)).ToHashSet(StringComparer.Ordinal);
-        var homePins = cfg.HomeArrivedFirst ? pinned : pinned.Where(id => !arrivedPins.Contains(id)).ToList();
+        var homePins = cfg.HomeArrivedFirst ? pins.All : pins.All.Where(id => !pins.Arrived.Contains(id)).ToList();
         // uses: every pin, each chooses whether to put the arrived requests there (SuggestionsFilter.PinsFor)
-        r.Pinned = pinned;
-        r.PinnedArrived = pinned.Where(arrivedPins.Contains).ToList();
+        r.Pinned = pins.All;
+        r.PinnedArrived = pins.Arrived;
 
         // what every step outside the library reads, known before any of them (a step never reads it before it is set)
         var usig = uc.Sig.GetValueOrDefault(key) ?? new Dictionary<string, double>();
         bool SeenPart(string p) => (h.TryGetValue(p, out var px) && titles.TryGetValue(p, out var pt) && HomeRows.Watched(px, pt)) || usig.GetValueOrDefault(p) > 0;
         bool NextPart(string id) => !s.Saga || Sagas.IsNextToWatch(ds, id, SeenPart, s.SagaMax);
-        return new Account(job, uc, key, h, r, cands, marked, versions, pinned, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart)
+        return new Account(job, uc, key, h, r, cands, marked, versions, pins, homePins, run.HiddenTmdb.GetValueOrDefault(key), seerr.Wished(key), NextPart)
         {
             Sections = SectionsOf(run, key),
         };
