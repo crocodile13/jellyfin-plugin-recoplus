@@ -74,7 +74,7 @@ public sealed partial class RecoController
                 because = Texts.T("Because you liked {0}", Lang),
                 title = HomeScreenSectionsIntegration.ExtendedTitle(cfg, Lang),
             },
-            canRequest = on && cfg.ExtendedRequestButton && (r?.SeerrUserId ?? 0) > 0,
+            canRequest = on && cfg.ExtendedRequestButton && (r?.SeerrUserOf(cfg.SeerrUrl) ?? 0) > 0,
             // the browser's time zone and languages to report (detection of the account's country), once per session
             report = cfg.Enabled && !RecoService.IsExcluded(me.Value) && Regions.ParseSpec(cfg.Region) is null,
             // public address only: Seerr's internal address has nothing to do with users
@@ -153,7 +153,7 @@ public sealed partial class RecoController
         }
 
         var r = _reco.For(me.Value);
-        if (r is null || r.SeerrUserId <= 0)
+        if (r?.SeerrUserOf(cfg.SeerrUrl) is not (> 0 and var seerrUser))
         {
             return BadRequest(Msg("account not linked to Seerr"));
         }
@@ -166,7 +166,7 @@ public sealed partial class RecoController
 
         try
         {
-            var id = await _seerr.Client().RequestAsync(r.SeerrUserId, body.MediaType, body.TmdbId, ct).ConfigureAwait(false);
+            var id = await _seerr.Client().RequestAsync(seerrUser, body.MediaType, body.TmdbId, ct).ConfigureAwait(false);
             _reco.DropExtended(me.Value, body.MediaType, body.TmdbId);
             return Ok(new { requestId = id, message = L("requested") });
         }
