@@ -218,7 +218,7 @@ public class SagasTests
         var marked = new HashSet<string> { "h1" };
         List<string> Row(bool offers) => TwoParts(new SectionSpec { Id = HomeRows.PourToi, Excluded = offers ? new HashSet<string>() : marked }).Rows[HomeRows.PourToi];
         Assert.Equal(new[] { "h1", "z", "y" }, Row(offers: true));    // offered: the 1st part, rated before, comes first
-        Assert.Equal(new[] { "z", "y" }, Row(offers: false));         // not offered: neither h1 nor h2 in its place (h1 stays the next part)
+        Assert.Equal(new[] { "h2", "z", "y" }, Row(offers: false));   // not offered: known, so h2 is the next part, as when no section offers them
     }
 
     // a saga of two parts (« h2 » ranked above « h1 », neither watched) and two other titles, in rows of 5 for these sections

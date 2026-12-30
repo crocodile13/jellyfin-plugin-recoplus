@@ -136,4 +136,35 @@ public class KeptOffersTests
         Assert.Equal(500, HistoryMath.LastPlay(jellyfin: 500, reported: 0, until: 1000));
         Assert.Equal(100, HistoryMath.LastPlay(jellyfin: 0, reported: 100, until: 1000));
     }
+
+    [Fact]
+    public void ATitleGoneFromTrendingIsNotTakenForATasteOfTheAccount()
+    {
+        var (run, job, _) = AccountComputationTests.Snapshot(extended: true);
+        var first = RecoService.AccountRecs(run, job);
+        Assert.Contains(first.Extended, e => e.Source == ExternalRec.ListSource && e.TmdbId is 9001 or 9002);
+        // no exploration; 9001 and 9002 left the list, 9003 is still in it
+        var (run2, job2, _) = AccountComputationTests.Snapshot(extended: true, forgetExploration: true);
+        run2.Lists[HomeRows.Tendances] = new RecoService.TmdbList(new() { "tmdb:movie:9003" }, new() { ["tmdb:movie:9003"] = 1.0 }, new() { "tmdb:movie:9003" });
+        var then = RecoService.AccountRecs(run2, job2 with { Previous = first });
+        Assert.DoesNotContain(then.Layouts.SelectMany(l => l.Value), t => t is "movie:9001" or "movie:9002");
+        Assert.DoesNotContain(then.Extended, e => e.TmdbId is 9001 or 9002);
+        Assert.Contains(Explored, Ids(then));   // explored for the account: kept
+    }
+
+    [Fact]
+    public void AnAccountNumberOfAnotherSeerrIsNotUsed()
+    {
+        int Kept(string server, UserRecs previous)
+        {
+            var (run, job, _) = AccountComputationTests.Snapshot(seerr: new SeerrSnapshot { Server = server });   // not read yet
+            return RecoService.AccountRecs(run, job with { Previous = previous }).SeerrUserId;
+        }
+
+        var previous = new UserRecs { SeerrUserId = 7, SeerrServer = "http://seerr:5055" };
+        Assert.Equal(7, Kept("http://seerr:5055/", previous));
+        Assert.Equal(0, Kept("http://other:5055", previous));
+        Assert.Equal((7, 0), (previous.SeerrUserOf("http://seerr:5055"), previous.SeerrUserOf("http://other:5055")));   // the request button, before any computation
+        Assert.Equal(7, new UserRecs { SeerrUserId = 7 }.SeerrUserOf("http://seerr:5055"));                              // written before 1.9.0
+    }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Jellyfin.Plugin.RecoPlus.Data;
 using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Service;
@@ -138,6 +139,12 @@ public sealed class UserRecs
 
     /// <summary>Linked Jellyseerr account (0 = none: no Request button).</summary>
     public int SeerrUserId { get; set; }
+
+    /// <summary>Address of the Seerr that number comes from (null: before 1.9.0): on another server, it is someone else's.</summary>
+    public string? SeerrServer { get; set; }
+
+    /// <summary>The linked account on this server, 0 if it was not read from it.</summary>
+    public int SeerrUserOf(string? server) => SeerrServer is null || SecretStore.SameUrl(SeerrServer, server) ? SeerrUserId : 0;
 
     /// <summary>Additional home rows (identifier → titles), without duplicates between them or with « For you ».</summary>
     public Dictionary<string, List<string>> Rows { get; set; } = new(StringComparer.Ordinal);
