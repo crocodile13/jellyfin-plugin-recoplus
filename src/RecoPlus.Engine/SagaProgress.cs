@@ -21,7 +21,8 @@ public sealed class SagaProgress(IReadOnlyDictionary<string, Title> titles, IRea
 
     /// <summary>
     /// Parts still to watch that the account could watch but that are not among the titles offered (held back after a
-    /// request, stopped halfway, hidden): no later part is offered before them.
+    /// request, stopped halfway): no later part is offered before them. One the account hid is not waited for: often known from
+    /// elsewhere, it would end the saga for good, without a word.
     /// </summary>
     /// <param name="ds">Dataset (sagas).</param>
     /// <param name="offered">Titles that can be offered.</param>
@@ -29,7 +30,7 @@ public sealed class SagaProgress(IReadOnlyDictionary<string, Title> titles, IRea
     /// <param name="sagaMax">Largest size of a saga.</param>
     public HashSet<string> Waiting(Dataset ds, IReadOnlySet<string> offered, Func<string, bool> reachable, int sagaMax)
         => ds.Collections.Where(c => c.Value.Count >= 2 && Sagas.IsSaga(ds, (c.Value.Count, c.Key), sagaMax)).SelectMany(c => c.Value)
-            .Where(id => titles.TryGetValue(id, out var t) && !t.External && !offered.Contains(id) && reachable(id) && !Seen(id)
+            .Where(id => titles.TryGetValue(id, out var t) && !t.External && !offered.Contains(id) && reachable(id) && !Seen(id) && !(history.TryGetValue(id, out var x) && x.Hidden)
                 && !(copies.TryGetValue(id, out var all) && all.Any(offered.Contains)))
             .ToHashSet(StringComparer.Ordinal);
 
