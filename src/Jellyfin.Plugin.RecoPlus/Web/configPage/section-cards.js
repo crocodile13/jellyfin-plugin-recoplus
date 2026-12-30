@@ -1,4 +1,4 @@
-import { applyTpl, control, idOf, secsTouch, sliderText, tagExp, tip, touch } from './fields.js';
+import { control, idOf, secsTouch, sliderText, tagExp, tip, touch } from './fields.js';
 import { G } from './greying.js';
 import { LANG, t, tf } from './i18n.js';
 import { levelHints } from './modes.js';
@@ -81,7 +81,6 @@ function secChanged(c, rebuild) {
     var card = c && $('#rpSections .rp-section[data-id="' + c.Id + '"]');
     if (rebuild === 'all') { renderSections(); } else if (card && card.__shape !== cardShape(c)) { renderSection(c); } else { refreshHeads(c); sectionsWhen(c); }
     secsTouch();
-    applyTpl();
 }
 function secMove(i, d) {
     var j = i + d, x = SECS[i];
@@ -91,7 +90,6 @@ function secMove(i, d) {
     if (card && other) { card.parentNode.insertBefore(card, d < 0 ? other : other.nextSibling); refreshHeads(); } else { renderSections(); }
     usageOptions();
     secsTouch();   // the main section may change (StandaloneRow)
-    applyTpl();
     // the focus follows the moved card (same arrow if still possible, otherwise the other one)
     var again = card && (card.querySelector('button[data-move="' + d + '"]:not(:disabled)') || card.querySelector('button[data-move]:not(:disabled)'));
     if (again) { again.focus({ preventScroll: true }); }

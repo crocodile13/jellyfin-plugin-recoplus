@@ -1,8 +1,8 @@
 import { BOLD, boldApply, boldLabel } from './boldness.js';
 import { checkCountries, fillCountrySelects } from './countries.js';
 import { applyWhen } from './greying.js';
-import { dec, fixed, percent, quote, t, tf } from './i18n.js';
-import { SECS, foldBoxes, mainSection, secTitle, sectionsFill, sectionsRead } from './sections.js';
+import { dec, fixed, percent, t, tf } from './i18n.js';
+import { SECS, foldBoxes, sectionsFill, sectionsRead } from './sections.js';
 import { F, fid, src } from './settings.js';
 import { globalOptions, refreshTokens, tokenField } from './tokens.js';
 import { $, el, numberOf, page } from './util.js';
@@ -11,21 +11,6 @@ var lastCfg = null;
 // the configuration last loaded or saved (what "Save" compares with, the language before saving)
 function setLastCfg(cfg) { lastCfg = cfg; }
 
-// "{ROW}" = current title of the main section (the first active ranking section carrying the pinned titles)
-function rowName() {
-    var m = mainSection();
-    return quote(m ? secTitle(m) : t('For you'));
-}
-function fillTpl(t) { return t.replace(/\{ROW\}/g, rowName()); }
-function tpl(e, text, attr) {
-    if (!/\{ROW\}/.test(String(text))) { if (attr) { e.setAttribute(attr, text); } else { e.textContent = text; } return e; }
-    e.setAttribute(attr ? 'data-tpl-' + attr : 'data-tpl', text);
-    return e;
-}
-function applyTpl() {
-    page.querySelectorAll('[data-tpl]').forEach(function (e) { e.textContent = fillTpl(e.getAttribute('data-tpl')); });
-    page.querySelectorAll('[data-tpl-aria-label]').forEach(function (e) { e.setAttribute('aria-label', fillTpl(e.getAttribute('data-tpl-aria-label'))); });
-}
 // Experimental settings: without a gain proven by a measurement (engine rule: "without a proven gain, off or neutral"),
 // kept for whoever wants to try. A badge beside the label, the reason in the help bubble; removed from this list
 // once measured (CLAUDE.md, charter: experimental settings). An experimental option of a list says it in its
@@ -56,11 +41,11 @@ function control(f, id) {
         var lab = el('label');
         input = el('input', { type: 'checkbox', is: 'emby-checkbox', id: id });
         lab.appendChild(input);
-        lab.appendChild(tpl(el('span'), t(f[1])));
+        lab.appendChild(el('span', null, t(f[1])));
         box.appendChild(lab);
     } else if (type.indexOf('enum:') === 0) {
         box = el('div', { 'class': 'selectContainer' });
-        box.appendChild(tpl(el('label', { 'class': 'selectLabel', 'for': id }), t(f[1])));
+        box.appendChild(el('label', { 'class': 'selectLabel', 'for': id }, t(f[1])));
         input = el('select', { is: 'emby-select', id: id });
         type.substring(5).split(',').forEach(function (o) { var kv = o.split('='), opt = el('option', { value: kv[0] }, t(kv[1])); if (/\(experimental\)/.test(kv[1])) { opt.setAttribute('data-exp', '1'); } input.appendChild(opt); });
         box.appendChild(input);
@@ -68,7 +53,7 @@ function control(f, id) {
         box = el('div', { 'class': 'inputContainer' });
         box.classList.add('rp-slider');
         var head = el('div', { 'class': 'rp-slider-head' });
-        head.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
+        head.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, t(f[1])));
         out = el('output', { 'class': 'rp-slider-value', id: id + '_val', 'for': id });
         head.appendChild(out);
         box.appendChild(head);
@@ -76,7 +61,7 @@ function control(f, id) {
         box.appendChild(input);
     } else {
         box = el('div', { 'class': 'inputContainer' });
-        box.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
+        box.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, t(f[1])));
         var a = { is: 'emby-input', id: id, type: type === 'text' ? 'text' : 'number' };
         if (type !== 'text') { a.step = f[4]; a.min = f[5]; a.max = f[6]; }
         input = el('input', a);
@@ -89,8 +74,8 @@ function tip(f) {
     var def = f[9] ? dec(t(f[9])) : '';
     var text = t(f[3]) + (def ? ' ' + (f[2] === 'factor' ? tf('Evaluated value (×1): {0}.', def) : tf('Default: {0}.', def)) : '')
         + (EXPERIMENTAL[f[0]] ? ' ' + tf('Experimental: {0}.', t(EXPERIMENTAL[f[0]])) : '');
-    var b = tpl(el('span', { 'class': 'rp-tip', tabindex: '0', role: 'note' }, '?'), text, 'aria-label');
-    b.appendChild(tpl(el('span', { 'class': 'rp-bubble' }), text));
+    var b = el('span', { 'class': 'rp-tip', tabindex: '0', role: 'note', 'aria-label': text }, '?');
+    b.appendChild(el('span', { 'class': 'rp-bubble' }, text));
     return b;
 }
 
@@ -104,7 +89,7 @@ function factorUi(f) {
     var id = fid(f), row = el('div', { 'class': 'rp-field rp-factor' });
     var lab = el('label', { 'class': 'checkboxContainer' });
     lab.appendChild(el('input', { type: 'checkbox', is: 'emby-checkbox', id: id + '_on' }));
-    lab.appendChild(tpl(el('span'), t(f[1])));
+    lab.appendChild(el('span', null, t(f[1])));
     markExp(f, lab);
     var range = el('input', { type: 'range', id: id, min: '0.25', max: String(f[6]), step: '0.05', value: '1', 'aria-label': tf('Strength: {0}', t(f[1])) });
     var m = el('span', { 'class': 'rp-mult' });
@@ -157,7 +142,7 @@ function build() {
         if (type === 'slider') {
             inner = el('div', { 'class': 'inputContainer' });
             inner.classList.add('rp-slider');
-            inner.appendChild(tpl(el('label', { 'class': 'inputLabel', 'for': id }), t(f[1])));
+            inner.appendChild(el('label', { 'class': 'inputLabel', 'for': id }, t(f[1])));
             inner.appendChild(el('input', { type: 'range', id: id, step: f[4], min: f[5], max: f[6] }));
             var ends = el('div', { 'class': 'rp-slider-ends' });
             ends.appendChild(el('span', null, t('cautious')));
@@ -172,7 +157,7 @@ function build() {
         } else if (type === 'country') {
             // a country among those the server knows (list received with the status); empty = the default value
             inner = el('div', { 'class': 'selectContainer' });
-            inner.appendChild(tpl(el('label', { 'class': 'selectLabel', 'for': id }), t(f[1])));
+            inner.appendChild(el('label', { 'class': 'selectLabel', 'for': id }, t(f[1])));
             inner.appendChild(el('select', { is: 'emby-select', id: id, 'data-default': dec(t(f[9])) }));
         } else {
             var cg = control(f, id);
@@ -186,7 +171,6 @@ function build() {
     foldBoxes();
     $('#rp_c_ExtendedBoldness').addEventListener('input', function () { boldApply(); boldLabel(); });
     BOLD.forEach(function (b) { $('#rp_c_' + b[0]).addEventListener('input', boldLabel); });
-    applyTpl();
 }
 // Settings without effect in the current configuration: greyed, with the reason (their value is kept and saved).
 // A reason common to a whole box is said once, at the top of the box.
@@ -268,10 +252,8 @@ function fill(cfg) {
     });
     $('#rpCalMethod').value = cfg.CalibrationMethod || 'ChoiceModel';
     refreshTokens();
-    applyTpl();
     sectionsFill(cfg);
     applyWhen();
-    applyTpl();
     boldLabel();
 }
 
@@ -303,4 +285,4 @@ function read(cfg) {
     sectionsRead(cfg);
 }
 
-export { STATUS_SIG, applyTpl, build, control, fOf, fill, idOf, lastCfg, num, on, read, secsRead, secsTouch, setLastCfg, sharedSignals, sig, sliderText, statusTouch, sw, tagExp, tip, touch, touchAll, v, val };
+export { STATUS_SIG, build, control, fOf, fill, idOf, lastCfg, num, on, read, secsRead, secsTouch, setLastCfg, sharedSignals, sig, sliderText, statusTouch, sw, tagExp, tip, touch, touchAll, v, val };

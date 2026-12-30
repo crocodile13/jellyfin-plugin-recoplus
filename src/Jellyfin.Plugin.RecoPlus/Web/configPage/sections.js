@@ -165,7 +165,7 @@ function foldBoxes() {
         });
     });
 }
-// main section (the first active ranking section carrying the pinned titles, otherwise the first ranking one): {ROW}
+// main section (the first active ranking section carrying the pinned titles, otherwise the first ranking one)
 function mainSection() {
     var on = secsRead().filter(function (c) { return c.Enabled !== false && c.Source === 'Ranking' && !c.Anchored; });
     return on.filter(function (c) { return c.Pins; })[0] || on[0] || null;

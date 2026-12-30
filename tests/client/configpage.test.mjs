@@ -449,17 +449,17 @@ await test('cards: charter (sliders for shares, sorted lists, visible labels) an
     assert.equal(levelOf(d.getElementById('rp_c_RowRepeatMax')), 2);
 });
 
-await test('the main section\'s name ({ROW}) follows the typed title, everywhere', async () => {
+await test('a half without a title follows the title typed for its section', async () => {
     const c = JSON.parse(JSON.stringify(cfg));
     c.HomeSections[0].Title = 'Contenu que vous devriez aimer';
     const { d } = await open(c);
     await wait(50);
-    setv(d, sec(d, 'PourToi', 'Title'), 'Pour vous', 'input');
+    setv(d, sec(d, 'PourToi', 'Title'), 'Pour vous $&', 'input');
     setv(d, sec(d, 'PourToi', 'Kind'), 'Split');
-    assert.equal(sec(d, 'PourToi', 'TitleMovies').placeholder, 'Pour vous : films', 'filigrane = titre par défaut de la moitié');
+    assert.equal(sec(d, 'PourToi', 'TitleMovies').placeholder, 'Pour vous $& : films', 'filigrane = titre par défaut de la moitié');
     const ui = d.querySelector('.content-primary');
-    assert.ok(!ui.textContent.includes('{ROW}'), 'modèle non remplacé');
-    assert.ok([...ui.querySelectorAll('.rp-tip')].every((t) => !t.getAttribute('aria-label').includes('{ROW}')));
+    assert.ok(ui.textContent.includes('Pour vous $&'), 'the header of the card too');
+    assert.ok([...ui.querySelectorAll('.rp-tip')].every((t) => t.getAttribute('aria-label') === t.querySelector('.rp-bubble').textContent), 'help read aloud as shown');
 });
 
 await test('settings without purpose hidden by mode, values kept', async () => {
