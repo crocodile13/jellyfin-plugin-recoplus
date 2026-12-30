@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using Microsoft.Extensions.Logging;
+using RecoPlus.Engine;
 
 namespace Jellyfin.Plugin.RecoPlus.Data;
 
@@ -19,6 +21,9 @@ public abstract class PerUserFile<TEntry> : IDisposable
 {
     /// <summary>Largest size of the file read back.</summary>
     private const long MaxBytes = 64 * 1024 * 1024;
+
+    /// <summary>Size from which the oldest entries are forgotten: what is written can always be read back.</summary>
+    internal long Budget { get; init; } = MaxBytes * 9 / 10;
 
     private readonly Func<string?> _path;
     private readonly ILogger _log;
@@ -126,6 +131,12 @@ public abstract class PerUserFile<TEntry> : IDisposable
                 }
 
                 json = JsonSerializer.Serialize(ByUser);
+                for (long size = Encoding.UTF8.GetByteCount(json); size > Budget && ForgetOldest(1 - (0.9 * Budget / size)) > 0; size = Encoding.UTF8.GetByteCount(json))
+                {
+                    _log.LogWarning("Reco+: the {What} file is full, its oldest entries are forgotten", _what);
+                    json = JsonSerializer.Serialize(ByUser);
+                }
+
                 Dirty = false;
             }
 
@@ -145,6 +156,19 @@ public abstract class PerUserFile<TEntry> : IDisposable
                 return false;
             }
         }
+    }
+
+    // under the lock: the oldest entries of every account together, reserved keys aside; returns how many
+    private int ForgetOldest(double share)
+    {
+        var all = ByUser.Where(u => u.Key == HomeActivity.Anonymous || !Reserved(u.Key)).SelectMany(u => u.Value.Select(e => (User: u.Key, e.Key, At: LastAt(e.Value)))).OrderBy(e => e.At).ToList();
+        int n = (int)Math.Ceiling(all.Count * share);
+        foreach (var (user, key, _) in all.Take(n))
+        {
+            ByUser[user].Remove(key);
+        }
+
+        return Math.Min(n, all.Count);
     }
 
     /// <inheritdoc />
@@ -167,6 +191,9 @@ public abstract class PerUserFile<TEntry> : IDisposable
 
     /// <summary>Key that is not an account's (never forgotten by <see cref="Retain"/>).</summary>
     protected virtual bool Reserved(string key) => false;
+
+    /// <summary>When an entry last counted (Unix seconds): a file too large forgets the oldest.</summary>
+    protected abstract double LastAt(TEntry entry);
 
     /// <summary>Entry read back from the file that is acceptable: a hand-edited file lets nothing invalid through.</summary>
     protected abstract bool Keep(string key, TEntry entry);

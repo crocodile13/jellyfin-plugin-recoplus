@@ -13,6 +13,12 @@ public sealed class AccountData(ActivityStore activity, ImpressionStore impressi
     /// <summary>The kinds the administrator can erase (the account's preferences go with the account only).</summary>
     public static readonly string[] Kinds = { "activity", "impressions", "ledger", "history" };
 
+    /// <summary>Days a file set aside because it could not be read (<see cref="JsonFile"/>) is kept, for the administrator.</summary>
+    public const double SetAsideDays = 30;
+
+    /// <summary>The plugin's data folder (null while the plugin is not ready).</summary>
+    internal Func<string?> Folder { get; init; } = () => Plugin.Instance?.DataFolderPath;
+
     // each erasable kind and its store, in the order of Kinds (tested)
     private readonly (string Kind, Func<int> ForgetAll, Func<IEnumerable<string>, int> ForgetUsers, Func<bool> Flush)[] _erasable =
     {
@@ -45,6 +51,17 @@ public sealed class AccountData(ActivityStore activity, ImpressionStore impressi
 
         prefs.Retain(existing);
         firstStarts.Retain(existing);
+        if (Folder() is { } folder)
+        {
+            JsonFile.EraseSetAside(folder, SetAsideDays);
+        }
+    }
+
+    /// <summary>Forgets an account deleted from Jellyfin, everywhere and on disk right away.</summary>
+    public void Forget(string userKey)
+    {
+        Erase(Kinds.ToHashSet(StringComparer.Ordinal), new[] { userKey });
+        prefs.ForgetUser(userKey);
     }
 
     /// <summary>
@@ -55,6 +72,12 @@ public sealed class AccountData(ActivityStore activity, ImpressionStore impressi
     {
         var chosen = _erasable.Where(e => kinds.Contains(e.Kind)).ToList();
         int n = chosen.Sum(e => users is null ? e.ForgetAll() : e.ForgetUsers(users));
+        // the copies set aside hold the same data, and cannot be sorted by account: all of them, the secrets' aside (no account's)
+        if (Folder() is { } folder)
+        {
+            JsonFile.EraseSetAside(folder, 0, SecretStore.FileName);
+        }
+
         // each store wrote when it forgot; asking again tells whether it is on disk (every store asked, even after a refusal)
         var onDisk = chosen.Select(e => e.Flush()).ToList();
         return (n, onDisk.All(x => x));

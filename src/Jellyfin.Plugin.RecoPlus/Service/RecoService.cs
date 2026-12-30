@@ -318,6 +318,18 @@ public sealed partial class RecoService : IDisposable
                 WriteFailures.Summary(), Plugin.Instance?.DataFolderPath ?? string.Empty));
     }
 
+    /// <summary>Forgets an account deleted from Jellyfin: its lists and all that is kept about it, on disk right away.</summary>
+    public void ForgetAccount(Guid user)
+    {
+        var key = user.ToString("N");
+        if (_recs.TryRemove(key, out _))
+        {
+            Persist();
+        }
+
+        _accountData.Forget(key);
+    }
+
     /// <summary>Forgets the cache (after a setting change, the next computation starts from scratch).</summary>
     public void Invalidate()
     {

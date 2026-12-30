@@ -166,19 +166,24 @@ public sealed partial class UserPrefsStore : IDisposable
     }
 
     /// <summary>Forgets the accounts that no longer exist (only those of <paramref name="users"/> stay).</summary>
-    public int Retain(IReadOnlySet<string> users)
+    public int Retain(IReadOnlySet<string> users) => Forget(u => !users.Contains(u));
+
+    /// <summary>Forgets a deleted account, on disk right away.</summary>
+    public int ForgetUser(string userKey) => Forget(u => u == userKey);
+
+    private int Forget(Func<string, bool> drop)
     {
         EnsureLoaded();
         List<string> gone;
         lock (_lock)
         {
-            gone = _byUser.Keys.Where(u => !users.Contains(u)).ToList();
+            gone = _byUser.Keys.Where(drop).ToList();
             foreach (var u in gone)
             {
                 _byUser.Remove(u);
             }
 
-            foreach (var u in _lastReport.Keys.Where(u => !users.Contains(u)).ToList())
+            foreach (var u in _lastReport.Keys.Where(drop).ToList())
             {
                 _lastReport.Remove(u);
             }

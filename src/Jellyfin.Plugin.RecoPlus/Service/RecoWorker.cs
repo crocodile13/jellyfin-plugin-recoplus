@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data.Events.Users;
 using Jellyfin.Plugin.RecoPlus.Data;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
@@ -294,6 +295,22 @@ public sealed class PlaybackStopConsumer : IEventConsumer<PlaybackStopEventArgs>
             {
                 RecoWorker.Instance?.ScheduleUser(u.Id);
             }
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Account deleted from Jellyfin: forgotten at once, without waiting for the next full computation.</summary>
+public sealed class UserDeletedConsumer(RecoService reco) : IEventConsumer<UserDeletedEventArgs>
+{
+    /// <inheritdoc />
+    public Task OnEvent(UserDeletedEventArgs e)
+    {
+        if (e.Argument is { } user)
+        {
+            reco.ForgetAccount(user.Id);
+            Integration.HomeScreenSectionsIntegration.Instance?.EnableNewRows();   // the rows already offered to it are forgotten too
         }
 
         return Task.CompletedTask;

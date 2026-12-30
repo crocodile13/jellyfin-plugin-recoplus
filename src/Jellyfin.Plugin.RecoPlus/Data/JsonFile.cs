@@ -22,6 +22,7 @@ internal static class JsonFile
     {
         try
         {
+            Clear(path);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path + ".tmp", json);
             File.Move(path + ".tmp", path, true);
@@ -61,7 +62,9 @@ internal static class JsonFile
     /// Content of one of the plugin's own JSON files, or the default if it is missing or empty. A file over
     /// <paramref name="maxBytes"/> or unreadable is set aside (renamed <c>.unreadable</c>, the previous one replaced) before
     /// the error goes up (an <see cref="IOException"/> or a <see cref="JsonException"/>, which the caller logs): it starts
-    /// from scratch without its next write destroying what could not be read.
+    /// from scratch without its next write destroying what could not be read. The same for a file the system refuses to
+    /// open (rights changed by a restored backup), as long as it can be moved; otherwise <see cref="Write(string, string)"/>
+    /// refuses to replace it until it can.
     /// </summary>
     public static T? Read<T>(string path, long maxBytes)
     {
@@ -76,9 +79,19 @@ internal static class JsonFile
             throw new IOException($"{Path.GetFileName(path)}: over {maxBytes} bytes, {SetAside(path)}");   // i18n:skip (never shown: logged by its type)
         }
 
+        string text;
         try
         {
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(path));
+            text = File.ReadAllText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"{Path.GetFileName(path)}: refused, {SetAside(path)}", ex);   // i18n:skip (never shown: logged by its type)
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(text);
         }
         catch (JsonException ex)
         {
@@ -91,14 +104,60 @@ internal static class JsonFile
     {
         try
         {
-            File.Move(path, path + ".unreadable", true);
+            File.Move(path, path + Unreadable, true);
+            InTheWay.TryRemove(path, out _);
             return "set aside as .unreadable";   // i18n:skip (never shown: logged)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return "could not be set aside (" + ex.Message + "): its next write replaces it";   // i18n:skip (never shown: logged)
+            InTheWay[path] = true;
+            return "could not be set aside (" + ex.Message + ")";   // i18n:skip (never shown: logged)
         }
     }
+
+    /// <summary>
+    /// Before a write: a file that could be neither read nor moved is still there, and replacing it would lose what it
+    /// holds. Moved now if it can be, otherwise the write is refused (reported like any failed write, tried again later).
+    /// </summary>
+    public static void Clear(string path)
+    {
+        if (InTheWay.ContainsKey(path) && File.Exists(path) && SetAside(path) is var said && InTheWay.ContainsKey(path))
+        {
+            throw new IOException($"{Path.GetFileName(path)}: not replaced, it {said}");   // i18n:skip (never shown: logged by its type)
+        }
+
+        InTheWay.TryRemove(path, out _);
+    }
+
+    /// <summary>
+    /// Copies set aside in the plugin's folder, erased: they hold the same personal data as the files they come from, and
+    /// nothing reads them. Only those older than <paramref name="days"/> days; <paramref name="except"/>: a file whose copy
+    /// is left alone.
+    /// </summary>
+    /// <returns>Number of copies erased.</returns>
+    public static int EraseSetAside(string folder, double days, string? except = null)
+    {
+        int n = 0;
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(folder, "*" + Unreadable).Where(f => Path.GetFileName(f) != except + Unreadable && (days <= 0 || File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-days))).ToList())
+            {
+                File.Delete(f);
+                n++;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // refused by the system: tried again at the next full computation
+        }
+
+        return n;
+    }
+
+    private const string Unreadable = ".unreadable";
+
+    // files that could be neither read nor moved: never replaced as they are
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> InTheWay = new(StringComparer.Ordinal);
 
     /// <summary>Text of a file (another plugin's: never moved), or null if it is missing, empty or over <paramref name="maxBytes"/>.</summary>
     public static string? ReadText(string path, long maxBytes)

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Jellyfin.Data.Events.Users;
 using Jellyfin.Plugin.RecoPlus.Data;
 using Jellyfin.Plugin.RecoPlus.Integration;
 using Jellyfin.Plugin.RecoPlus.Seerr;
@@ -61,6 +62,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         services.AddHostedService<PluginPagesIntegration>();
         services.AddScoped<IEventConsumer<PlaybackStartEventArgs>, PlaybackStartConsumer>();
         services.AddScoped<IEventConsumer<PlaybackStopEventArgs>, PlaybackStopConsumer>();
+        services.AddScoped<IEventConsumer<UserDeletedEventArgs>, UserDeletedConsumer>();
         services.AddSingleton<SuggestionsFilter>();
         services.Configure<MvcOptions>(o => o.Filters.AddService<SuggestionsFilter>(int.MaxValue - 100));
         services.AddSingleton<IStartupFilter, ScriptInjection>();
