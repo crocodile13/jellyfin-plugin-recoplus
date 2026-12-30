@@ -139,6 +139,8 @@
                 /* sliders: a share or a dose, value shown right of the label; engine factors: switch + strength */
                 #RecoPlusConfigPage input[type=range] { width: 100%; accent-color: var(--rp-accent); }
                 #RecoPlusConfigPage input[type=range]:disabled { opacity: .3; }
+                /* jellyfin-web leaves a disabled .raised or .button-submit button exactly like an active one */
+                #RecoPlusConfigPage button:disabled { opacity: .3; cursor: default; }
                 #RecoPlusConfigPage .rp-slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; padding-right: var(--rp-tipw); }
                 #RecoPlusConfigPage .rp-slider-head .inputLabel { padding-right: 0; }
                 #RecoPlusConfigPage .rp-slider-value, #RecoPlusConfigPage .rp-slider-ends output { font-weight: 600; }
@@ -183,7 +185,6 @@
                 #RecoPlusConfigPage .rp-box.rp-folded > h3 { margin: 0; }
                 #RecoPlusConfigPage .rp-section-body { margin-top: .6em; }
                 #RecoPlusConfigPage .rp-move { background: none; border: var(--rp-rule); color: inherit; border-radius: var(--rp-r-s); cursor: pointer; padding: .1em .55em; font: inherit; }
-                #RecoPlusConfigPage .rp-move:disabled { opacity: .3; cursor: default; }
                 #RecoPlusConfigPage .rp-splitnote { margin: -.4em 0 .8em; font-size: .85em; color: var(--rp-accent); }
                 #RecoPlusConfigPage .rp-addsection { gap: 1em; }
                 #RecoPlusConfigPage .rp-addsection .selectContainer { flex: 1 1 28em; max-width: 44em; }
