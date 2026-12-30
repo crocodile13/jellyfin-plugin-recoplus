@@ -30,6 +30,7 @@ import anchored
 import closed_library
 import eco
 import new_season
+import rights
 import status_checks
 from browser_errors import classify_home_errors, report_page_errors, watch_console
 from catalog import MOVIES, PERSONAS, SERIES
@@ -682,7 +683,7 @@ def report(lib, users):
             acc["mesure"] = measure(lib, name, uid, p, items)
         if not items:
             problems.append(f"{name} : aucune liste")
-        bad = seen & (set(items) | set(acc["suggestions"]))
+        bad = seen & everywhere   # every row: no default section brings back a title watched long ago (`LongAgoWatched`)
         if bad:
             problems.append(f"{name} : titres déjà vus proposés {sorted(bad)}")
         if name != "nouveau" and not any(v for k, v in acc["rangees"].items()):
@@ -1310,12 +1311,8 @@ def config_page_check(users):
             page.select_option("#rpLevel", "3")
             page.dispatch_event("#rpLevel", "change")
             tabs = page.evaluate("() => [...document.querySelectorAll('#RecoPlusConfigPage .rp-tab')].filter(b => b.offsetParent && !b.classList.contains('rp-dev')).map(b => b.dataset.tab)")
-            a11y = browser.axe_tabs(page, tabs)
             out["onglets"] = tabs
-            out["accessibilité"] = a11y or "aucune violation WCAG A / AA"
-            grave = {k: {t: n for t, n in v.items() if t != "exemples"} for k, v in a11y.items() if "(serious)" in k or "(critical)" in k}
-            if grave:
-                problems.append(f"page de configuration : accessibilité, violations WCAG A / AA sérieuses ou critiques {grave} (exemples dans le rapport)")
+            out["accessibilité"] = browser.accessibility(page, tabs, problems)
             page.click('.rp-tab[data-tab="etat"]')
             problems.extend(x for x in [browser.sticky_focus(page, "#rpRecheck", "#rpRecompute"), *browser.like_the_dashboard(page)] if x)
             # an account's preview (library titles, hostile ones included): shown as text, no script run
@@ -1436,16 +1433,6 @@ def config_page_check(users):
     return out
 
 
-ADMIN_ROUTES = [("GET", "/RecoPlus/Status"), ("GET", "/RecoPlus/Genres"), ("GET", "/RecoPlus/Facets"), ("GET", "/RecoPlus/Preview"),
-                ("GET", "/RecoPlus/Logs"), ("POST", "/RecoPlus/Recompute"), ("POST", "/RecoPlus/HomeSections/Setup"), ("POST", "/RecoPlus/Checks"),
-                ("POST", "/RecoPlus/Secret"), ("POST", "/RecoPlus/TestSeerr"), ("POST", "/RecoPlus/TestWebhook"), ("POST", "/RecoPlus/Calibration/Start"),
-                ("GET", "/RecoPlus/Calibration/Data"), ("GET", "/RecoPlus/Calibration/Export"), ("POST", "/RecoPlus/Calibration/Cancel"),
-                ("POST", "/RecoPlus/Calibration/Apply"), ("POST", "/RecoPlus/Calibration/Rollback"), ("POST", "/RecoPlus/Engine/Reset"),
-                ("GET", "/RecoPlus/Activity/Export"), ("POST", "/RecoPlus/Activity/Erase")]
-USER_ROUTES = [("GET", "/RecoPlus/Extended"), ("POST", "/RecoPlus/Impressions"), ("POST", "/RecoPlus/Request"), ("POST", "/RecoPlus/Client"),
-               ("GET", "/RecoPlus/Me"), ("POST", "/RecoPlus/Me"), ("GET", "/RecoPlus/UserPage"), ("GET", "/RecoPlus/I18n")]
-
-
 def status_of(method, path, token, query=None, body=None) -> int:
     """HTTP code of a call (token given; « - »: no token). A 2xx answer counts as 200."""
     try:
@@ -1453,63 +1440,6 @@ def status_of(method, path, token, query=None, body=None) -> int:
         return 200
     except HttpError as e:
         return e.status
-
-
-def security_check(users):
-    """
-    Rights: an ordinary account reaches no administration route of Reco+ (configuration, preview, secrets, calibration,
-    log…); without a session, no route of the plugin except the script and the icon; an account reads only its own
-    settings. Secrets: Seerr's key appears nowhere in full (configuration, status, the plugin's and the server's logs,
-    Jellyfin's files) except in the secret store, readable by the server only. Run last: a badly protected route would
-    really have its effect.
-    """
-    out = {}
-    name = next(x for x in ("famille", "cinephile", "anime") if x in users)
-    tok = as_user(name)
-    other = next(u for n, u in users.items() if n not in (name, "admin"))
-    open_ = [f"{m} {p}" for m, p in ADMIN_ROUTES if status_of(m, p, tok, {"userId": other}) not in (401, 403)]
-    if open_:
-        problems.append(f"sécurité : routes d'administration atteintes par un compte ordinaire {open_}")
-    anon = [f"{m} {p}" for m, p in ADMIN_ROUTES + USER_ROUTES if status_of(m, p, "-") not in (401, 403)]
-    if anon:
-        problems.append(f"sécurité : routes atteintes sans session {anon}")
-    pid = plugin_id("Reco+")
-    cfg_user = status_of("GET", f"/Plugins/{pid}/Configuration", tok)
-    out["configuration lue par un compte ordinaire"] = cfg_user
-    if cfg_user == 200:
-        problems.append("sécurité : la configuration de Reco+ est lisible par un compte ordinaire (Jellyfin)")
-    if status_of("POST", f"/Plugins/{pid}/Configuration", tok, body=call("GET", f"/Plugins/{pid}/Configuration")) == 200:
-        problems.append("sécurité : la configuration de Reco+ est modifiable par un compte ordinaire")
-    # an account sees only its own settings, even when asking for another's
-    if call("GET", "/RecoPlus/Me", query={"lang": "fr", "userId": other}, token=tok) != call("GET", "/RecoPlus/Me", query={"lang": "fr"}, token=tok):
-        problems.append("sécurité : RecoPlus/Me avec l'identifiant d'un autre compte ne rend pas les réglages du compte connecté")
-    out["routes vérifiées"] = len(ADMIN_ROUTES) + len(USER_ROUTES)
-    key = getattr(eco, "SEERR_KEY", None)
-    if key and shutil.which("docker"):
-        import subprocess
-        where = []
-        if key in json.dumps(call("GET", f"/Plugins/{pid}/Configuration")):
-            where.append("configuration")
-        if key in json.dumps(call("GET", "/RecoPlus/Status", query={"lang": "fr"})):
-            where.append("état")
-        if key in json.dumps(call("GET", "/RecoPlus/Logs", query={"all": "true"})):
-            where.append("journal du plugin")
-        logs = subprocess.run(["docker", "logs", "jf"], capture_output=True, text=True)
-        if key in logs.stdout + logs.stderr:
-            where.append("journal du serveur")
-        files = subprocess.run(["docker", "exec", "jf", "grep", "-rlF", key, "/config"], capture_output=True, text=True).stdout.split()
-        # Jellyfin Enhanced keeps its own copy of the key (its configuration): its business, not Reco+'s
-        where += [f for f in files if not f.endswith("/secrets.json") and "JellyfinEnhanced" not in f]
-        if where:
-            problems.append(f"sécurité : clé de Seerr en clair dans {where}")
-        found = subprocess.run(["docker", "exec", "jf", "find", "/config", "-path", "*RecoPlus*", "-name", "secrets.json", "-exec", "stat", "-c", "%a %n", "{}", "+"],
-                               capture_output=True, text=True).stdout
-        modes = sorted(x for x in found.split("\n") if x.strip())
-        out["magasin de secrets"] = modes
-        if any(not m.startswith("600 ") for m in modes):
-            problems.append(f"sécurité : magasin de secrets lisible par d'autres {modes}")
-        out["clé de Seerr en clair"] = where or "nulle part"
-    return out
 
 
 def split_merge_check(users):
@@ -1960,6 +1890,8 @@ def plugin_off_check(users):
             return None
 
     on = served()
+    if not feed:
+        problems.append("plugin coupé, compte ignoré : aperçu des suggestions vide (contrôle sans objet)")
     for label, change in (("plugin coupé", {"Enabled": False}), ("compte ignoré", {"ExcludedUsers": [uid]})):
         cfg = call("GET", f"/Plugins/{pid}/Configuration")
         cfg.update(change)
@@ -1967,7 +1899,9 @@ def plugin_off_check(users):
         time.sleep(2)
         off, rows = served(), hss_rows()
         out[label] = {"suggestions": off[:5], "rangée HSS Pour toi": rows}
-        if feed and off[:10] == feed[:10]:
+        same = sum(a == b for a, b in zip(off, feed))   # Jellyfin draws at random: hardly a title at the place Reco+ gave it
+        out[label]["titres à la place donnée par Reco+"] = same
+        if same >= 4:
             problems.append(f"{label} : /Items/Suggestions sert encore la liste de Reco+")
         if rows:
             problems.append(f"{label} : rangée HSS « Pour toi » encore remplie ({rows} titres)")
@@ -1988,6 +1922,8 @@ def plugin_off_check(users):
     d, key = data_dir(), u["Id"].replace("-", "")
     left = docker("exec", "jf", "grep", "-rl", key, d).split() if d else []
     out["compte supprimé"] = f"calculé avant : {present} ; fichiers qui le citent encore : {left or 'aucun'}"
+    if not present or (shutil.which("docker") and not d):
+        problems.append("compte supprimé : jamais calculé, ou dossier de Reco+ introuvable (contrôle sans objet)")
     if left:
         problems.append(f"compte supprimé de Jellyfin encore dans les fichiers de Reco+ {left}")
     return out
@@ -2130,7 +2066,7 @@ def api_fuzz_check(users):
     name = next(x for x in ("famille", "cinephile", "anime") if x in users)
     tok = as_user(name)
     bad, slow, big = [], [], []
-    routes = [(m, p, None) for m, p in FUZZ_ADMIN] + [(m, p, tok) for m, p in USER_ROUTES]
+    routes = [(m, p, None) for m, p in FUZZ_ADMIN] + [(m, p, tok) for m, p in rights.USER_ROUTES]
     uid = users[name]
     item = next(iter(library().values()))["Id"]
     routes += [("GET", "/Items/Suggestions", tok), ("GET", "/Movies/Recommendations", tok), ("GET", f"/Items/{item}/Similar", tok)]
@@ -2162,6 +2098,21 @@ def api_fuzz_check(users):
     return {"requêtes": n, "erreurs": len(bad), "lentes": len(slow), "debout": alive}
 
 
+def forget_seerr() -> bool:
+    """Empties what Reco+ keeps of Seerr's answers (files, then memory by a restart): the next computation reads Seerr
+    again. Without it, a malicious Seerr is hardly read: the lists and pages kept before it answer in its place."""
+    folder = data_dir()
+    if not folder:
+        return False
+    docker("stop", "jf", check=True)
+    docker("run", "--rm", "--volumes-from", "jf", "--entrypoint", "rm", docker("inspect", "-f", "{{.Config.Image}}", "jf").strip(), "-rf", folder + "/jellyseerr", check=True)
+    docker("start", "jf", check=True)
+    time.sleep(3)
+    wait("redémarrage de Jellyfin", lambda: (lambda i: isinstance(i, dict) and i.get("Version"))(call("GET", "/System/Info/Public", tries=1)), timeout=300, every=3)
+    wait("Reco+ après le redémarrage", lambda: call("GET", "/RecoPlus/Status").get("checks"), timeout=300)
+    return True
+
+
 def hostile_seerr_check(users):
     """
     Malicious Seerr (« hostile » proxy in front of the real Seerr): HTML and scripts in the titles, javascript: addresses,
@@ -2190,6 +2141,7 @@ def hostile_seerr_check(users):
     try:
         for m in ("html", "types", "odd", "big", "broken", "huge", "error", "slow"):
             mode(m)
+            fresh = m in ("html", "types", "odd", "broken") and forget_seerr()   # the answers that are parsed, all read again
             t0 = time.time()
             try:
                 recompute()
@@ -2200,7 +2152,11 @@ def hostile_seerr_check(users):
             ext = call("GET", "/RecoPlus/Extended", query={"lang": "fr"}, token=tok) or {}
             items = ext.get("items") or []
             bad_img = [x.get(k) for x in items for k in ("PosterPath", "BackdropPath") if x.get(k) and not img.match(str(x.get(k)))]
-            out[m] = {"secondes": round(dt), "titres hors bibliothèque": len(items), "erreur": st["engine"].get("LastError"), "Seerr": st["engine"].get("Seerr")}
+            out[m] = {"secondes": round(dt), "titres hors bibliothèque": len(items), "erreur": st["engine"].get("LastError"), "Seerr": st["engine"].get("Seerr"), "réponses relues": fresh}
+            if m == "html":
+                out[m]["titres piégés servis"] = sum("<img" in str(x.get("Name") or "") for x in items)
+                if fresh and not out[m]["titres piégés servis"]:
+                    problems.append("Seerr malveillant (html) : aucun titre piégé servi à l'accueil (contrôle des scripts sans objet)")
             if st["engine"].get("LastError"):
                 problems.append(f"Seerr malveillant ({m}) : calcul en échec {st['engine']['LastError']}")
             if dt > 420:
@@ -2233,6 +2189,7 @@ def hostile_seerr_check(users):
         cur["SeerrUrl"] = original["SeerrUrl"]
         call("POST", f"/Plugins/{pid}/Configuration", cur)
         call("POST", "/RecoPlus/Secret", {"Name": "SeerrApiKey", "Value": key, "For": original["SeerrUrl"]})
+        forget_seerr()   # nothing of the malicious answers is left for the checks that follow
         recompute()
     return out
 
@@ -3086,7 +3043,7 @@ def run():
         except Exception as e:
             problems.append(f"{label} : {type(e).__name__}: {e}")
     try:   # last: a badly protected route would really have its effect
-        r["sécurité"] = security_check(users)
+        r["sécurité"] = rights.check(call, status_of, as_user, plugin_id, getattr(eco, "SEERR_KEY", None), users, problems)
     except Exception as e:
         problems.append(f"sécurité : {e}")
     try:   # the whole run seen: an error written by Reco+ in the server's log fails it, those from elsewhere are listed

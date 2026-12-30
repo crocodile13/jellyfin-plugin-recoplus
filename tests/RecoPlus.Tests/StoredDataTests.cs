@@ -118,6 +118,8 @@ public sealed class StoredDataTests : IDisposable
         var path = At("secrets.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new Dictionary<string, string> { ["WebhookUrl"] = "https://gotify.example/message", ["WebhookToken"] = "old-token" }));
         var store = new SecretStore(NullLogger<SecretStore>.Instance, () => path);
+        Assert.Null(store.GetFor(SecretStore.WebhookToken, "https://typed-in-a-test.example/message"));   // not bound yet: never to an address only typed
+        Assert.DoesNotContain("typed-in-a-test", File.ReadAllText(path), StringComparison.Ordinal);
         store.Set(SecretStore.WebhookUrl, "https://other.example/message");   // the token field left blank
         Assert.True(store.BoundElsewhere(SecretStore.WebhookToken, store.Get(SecretStore.WebhookUrl)));
         Assert.Null(store.GetFor(SecretStore.WebhookToken, "https://other.example/message"));
