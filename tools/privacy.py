@@ -7,10 +7,12 @@
   keys, tokens (GitHub, AWS, Google, Slack), JWT, an e-mail address that is neither masked nor fictional, a personal
   path (`/home/<name>/`, `/Users/<name>/…`, `C:\\Users\\<name>`). Named by their name, with the file and the line,
   never by the text found (it may be a secret).
-- Addresses of the commits of the given range (`base..head`): author and committer with a masked address
-  (`…@users.noreply.github.com`, GitHub bots). A personal address published in the history goes only by rewriting it.
+- Commits of the given range (`base..head`), each one: they are all published, what one adds and the next removes too.
+  Names and addresses of the author and committer (masked: `…@users.noreply.github.com`, GitHub bots), message, and every
+  file as the commit leaves it. What is published in the history goes only by rewriting it.
+- Text of a pull request (`--pr`: `PR_TITLE`, `PR_BODY`, `PR_BRANCH`): private words, again at each edit.
 
-Usage: python3 tools/privacy.py [range]   |   python3 tools/privacy.py --staged (git pre-commit hook, .githooks/)   (empty range: files only; EXTERNAL=1: PR from an
+Usage: python3 tools/privacy.py [range]   |   python3 tools/privacy.py --staged (git pre-commit hook, .githooks/)   |   --pr   (empty range: files only; EXTERNAL=1: PR from an
 outside contributor, its addresses are reported without failing).
 """
 from __future__ import annotations
@@ -32,7 +34,7 @@ PATTERNS = [
     ("Google key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("Slack token", re.compile(r"\bxox[abprs]-[0-9A-Za-z-]{10,}")),
     ("JWT", re.compile(r"\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}")),
-    ("personal path", re.compile(r"(?<![\w/])(?:/home/(?!runner/)[a-z][a-z0-9_-]*/|/Users/[A-Za-z][^/\s\"']*/(?:Desktop|Documents|Downloads|Library|dev|src|Projects)\b|[A-Za-z]:\\\\Users\\\\[A-Za-z])")),
+    ("personal path", re.compile(r"(?:(?<![\w/#])|(?<=file://))(?:/home/(?!runner\b)[a-z][a-z0-9_-]*(?![\w{])|/Users/[A-Za-z][^/\s\"']*/(?:Desktop|Documents|Downloads|Library|dev|src|Projects)\b)|\b[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z]")),
 ]
 MAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
@@ -57,20 +59,31 @@ def file_text(path: str) -> bytes | None:
         return None
 
 
-def tracked_leaks() -> list[str]:
-    bad = []
-    for path in git("ls-files", "-z").split("\0"):
-        if not path or path == "tools/privacy.py":   # its own patterns
-            continue
-        data = file_text(path)
-        if data is None:
-            continue
-        if b"\0" in data[:8000]:
-            continue   # binaire
+def holds(data: bytes, word: str) -> bool:
+    """The word in a file's bytes, whatever the case: text in UTF-8 or UTF-16, metadata of an image. In a binary file a
+    short word would be found by chance."""
+    low = data.lower()
+    binary = b"\0" in data[:8000]
+    return (word.lower().encode("utf-8") in low and (not binary or len(word) >= 6)) or word.lower().encode("utf-16-le") in low
+
+
+def file_leaks(path: str, data: bytes, ws: list[str]) -> list[str]:
+    """What a file would publish, by its name and its content: patterns (text), private words (any file)."""
+    bad = [f"private word #{i} in: {path if w.lower() not in path.lower() else 'the name of a file'}"
+           for i, w in enumerate(ws, 1) if w.lower() in path.lower() or holds(data, w)]
+    if path != "tools/privacy.py" and b"\0" not in data[:8000]:   # its own patterns
         for n, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
-            for what in leaks(line):
-                bad.append(f"{what} : {path}:{n}")
+            bad += [f"{what} : {path}:{n}" for what in leaks(line)]
     return bad
+
+
+def tracked_leaks(ws: list[str]) -> list[str]:
+    return [b for path in git("ls-files", "-z").split("\0") if path and (data := file_text(path)) is not None for b in file_leaks(path, data, ws)]
+
+
+def blob(name: str) -> bytes:
+    """A file as git stores it (a link's blob is its target)."""
+    return subprocess.run(["git", "show", name], capture_output=True).stdout
 
 
 def git(*args: str) -> str:
@@ -92,56 +105,46 @@ def words() -> list[str]:
 
 def staged_leaks() -> list[str]:
     """What the commit being made would publish (git pre-commit hook, .githooks/pre-commit): each added or changed staged
-    file as git stores it (a link's blob is its target), checked against the patterns and the private words. Runs in the
-    repository or worktree where the commit is made."""
-    bad = []
+    file. Runs in the repository or worktree where the commit is made."""
     ws = words()
-    for path in git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT").split("\0"):
-        if not path or path == "tools/privacy.py":
-            continue
-        data = subprocess.run(["git", "show", f":{path}"], capture_output=True).stdout
-        if b"\0" in data[:8000]:
-            continue
-        text = data.decode("utf-8", "replace")
-        for n, line in enumerate(text.splitlines(), 1):
-            for what in leaks(line):
-                bad.append(f"{what} : {path}:{n}")
-        for i, w in enumerate(ws, 1):
-            if w.lower() in text.lower() or w.lower() in path.lower():
-                bad.append(f"private word #{i} in: {path}")
+    return [b for path in git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT").split("\0") if path for b in file_leaks(path, blob(f":{path}"), ws)]
+
+
+def commit_leaks(sha: str, ws: list[str], external: bool) -> list[str]:
+    """What one commit publishes: its names, addresses and message, and each file it adds or changes."""
+    author, a_mail, committer, c_mail, message = git("show", "-s", "--format=%an%x00%ae%x00%cn%x00%ce%x00%B", sha).split("\0", 4)
+    bad, short = [], sha[:7]
+    for who, mail in (("author", a_mail), ("committer", c_mail)):
+        if not mail.endswith(MASKED):
+            text = f"commit {short}: unmasked {who} address (GitHub setting “Keep my email addresses private”)"
+            if external:
+                print(f"::warning::{text}")
+            else:
+                bad.append(text)
+    for i, w in enumerate(ws, 1):
+        bad += [f"commit {short}: private word #{i} in the {where}" for where, text in (("author", author), ("committer", committer), ("message", message))
+                if w.lower() in text.lower()]
+    bad += [f"commit {short}: {what} in the message" for what in leaks(message)]
+    for path in git("diff-tree", "-r", "-m", "--root", "--no-commit-id", "--name-only", "-z", "--diff-filter=ACMRT", sha).split("\0"):
+        if path:
+            bad += [f"commit {short}: {b}" for b in file_leaks(path, blob(f"{sha}:{path}"), ws)]
     return bad
 
 
 def check(rng: str) -> list[str]:
-    bad: list[str] = []
     ws = words()
     if not ws:
-        print("::notice::secret PRIVACY_WORDS missing: private words not checked (only the commits' addresses)")
-    bad += tracked_leaks()
-    for i, w in enumerate(ws, 1):
-        found = subprocess.run(["git", "grep", "-l", "-I", "-i", "-F", "-e", w], capture_output=True, text=True).stdout.split()
-        if found:
-            bad.append(f"private word #{i} in: {', '.join(found)}")
-    if not rng:
-        return bad
-    external = os.environ.get("EXTERNAL") == "1"
-    for line in git("log", "--format=%h%x09%ae%x09%ce%x09%B%x1e", rng).split("\x1e"):
-        if not line.strip():
-            continue
-        sha, author, committer, message = (line.strip("\n").split("\t", 3) + ["", "", ""])[:4]
-        for who, mail in (("author", author), ("committer", committer)):
-            if not mail.endswith(MASKED):
-                text = f"commit {sha}: unmasked {who} address (GitHub setting “Keep my email addresses private”)"
-                if external:
-                    print(f"::warning::{text}")
-                else:
-                    bad.append(text)
-        for i, w in enumerate(ws, 1):
-            if w.lower() in message.lower():
-                bad.append(f"commit {sha}: private word #{i} in the message")
-        for what in leaks(message):
-            bad.append(f"commit {sha}: {what} in the message")
+        print("::notice::secret PRIVACY_WORDS missing: private words not checked (only the patterns and the commits' addresses)")
+    bad = tracked_leaks(ws)
+    for sha in git("rev-list", rng).split() if rng else []:
+        bad += commit_leaks(sha, ws, os.environ.get("EXTERNAL") == "1")
     return bad
+
+
+def pr_leaks() -> list[str]:
+    """Private words in what a pull request shows: title, description, branch."""
+    return [f"private word #{i} in the {name.removeprefix('PR_').lower()} of the pull request" for i, w in enumerate(words(), 1)
+            for name in ("PR_TITLE", "PR_BODY", "PR_BRANCH") if w.lower() in os.environ.get(name, "").lower()]
 
 
 def main() -> int:
@@ -152,7 +155,7 @@ def main() -> int:
         if bad:
             print("commit refused: something personal or private would be published (tools/privacy.py)", file=sys.stderr)
         return 1 if bad else 0
-    bad = check(sys.argv[1] if len(sys.argv) > 1 else "")
+    bad = pr_leaks() if sys.argv[1:] == ["--pr"] else check(sys.argv[1] if len(sys.argv) > 1 else "")
     for b in bad:
         print(f"::error::{b}")
     print("nothing personal or private" if not bad else f"{len(bad)} privacy problem(s)")
