@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/crocodile13/jellyfin-plugin-recoplus/main/assets/thumb.png",
     "versions": [
       {
+        "version": "1.9.1.0",
+        "changelog": "1.9.1 (Jellyfin 12.2 to 12.4): fixes for the settings page.\n\n- A page left open during an update says so and asks to be reloaded before saving\n- After a restart, the Status tab no longer says that Seerr is disabled or not responding\n- The Status tab no longer lists deleted sections without figures\n- The reason why a section has no effect no longer covers its labels\n- The log filter follows the Jellyfin theme\n\nSettings are kept. Release notes: https://github.com/crocodile13/jellyfin-plugin-recoplus/releases/tag/v1.9.1.0",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/crocodile13/jellyfin-plugin-recoplus/releases/download/v1.9.1.0/RecoPlus_1.9.1.0.zip",
+        "checksum": "b7a394f552afbd3d8f12e19c3658a028",
+        "timestamp": "2026-12-30T19:44:35Z"
+      },
+      {
         "version": "1.9.0.0",
         "changelog": "1.9.0 (Jellyfin 12.2 to 12.4): a complete review of the plugin.\n\n- An account no longer sees suggestions from a library it cannot open\n- A new season goes in front for who finished the last one; sagas show the part to watch first\n- New accounts get varied titles, not only those of their country\n- An unreadable settings file no longer resets everything\n- Failures of Seerr or of a file no longer stop a computation\n- Experimental: a settings test compares the values of a setting\n\nSettings are kept. Release notes: https://github.com/crocodile13/jellyfin-plugin-recoplus/releases/tag/v1.9.0.0",
         "targetAbi": "12.2.0.0",
