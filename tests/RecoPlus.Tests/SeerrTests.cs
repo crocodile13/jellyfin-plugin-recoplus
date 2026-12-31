@@ -95,6 +95,8 @@ public class SeerrTests
         var ja = Page("葬送のフリーレン", "葬送のフリーレン", "ja");
         var en = Page("Frieren: Beyond Journey's End", "葬送のフリーレン", "ja");
         Assert.Equal(("Frieren: Beyond Journey's End", 2), await Read("fr", ja, en));
+        // an English word in it does not make it readable
+        Assert.Equal(("Frieren: Beyond Journey's End", 2), await Read("fr", Page("アイカツスターズ！～星々のProgress～", "アイカツスターズ！～星々のProgress～", "ja"), en));
         // no English title either, or no answer: the original one stays, and so does the page
         Assert.Equal(("葬送のフリーレン", 2), await Read("fr-FR", ja, ja));
         Assert.Equal(("葬送のフリーレン", 2), await Read("fr", ja, null));
