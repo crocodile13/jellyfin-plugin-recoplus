@@ -77,6 +77,36 @@ public class SeerrTests
     }
 
     [Fact]
+    public async Task ATitleWithoutTranslationIsNamedInEnglishWhenItsScriptIsNotLatin()
+    {
+        static object Page(string name, string original, string lang) => new { name, originalName = original, originalLanguage = lang };
+        // the name kept, and the number of calls, for the answers in the asked language and in English
+        async Task<(string Name, int Calls)> Read(string language, object asked, object? english)
+        {
+            var http = new Fake(r => r.RequestUri!.Query.EndsWith("language=en", StringComparison.Ordinal) && language != "en"
+                ? english is null ? Json(HttpStatusCode.InternalServerError, new { }) : Json(HttpStatusCode.OK, english)
+                : Json(HttpStatusCode.OK, asked));
+            using var client = new HttpClient(http);
+            var d = await new SeerrClient(client, "http://seerr:5055", "k").DetailsAsync("tv", 7, language, CancellationToken.None);
+            Assert.Equal(language, d.Language);
+            return (d.Name, http.Seen.Count);
+        }
+
+        var ja = Page("葬送のフリーレン", "葬送のフリーレン", "ja");
+        var en = Page("Frieren: Beyond Journey's End", "葬送のフリーレン", "ja");
+        Assert.Equal(("Frieren: Beyond Journey's End", 2), await Read("fr", ja, en));
+        // no English title either, or no answer: the original one stays, and so does the page
+        Assert.Equal(("葬送のフリーレン", 2), await Read("fr-FR", ja, ja));
+        Assert.Equal(("葬送のフリーレン", 2), await Read("fr", ja, null));
+        // nothing more asked: translated, in Latin letters, for a reader of that language, or already asked in English
+        Assert.Equal(("Frieren", 1), await Read("fr", Page("Frieren", "葬送のフリーレン", "ja"), en));
+        Assert.Equal(("La Casa de Papel", 1), await Read("fr", Page("La Casa de Papel", "La Casa de Papel", "es"), en));
+        Assert.Equal(("1899", 1), await Read("fr", Page("1899", "1899", "de"), en));
+        Assert.Equal(("葬送のフリーレン", 1), await Read("ja-JP", ja, en));
+        Assert.Equal(("葬送のフリーレン", 1), await Read("en", ja, en));
+    }
+
+    [Fact]
     public void ATitleSeerrAlreadyHasIsNeverOffered()
     {
         Assert.Equal(new[] { 2, 3, 4, 5, 6 }, Enumerable.Range(0, 9).Where(SeerrMedia.Handled));   // unknown (0, 1) and deleted (7) stay offerable
