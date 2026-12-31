@@ -12,13 +12,13 @@ asks for that version of ui.js and refuses another one (an older copy left in th
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ESBUILD = "esbuild@0.24.2"
 WEB = ROOT / "src" / "Jellyfin.Plugin.RecoPlus" / "Web"
 # generated page → its sources (template and entry module)
 PAGES = {WEB / "configPage.html": (WEB / "configPage" / "page.html", WEB / "configPage" / "main.js")}
@@ -58,7 +58,9 @@ def ui_stamp() -> str:
 
 def bundle(entry: Path, target: str = "es2017") -> str:
     """The modules of entry as one strict script (esbuild drops the module's implied "use strict": a banner keeps it)."""
-    cmd = ["npx", "--yes", ESBUILD, str(entry.relative_to(ROOT)), "--bundle", "--format=iife", "--charset=utf8",
+    # through npx at the version of package.json: also works in a copy of the repository without node_modules (merge hook)
+    esbuild = "esbuild@" + json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["devDependencies"]["esbuild"]
+    cmd = ["npx", "--yes", esbuild, str(entry.relative_to(ROOT)), "--bundle", "--format=iife", "--charset=utf8",
            "--legal-comments=none", f"--target={target}", "--log-level=warning", "--banner:js='use strict';"]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

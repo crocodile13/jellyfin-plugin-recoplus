@@ -663,7 +663,7 @@ The rules are in `CLAUDE.md`; what follows gives their detail and the names to k
   classes, functions, settings without a reader). **Checked by CI**: jscpd (`.jscpd.json`, the whole repository, tests
   and workflows included) fails as soon as a block is repeated; the answer is to factor, never to raise the threshold.
   Only exception: a frozen copy kept on purpose as a reference (`Legacy140.cs`, 1.4.0 allocation), ignored by name. To
-  run before each delivery: `npx --yes jscpd@4.0.5 --config .jscpd.json`. What already exists and is reused: the
+  run before each delivery: `npm run -s duplicates`. What already exists and is reused: the
   plugin's JSON files `Data/JsonFile` (atomic write, bounded read), per-account ledgers written later
   `Data/PerUserFile<T>`, accounts' choices in HSS `EditSavedUsers` / `UserSettingsApi` / `SaveTable`, page controls
   `control()`, browser storage `stored` / `store` / `storedIds`, typed numbers `numberOf`, an integration run's report

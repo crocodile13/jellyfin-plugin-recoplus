@@ -1,6 +1,5 @@
-// ESLint (CI: npx eslint@9.17.0 src/Jellyfin.Plugin.RecoPlus/Web/configPage src/Jellyfin.Plugin.RecoPlus/Web/client
-// tests/client): names in the modules of the settings page and of the home script, and in the jsdom tests, each imported or declared name used, each used name defined (an import left over or
-// missing breaks nothing at build time).
+// ESLint (npm run lint, CI): names in the modules of the settings page and of the home script, and in the jsdom tests, each
+// imported or declared name used, each used name defined (an import left over or missing breaks nothing at build time).
 const browser = ['window', 'document', 'navigator', 'location', 'history', 'console', 'localStorage', 'sessionStorage', 'fetch',
     'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'getComputedStyle', 'confirm',
     'Promise', 'Intl', 'Event', 'KeyboardEvent', 'URL', 'Blob', 'CSS', 'NodeFilter', 'MutationObserver', 'HTMLElement',

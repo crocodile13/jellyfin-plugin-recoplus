@@ -152,6 +152,7 @@ await test('sections: after a duplicate or a deletion the keyboard goes on from 
     const { d, w } = await open(cfg);
     w.confirm = () => true;
     await wait(50);
+    d.querySelector('.rp-tab[data-tab="accueil"]').click();   // a hidden button takes no focus
     const press = (id, label) => { const b = [...card(d, id).querySelectorAll('button')].find((x) => x.textContent === FR[label]); b.focus(); b.click(); return d.activeElement.closest('.rp-section'); };
     const copy = press('Tendances', 'Duplicate');
     assert.equal(copy, card(d, 'Tendances').nextElementSibling);

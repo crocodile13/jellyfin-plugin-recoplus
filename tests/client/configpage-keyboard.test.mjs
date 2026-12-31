@@ -40,6 +40,9 @@ await test('tabs: the ARIA tabs pattern, only the open tab in the Tab order, the
     assert.equal(d.activeElement.getAttribute('aria-selected'), 'true');
 });
 
+// drawn, hence able to take the focus (a setting of another level is not)
+const shown = (x) => !x || (x.ownerDocument.defaultView.getComputedStyle(x).display !== 'none' && shown(x.parentElement));
+
 await test('help bubble: Escape closes the one shown, until the focus leaves it', async () => {
     const { d } = await open(cfg);
     await wait(50);
@@ -49,7 +52,7 @@ await test('help bubble: Escape closes the one shown, until the focus leaves it'
     key(d, tip, 'Escape');
     assert.ok(tip.classList.contains('rp-tip-shut'), 'closed');
     // another bubble is not touched; leaving gives this one back
-    const other = [...d.querySelectorAll('.rp-pane.on .rp-tip')].find((x) => x !== tip);
+    const other = [...d.querySelectorAll('.rp-pane.on .rp-tip')].find((x) => x !== tip && shown(x));
     assert.ok(!other.classList.contains('rp-tip-shut'));
     other.focus();
     assert.ok(!tip.classList.contains('rp-tip-shut'), 'shown again at the next visit');

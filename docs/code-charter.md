@@ -68,7 +68,7 @@ Legend: **checked** (CI, a test or a hook fails or warns by itself), **partly** 
 |---|---|
 | Warnings are errors (C#); nullable references enabled. | **checked**: build |
 | One style per language, applied by a tool. | **partly**: ESLint (pinned, `eslint.config.mjs`) checks names in the page modules and jsdom tests; **not yet**: style rules, ruff, `.editorconfig` with the .NET code style in the build |
-| Every dependency pinned and watched. | **partly**: actions by SHA (zizmor), NuGet (Dependabot); dev tools (jsdom, jscpd, Playwright, esbuild) **not yet** in a lock file |
+| Every dependency pinned and watched. | **checked**: actions by SHA (zizmor); NuGet, npm (`package-lock.json`: jsdom, ESLint, jscpd, esbuild) and pip (`tests/integration/requirements.txt`: Playwright) watched by Dependabot |
 
 ## Security and privacy
 
