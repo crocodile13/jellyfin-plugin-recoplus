@@ -307,10 +307,6 @@ public sealed partial class SeerrService
         }
     }
 
-    // timeout at Seerr (HttpClient): a failure like any other, unless it is the computation that is cancelled
-    private static bool Transient(Exception ex, CancellationToken ct)
-        => ex is SeerrException or HttpRequestException or JsonException || (ex is OperationCanceledException && !ct.IsCancellationRequested);
-
     /// <summary>Detail page already in cache (no network call), or null.</summary>
     public SeerrDetails? CachedDetails(string mediaType, int tmdbId)
     {
@@ -356,7 +352,7 @@ public sealed partial class SeerrService
             Interlocked.Exchange(ref _dirty, 1);
             return d;
         }
-        catch (Exception ex) when (Transient(ex, ct))
+        catch (Exception ex) when (SeerrClient.Transient(ex, ct))
         {
             Failed(ex, ct);
             _failed[key] = DateTime.UtcNow + (ex is SeerrException { Status: System.Net.HttpStatusCode.NotFound } ? MissingTtl : FailedTtl);
@@ -408,7 +404,7 @@ public sealed partial class SeerrService
                     anyOk = true;
                     all.AddRange(items);
                 }
-                catch (Exception ex) when (Transient(ex, ct))
+                catch (Exception ex) when (SeerrClient.Transient(ex, ct))
                 {
                     Failed(ex, ct);
                     _log.LogDebug("Reco+: {Rel} of {Key} (page {Page}) unavailable ({Msg})", rel, key, page, ex.Message);
@@ -496,7 +492,7 @@ public sealed partial class SeerrService
             Interlocked.Exchange(ref _listsDirty, 1);
             return items;
         }
-        catch (Exception ex) when (Transient(ex, ct))
+        catch (Exception ex) when (SeerrClient.Transient(ex, ct))
         {
             Failed(ex, ct);
             _failed["l:" + key] = DateTime.UtcNow + (ex is SeerrException { Status: System.Net.HttpStatusCode.NotFound } ? MissingTtl : FailedTtl);

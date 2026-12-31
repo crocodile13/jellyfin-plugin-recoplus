@@ -100,6 +100,12 @@ public class SeerrTests
         // no English title either, or no answer: the original one stays, and so does the page
         Assert.Equal(("葬送のフリーレン", 2), await Read("fr-FR", ja, ja));
         Assert.Equal(("葬送のフリーレン", 2), await Read("fr", ja, null));
+        var late = new Fake(r => r.RequestUri!.Query.EndsWith("language=en", StringComparison.Ordinal) ? throw new TaskCanceledException("timeout") : Json(HttpStatusCode.OK, ja));
+        using (var client = new HttpClient(late))
+        {
+            Assert.Equal("葬送のフリーレン", (await new SeerrClient(client, "http://seerr:5055", "k").DetailsAsync("tv", 7, "fr", CancellationToken.None)).Name);
+        }
+
         // nothing more asked: translated, in Latin letters, for a reader of that language, or already asked in English
         Assert.Equal(("Frieren", 1), await Read("fr", Page("Frieren", "葬送のフリーレン", "ja"), en));
         Assert.Equal(("La Casa de Papel", 1), await Read("fr", Page("La Casa de Papel", "La Casa de Papel", "es"), en));

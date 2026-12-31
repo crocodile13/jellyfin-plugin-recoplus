@@ -101,6 +101,10 @@ public sealed class SeerrClient
         }
     }
 
+    /// <summary>A call that failed, a timeout included (HttpClient cancels it), unless it is the computation that is cancelled.</summary>
+    internal static bool Transient(Exception ex, CancellationToken ct)
+        => ex is SeerrException or HttpRequestException or JsonException || (ex is OperationCanceledException && !ct.IsCancellationRequested);
+
     private async Task<JsonElement> Get(string path, CancellationToken ct, int? asUser = null)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(_base, path.TrimStart('/')));
@@ -382,7 +386,7 @@ public sealed class SeerrClient
             var name = Str(d, mediaType == "movie" ? "title" : "name");
             return name.Any(char.IsLetter) && Latin(name) ? name : null;
         }
-        catch (Exception ex) when (ex is SeerrException or HttpRequestException)
+        catch (Exception ex) when (Transient(ex, ct))
         {
             return null;
         }

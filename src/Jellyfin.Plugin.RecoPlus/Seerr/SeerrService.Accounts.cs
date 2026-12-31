@@ -103,7 +103,7 @@ public sealed partial class SeerrService
                 var w = await cl.WatchlistAsync(sid, stop).ConfigureAwait(false);
                 watch[jf] = w;
             }
-            catch (Exception ex) when (Transient(ex, ct))
+            catch (Exception ex) when (SeerrClient.Transient(ex, ct))
             {
                 errors++;
                 if (stop.IsCancellationRequested || Unreachable(ex, ct))
