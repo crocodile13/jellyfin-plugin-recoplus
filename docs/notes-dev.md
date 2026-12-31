@@ -583,7 +583,7 @@ Checked by `configpage.test.mjs` (type of each setting from its bounds, labels, 
   release notes, and a compatibility update if it goes beyond `TestedTo`; likewise for the plugins and services used
   (table below): release notes, and integration test (`integration.yml`) with their latest version.
 - Compatibility window: the last 3 minor versions of Jellyfin, written once in `compat.json`. `python tools/compat.py
-  check` (CI) checks each place that repeats it (csproj, `meta.json`, `Plugin.TestedFrom/To`, README fr/en, `CLAUDE.md`,
+  check` (CI) checks each place that repeats it (csproj, `meta.json`, `Plugin.TestedFrom` / `TestedTo`, README fr/en, `CLAUDE.md`,
   these notes, ABI of the first entry of `manifest.json`); `set 12.3 12.5` rewrites them all; `latest` (workflow
   `jellyfin-watch.yml`, every Monday) fails when a newer minor version comes out, with the steps to follow. A new place
   that cites the window = one more rule in `RULES`. A new version comes in, the oldest goes out: `JellyfinVersion` (hence
