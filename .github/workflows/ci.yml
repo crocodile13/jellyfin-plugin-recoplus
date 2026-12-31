@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0   # tags and base commit: version and catalogue checks
 
-      - name: Repository rules (hooks, translations, English comments, sizes)
+      - name: Repository rules (hooks, translations, English comments, sizes, leftovers)
         run: |
           python3 -W error tools/test_hooks.py
           python3 -W error tools/test_i18n.py
@@ -50,6 +50,8 @@ jobs:
           python3 tools/english.py check
           python3 -W error tools/test_health.py
           python3 tools/health.py check
+          python3 -W error tools/test_leftovers.py
+          python3 tools/leftovers.py check
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
