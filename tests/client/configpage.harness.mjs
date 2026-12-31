@@ -136,6 +136,12 @@ const sec = (d, id, key) => d.getElementById('rp_s_' + id + '_' + key);
 const chipTexts = (d, id) => [...d.querySelectorAll('#rpSections .rp-section[data-id="' + id + '"] .rp-section-chips .rp-badge')].map((x) => x.textContent);
 const toggleOf = (d, id) => d.querySelector('#rpSections .rp-section[data-id="' + id + '"] .rp-toggle');
 const bodyOf = (d, id) => d.getElementById('rp_s_' + id + '_body');
+// the home tab open, every level shown, the section's card unfolded: a hidden field takes no focus
+const reveal = (d, id) => {
+    d.querySelector('.rp-tab[data-tab="accueil"]').click();
+    setv(d, d.getElementById('rpLevel'), '3');
+    toggleOf(d, id).click();
+};
 const setv = (d, e, v, ev = 'change') => { e.value = v; e.dispatchEvent(new d.defaultView.Event(ev, { bubbles: true })); };
 // token fields: values shown, removal by ×, typing character by character then Enter
 const chipsOf = (d, id) => [...d.getElementById(id + '_chips').querySelectorAll('.rp-chip > span')].map((x) => x.textContent);
@@ -164,4 +170,4 @@ const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }
 // the section cards in their order on the page
 const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
 
-export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, CONFIG_CS, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, DEFAULTS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, FACETS, cardIds };
+export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, CONFIG_CS, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, DEFAULTS, cfg, sec, chipTexts, toggleOf, bodyOf, reveal, setv, chipsOf, removeChip, typeToken, submit, FACETS, cardIds };
