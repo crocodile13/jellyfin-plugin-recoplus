@@ -1,0 +1,15 @@
+{
+  "name": "recoplus-dev-tools",
+  "description": "Development tools of Reco+ (tests, lint, bundling of the pages), nothing of which ships in the plugin.",
+  "private": true,
+  "scripts": {
+    "lint": "eslint src/Jellyfin.Plugin.RecoPlus/Web/configPage src/Jellyfin.Plugin.RecoPlus/Web/client tests/client",
+    "duplicates": "jscpd --config .jscpd.json"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "jscpd": "4.3.0",
+    "jsdom": "31.3.0"
+  }
+}

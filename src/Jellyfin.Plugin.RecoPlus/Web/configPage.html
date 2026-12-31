@@ -3655,11 +3655,11 @@
               id,
               label: t(f[1]),
               empty: type === "countries" && f[9] ? dec(t(f[9])) : "",
-              options: /* @__PURE__ */ function(k) {
+              options: /* @__PURE__ */ (function(k) {
                 return function() {
                   return globalOptions(k);
                 };
-              }(f[0]),
+              })(f[0]),
               onChange: function() {
                 wrap.__touched = true;
                 if (type === "countries") {
@@ -3687,12 +3687,12 @@
           } else if (type === "share" || type === "pct") {
             var cs = control(f, id);
             inner = cs.box;
-            cs.input.addEventListener("input", /* @__PURE__ */ function(ff, w, o, r) {
+            cs.input.addEventListener("input", /* @__PURE__ */ (function(ff, w, o, r) {
               return function() {
                 w.__touched = true;
                 o.textContent = sliderText(ff, r.value);
               };
-            }(f, wrap, cs.out, cs.input));
+            })(f, wrap, cs.out, cs.input));
           } else if (type === "country") {
             inner = el("div", { "class": "selectContainer" });
             inner.appendChild(el("label", { "class": "selectLabel", "for": id }, t(f[1])));

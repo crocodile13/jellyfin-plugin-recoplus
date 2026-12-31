@@ -16,7 +16,8 @@ Read the [wiki](https://github.com/crocodile13/jellyfin-plugin-recoplus/wiki): i
 
 ```bash
 ./build.sh                                   # engine tests, build, package (.NET 10 SDK)
-cd tests/client && npm install --no-save jsdom@24.1.3 && for f in *.test.mjs; do node "$f" || break; done
+npm ci --ignore-scripts                      # test tools (Node 24), locked by package-lock.json
+cd tests/client && for f in *.test.mjs; do node "$f" || break; done
 cd prototype && python golden.py ../tests/RecoPlus.Tests/golden.json   # after an engine change
 ```
 

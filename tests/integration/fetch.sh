@@ -53,7 +53,7 @@ pull() { retry docker pull -q "$1"; }
 # with it: removed first
 browser() {
   sudo find /etc/apt/sources.list.d -name 'microsoft*' -delete
-  retry pip install -q playwright==1.49.1
+  retry pip install -q -r "$(dirname "$0")/requirements.txt"
   retry python -m playwright install --with-deps chromium >/dev/null
 }
 

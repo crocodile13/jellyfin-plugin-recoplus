@@ -1,8 +1,7 @@
-# Mises à jour des dépendances proposées en pull request (CI et test d'intégration les vérifient ; je les vérifie puis les
-# merge, ou les ferme avec la raison quand elles casseraient quelque chose ; consigne du mainteneur) :
-# actions GitHub (épinglées par empreinte, la version en commentaire) et paquets NuGet, chaque lundi, une semaine après
-# leur publication. Les paquets Jellyfin restent sur la plus ancienne version prise en charge
-# (targetAbi) : ignorés ici, montés avec la fenêtre de compatibilité (tools/compat.py).
+# Dependency updates proposed as pull requests, checked by CI and the integration test, then merged, or closed with the
+# reason when they would break something: GitHub actions (pinned by SHA, the version in a comment), NuGet packages, and the
+# development tools (npm, pip), every Monday, a week after their release. The Jellyfin packages stay on the oldest
+# supported version (targetAbi): ignored here, raised with the compatibility window (tools/compat.py).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -11,7 +10,7 @@ updates:
       interval: weekly
       day: monday
     cooldown:
-      default-days: 7   # une version publiée depuis moins d'une semaine attend (version piégée retirée entre-temps)
+      default-days: 7   # a version released less than a week ago waits (a trapped one is withdrawn in the meantime)
     groups:
       codeql:   # its init and analyze steps refuse to run with different versions: one pull request for both
         patterns:
@@ -28,7 +27,25 @@ updates:
       default-days: 7
     ignore:
       - dependency-name: 'Jellyfin.*'
-      # fourni par Jellyfin à l'exécution (ExcludeAssets="runtime") : suit la version qu'embarque la plus ancienne version
-      # de Jellyfin prise en charge, jamais plus haut, même d'un correctif (Sqlite 11 : PR #96 ; 10.0.15 : PR #108 ; dans
-      # les deux cas FileNotFoundException, lecture de Playback Reporting coupée) ; monté avec la fenêtre de compatibilité
+      # provided by Jellyfin at run time (ExcludeAssets="runtime"): follows the version shipped by the oldest supported
+      # Jellyfin, never higher, not even a patch (Sqlite 11: PR #96; 10.0.15: PR #108; both times FileNotFoundException, the
+      # reading of Playback Reporting cut); raised with the compatibility window
       - dependency-name: 'Microsoft.Data.Sqlite.Core'
+  - package-ecosystem: npm   # test and build tools, nothing of which ships; a new esbuild: rebuild the pages (tools/web.py)
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      dev-tools:
+        patterns:
+          - '*'
+  - package-ecosystem: pip
+    directory: /tests/integration
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
