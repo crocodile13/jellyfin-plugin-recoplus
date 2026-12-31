@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.RecoPlus.Configuration;
 using Jellyfin.Plugin.RecoPlus.Data;
 using Jellyfin.Plugin.RecoPlus.Integration;
 using Jellyfin.Plugin.RecoPlus.Seerr;
@@ -19,6 +20,18 @@ namespace Jellyfin.Plugin.RecoPlus.Api;
 // its requests, its own page.
 public sealed partial class RecoController
 {
+    /// <summary>
+    /// Answer to a report from an account nothing is recorded for (not signed in, Reco+ off, account excluded); null, with the
+    /// account, when its report counts.
+    /// </summary>
+    private ActionResult? NothingToRecord(PluginConfiguration cfg, out Guid me)
+    {
+        me = CurrentUser ?? Guid.Empty;
+        return CurrentUser is null ? Unauthorized()
+            : !cfg.Enabled || RecoService.IsExcluded(me) ? NoContent()
+            : null;
+    }
+
     /// <summary>Extended mode of the signed-in account.</summary>
     [HttpGet("Extended")]
     [Authorize]
@@ -97,15 +110,9 @@ public sealed partial class RecoController
     public ActionResult Impressions([FromBody] ImpressionsBody body)
     {
         var cfg = Plugin.Instance!.Configuration;
-        var me = CurrentUser;
-        if (me is null)
+        if (NothingToRecord(cfg, out var me) is { } answer)
         {
-            return Unauthorized();
-        }
-
-        if (!cfg.Enabled || RecoService.IsExcluded(me.Value))
-        {
-            return NoContent();
+            return answer;
         }
 
         if ((body.Shown?.Count ?? 0) > 500 || (body.Opened?.Count ?? 0) > 500 || (body.Events?.Count ?? 0) > ActivityStore.MaxPerCall)
@@ -113,7 +120,7 @@ public sealed partial class RecoController
             return BadRequest(Msg("too many titles"));
         }
 
-        var key = me.Value.ToString("N");
+        var key = me.ToString("N");
         double now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
         bool refused = _prefs.For(key).Activity is false;
         if (cfg.ImpressionsFor(refused))
@@ -128,7 +135,7 @@ public sealed partial class RecoController
             _activity.Record(key,
                 ev.Where(e => e is not null && kinds.Contains(e.Kind)),
                 row => (row == "Extended" ? cfg.MainSection()?.Id ?? string.Empty : HomeRows.SectionOf(row)) is var id && cfg.ActivitySection(id) ? cfg.Section(id) : null,
-                cfg.ActivityPerAccount, cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now, _reco.MadeAt(me.Value));
+                cfg.ActivityPerAccount, cfg.ActivityKeepDays(), cfg.ActivityMaxPerAccount(), now, _reco.MadeAt(me));
         }
 
         return NoContent();
@@ -196,15 +203,9 @@ public sealed partial class RecoController
     public ActionResult Client([FromBody] ClientBody body)
     {
         var cfg = Plugin.Instance!.Configuration;
-        var me = CurrentUser;
-        if (me is null)
+        if (NothingToRecord(cfg, out var me) is { } answer)
         {
-            return Unauthorized();
-        }
-
-        if (!cfg.Enabled || RecoService.IsExcluded(me.Value))
-        {
-            return NoContent();
+            return answer;
         }
 
         if ((body.Languages?.Count ?? 0) > 20 || (body.TimeZone?.Length ?? 0) > 64 || (body.Ui?.Length ?? 0) > 35)
@@ -213,9 +214,9 @@ public sealed partial class RecoController
         }
 
         // new time zone or languages: the account's country may change, its lists too (grouped with its activity)
-        if (_prefs.Report(me.Value.ToString("N"), body.TimeZone, body.Languages, body.Ui))
+        if (_prefs.Report(me.ToString("N"), body.TimeZone, body.Languages, body.Ui))
         {
-            RecoWorker.Instance?.ScheduleUser(me.Value);
+            RecoWorker.Instance?.ScheduleUser(me);
         }
 
         return NoContent();

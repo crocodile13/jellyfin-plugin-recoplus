@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { test, wait, finish, repoText } from './harness.mjs';
-import { HTML, SRC, UI_SCRIPT, csProps, CONFIG_CS, PROPS, users, status, open, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS, FACETS, cardIds } from './configpage.harness.mjs';
+import { HTML, SRC, UI_SCRIPT, csProps, CONFIG_CS, PROPS, users, status, open, openWithStatus, fieldsOf, PRESETS, cfg, sec, chipTexts, toggleOf, bodyOf, setv, chipsOf, removeChip, typeToken, submit, DEFAULTS, FACETS, cardIds } from './configpage.harness.mjs';
 
 await test('help bubble: on hover or by keyboard only, never held by the focus of a mouse click', async () => {
     assert.match(HTML, /\.rp-tip:hover \.rp-bubble, #RecoPlusConfigPage \.rp-tip:focus-visible \.rp-bubble \{ display: block; \}/);
@@ -728,11 +728,7 @@ await test('calibration: path of each method (history / cross-validation), retai
         cvDelta: 0, ciLow: 0, ciHigh: 0, recommended: false, verdict: 'on garde l\'actuel', method: 'Coordinate', steps: [],
         methods: [{ method: 'Coordinate', name: 'Recherche par curseurs', gain: 0.25, cvDelta: 0, ciLow: 0, ciHigh: 0, sufficiency: 'insuffisant', recommended: false, noChange: true,
                     fitPath: [0, 0.01, 0.03], cvPath: [0, -0.002, -0.008], picked: 0 }] } };
-    const { w, d } = await open(cfg);
-    const ajax = w.ApiClient.ajax;
-    w.ApiClient.ajax = (o) => (o.url.split('?')[0] === '/RecoPlus/Status' ? Promise.resolve(st) : ajax(o));
-    w.document.querySelector('#RecoPlusConfigPage').dispatchEvent(new w.Event('pageshow'));
-    await wait(80);
+    const { d } = await openWithStatus(cfg, st);
     const rep = d.getElementById('rpCalReport');
     assert.match(rep.textContent, /aucune étape ne tient en validation croisée/);
     const det = rep.querySelector('details');
@@ -748,11 +744,7 @@ await test('calibration: gaps in %, method without change reported, non-recommen
         cvDelta: 0.00075, ciLow: 0.0000, ciHigh: 0.002, recommended: false, verdict: 'négligeable', method: 'ChoiceModel', steps: [],
         methods: [{ method: 'ChoiceModel', name: 'Modèle de choix appris', gain: 0.251, cvDelta: 0.00075, ciLow: 0, ciHigh: 0.002, sufficiency: 'suffisant', recommended: false, noChange: false },
                   { method: 'Neural', name: 'Réseau de neurones (expérimental)', gain: 0.25, cvDelta: 0, ciLow: 0, ciHigh: 0, sufficiency: 'insuffisant', recommended: false, noChange: true }] } };
-    const { w, d } = await open(cfg);
-    const ajax = w.ApiClient.ajax;
-    w.ApiClient.ajax = (o) => (o.url.split('?')[0] === '/RecoPlus/Status' ? Promise.resolve(st) : ajax(o));
-    w.document.querySelector('#RecoPlusConfigPage').dispatchEvent(new w.Event('pageshow'));
-    await wait(80);
+    const { d } = await openWithStatus(cfg, st);
     const t = d.getElementById('rpCalReport').textContent;
     assert.match(t, /calcul précédent/);
     assert.match(t, /\+0,3 %/);

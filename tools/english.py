@@ -20,7 +20,8 @@ import web
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("src/**/*.cs", "src/**/*.js", "src/**/*.html", "tests/**/*.cs", "tests/**/*.mjs", "tests/**/*.py", "tests/**/*.sh",
-         "tools/**/*.py", "prototype/**/*.py", ".github/workflows/*.yml", "build.sh")
+         "tools/**/*.py", "prototype/**/*.py", ".github/workflows/*.yml",
+         ".github/actions/*/*.yml", "build.sh")
 # words of French that English does not use (« on », « plus », « a » are left out: English has them too)
 FRENCH_WORDS = frozenset("le la les des une est sont pour dans qui que sans avec sur pas aux au du de cette chaque puis où "
                          "être ne ni très aussi déjà selon lorsque quand comme mais donc par sa son ses leur ou il elle "

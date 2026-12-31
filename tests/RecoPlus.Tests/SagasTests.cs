@@ -184,17 +184,10 @@ public class SagasTests
     [Fact]
     public void SagaRowRuleCanBeTurnedOff()
     {
-        var t = Ts(M("h1", "Harry 1", 2001), M("h2", "Harry 2", 2002), M("z", "Z", 2003));
-        var ds = Dataset(t, Sagas.Refine(t, new Dictionary<string, List<string>> { ["hp"] = new() { "h1", "h2" } }, new Dictionary<string, int>()));
-        var s = new EngineSettings();
-        var ctx = new Context(ds, Now, ds.Users, s);
-        var vec = Core.BuildVectors(t, s);
-        var sc = new Dictionary<string, double> { ["h2"] = 3, ["h1"] = 2, ["z"] = 1 };
-        var ordered = new List<string> { "h2", "h1", "z" };
-        var on = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, new LegacyRowOptions { Size = 5, Movies = true });
-        var off = HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, new LegacyRowOptions { Size = 5, Movies = true, Saga = false });
-        Assert.Equal(new[] { "h1", "z" }, on.Rows[HomeRows.Films]);
-        Assert.Equal(new[] { "h2", "h1", "z" }, off.Rows[HomeRows.Films]);
+        var on = TwoParts(new LegacyRowOptions { Size = 5, Movies = true });
+        var off = TwoParts(new LegacyRowOptions { Size = 5, Movies = true, Saga = false });
+        Assert.Equal(new[] { "h1", "z", "y" }, on.Rows[HomeRows.Films]);
+        Assert.Equal(new[] { "h2", "h1", "z", "y" }, off.Rows[HomeRows.Films]);
     }
 
     [Fact]
@@ -221,8 +214,16 @@ public class SagasTests
         Assert.Equal(new[] { "h2", "z", "y" }, Row(offers: false));   // not offered: known, so h2 is the next part, as when no section offers them
     }
 
-    // a saga of two parts (« h2 » ranked above « h1 », neither watched) and two other titles, in rows of 5 for these sections
+    // the rows of 5 of these sections, from the titles of TwoParts(options)
     private static HomeRows.Result TwoParts(params SectionSpec[] sections)
+    {
+        var o = new RowOptions { Size = 5 };
+        o.Sections.AddRange(sections);
+        return TwoParts(o);
+    }
+
+    // a saga of two parts (« h2 » ranked above « h1 », neither watched) and two other titles
+    private static HomeRows.Result TwoParts(RowOptions o)
     {
         var t = Ts(M("h1", "Harry 1", 2001), M("h2", "Harry 2", 2002), M("z", "Z", 2003), M("y", "Y", 2004));
         var ds = Dataset(t, Sagas.Refine(t, new Dictionary<string, List<string>> { ["hp"] = new() { "h1", "h2" } }, new Dictionary<string, int>()));
@@ -231,8 +232,6 @@ public class SagasTests
         var vec = Core.BuildVectors(t, s);
         var sc = new Dictionary<string, double> { ["h2"] = 4, ["h1"] = 3, ["z"] = 2, ["y"] = 1 };
         var ordered = new List<string> { "h2", "h1", "z", "y" };
-        var o = new RowOptions { Size = 5 };
-        o.Sections.AddRange(sections);
         return HomeRows.Allocate(ctx, vec, "u", new List<string>(), ordered, sc, o);
     }
 
