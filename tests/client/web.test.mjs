@@ -63,4 +63,11 @@ await test('the translation dictionaries are in the order of their keys (a new t
     }
 });
 
+await test('French quotation marks keep their word at the end of a line, for the server as for the page', () => {
+    const fr = JSON.parse(repoText('src/RecoPlus.Engine/french.json'));
+    const loose = Object.values(fr).filter((v) => /« | »/.test(v));
+    assert.deepEqual(loose, [], 'plain space inside « »: python3 tools/i18n.py sort');
+    assert.ok(Object.values(fr).some((v) => v.includes('«\u00a0')), 'the dictionary still quotes something');
+});
+
 finish();

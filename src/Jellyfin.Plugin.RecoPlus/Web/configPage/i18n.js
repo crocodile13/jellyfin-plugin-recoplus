@@ -41,8 +41,6 @@ function translateDom(root) {
 function loadLanguage() {
     return api('GET', 'I18n?lang=' + encodeURIComponent(CLIENT_LANG)).then(function (r) {
         if (r && /^(fr|en|de|es)$/.test(r.lang)) { LANG = r.lang; DICT = r.dict || {}; }
-        // French quotation marks stay with their words at the end of a line
-        if (LANG === 'fr') { Object.keys(DICT).forEach(function (k) { DICT[k] = DICT[k].replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»'); }); }
     }, function () { /* server unreachable: English */ }).then(function () {
         // region of the browser when it goes with the language (de-AT, es-MX, en-GB…), otherwise the default one
         LOCALE = new RegExp('^' + LANG + '(-|$)', 'i').test(CLIENT_LANG) ? CLIENT_LANG : { fr: 'fr-FR', en: 'en-US', de: 'de-DE', es: 'es-ES' }[LANG];

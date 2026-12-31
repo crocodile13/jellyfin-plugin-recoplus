@@ -100,6 +100,16 @@ public class TextsTests
     }
 
     [Fact]
+    public void FrenchQuotationMarksKeepTheirWord()
+    {
+        // texts rendered by the server: a non-breaking space inside « », never a mark alone at the end of a line
+        Assert.Equal("rangée «\u00a0Pour toi\u00a0»", Texts.T("row “{0}”", "fr", "Pour toi"));
+        // a French text of 1.7, stored with plain spaces, is still recognised
+        Assert.Equal("row “Pour toi”", Texts.Render(Texts.Pack("rangée « {0} »", "Pour toi"), "en"));
+        Assert.Equal("rangée «\u00a0Pour toi\u00a0»", Texts.Render(Texts.Pack("rangée « {0} »", "Pour toi"), "fr"));
+    }
+
+    [Fact]
     public void PackedMessagesRenderInTheReadersLanguage()
     {
         var m = Texts.Pack("lue ({0} entrées)", 12);

@@ -2,6 +2,7 @@
 texts still in French, the real dictionaries clean (no key that no source uses), and the lexer."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import unittest
@@ -39,6 +40,13 @@ class Inventory(unittest.TestCase):
         broken = {lang: dict(d) for lang, d in D.items()}
         del broken["de"]["For you"]
         self.assertEqual(["de: For you"], i18n.out_of_step(broken))
+
+    def test_french_quotation_marks_are_tied_and_visible(self):
+        text = i18n.written({"b": "rangée « {0} »", "a": "x"}, True)
+        self.assertEqual(json.loads(text), {"a": "x", "b": "rangée «\u00a0{0}\u00a0»"})
+        self.assertIn("«\\u00a0{0}\\u00a0»", text)
+        self.assertLess(text.index('"a"'), text.index('"b"'))
+        self.assertNotIn("u00a0", i18n.written({"a": "« x »"}, False), "French only")
 
     def test_real_dictionaries_hold_no_leftover(self):
         d = i18n.load()

@@ -47,7 +47,7 @@ public static class Texts
         var d = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (en, fr) in Dicts["fr"].Value)
         {
-            d.TryAdd(fr, en);
+            d.TryAdd(fr.Replace('\u00a0', ' '), en);   // 1.7 wrote plain spaces inside « »
         }
 
         return d;
