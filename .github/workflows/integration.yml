@@ -15,6 +15,7 @@ on:
       - 'src/**'
       - 'tests/integration/**'
       - '.github/workflows/integration.yml'
+      - '.github/actions/**'
   push:
     branches: ['sim-*']
   schedule:
@@ -145,16 +146,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-
       - name: Build Reco+
-        run: SKIP_TESTS=1 ./build.sh   # unit tests run in CI
+        uses: ./.github/actions/build-plugin
 
       - name: Plugins
         env:
@@ -189,14 +182,8 @@ jobs:
           SIM_BENCH: ${{ matrix.plugins == 'bench' && '1' || '' }}
           SIM_HOSTILE: ${{ matrix.plugins != 'bench' && '1' || '' }}   # movies with hostile metadata (not in the measured bench)
         run: |
-          IMG="jellyfin/jellyfin:$JF"
-          tests/integration/fetch.sh pull "$IMG"
           tests/integration/fetch.sh pull python:3.12-slim
-          # a tiny video file, copied for each movie and each episode
-          docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$PWD/media:/m" "$IMG" -loglevel error \
-            -f lavfi -i testsrc=duration=2:size=320x240:rate=10 -f lavfi -i anullsrc -shortest -c:v libx264 -c:a aac /m/sample.mkv
-          python tests/integration/sim.py layout media media/sample.mkv
-          rm media/sample.mkv
+          tests/integration/library.sh "jellyfin/jellyfin:$JF"
 
       - name: Start Jellyfin (and Seerr)
         run: |
@@ -281,16 +268,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-
       - name: Build Reco+
-        run: SKIP_TESTS=1 ./build.sh
+        uses: ./.github/actions/build-plugin
 
       - name: Plugins (published Reco+ ${{ matrix.from }}, Home Screen Sections)
         env:
@@ -311,11 +290,7 @@ jobs:
       - name: Library and Jellyfin
         run: |
           IMG=jellyfin/jellyfin:$JF
-          tests/integration/fetch.sh pull "$IMG"
-          docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$PWD/media:/m" "$IMG" -loglevel error \
-            -f lavfi -i testsrc=duration=2:size=320x240:rate=10 -f lavfi -i anullsrc -shortest -c:v libx264 -c:a aac /m/sample.mkv
-          python tests/integration/sim.py layout media media/sample.mkv
-          rm media/sample.mkv
+          tests/integration/library.sh "$IMG"
           docker run -d --name jf -p 8096:8096 -v "$PWD/jf/config:/config" -v "$PWD/jf/cache:/cache" -v "$PWD/media:/media:ro" "$IMG"
 
       # the settings page kept open in one browser tab across the update, behind a cache (upgrade.py, SameTab)

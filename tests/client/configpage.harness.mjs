@@ -98,6 +98,15 @@ async function open(cfg, extra) {
     return { w, d: w.document, saved, calls };
 }
 
+// the page left then shown again once the server answers this status (a finished calibration, for example)
+async function openWithStatus(cfg, st) {
+    const page = await open(cfg), { w, d } = page, ajax = w.ApiClient.ajax;
+    w.ApiClient.ajax = (o) => (o.url.split('?')[0] === '/RecoPlus/Status' ? Promise.resolve(st) : ajax(o));
+    d.querySelector('#RecoPlusConfigPage').dispatchEvent(new w.Event('pageshow'));
+    await wait(80);
+    return page;
+}
+
 function fieldsOf(html) {
     const src = html.match(/var F = \[([\s\S]*?)\n\s*\];/)[1];
     return [...src.matchAll(/^\s*\['(\w+)',\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)+)',\s*'((?:[^'\\]|\\.)*)',\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*'(\w+)',\s*'([cel])'/gm)]
@@ -170,4 +179,4 @@ const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }
 // the section cards in their order on the page
 const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
 
-export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, CONFIG_CS, PROPS, users, status, open, fieldsOf, BASE, list, PRESETS, DEFAULTS, cfg, sec, chipTexts, toggleOf, bodyOf, reveal, setv, chipsOf, removeChip, typeToken, submit, FACETS, cardIds };
+export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, CONFIG_CS, PROPS, users, status, open, openWithStatus, fieldsOf, BASE, list, PRESETS, DEFAULTS, cfg, sec, chipTexts, toggleOf, bodyOf, reveal, setv, chipsOf, removeChip, typeToken, submit, FACETS, cardIds };

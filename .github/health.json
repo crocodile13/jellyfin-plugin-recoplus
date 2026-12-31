@@ -5,7 +5,7 @@
   "src/Jellyfin.Plugin.RecoPlus/Integration/HomeScreenSectionsIntegration.cs": 948,
   "src/RecoPlus.Engine/Calibrator.cs": 1168,
   "src/RecoPlus.Engine/Recommender.cs": 808,
-  "tests/client/configpage.test.mjs": 1318,
+  "tests/client/configpage.test.mjs": 1310,
   "tests/integration/sim.py": 3053
  },
  "functions": {
