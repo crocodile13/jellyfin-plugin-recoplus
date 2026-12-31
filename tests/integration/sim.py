@@ -2803,12 +2803,12 @@ def markdown(r) -> str:
         i = r["index"]
         L.append(f"index.html : script Reco+ {'présent' if i['script'] else 'absent'}, Jellyfin Enhanced {'présent' if i['je'] else 'absent'}, Cache-Control « {i['cache']} » ; textes servis : {i.get('langues')}  ")
     for k, v in (r.get("navigateur") or {}).items():
-        if isinstance(v, dict):
+        if isinstance(v, dict) and "sections" in v:   # a home screen; another check says its own result
             L.append(f"Navigateur, {k} : {v.get('sections')} sections ({v.get('reco')} Reco+), {v.get('ext')} cartes hors bibliothèque ({v.get('own')} de Reco+, Jellyfin Enhanced {'prêt' if v.get('je') else 'chargé sans Seerr' if v.get('je_obj') else 'balise sans script' if v.get('je_tag') else 'absent'}), "
-                     f"script {'chargé' if v.get('script') else 'absent'}, {len(v.get('erreurs') or [])} erreur(s) JavaScript  ")
+                     f"{('script chargé, ' if v['script'] else 'script absent, ') if 'script' in v else ''}{len(v.get('erreurs') or [])} erreur(s) JavaScript  ")
             L += [f"  - {e}  " for e in (v.get("erreurs") or [])[:5]]
         else:
-            L.append(f"Navigateur : {v}  ")
+            L.append(f"Navigateur, {k} : {v}  ")
     bench_rows = [(n, a["mesure"]) for n, a in r["accounts"].items() if a.get("mesure") and a["mesure"]["gardes"]]
     if bench_rows:
         def hit(m, key, k):
