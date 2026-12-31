@@ -746,11 +746,6 @@
             LANG = r.lang;
             DICT = r.dict || {};
           }
-          if (LANG === "fr") {
-            Object.keys(DICT).forEach(function(k) {
-              DICT[k] = DICT[k].replace(/« /g, "« ").replace(/ »/g, " »");
-            });
-          }
         }, function() {
         }).then(function() {
           LOCALE = new RegExp("^" + LANG + "(-|$)", "i").test(CLIENT_LANG) ? CLIENT_LANG : { fr: "fr-FR", en: "en-US", de: "de-DE", es: "es-ES" }[LANG];

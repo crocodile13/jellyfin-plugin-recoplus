@@ -10,7 +10,9 @@ dictionaries src/RecoPlus.Engine/french.json, german.json, spanish.json; a key m
   the code is English): none outside the files of DATA, whose French words are data.
 
 `sort` puts each dictionary in the order of its keys (checked by tests/client/web.test.mjs): a new text then takes
-its place among the others instead of the end of the file, where the texts of two PRs always conflict.
+its place among the others instead of the end of the file, where the texts of two PRs always conflict. It also ties the
+French quotation marks to their words (non-breaking space, written \\u00a0 to stay visible): never alone at the end or
+the start of a line, whoever renders the text (server, settings page, home script).
 
 `compare BEFORE AFTER` checks two snapshots of the settings page taken with
 `RP_SNAPSHOT=file.json TEST_ONLY='^snapshot' node configpage.test.mjs` (every text and readable attribute, in the four
@@ -67,8 +69,8 @@ def uses(lit: i18n_scan.Lit, keys, legacy=None) -> list[str]:
 
 
 def legacy_of(d: dict[str, dict[str, str]]) -> dict[str, str]:
-    """French text → its English key (the French keys of 1.7)."""
-    return {fr: en for en, fr in d["fr"].items() if fr not in d["fr"]}
+    """French text → its English key (the French keys of 1.7, written with plain spaces inside « »)."""
+    return {fr.replace("\u00a0", " "): en for en, fr in d["fr"].items() if fr not in d["fr"]}
 
 
 def unused(d: dict[str, dict[str, str]], texts: list[i18n_scan.Lit]) -> list[str]:
@@ -128,13 +130,23 @@ def compare(before: str, after: str) -> int:
     return 1 if bad else 0
 
 
+def typeset(text: str) -> str:
+    """French text whose quotation marks keep their word: a non-breaking space inside « »."""
+    return text.replace("« ", "«\u00a0").replace(" »", "\u00a0»")
+
+
+def written(d: dict[str, str], french: bool) -> str:
+    """A dictionary as its file holds it: keys in order, French quotation marks tied, non-breaking spaces visible."""
+    d = {k: typeset(v) if french else v for k, v in sorted(d.items())}
+    return json.dumps(d, ensure_ascii=False, indent=2).replace("\u00a0", "\\u00a0")
+
+
 def sort() -> int:
     """Each dictionary in the order of its keys (code points): a new text takes its place among the others, instead of
     every PR adding its texts at the end of the same three files, where two of them always conflict."""
-    for path in DICTS.values():
+    for lang, path in DICTS.items():
         raw = path.read_text(encoding="utf-8")
-        d = json.loads(raw)
-        path.write_text(json.dumps(dict(sorted(d.items())), ensure_ascii=False, indent=2) + ("\n" if raw.endswith("\n") else ""), encoding="utf-8")
+        path.write_text(written(json.loads(raw), lang == "fr") + ("\n" if raw.endswith("\n") else ""), encoding="utf-8")
     print("dictionaries sorted")
     return 0
 
