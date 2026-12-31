@@ -590,15 +590,15 @@ Checked by `configpage.test.mjs` (type of each setting from its bounds, labels, 
   `targetAbi`) goes up, its fallback paths and tests go, the changelog says « requires Jellyfin ≥ … ». The old entries of
   `manifest.json` stay: an older server keeps the latest Reco+ version that suits it. A new major (plugin ABI) opens a new
   line of versions.
-- Followed (last check 2026-12-07; locked versions of the tests: `tests/integration/versions.json`):
+- Followed (last check 2026-12-31; locked versions of the tests: `tests/integration/versions.json`):
 
   | Project | What Reco+ uses of it | Version |
   |---|---|---|
   | Jellyfin | plugin API, database (`UserData`), controllers | 12.4 |
   | Home Screen Sections (+ File Transformation, Plugin Pages) | reflection: `RegisterSection`, `GetUserSettings`, `UpdateUserSettings`, `SectionSettings`, `ModularHomeSettings.json` | 3.0.4.0 (3.0.3.0, 3.0.3.0) |
-  | Jellyfin Enhanced | `hidden-content.json`, `reviews.json`, cards and Seerr proxy on the client side | 12.19.0.0 |
+  | Jellyfin Enhanced | `hidden-content.json`, `reviews.json`, cards and Seerr proxy on the client side | 12.20.0.0 |
   | Playback Reporting | SQLite database `PlaybackActivity` | v19 |
-  | Media Bar Enhanced (CodeDevMLH; not to be confused with IAmParadox27's bar, without this option) | « Personalized Recommendations » option: `/Movies/Recommendations`, `/Users/{id}/Suggestions` | 3.12.0.0 |
+  | Media Bar Enhanced (CodeDevMLH; not to be confused with IAmParadox27's bar, without this option) | « Personalized Recommendations » option: `/Movies/Recommendations`, `/Users/{id}/Suggestions` | 3.15.0.0 |
   | Seerr | API v1 (requests, watchlists, discovery, detail pages) | v3.5.2 |
 - Integration test: third-party plugins and Seerr at the locked versions of `tests/integration/versions.json` on PRs and
   pushes (a new version of another project does not break an unrelated PR), the latest on Mondays and by hand
