@@ -21,6 +21,7 @@ DOCS = ("CLAUDE.md", "CONTRIBUTING.md", "README.md", "README.fr.md", "docs/*.md"
 CODE = (".cs", ".js", ".mjs", ".py", ".html", ".yml", ".json", ".csproj", ".css", ".sh", ".props", ".xml")
 # names of other projects, or that exist only outside the repository: quoted on purpose
 ELSEWHERE = {
+    "MonitorLiveUpdatedSectionsForUser": "Home Screen Sections", "pageHash": "Home Screen Sections",
     "GetCachedSectionsForUser": "Home Screen Sections", "ModularHomeSettings.json": "Home Screen Sections",
     "Sessions": "Jellyfin", "apphost.js": "jellyfin-web", "appName": "jellyfin-web", "appVersion": "jellyfin-web",
     "emby-slider": "jellyfin-web", "selectArrow": "jellyfin-web",

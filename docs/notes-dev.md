@@ -319,7 +319,7 @@ removed in the same commit as the change.
 - Title without a translation: TMDb gives the original one in its own script. As soon as one of its letters is not Latin and the asked
   language is neither English nor the title's own, `SeerrClient.DetailsAsync` reads the page once more in English and
   keeps only that name (`originalTitle` / `originalName`, `originalLanguage`: checked in Seerr 3.5.2). Pages in cache
-  before 1.9.2 keep their name until they expire (14 days). Jellyfin Enhanced (12.20.0) asks Seerr without a language and
+  before 1.9.3 with an unreadable name are read again once (`SeerrDetails.Format` 5). Jellyfin Enhanced (12.20.0) asks Seerr without a language and
   shows the original title: `enhanced.js` puts the server's name on its card (`named`).
 - Arrived request (`Pins.Arrived`, `RequestArrivedDays` 3; home and each use: their own checkbox): in front for a few
   days then ranked like the others (`IntentFactor` = 1 once arrived; the maintainer's choice). Before arriving, a request
@@ -550,6 +550,10 @@ Checked by `configpage.test.mjs` (type of each setting from its bounds, labels, 
   follow each other after place 0; a gap right after it and HSS serves **no** section to anyone (empty home, « There's
   nothing here »). Deleting a section removes its entry from the table: `SyncSectionRows` closes the place left empty
   (`OfferedRows.CloseGaps`); the integration test checks that HSS still serves sections after a deletion.
+- **HSS 3.0.4, a row twice and another missing** (seen 2026-12-31): with its lazy loading on, `MonitorLiveUpdatedSectionsForUser`
+  does not know the page's own `pageHash` and draws the sections that share a place (`OrderIndex`) again for each page.
+  Fixed in its repository (commit 12e8243d), not released yet. Until then: a place of its own for each row, or lazy
+  loading off. Nothing to do in Reco+.
 - Row split or joined (`ReconcileSplits`): the administrator's table is updated (the new form takes over the old one's
   settings, at its place), then only the accounts that have their own choice. Saving the choice of an account that
   follows the table would freeze it.

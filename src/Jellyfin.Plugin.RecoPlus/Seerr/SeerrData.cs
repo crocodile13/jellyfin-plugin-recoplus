@@ -35,11 +35,12 @@ public sealed record SeerrRef(int Id, string Name);
 public sealed class SeerrDetails
 {
     /// <summary>Version of the detail page format: a page of an older format is read again.</summary>
-    public const int CurrentFormat = 4;
+    public const int CurrentFormat = 5;
 
     /// <summary>
     /// Minimum format accepted in cache: 3 for a film (length, 1.0.29: short films set aside), 4 for a series (1.7.0:
-    /// start of the current season, for the lists of the moment).
+    /// start of the current season, for the lists of the moment). Before 5 (1.9.3), a name in another script may have an
+    /// English one that was never asked: see <see cref="UsableFor"/>.
     /// </summary>
     public static int MinFormat(string mediaType) => mediaType == "movie" ? 3 : 4;
 
@@ -129,10 +130,12 @@ public sealed class SeerrDetails
     /// <summary>
     /// The cached page can still be used: younger than <paramref name="ttl"/>, of a recent enough format, with what the
     /// caller needs, and read in the TMDb language asked (a page in another language would mix names and genres of two
-    /// languages after the setting changes; a page read before 1.8.0 is kept until it expires).
+    /// languages after the setting changes; a page read before 1.8.0 is kept until it expires). A page written before the
+    /// English name was asked for an unreadable one (format under 5) is read again, once.
     /// </summary>
     public bool UsableFor(string language, DateTime now, TimeSpan ttl, bool requireVotes, bool requireLocalReleases)
-        => now - FetchedAt < ttl && Format >= MinFormat(MediaType) && InLanguage(language) && Has(requireVotes, requireLocalReleases);
+        => now - FetchedAt < ttl && Format >= MinFormat(MediaType) && InLanguage(language) && Has(requireVotes, requireLocalReleases)
+            && (Format >= 5 || !SeerrClient.Unreadable(Name, OriginalLanguage, language));
 
     // read in that language, or before the language was recorded
     private bool InLanguage(string language) => Language is null || Language == language;

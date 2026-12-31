@@ -369,9 +369,14 @@ public sealed class SeerrClient
     {
         bool movie = mediaType == "movie";
         var name = Str(d, movie ? "title" : "name");
+        return name == Str(d, movie ? "originalTitle" : "originalName") && Unreadable(name, Str(d, "originalLanguage"), language);
+    }
+
+    /// <summary>A name with letters of another script than the Latin one, for a reader of neither English nor the title's language.</summary>
+    public static bool Unreadable(string name, string? original, string language)
+    {
         var spoken = language.Split('-', '_')[0];
-        return name.Any(Foreign) && name == Str(d, movie ? "originalTitle" : "originalName")
-            && !spoken.Equals("en", StringComparison.OrdinalIgnoreCase) && !spoken.Equals(Str(d, "originalLanguage"), StringComparison.OrdinalIgnoreCase);
+        return name.Any(Foreign) && !spoken.Equals("en", StringComparison.OrdinalIgnoreCase) && !spoken.Equals(original, StringComparison.OrdinalIgnoreCase);
     }
 
     // a letter of another script than the Latin one (whose last letters, Vietnamese among others, are at 1E00-1EFF)

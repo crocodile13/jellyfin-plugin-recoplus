@@ -1822,7 +1822,7 @@
           step(list, "info", t("Seerr not connected: library titles only (optional)."), t("Connect Seerr"), function() {
             goTab("seerr");
           });
-        } else if (s.seerrOk === null) {
+        } else if (s.seerrOk === null || s.seerrOk === void 0) {
           step(list, "info", t("Seerr will be read at the next computation."));
         } else if (!s.seerrOk) {
           step(list, "warn", t("Seerr is not responding: titles outside the library and requests are paused."), t("Check"), function() {

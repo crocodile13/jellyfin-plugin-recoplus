@@ -77,6 +77,22 @@ public class SeerrTests
     }
 
     [Fact]
+    public void ACachedPageWithAnUnreadableNameIsReadAgainOnce()
+    {
+        static bool Usable(string name, int format, string language) => new SeerrDetails { MediaType = "tv", TmdbId = 7, Name = name, OriginalLanguage = "ja", Language = language, Format = format }
+            .UsableFor(language, DateTime.UtcNow, TimeSpan.FromDays(14), requireVotes: false, requireLocalReleases: false);
+
+        // written by 1.9.2 or earlier, maybe before the English name was asked
+        Assert.False(Usable("カグラバチ", 4, "fr"));
+        // read since: TMDb has no English name either, nothing more to ask
+        Assert.True(Usable("カグラバチ", SeerrDetails.CurrentFormat, "fr"));
+        // readable names are not read again: no rush of calls at the update
+        Assert.True(Usable("Kagurabachi", 4, "fr"));
+        Assert.True(Usable("カグラバチ", 4, "ja-JP"));
+        Assert.True(Usable("カグラバチ", 4, "en"));
+    }
+
+    [Fact]
     public async Task ATitleWithoutTranslationIsNamedInEnglishWhenItsScriptIsNotLatin()
     {
         static object Page(string name, string original, string lang) => new { name, originalName = original, originalLanguage = lang };
