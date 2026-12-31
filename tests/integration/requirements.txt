@@ -1,2 +1,2 @@
 # browser of the integration test; moves together with the runner image of integration.yml (system packages by Ubuntu release)
-playwright==1.49.1
+playwright==1.66.1
