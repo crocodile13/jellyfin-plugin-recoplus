@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import anchored
+import arrival
 import closed_library
 import eco
 import new_season
@@ -471,41 +472,6 @@ def setup_seerr(users):
     return wished
 
 
-def arrive(lib_before):
-    """A request arrives: its file is put in the library (as after Radarr), then the library is scanned again."""
-    media = Path(os.environ.get("SIM_MEDIA", "../../media"))
-    arrived = {}
-    for name, p in PERSONAS.items():
-        if p.get("arrive"):
-            title, year = p["arrive"]
-            d = media / "movies" / f"{safe(title)} ({year})"
-            d.mkdir(parents=True, exist_ok=True)
-            sample = next((media / "movies").rglob("*.mkv"))
-            shutil.copyfile(sample, d / f"{safe(title)} ({year}).mkv")
-            # the title's page (as Radarr would leave it with its metadata): the library is scanned offline
-            tid = eco.tmdb_id(title, year, "movie")
-            det = eco.seerr("GET", f"/api/v1/movie/{tid}") if tid else {}
-            root = ET.Element("movie")
-            for tag, val in (("title", det.get("title") or title), ("year", year), ("premiered", det.get("releaseDate")), ("rating", det.get("voteAverage"))):
-                if val:
-                    ET.SubElement(root, tag).text = str(val)
-            for g in det.get("genres") or []:
-                ET.SubElement(root, "genre").text = g.get("name")
-            for k in ((det.get("keywords") or [])[:15]):
-                ET.SubElement(root, "tag").text = k.get("name")
-            if tid:
-                ET.SubElement(root, "uniqueid", {"type": "tmdb", "default": "true"}).text = str(tid)
-            ET.indent(root)
-            (d / "movie.nfo").write_text(ET.tostring(root, encoding="unicode"), encoding="utf-8")
-            arrived[name] = f"{safe(title)} ({year})"
-    if not arrived:
-        return {}
-    call("POST", "/Library/Refresh")
-    lib = wait("arrivée dans la bibliothèque", lambda: (lambda l: l if all(k in l for k in arrived.values()) else None)(library()),
-               timeout=300, every=5)
-    return {name: lib[folder]["Name"] for name, folder in arrived.items()}
-
-
 # ------------------------------------------------------------------ Reco+
 
 def task(key):
@@ -704,7 +670,7 @@ def report(lib, users):
     return out
 
 
-def after_report(lib, users):
+def after_report(users):
     """« Request » button (on behalf of the account), then a requested title arrives: on top of « For you » of the one who
     requested it for a few days (RequestArrivedDays, 3 by default), in none of its other rows."""
     out = {}
@@ -717,7 +683,7 @@ def after_report(lib, users):
         again = call("GET", "/RecoPlus/Extended", token=as_user(name)).get("items", [])
         if any(e["TmdbId"] == it["TmdbId"] and e["MediaType"] == it["MediaType"] for e in again):
             problems.append(f"{name} : titre demandé par le bouton encore proposé")
-    arrived = arrive(lib)
+    arrived = arrival.run(call, wait, library, safe, PERSONAS, problems)
     if arrived:
         recompute()
         for who, title in arrived.items():
@@ -2957,7 +2923,7 @@ def run():
             problems.append(f"page de configuration dans le navigateur : {e}")
     if "seerr" in EXPECT:
         try:
-            r["seerr"] = after_report(lib, users)
+            r["seerr"] = after_report(users)
         except Exception as e:   # the report is written anyway; the error is a problem of the test
             problems.append(f"Seerr, après le rapport : {e}")
     if "seerr" in EXPECT and os.environ.get("SIM_TMDB_STATS"):

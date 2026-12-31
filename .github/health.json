@@ -6,7 +6,7 @@
   "src/RecoPlus.Engine/Calibrator.cs": 1168,
   "src/RecoPlus.Engine/Recommender.cs": 808,
   "tests/client/configpage.test.mjs": 1408,
-  "tests/integration/sim.py": 3087
+  "tests/integration/sim.py": 3053
  },
  "functions": {
   "prototype/data.py::load": 102,
