@@ -17,7 +17,7 @@ function download(path, name, b, st) {
 // components shared with the users' page (palette, token field): ui.js, loaded once, in the version this page was built
 // with (UI_STAMP, written by tools/web.py): an older copy already in the browser is replaced, and the address carries the
 // version so that no cache answers with another one; if one still does, the page says so rather than half-building
-var UI_STAMP = 'f656abbc90e4';
+var UI_STAMP = '480974ed99df';
 var UI_STALE = 'stale';
 function loadUi() {
     if (window.RecoPlusUi && window.RecoPlusUi.stamp === UI_STAMP) { return Promise.resolve(); }

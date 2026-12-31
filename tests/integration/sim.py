@@ -1365,7 +1365,7 @@ def config_page_check(users):
             if d.get("SuggestionsSection") != "Jellyfin":
                 problems.append(f"page : section lue par les suggestions supprimée, enregistré {d.get('SuggestionsSection')} au lieu de Jellyfin")
             out["suggestions après suppression"] = d.get("SuggestionsSection")
-            page.screenshot(path=str(OUT / "config-sections.jpg"), full_page=True, type="jpeg", quality=60)
+            problems.extend(shots.sections(page, OUT / "config-sections.jpg"))   # holds a long token, unknown to the library
 
             # 4. the page and the home screen in German and in Spanish (the plugin's « Language » setting)
             src = Path(__file__).resolve().parents[2] / "src" / "RecoPlus.Engine"

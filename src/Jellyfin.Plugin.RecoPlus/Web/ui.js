@@ -5,7 +5,7 @@
     'use strict';
     // hash of this file without this line (tools/web.py), repeated by each page that loads it: a page asks for this
     // version and refuses another one, such as the copy of an older Reco+ left in the browser or a cache after an update
-    var STAMP = 'f656abbc90e4';
+    var STAMP = '480974ed99df';
     if (window.RecoPlusUi && window.RecoPlusUi.stamp === STAMP) { return; }
 
     // flat CSS (jsdom does not read nesting), prefixed by the page; no hard-coded color outside the --rp-* variables
@@ -34,8 +34,8 @@
         '}',
         '#RecoPlusConfigPage .rp-tokenzone, #RecoPlusUserPage .rp-tokenzone { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; padding: .3em; border: 1px dashed var(--rp-line); border-radius: var(--rp-r-s); background: var(--rp-soft); }',
         '#RecoPlusConfigPage .rp-tokenzone .rp-token-input, #RecoPlusUserPage .rp-tokenzone .rp-token-input { flex: 1 1 12em; min-width: 8em; }',
-        '#RecoPlusConfigPage .rp-chips, #RecoPlusUserPage .rp-chips { display: flex; flex-wrap: wrap; gap: .3em; list-style: none; margin: 0; padding: 0; }',
-        '#RecoPlusConfigPage .rp-chip, #RecoPlusUserPage .rp-chip { display: inline-flex; align-items: center; gap: .1em; max-width: 100%; padding: .1em .1em .1em .7em; border-radius: var(--rp-r); background: color-mix(in srgb, var(--rp-accent) 22%, transparent); border: var(--rp-rule); color: var(--rp-paper-text); }',
+        '#RecoPlusConfigPage .rp-chips, #RecoPlusUserPage .rp-chips { display: flex; flex-wrap: wrap; gap: .3em; min-width: 0; list-style: none; margin: 0; padding: 0; }',
+        '#RecoPlusConfigPage .rp-chip, #RecoPlusUserPage .rp-chip { display: inline-flex; align-items: center; gap: .1em; max-width: 100%; box-sizing: border-box; padding: .1em .1em .1em .7em; border-radius: var(--rp-r); background: color-mix(in srgb, var(--rp-accent) 22%, transparent); border: var(--rp-rule); color: var(--rp-paper-text); }',
         '#RecoPlusConfigPage .rp-chip > span, #RecoPlusUserPage .rp-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
         '#RecoPlusConfigPage .rp-chip-x, #RecoPlusUserPage .rp-chip-x { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 .45em; border-radius: var(--rp-r-s); line-height: 1.4; }',
         '#RecoPlusConfigPage .rp-chip-x:hover, #RecoPlusUserPage .rp-chip-x:hover, #RecoPlusConfigPage .rp-chip-x:focus-visible, #RecoPlusUserPage .rp-chip-x:focus-visible { background: var(--rp-line); outline: 2px solid var(--rp-accent); }',

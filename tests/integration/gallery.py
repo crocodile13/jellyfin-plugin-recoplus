@@ -12,8 +12,9 @@ import time
 from pathlib import Path
 
 import browser
-from shots import TABS
 
+TABS = [("etat", "status"), ("general", "general"), ("accueil", "home"), ("moteur", "engine"),
+        ("etendu", "extended"), ("calibrage", "calibration"), ("apercu", "preview")]
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
 TILE = 1600   # height of a tile (page pixels)
@@ -45,6 +46,10 @@ LAYOUT_JS = """() => {
     const frame = f.parentElement && f.parentElement.closest('fieldset, .rp-subgroup, .rp-section, .rp-box');
     if (!frame) { continue; }
     if (f.getBoundingClientRect().right > frame.getBoundingClientRect().right + 2) { out.overflow.push(label(f)); }
+  }
+  // a long token over the next field (Genres filter, 2026-12-31): it is cut with « … » inside its own
+  for (const c of root.querySelectorAll('.rp-tokenzone .rp-chip')) {
+    if (vis(c) && c.getBoundingClientRect().right > c.closest('.rp-tokenzone').getBoundingClientRect().right + 1) { out.overflow.push('token: ' + label(c)); }
   }
   // text squeezed to a column narrower than a letter, several lines high (a section summary rendered one letter per line)
   for (const e of root.querySelectorAll('span, div, label, li, p, legend, h3, h4, h5, button')) {

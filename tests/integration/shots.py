@@ -12,9 +12,7 @@ import time
 from pathlib import Path
 
 import browser
-
-TABS = [("etat", "status"), ("general", "general"), ("accueil", "home"), ("moteur", "engine"),
-        ("etendu", "extended"), ("calibrage", "calibration"), ("apercu", "preview")]
+import gallery
 
 
 def _context(p, url, server_id, user_id, token, locale):
@@ -107,6 +105,12 @@ UNPAINTED_BOXES = """async ({ png, frame }) => {
   // no box checked proves nothing: said as a failure
   return seen ? out : ['(no box in the tab)'];
 }"""
+
+
+def sections(page, path: Path) -> list:
+    """The settings page as it is, whole, for the report; returns what sticks out of its frame there (gallery.py)."""
+    page.screenshot(path=str(path), full_page=True, type="jpeg", quality=60)
+    return [f"page : hors de son cadre, {what}" for what in page.evaluate(gallery.LAYOUT_JS)["overflow"]]
 
 
 def _config_shot(page, path: Path, log) -> None:
@@ -327,7 +331,7 @@ def take(url: str, server_id: str, admin: tuple, account: tuple, lang: str, out,
         page.select_option("#rpLevel", "2")
         page.dispatch_event("#rpLevel", "change")
         _menu_colours(page, lang, log)
-        for tab, label in TABS:
+        for tab, label in gallery.TABS:
             page.click(f'.rp-tab[data-tab="{tab}"]')
             time.sleep(1.5)
             if tab == "accueil":
