@@ -232,7 +232,8 @@ function renderHealth(s) {
     else if (h.InTable < h.Declared) { step(list, 'info', tf('{0} Reco+ rows out of {1} in Home Screen Sections.', h.InTable, h.Declared), t('Add the others'), addRows); }
     else { step(list, 'ok', tf('{0} Reco+ rows in Home Screen Sections: each account picks its own.', h.InTable)); }
     if (!s.seerrEnabled) { step(list, 'info', t('Seerr not connected: library titles only (optional).'), t('Connect Seerr'), function () { goTab('seerr'); }); }
-    else if (s.seerrOk === null) { step(list, 'info', t('Seerr will be read at the next computation.')); }
+    // not read yet: null on the server, absent here (Jellyfin leaves the null values out of its answers)
+    else if (s.seerrOk === null || s.seerrOk === undefined) { step(list, 'info', t('Seerr will be read at the next computation.')); }
     else if (!s.seerrOk) { step(list, 'warn', t('Seerr is not responding: titles outside the library and requests are paused.'), t('Check'), function () { goTab('seerr'); }); }
     else { step(list, 'ok', t('Seerr connected.')); }
     var warn = list.filter(function (x) { return x.state === 'warn'; }).length, key = JSON.stringify(list);

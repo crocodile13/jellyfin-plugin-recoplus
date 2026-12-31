@@ -66,7 +66,7 @@ async function open(cfg, extra) {
         ajax: (o) => {
             const u = o.url.split('?')[0];
             calls.push(o.url);
-            return Promise.resolve(extra && extra[u] !== undefined ? (typeof extra[u] === 'function' ? extra[u](o) : extra[u]) : u === '/RecoPlus/I18n' ? { lang: 'fr', dict: FR } : u === '/RecoPlus/Status' ? status : u === '/RecoPlus/Genres' ? ['Animation', 'Documentaire', 'Science-Fiction']
+            return Promise.resolve(extra && extra[u] !== undefined ? (typeof extra[u] === 'function' ? extra[u](o) : withoutNulls(extra[u])) : u === '/RecoPlus/I18n' ? { lang: 'fr', dict: FR } : u === '/RecoPlus/Status' ? status : u === '/RecoPlus/Genres' ? ['Animation', 'Documentaire', 'Science-Fiction']
                 : u === '/RecoPlus/Sections/Presets' ? JSON.parse(JSON.stringify(DEFAULTS))
                 : u === '/RecoPlus/Sections/Blank' ? JSON.parse(JSON.stringify(BASE)) : {});
         },
@@ -178,5 +178,8 @@ const FACETS = { '/RecoPlus/Facets': { libraries: [{ id: 'lib1', name: 'Films' }
 
 // the section cards in their order on the page
 const cardIds = (d) => [...d.querySelectorAll('#rpSections .rp-section')].map((c) => c.getAttribute('data-id'));
+
+// a server's answer as the page receives it: Jellyfin leaves the null values out
+const withoutNulls = (x) => (x && typeof x === 'object' ? JSON.parse(JSON.stringify(x, (k, v) => (v === null ? undefined : v))) : x);
 
 export { HTML, PAGE_SCRIPT, SRC_DIR, SRC, UI_SCRIPT, FR, DE, ES, EN, pageWithoutCode, csProps, CONFIG_CS, PROPS, users, status, open, openWithStatus, fieldsOf, BASE, list, PRESETS, DEFAULTS, cfg, sec, chipTexts, toggleOf, bodyOf, reveal, setv, chipsOf, removeChip, typeToken, submit, FACETS, cardIds };
