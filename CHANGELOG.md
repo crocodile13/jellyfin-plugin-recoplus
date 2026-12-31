@@ -9,6 +9,21 @@ pre-releases.
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-31
+
+Jellyfin 12.2 to 12.4. Display fixes: titles without a translation, Jellyfin Enhanced's Request button, long names in
+the settings page, French quotation marks.
+
+### Fixed
+- A title outside the library that has no translation is named in English instead of its original script (Japanese,
+  Korean, Russian…), also on Jellyfin Enhanced's cards; titles already known change within 14 days. (#354, #360, #362)
+- In Reco+'s rows, the Request button on Jellyfin Enhanced's cards no longer sticks out of the card when some seasons
+  of the series are already requested. (#362)
+- Settings page: a long genre, keyword or studio name no longer sticks out of its field; it is shortened, with its full
+  name on hover. (#359)
+- In French, quotation marks no longer end up alone at the end of a line in the Status tab, the reasons and the
+  notifications. (#351)
+
 ## [1.9.1] - 2026-12-30
 
 Jellyfin 12.2 to 12.4. Fixes for the settings page: it says when it is older than the server, and the Status tab is
@@ -503,7 +518,8 @@ Jellyfin 12.2 and later 12.x.
 - **1.0.2** (2026-10-19) — mode étendu mélangé dans la rangée « Pour toi » de Home Screen Sections (un titre hors bibliothèque toutes les N cartes, réglable), avec les cartes, la fiche et le bouton Demander de Jellyfin Enhanced et l'état Seerr du moment ; sans HSS, rangée à part sans barre de défilement ; l'option « Sur l'accueil » est enfin respectée.
 - **1.0.1** (2026-10-19) — historique lu en une seule requête légère (corrige la saturation mémoire de Jellyfin causée par les requêtes favoris par compte) ; demandes = signal de court terme, en tête seulement après une arrivée récente ; calculs visibles dans Tâches planifiées ; tests Seerr/webhook avec les valeurs saisies ; un seul bouton Enregistrer ; page réorganisée en onglets ; Jellyseerr → Seerr.
 
-[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.9.1.0...HEAD
+[Unreleased]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.9.2.0...HEAD
+[1.9.2]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.9.1.0...v1.9.2.0
 [1.9.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.9.0.0...v1.9.1.0
 [1.9.0]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.1.0...v1.9.0.0
 [1.8.1]: https://github.com/crocodile13/jellyfin-plugin-recoplus/compare/v1.8.0.0...v1.8.1.0
