@@ -353,11 +353,46 @@ public sealed class SeerrClient
     public async Task<SeerrDetails> DetailsAsync(string mediaType, int tmdbId, string language, CancellationToken ct)
     {
         var d = await Get($"api/v1/{mediaType}/{tmdbId}?language={Uri.EscapeDataString(language)}", ct).ConfigureAwait(false);
-        return ParseDetails(mediaType, tmdbId, d, language);
+        return ParseDetails(mediaType, tmdbId, d, language, Unread(d, mediaType, language) ? await EnglishName(mediaType, tmdbId, ct).ConfigureAwait(false) : null);
+    }
+
+    /// <summary>
+    /// TMDb has no title in <paramref name="language"/> and gave the original one, in a script without a Latin letter
+    /// (Japanese, Korean, Russian…): most readers cannot read it. An untranslated title in Latin letters is kept.
+    /// </summary>
+    public static bool Unread(JsonElement d, string mediaType, string language)
+    {
+        bool movie = mediaType == "movie";
+        var name = Str(d, movie ? "title" : "name");
+        var spoken = language.Split('-', '_')[0];
+        return name.Any(char.IsLetter) && !HasLatin(name) && name == Str(d, movie ? "originalTitle" : "originalName")
+            && !spoken.Equals("en", StringComparison.OrdinalIgnoreCase) && !spoken.Equals(Str(d, "originalLanguage"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasLatin(string s) => s.Any(ch => char.IsLetter(ch) && ch < '\u0250');
+
+    // the English title of a detail page; null when TMDb has none in Latin letters or does not answer: the original one stays
+    private async Task<string?> EnglishName(string mediaType, int tmdbId, CancellationToken ct)
+    {
+        try
+        {
+            var d = await Get($"api/v1/{mediaType}/{tmdbId}?language=en", ct).ConfigureAwait(false);
+            var name = Str(d, mediaType == "movie" ? "title" : "name");
+            return HasLatin(name) ? name : null;
+        }
+        catch (Exception ex) when (ex is SeerrException or HttpRequestException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Parses a detail page (public for the tests).</summary>
-    public static SeerrDetails ParseDetails(string mediaType, int tmdbId, JsonElement d, string? language = null)
+    /// <param name="mediaType">Kind of the title: « movie » or « tv ».</param>
+    /// <param name="tmdbId">TMDb identifier.</param>
+    /// <param name="d">Seerr's answer.</param>
+    /// <param name="language">Language it was asked in.</param>
+    /// <param name="name">Title that replaces the page's own (null: the page's).</param>
+    public static SeerrDetails ParseDetails(string mediaType, int tmdbId, JsonElement d, string? language = null, string? name = null)
     {
         bool movie = mediaType == "movie";
         var date = Str(d, movie ? "releaseDate" : "firstAirDate");
@@ -381,7 +416,7 @@ public sealed class SeerrClient
             StudioRefs = Refs(movie ? Arr(d, "productionCompanies") : Arr(d, "networks")),
             MediaType = mediaType,
             TmdbId = tmdbId,
-            Name = Str(d, movie ? "title" : "name"),
+            Name = name ?? Str(d, movie ? "title" : "name"),
             Year = year,
             Adult = Bool(d, "adult"),
             MediaStatus = MediaStatusOf(d),
