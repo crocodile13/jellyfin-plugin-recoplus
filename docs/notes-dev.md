@@ -316,7 +316,7 @@ removed in the same commit as the change.
   built from its own list): a title watched very long ago may come back in that section's list (off by default). **Seerr trap**: on `/discover/movies` and `/discover/tv`, the `language` parameter is the ORIGINAL
   language filter (the display language is the Seerr account's): always `language=all` (`SeerrClient.ListAsync`,
   exploration); with the server's language, a French server had only French series.
-- Title without a translation: TMDb gives the original one in its own script. When it has no Latin letter and the asked
+- Title without a translation: TMDb gives the original one in its own script. When most of its letters are not Latin and the asked
   language is neither English nor the title's own, `SeerrClient.DetailsAsync` reads the page once more in English and
   keeps only that name (`originalTitle` / `originalName`, `originalLanguage`: checked in Seerr 3.5.2). Pages in cache
   before 1.9.2 keep their name until they expire (14 days).
