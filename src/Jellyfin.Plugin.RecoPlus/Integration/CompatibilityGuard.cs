@@ -72,8 +72,8 @@ public sealed class CompatibilityGuard : IHostedService
     /// <summary>Why the decorator was not set (on failure).</summary>
     public static string? DecoratorProblem { get; set; }
 
-    /// <summary>Results of the checks, for the configuration page.</summary>
-    public List<(string Check, bool Ok, string Detail)> Checks { get; } = new();
+    /// <summary>Results of the last finished checks, for the configuration page: replaced whole, it is read while they run.</summary>
+    public IReadOnlyList<(string Check, bool Ok, string Detail)> Checks { get; private set; } = Array.Empty<(string, bool, string)>();
 
     /// <summary>Parts turned off and why.</summary>
     public IReadOnlyDictionary<Feature, string> Disabled => _disabled;
@@ -246,10 +246,10 @@ public sealed class CompatibilityGuard : IHostedService
     /// <summary>Checks the hook points (can be run again from the configuration page).</summary>
     public void RunChecks()
     {
-        Checks.Clear();
+        var checks = new List<(string Check, bool Ok, string Detail)>();
         var v = _host.ApplicationVersion;
         bool sameVersion = Plugin.IsTested(v);
-        Checks.Add(("Jellyfin version", sameVersion, sameVersion ? Texts.Pack("{0} (tested)", v) : Texts.Pack("{0} — plugin built and tested for Jellyfin {1} to {2}", v, Plugin.TestedFrom, Plugin.TestedTo)));
+        checks.Add(("Jellyfin version", sameVersion, sameVersion ? Texts.Pack("{0} (tested)", v) : Texts.Pack("{0} — plugin built and tested for Jellyfin {1} to {2}", v, Plugin.TestedFrom, Plugin.TestedTo)));
         if (!sameVersion)
         {
             _notifier.Raise("version", "untested Jellyfin version",
@@ -263,7 +263,7 @@ public sealed class CompatibilityGuard : IHostedService
         // 1. ISimilarItemsManager decorator set and actually used
         var resolved = _sp.GetService<ISimilarItemsManager>();
         bool deco = DecoratorInstalled && resolved is SimilarItemsManagerDecorator;
-        Checks.Add(("Replacement of the recommendation manager", deco,
+        checks.Add(("Replacement of the recommendation manager", deco,
             deco ? Texts.Pack("active") : DecoratorProblem ?? Texts.Pack("the resolved service is {0} (another plugin replaces it?)", resolved?.GetType().FullName ?? Texts.Translatable("missing"))));
         if (!deco)
         {
@@ -296,7 +296,7 @@ public sealed class CompatibilityGuard : IHostedService
         }
 
         string badText = bad.Count == 0 ? Texts.Pack("compliant") : Texts.Join(" ; ", bad);
-        Checks.Add(("/Items/Suggestions hook point", bad.Count == 0, badText));
+        checks.Add(("/Items/Suggestions hook point", bad.Count == 0, badText));
         if (bad.Count > 0)
         {
             Disable(Feature.Suggestions, Texts.Pack("Jellyfin's suggestions controller has changed ({0}).", badText));
@@ -313,7 +313,7 @@ public sealed class CompatibilityGuard : IHostedService
             dbProblem = (ex.InnerException ?? ex).GetType().Name + ": " + (ex.InnerException ?? ex).Message;
         }
 
-        Checks.Add(("Watch history reading (Jellyfin database)", dbProblem is null, dbProblem is null ? Texts.Pack("compliant") : Texts.Pack("unreadable: {0}", dbProblem)));
+        checks.Add(("Watch history reading (Jellyfin database)", dbProblem is null, dbProblem is null ? Texts.Pack("compliant") : Texts.Pack("unreadable: {0}", dbProblem)));
         if (dbProblem is not null)
         {
             _notifier.Raise("database", "watch history unreadable",
@@ -324,19 +324,28 @@ public sealed class CompatibilityGuard : IHostedService
             _notifier.Clear("database");
         }
 
-        // 4. optional dependencies
+        checks.AddRange(Neighbours());   // 4. optional dependencies
+        Checks = checks;
+    }
+
+    // the other plugins Reco+ works with, or that would do its work twice
+    private static List<(string Check, bool Ok, string Detail)> Neighbours()
+    {
+        var found = new List<(string Check, bool Ok, string Detail)>();
         var asm = AssemblyLoadContext.All.SelectMany(c => c.Assemblies).Select(a => a.GetName()).ToList();
         string Opt(string name) => asm.FirstOrDefault(a => a.Name == name)?.Version?.ToString() ?? string.Empty;
         var hss = Opt("Jellyfin.Plugin.HomeScreenSections");
-        Checks.Add(("Home Screen Sections", hss.Length > 0, hss.Length > 0 ? Texts.Pack("present ({0}): Reco+ rows available in its configuration", hss) : "missing: no home row (everything else works)"));
+        found.Add(("Home Screen Sections", hss.Length > 0, hss.Length > 0 ? Texts.Pack("present ({0}): Reco+ rows available in its configuration", hss) : "missing: no home row (everything else works)"));
         var jfe = Opt("Jellyfin.Plugin.JellyfinEnhanced");
-        Checks.Add(("Jellyfin Enhanced", jfe.Length > 0, jfe.Length > 0 ? Texts.Pack("present ({0}): extended mode uses its cards, its details page and its requests (if it's connected to Seerr)", jfe) : "missing: extended mode uses Reco+ cards and opens the Seerr page"));
+        found.Add(("Jellyfin Enhanced", jfe.Length > 0, jfe.Length > 0 ? Texts.Pack("present ({0}): extended mode uses its cards, its details page and its requests (if it's connected to Seerr)", jfe) : "missing: extended mode uses Reco+ cards and opens the Seerr page"));
         var mbe = Opt("Jellyfin.Plugin.MediaBarEnhanced");
-        Checks.Add(("Media Bar Enhanced", true, mbe.Length > 0 ? Texts.Pack("present ({0}): with “Personalized Recommendations” enabled in Media Bar Enhanced, it shows Reco+ recommendations (library only)", mbe) : Texts.Pack("missing")));
+        found.Add(("Media Bar Enhanced", true, mbe.Length > 0 ? Texts.Pack("present ({0}): with “Personalized Recommendations” enabled in Media Bar Enhanced, it shows Reco+ recommendations (library only)", mbe) : Texts.Pack("missing")));
         var lr = asm.FirstOrDefault(a => a.Name?.Contains("LocalRecs", StringComparison.OrdinalIgnoreCase) == true);
         if (lr is not null)
         {
-            Checks.Add(("LocalRecs", false, "installed: duplicate recommendations, uninstalling is advised"));
+            found.Add(("LocalRecs", false, "installed: duplicate recommendations, uninstalling is advised"));
         }
+
+        return found;
     }
 }
