@@ -197,12 +197,42 @@ def _scroll_to_end(page, sel: str) -> dict:
     return res
 
 
+# what a journey may find wrong on the cards (its key), as the report says it
+CARD_FLAWS = {"clics sans effet": "élément(s) qui promettent un clic sans être un lien ni un bouton", "boutons hors de leur carte": "bouton « Demander »"}
+
+REQUEST_BUTTON_JS = """(card) => {
+  const b = card.querySelector('.jellyseerr-request-button');
+  if (!b) { return 'bouton jamais apparu au survol'; }
+  if (!b.querySelector('.jellyseerr-season-summary')) {
+    b.insertAdjacentHTML('beforeend', '<div class="jellyseerr-season-summary">19/23 comptabilisées</div>');
+  }
+  const f = card.querySelector('.cardScalable').getBoundingClientRect(), r = b.getBoundingClientRect();
+  return r.left < f.left - 1 || r.right > f.right + 1 || r.bottom > f.bottom + 1 || b.scrollWidth > b.clientWidth + 1
+    ? `bouton de ${Math.round(r.width)} px dans une carte de ${Math.round(f.width)} px` : '';
+}"""
+
+
+def _request_button(page) -> list:
+    """Jellyfin Enhanced's Request button, which appears on hover, stays inside its card in a Reco+ row, even with its
+    longest text (a series whose seasons are partly requested: the count is added if the title has none)."""
+    card = page.locator(".recoplus-ext.jellyseerr-card:visible").first
+    if card.count() == 0:
+        return []
+    card.scroll_into_view_if_needed()
+    time.sleep(1)
+    box = card.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 3)
+    time.sleep(1)
+    flaw = card.evaluate(REQUEST_BUTTON_JS)
+    return [flaw] if flaw else []
+
+
 def journey(page) -> dict:
     """A user's journey on the home screen already open: each Reco+ row to the end, cards by keyboard and no click
     without effect, then the home screen left (Jellyfin pauses each row) and found again (it resumes them). The errors
     go into the list followed by `watch`."""
     rows = page.evaluate(RECO_ROWS_JS)
-    out: dict = {"rangées": {sel: _scroll_to_end(page, sel) for sel in rows}}
+    out: dict = {"boutons hors de leur carte": _request_button(page), "rangées": {sel: _scroll_to_end(page, sel) for sel in rows}}
     out.update(page.evaluate(CARDS_JS))
     page.evaluate("() => window.scrollTo(0, 0)")
     page.evaluate("() => { location.hash = '#/mypreferencesmenu'; }")

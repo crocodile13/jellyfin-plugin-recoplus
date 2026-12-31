@@ -97,6 +97,7 @@ public class SeerrTests
         Assert.Equal(("Frieren: Beyond Journey's End", 2), await Read("fr", ja, en));
         // an English word in it does not make it readable
         Assert.Equal(("Frieren: Beyond Journey's End", 2), await Read("fr", Page("アイカツスターズ！～星々のProgress～", "アイカツスターズ！～星々のProgress～", "ja"), en));
+        Assert.Equal(("Kindergarten Wars", 2), await Read("fr", Page("幼稚園WARS", "幼稚園WARS", "ja"), Page("Kindergarten Wars", "幼稚園WARS", "ja")));
         // no English title either, or no answer: the original one stays, and so does the page
         Assert.Equal(("葬送のフリーレン", 2), await Read("fr-FR", ja, ja));
         Assert.Equal(("葬送のフリーレン", 2), await Read("fr", ja, null));
@@ -109,6 +110,8 @@ public class SeerrTests
         // nothing more asked: translated, in Latin letters, for a reader of that language, or already asked in English
         Assert.Equal(("Frieren", 1), await Read("fr", Page("Frieren", "葬送のフリーレン", "ja"), en));
         Assert.Equal(("La Casa de Papel", 1), await Read("fr", Page("La Casa de Papel", "La Casa de Papel", "es"), en));
+        Assert.Equal(("Đất Rừng Phương Nam", 1), await Read("fr", Page("Đất Rừng Phương Nam", "Đất Rừng Phương Nam", "vi"), en));
+        Assert.Equal(("Moʻolelo", 1), await Read("fr", Page("Moʻolelo", "Moʻolelo", "haw"), en));
         Assert.Equal(("1899", 1), await Read("fr", Page("1899", "1899", "de"), en));
         Assert.Equal(("葬送のフリーレン", 1), await Read("ja-JP", ja, en));
         Assert.Equal(("葬送のフリーレン", 1), await Read("en", ja, en));

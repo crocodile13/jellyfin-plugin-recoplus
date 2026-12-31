@@ -361,6 +361,20 @@ await test('landscape row (HSS): Jellyfin Enhanced cards in the same format, wit
     });
 });
 
+await test('Jellyfin Enhanced\'s card of a title without translation: the readable name found by the server, the others as they are', async () => {
+    const original = (name) => ({ title: name, name, originalTitle: name, originalName: name, originalLanguage: 'ja' });
+    const pages = { 1000: original('カグラバチ'), 1001: original('幼稚園WARS'), 1002: original('La Casa de Papel'), 1003: { ...original('カグラバチ'), title: 'Kagurabachi (FR)', name: 'Kagurabachi (FR)' }, 1004: original('ひらやすみ') };
+    const items = ext(5).map((it, i) => ({ ...it, Name: i === 4 ? '' : 'Server ' + i }));
+    const names = async (lang) => {
+        const p = page({ hssCards: 10, data: { ...base, items, rowSize: 10, layouts: pour(inter(10, items, 2)) }, je: jeStub({ pages, fail: {} }), lang });
+        await wait(700);
+        const made = p.w.JellyfinEnhanced.jellyseerrUI.created.map((x) => x.item);
+        return [0, 1, 2, 3, 4].map((i) => { const x = made.find((y) => y.id === 1000 + i); return x.mediaType === 'tv' ? x.name : x.title; });
+    };
+    assert.deepEqual(await names('fr'), ['Server 0', 'Server 1', 'La Casa de Papel', 'Kagurabachi (FR)', 'ひらやすみ']);
+    assert.deepEqual((await names('ja')).slice(0, 2), ['カグラバチ', '幼稚園WARS'], 'interface in the title\'s own language');
+});
+
 await test('landscape row without Jellyfin Enhanced: Reco+ cards in the row\'s format', async () => {
     const items = ext(2).map((x, i) => ({ ...x, BackdropPath: i === 0 ? '/bd.jpg' : null }));
     const p = page({ hssCards: 6, data: { ...base, items, layouts: pour(inter(6, items)) }, shape: 'Backdrop' });

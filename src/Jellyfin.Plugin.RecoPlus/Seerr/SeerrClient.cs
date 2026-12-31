@@ -361,30 +361,31 @@ public sealed class SeerrClient
     }
 
     /// <summary>
-    /// TMDb has no title in <paramref name="language"/> and gave the original one, mostly in another script than the
-    /// Latin one (Japanese, Korean, Russian…, even with an English word in it): most readers cannot read it. An untranslated
-    /// title in Latin letters is kept.
+    /// TMDb has no title in <paramref name="language"/> and gave the original one, in another script than the Latin one
+    /// (Japanese, Korean, Russian…, even with English words in it): most readers cannot read it. An untranslated title in
+    /// Latin letters is kept. The home script says the same of Jellyfin Enhanced's titles (named, in enhanced.js).
     /// </summary>
     public static bool Unread(JsonElement d, string mediaType, string language)
     {
         bool movie = mediaType == "movie";
         var name = Str(d, movie ? "title" : "name");
         var spoken = language.Split('-', '_')[0];
-        return name.Any(char.IsLetter) && !Latin(name) && name == Str(d, movie ? "originalTitle" : "originalName")
+        return name.Any(Foreign) && name == Str(d, movie ? "originalTitle" : "originalName")
             && !spoken.Equals("en", StringComparison.OrdinalIgnoreCase) && !spoken.Equals(Str(d, "originalLanguage"), StringComparison.OrdinalIgnoreCase);
     }
 
-    // at least half of its letters are Latin
-    private static bool Latin(string s) => s.Count(ch => char.IsLetter(ch) && ch < '\u0250') * 2 >= s.Count(char.IsLetter);
+    // a letter of another script than the Latin one (whose last letters, Vietnamese among others, are at 1E00-1EFF)
+    private static bool Foreign(char ch) => char.IsLetter(ch) && ch >= '\u0370' && ch is not (>= '\u1e00' and <= '\u1eff');
 
-    // the English title of a detail page; null when TMDb has none in Latin letters or does not answer: the original one stays
+    // the English title of a detail page; null when TMDb has none, mostly in Latin letters, or does not answer: the original
+    // one stays
     private async Task<string?> EnglishName(string mediaType, int tmdbId, CancellationToken ct)
     {
         try
         {
             var d = await Get($"api/v1/{mediaType}/{tmdbId}?language=en", ct).ConfigureAwait(false);
             var name = Str(d, mediaType == "movie" ? "title" : "name");
-            return name.Any(char.IsLetter) && Latin(name) ? name : null;
+            return name.Any(char.IsLetter) && name.Count(Foreign) * 2 <= name.Count(char.IsLetter) ? name : null;
         }
         catch (Exception ex) when (Transient(ex, ct))
         {
