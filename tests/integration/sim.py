@@ -2557,8 +2557,8 @@ def judge_journey(where: str, j: dict | None, cfg: dict) -> None:
             problems.append(f"{where} : rangée {sel}, {r.get('cartes')} cartes pour une section de {r['borne']}")
     if j.get("cartes Reco+ hors clavier"):
         problems.append(f"{where} : {j['cartes Reco+ hors clavier']} carte(s) Reco+ sans rien d'atteignable au clavier")
-    if j.get("clics sans effet"):
-        problems.append(f"{where} : élément(s) qui promettent un clic sans être un lien ni un bouton {j['clics sans effet'][:5]}")
+    import browser
+    problems.extend(f"{where} : {what} {j[key][:5]}" for key, what in browser.CARD_FLAWS.items() if j.get(key))
     back = j.get("retour à l'accueil") or {}
     if back.get("après", 0) < back.get("rangées Reco+ avant", 0):
         problems.append(f"{where} : rangées Reco+ perdues en quittant l'accueil puis en y revenant {back}")

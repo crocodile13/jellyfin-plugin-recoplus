@@ -75,6 +75,19 @@ function jeFetch(j, it) {
     });
 }
 
+// Jellyfin Enhanced asks Seerr for a title without a language, and gets the original one when it has no translation, in
+// its own script (Japanese, Korean, Russian…): the readable name found by the server (SeerrClient.Unread) goes on its card.
+// Not for an interface in the title's own language.
+var FOREIGN = /[\u0370-\u1dff\u2e80-\ud7ff\uf900-\ufaff\uff21-\uffdc]/;
+function named(det, it) {
+    var tv = it.MediaType === 'tv', name = tv ? det.name : det.title;
+    var ui = (document.documentElement.getAttribute('lang') || '').split('-')[0].toLowerCase();
+    var unread = FOREIGN.test(name || '') && name === (tv ? det.originalName : det.originalTitle) && ui !== det.originalLanguage;
+    var own = { mediaType: it.MediaType };
+    if (unread && it.Name) { own[tv ? 'name' : 'title'] = it.Name; }
+    return Object.assign({}, det, own);
+}
+
 // Replaces each Reco+ card of `cards` (already shown) by Jellyfin Enhanced's, in its place, as soon as its details
 // arrive; a title requested or available meanwhile, or refused to the account, leaves the row (gone); unreadable
 // details keep the Reco+ card. Without Jellyfin Enhanced ready in time: nothing (the Reco+ cards stay).
@@ -99,7 +112,7 @@ export function upgradeCards(d, cards, shape, gone) {
                         });
                     }
                     if (!stillProposable(det)) { drop(c); return; }
-                    var jc = j.jellyseerrUI.createJellyseerrCard(Object.assign({}, det, { mediaType: it.MediaType }), !!st.active, !!st.userFound);
+                    var jc = j.jellyseerrUI.createJellyseerrCard(named(det, it), !!st.active, !!st.userFound);
                     if (!jc) { c.classList.remove('recoplus-own'); c.classList.add('recoplus-jemiss'); return; }
                     jc.classList.add(EXT);
                     jc.setAttribute('data-rp-id', c.getAttribute('data-rp-id'));

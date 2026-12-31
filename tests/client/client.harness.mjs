@@ -10,9 +10,10 @@ export function ext(n) {
 
 // Home page: a « Continue watching » section, then possibly the HSS « For you » section with `lib` cards.
 // jeHttp: HTTP status returned by Jellyfin Enhanced's Seerr proxy for a detail page (200 by default)
-export function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, shape = 'Portrait', jeHttp = {} }) {
+export function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, shape = 'Portrait', jeHttp = {}, lang = '' }) {
     const dom = new JSDOM('<!doctype html><html><head></head><body><div id="indexPage"><div id="homeTab" class="tabContent" data-index="0"><div class="sections"></div></div></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true });
     const w = track(dom.window);
+    if (lang) { w.document.documentElement.setAttribute('lang', lang); }   // language of the Jellyfin interface
     const calls = { getJSON: 0, posts: [], je: [] };
     w.ApiClient = {
         getCurrentUserId: () => 'u1',
@@ -58,16 +59,17 @@ export function page({ hssCards = 0, data, je = null, io = null, jeWait = 0, sha
     return { w, sections, calls, fill, row, rowOf, add };
 }
 
+// pages: what a title's detail page says besides (its name, the original one, its language)
 // fail: 'null' (detail page not found, as JE after a 403) or 'reject' (error raised), for each listed title
-export function jeStub({ active = true, userFound = true, status = {}, fail = { 1003: 'null' } } = {}) {
+export function jeStub({ active = true, userFound = true, status = {}, pages = {}, fail = { 1003: 'null' } } = {}) {
     const answer = (id, d) => (fail[id] === 'reject' ? Promise.reject(new Error('HTTP 403')) : Promise.resolve(fail[id] === 'null' ? null : d));
     const cnt = { n: 0 };
     return (w) => ({
         jellyseerrAPI: {
             get fetched() { return cnt.n; },
             checkUserStatus: () => Promise.resolve({ active, userFound }),
-            fetchMovieDetails: (id) => { cnt.n++; return answer(id, { id, title: 'M' + id, backdropPath: '/b' + id + '.jpg', mediaInfo: status[id] ? { status: status[id] } : undefined }); },
-            fetchTvShowDetails: (id) => { cnt.n++; return answer(id, { id, name: 'T' + id, backdropPath: '/b' + id + '.jpg', mediaInfo: status[id] ? { status: status[id] } : undefined }); },
+            fetchMovieDetails: (id) => { cnt.n++; return answer(id, { id, title: 'M' + id, backdropPath: '/b' + id + '.jpg', mediaInfo: status[id] ? { status: status[id] } : undefined, ...pages[id] }); },
+            fetchTvShowDetails: (id) => { cnt.n++; return answer(id, { id, name: 'T' + id, backdropPath: '/b' + id + '.jpg', mediaInfo: status[id] ? { status: status[id] } : undefined, ...pages[id] }); },
         },
         jellyseerrUI: {
             created: [],

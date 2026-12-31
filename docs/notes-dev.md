@@ -316,10 +316,11 @@ removed in the same commit as the change.
   built from its own list): a title watched very long ago may come back in that section's list (off by default). **Seerr trap**: on `/discover/movies` and `/discover/tv`, the `language` parameter is the ORIGINAL
   language filter (the display language is the Seerr account's): always `language=all` (`SeerrClient.ListAsync`,
   exploration); with the server's language, a French server had only French series.
-- Title without a translation: TMDb gives the original one in its own script. When most of its letters are not Latin and the asked
+- Title without a translation: TMDb gives the original one in its own script. As soon as one of its letters is not Latin and the asked
   language is neither English nor the title's own, `SeerrClient.DetailsAsync` reads the page once more in English and
   keeps only that name (`originalTitle` / `originalName`, `originalLanguage`: checked in Seerr 3.5.2). Pages in cache
-  before 1.9.2 keep their name until they expire (14 days).
+  before 1.9.2 keep their name until they expire (14 days). Jellyfin Enhanced (12.20.0) asks Seerr without a language and
+  shows the original title: `enhanced.js` puts the server's name on its card (`named`).
 - Arrived request (`Pins.Arrived`, `RequestArrivedDays` 3; home and each use: their own checkbox): in front for a few
   days then ranked like the others (`IntentFactor` = 1 once arrived; the maintainer's choice). Before arriving, a request
   stays a taste signal (0.6, half-life 21 d, cut at 90 d) and is offered nowhere for a half-life.
@@ -452,7 +453,8 @@ Checked by `configpage.test.mjs` (type of each setting from its bounds, labels, 
   runs the page's tests, does not read it and then ignores the whole sheet); a single `@media` query per width, repeated
   values in `--rp-*` variables. Justified exception: the label of a Jellyfin checkbox has a fixed height (one line); the
   page makes it minimal for a label on several lines. Never another plugin's CSS: it changes without warning and may be
-  missing (only exception: Jellyfin Enhanced's cards, reused whole when it is there).
+  missing (only exception: Jellyfin Enhanced's cards, reused whole when it is there; in our rows only, its Request button goes
+  on two lines, 2026-12-31: with its count of seasons it was wider than the card).
 - **One form per kind of setting**:
   - turn on / off: checkbox (`emby-checkbox`), positive label (« Use… », not « Do not… »);
   - choose among named options: drop-down list, first option = default;
