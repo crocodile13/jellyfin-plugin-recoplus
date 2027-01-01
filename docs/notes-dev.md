@@ -197,6 +197,9 @@ removed in the same commit as the change.
     shown, titles outside the library; on the page of a title opened from a Reco+ row, the reason for the offer,
     `Reasons.For` on the engine side). The maintainer's choice: the reason is discreet, on the title's page only, never
     on the home cards; no reason rather than a vague or wrong one.
+    Outside the library (`Exploration.LikedTitleToName`): a title found by a broad search (theme, genre, studio, language,
+    top rated) names the liked title that TMDb also recommends it for, when both are in the same vein; an author or studio
+    whose name TMDb gives in another script is replaced by the liked title that led there (`FromName`).
 - Files in the plugin's data folder: `recommandations.json`, `premiers-lancements.json`, `secrets.json` (mode 600),
   titles shown, home activity (`activite.json`, only if measured); Seerr cache: `fiches.json`, `listes.json`. All written
   through a temporary file + rename (`JsonFile.Write`, except `secrets.json` created in 600) and read back bounded in

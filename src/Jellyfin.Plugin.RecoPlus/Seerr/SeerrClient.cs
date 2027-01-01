@@ -374,10 +374,11 @@ public sealed class SeerrClient
 
     /// <summary>A name with letters of another script than the Latin one, for a reader of neither English nor the title's language.</summary>
     public static bool Unreadable(string name, string? original, string language)
-    {
-        var spoken = language.Split('-', '_')[0];
-        return name.Any(Foreign) && !spoken.Equals("en", StringComparison.OrdinalIgnoreCase) && !spoken.Equals(original, StringComparison.OrdinalIgnoreCase);
-    }
+        => !language.Split('-', '_')[0].Equals("en", StringComparison.OrdinalIgnoreCase) && OtherScript(name, original, language);
+
+    /// <summary>A name with letters of another script than the Latin one, for a reader of another language than the title's.</summary>
+    public static bool OtherScript(string name, string? original, string language)
+        => name.Any(Foreign) && !language.Split('-', '_')[0].Equals(original, StringComparison.OrdinalIgnoreCase);
 
     // a letter of another script than the Latin one (whose last letters, Vietnamese among others, are at 1E00-1EFF)
     private static bool Foreign(char ch) => char.IsLetter(ch) && ch >= '\u0370' && ch is not (>= '\u1e00' and <= '\u1eff');

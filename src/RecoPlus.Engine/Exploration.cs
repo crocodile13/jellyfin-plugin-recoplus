@@ -51,6 +51,24 @@ public static class Exploration
         return !viewed && !liked && wanted ? "Because you're waiting for {0}" : "Because you liked {0}";
     }
 
+    // sources whose own reason says little of the account (« On the theme “anime” », « From the TOKYO MX network »)
+    private static readonly HashSet<string> Vague = new(StringComparer.Ordinal) { "keyword", "cross", "genre", "studio", "language", "top" };
+
+    /// <summary>
+    /// The liked title to name in the reason for an offer (« Because you liked … »), null if the source's own reason stays.
+    /// A related title names the most liked title that cites it. One found by a broad search names the most liked title that
+    /// cites it too and is in the same vein (<see cref="SharesGenre"/>, genres known on both sides): both are true, this one
+    /// says more. A saga, an author or a gem keep their own.
+    /// </summary>
+    /// <param name="source">Source the title was kept from.</param>
+    /// <param name="citing">Liked titles whose TMDb recommendations or similar titles hold it, the most liked first, with their TMDb genres (null: unknown).</param>
+    /// <param name="genres">The title's TMDb genres.</param>
+    /// <param name="type">The title's kind: « movie » or « tv ».</param>
+    public static string? LikedTitleToName(string source, IEnumerable<(string Id, IReadOnlyList<int>? Genres)> citing, IReadOnlyList<int> genres, string type)
+        => source == "related" ? citing.Select(c => c.Id).FirstOrDefault()
+            : Vague.Contains(source) && genres.Count > 0 ? citing.Where(c => c.Genres is { Count: > 0 } g && SharesGenre(g, genres, type)).Select(c => c.Id).FirstOrDefault()
+            : null;
+
     /// <summary>Names (translation keys, see <see cref="Texts"/>) of the original languages explored, by ISO 639-1 code.</summary>
     public static IReadOnlyDictionary<string, string> LanguageNames { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {

@@ -148,6 +148,24 @@ public class ExplorationTests
     }
 
     [Fact]
+    public void AnOfferFromABroadSearchNamesTheLikedTitleThatCitesItToo()
+    {
+        int[] anime = { 16, 10759 }, drama = { 18 };
+        var citing = new (string, IReadOnlyList<int>?)[] { ("drama", drama), ("unknown", null), ("anime", anime), ("anime2", anime) };
+        foreach (var source in new[] { "keyword", "cross", "genre", "studio", "language", "top" })
+        {
+            Assert.Equal("anime", Exploration.LikedTitleToName(source, citing, anime, "tv"));   // the most liked in the same vein
+            Assert.Null(Exploration.LikedTitleToName(source, citing[..2], anime, "tv"));         // nothing in common, or not known: its own reason
+            Assert.Null(Exploration.LikedTitleToName(source, citing, Array.Empty<int>(), "tv"));
+            Assert.Null(Exploration.LikedTitleToName(source, Array.Empty<(string, IReadOnlyList<int>?)>(), anime, "tv"));
+        }
+
+        // a saga, an author, a gem say something of their own; a related title always names the most liked that cites it
+        Assert.All(new[] { "saga", "people", "gems" }, source => Assert.Null(Exploration.LikedTitleToName(source, citing, anime, "tv")));
+        Assert.Equal("drama", Exploration.LikedTitleToName("related", citing, anime, "tv"));
+    }
+
+    [Fact]
     public void ProductionKeywordsAreNotThemesAndReEditsAreNotDiscoveries()
     {
         Assert.False(Exploration.IsThemeKeyword("based on novel or book"));
