@@ -463,7 +463,8 @@ public sealed partial class RecoService
             var citing = leads.CitedBy.GetValueOrDefault(k) ?? new List<string>();
             agree[id] = citing.Count / (double)Math.Max(1, anchorCount);
             because[id] = citing.Count > 0 ? NameOf(corpus.Titles, citing[0]) : string.Empty;
-            var told = Exploration.LikedTitleToName(source, citing.Select(a => (a, (IReadOnlyList<int>?)liked.GetValueOrDefault(a)?.GenreRefs.Select(g => g.Id).ToList())), d.GenreRefs.Select(g => g.Id).ToList(), d.MediaType);
+            var told = Exploration.LikedTitleToName(source, citing.Select<string, (string, IReadOnlyList<int>?)>(a => (a, liked.GetValueOrDefault(a)?.GenreRefs.Select(g => g.Id).ToList())),
+                d.GenreRefs.Select(g => g.Id).ToList(), d.MediaType);
             reasons[id] = leads.BecauseOf(told) is { Length: > 0 } you ? you : leads.BySource[source][k].Reason;   // « related » has no reason of its own
         }
 
