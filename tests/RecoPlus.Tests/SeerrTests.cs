@@ -93,6 +93,17 @@ public class SeerrTests
     }
 
     [Fact]
+    public void AnAuthorsNameInAnotherScriptIsOnlyForThoseWhoReadIt()
+    {
+        // TMDb keeps the name as it is whatever the language asked, English included
+        Assert.True(SeerrClient.OtherScript("倉田英之", "ja", "fr-FR"));
+        Assert.True(SeerrClient.OtherScript("倉田英之", "ja", "en"));
+        Assert.False(SeerrClient.OtherScript("倉田英之", "ja", "ja-JP"));
+        Assert.False(SeerrClient.OtherScript("Hayao Miyazaki", "ja", "fr-FR"));
+        Assert.False(SeerrClient.OtherScript("Michaël Dudok de Wit", "fr", "de-DE"));
+    }
+
+    [Fact]
     public async Task ATitleWithoutTranslationIsNamedInEnglishWhenItsScriptIsNotLatin()
     {
         static object Page(string name, string original, string lang) => new { name, originalName = original, originalLanguage = lang };

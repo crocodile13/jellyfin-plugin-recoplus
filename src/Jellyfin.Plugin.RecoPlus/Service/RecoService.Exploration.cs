@@ -29,10 +29,10 @@ public sealed partial class RecoService
 
     /// <summary>
     /// One account's exploration in progress (one call of <see cref="ExtendedCandidates"/>, never shared): leads per source,
-    /// how many liked titles cite each related title and why, and the discovery searches planned.
+    /// which liked titles cite each related title, and the discovery searches planned.
     /// </summary>
     private sealed class Leads(LibrarySnapshot lib, SeerrSnapshot seerr, Dictionary<string, Interaction> seen, HashSet<string> wished,
-        bool proposeMarked, int minVotesAll)
+        Dictionary<string, Title> titles, bool proposeMarked, int minVotesAll)
     {
         /// <summary>Fewest TMDb votes a title outside the library needs, from any source.</summary>
         public int MinVotesAll => minVotesAll;
@@ -40,12 +40,12 @@ public sealed partial class RecoService
         /// <summary>Leads per source: title → (score in the source, reason); the best lead of a title in a source is kept.</summary>
         public Dictionary<string, Dictionary<string, (double Score, string Reason)>> BySource { get; } = new(StringComparer.Ordinal);
 
-        public Dictionary<string, int> Count { get; } = new(StringComparer.Ordinal);
+        /// <summary>The liked titles (identifiers, the most liked first) whose TMDb recommendations or similar titles hold each title.</summary>
+        public Dictionary<string, List<string>> CitedBy { get; } = new(StringComparer.Ordinal);
 
-        public Dictionary<string, string> Because { get; } = new(StringComparer.Ordinal);
-
-        /// <summary>« you liked » or « you're waiting for », per title.</summary>
-        public Dictionary<string, string> BecauseTpl { get; } = new(StringComparer.Ordinal);
+        /// <summary>« Because you liked … » (or « you're waiting for … ») a title; empty if there is none, or without a name.</summary>
+        public string BecauseOf(string? likedId)
+            => likedId is not null && NameOf(titles, likedId) is { Length: > 0 } name ? Texts.Pack(Exploration.BecauseTemplate(seen.GetValueOrDefault(likedId)), name) : string.Empty;
 
         public List<(string Source, string Type, Dictionary<string, string> Query, int Pages, double Weight, string Reason)> Jobs { get; } = new();
 
@@ -113,8 +113,8 @@ public sealed partial class RecoService
         // rated by a few fans)
         int minVotesAll = Math.Clamp(cfg.ExtendedMinVotesAll, 0, 1_000_000);
         var wished = corpus.Seerr.Wished(key);   // requests and watchlist: the account already wants them (details cached or not)
-        var leads = new Leads(corpus.Library, corpus.Seerr, seen, wished, cfg.PresentedOffersMarked(), minVotesAll);
-        await RelatedLeads(leads, cl, anchors, seen, corpus.Titles, cfg, ct).ConfigureAwait(false);
+        var leads = new Leads(corpus.Library, corpus.Seerr, seen, wished, corpus.Titles, cfg.PresentedOffersMarked(), minVotesAll);
+        await RelatedLeads(leads, cl, anchors, cfg, ct).ConfigureAwait(false);
 
         // 2) details of the liked titles: their genres, themes, authors, studios, language and saga orient the exploration
         bool needLiked = cfg.ExtendedByGenre || cfg.ExtendedByKeyword || cfg.ExtendedCrossings || cfg.ExtendedGems || cfg.ExtendedSagas || cfg.ExtendedByPeople || cfg.ExtendedByStudio || cfg.ExtendedByLanguage;
@@ -151,12 +151,12 @@ public sealed partial class RecoService
         await RunDiscovery(leads, cl, key, day, depth, ct).ConfigureAwait(false);
         await SagaLeads(leads, cl, liked, corpus.Titles, cfg, ct).ConfigureAwait(false);
         await PeopleLeads(leads, cl, liked, cfg, ct).ConfigureAwait(false);
-        return await Detailed(u, leads, cl, anchors.Count, corpus, ct).ConfigureAwait(false);
+        return await Detailed(u, leads, cl, anchors.Count, liked.ToDictionary(x => x.A.Id, x => x.D, StringComparer.Ordinal), corpus, ct).ConfigureAwait(false);
     }
 
     /// <summary>Leads 1: TMDb recommendations and similar titles of the liked titles, counted per liked title that cites them.</summary>
-    private async Task RelatedLeads(Leads leads, SeerrClient cl, List<(string Id, string? Tmdb, double Weight)> anchors, Dictionary<string, Interaction> seen,
-        Dictionary<string, Title> titles, Configuration.PluginConfiguration cfg, CancellationToken ct)
+    private async Task RelatedLeads(Leads leads, SeerrClient cl, List<(string Id, string? Tmdb, double Weight)> anchors,
+        Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
         // 1) recommendations and similar titles of the liked titles (in parallel; Seerr is limited to 4 simultaneous calls)
         int pages = Math.Clamp(cfg.ExtendedPages, 1, 10);
@@ -175,11 +175,12 @@ public sealed partial class RecoService
                     continue;
                 }
 
-                leads.Count[k] = leads.Count.GetValueOrDefault(k) + 1;
-                if (leads.Because.TryAdd("tmdb:" + k, NameOf(titles, a.Id)))
+                if (!leads.CitedBy.TryGetValue(k, out var citing))
                 {
-                    leads.BecauseTpl["tmdb:" + k] = Exploration.BecauseTemplate(seen.GetValueOrDefault(a.Id));
+                    leads.CitedBy[k] = citing = new List<string>();
                 }
+
+                citing.Add(a.Id);
                 // offered by the most liked titles, by several liked titles, then the best rated (tie-break)
                 var cur = leads.BySource.TryGetValue("related", out var rm) && rm.TryGetValue(k, out var c) ? c.Score : 0;
                 leads.Add("related", r, cur + a.Weight + (r.Vote * 1e-4), string.Empty);
@@ -317,7 +318,7 @@ public sealed partial class RecoService
                 foreach (var (sid, w) in Exploration.Top(mine.Select(x => (x.D.StudioRefs.Select(g => g.Id), x.A.Weight, WorkOf(x.D, x.A.Id))), min, max))
                 {
                     var id = sid.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    leads.Discover("studio", t, new Dictionary<string, string> { [t == "tv" ? "network" : "studio"] = id }, w, Texts.Pack(t == "tv" ? "From the {0} network" : "From the {0} studio", names[sid]));
+                    leads.Discover("studio", t, new Dictionary<string, string> { [t == "tv" ? "network" : "studio"] = id }, w, FromName(leads, t == "tv" ? "From the {0} network" : "From the {0} studio", names[sid], mine.First(x => x.D.StudioRefs.Any(g => g.Id == sid)), cfg));
                 }
             }
         }
@@ -333,6 +334,13 @@ public sealed partial class RecoService
             }
         }
     }
+
+    /// <summary>
+    /// « By … », « From the … studio »; TMDb keeps some names in their own script (an author in Japanese) whatever the
+    /// language asked: the most liked title that led there is named instead, unless the reader reads that script.
+    /// </summary>
+    private static string FromName(Leads leads, string template, string name, ((string Id, string? Tmdb, double Weight) A, SeerrDetails D) liked, Configuration.PluginConfiguration cfg)
+        => SeerrClient.OtherScript(name, liked.D.OriginalLanguage, cfg.TmdbLanguage()) && leads.BecauseOf(liked.A.Id) is { Length: > 0 } because ? because : Texts.Pack(template, name);
 
     /// <summary>Runs the planned searches (page 1 and pages drawn by the account's chance of the day), in parallel.</summary>
     private async Task RunDiscovery(Leads leads, SeerrClient cl, string key, string day, int depth, CancellationToken ct)
@@ -384,17 +392,19 @@ public sealed partial class RecoService
             for (int pi = 0; pi < people.Count; pi++)
             {
                 // only what shares a genre with the liked titles that pointed to the person
-                var pg = liked.Where(x => x.D.PeopleRefs.Any(g => g.Id == people[pi].Item)).SelectMany(x => x.D.GenreRefs.Select(g => g.Id)).Distinct().ToList();
+                var theirs = liked.Where(x => x.D.PeopleRefs.Any(g => g.Id == people[pi].Item)).ToList();
+                var pg = theirs.SelectMany(x => x.D.GenreRefs.Select(g => g.Id)).Distinct().ToList();
+                var reason = FromName(leads, "By {0}", names[people[pi].Item], theirs[0], cfg);
                 foreach (var r in works[pi].Where(r => Exploration.SharesGenre(pg, r.Genres, r.MediaType)))
                 {
-                    leads.Add("people", r, people[pi].Weight * (0.5 + (r.Vote / 20.0)), Texts.Pack("By {0}", names[people[pi].Item]));
+                    leads.Add("people", r, people[pi].Weight * (0.5 + (r.Vote / 20.0)), reason);
                 }
             }
         }
     }
 
     /// <summary>Balanced merge of the sources, detail pages within the budget, and the titles kept (allowed, released, long enough).</summary>
-    private async Task<ExtCandidates> Detailed(User u, Leads leads, SeerrClient cl, int anchorCount, Corpus corpus, CancellationToken ct)
+    private async Task<ExtCandidates> Detailed(User u, Leads leads, SeerrClient cl, int anchorCount, Dictionary<string, SeerrDetails> liked, Corpus corpus, CancellationToken ct)
     {
         var cfg = corpus.Cfg;
         int minRuntime = Math.Clamp(cfg.ExtendedMinRuntime, 0, 600);   // short films dismissed
@@ -425,7 +435,7 @@ public sealed partial class RecoService
         var country = cfg.ClassificationCountry();
         var ids = new List<string>();
         var agree = new Dictionary<string, double>(StringComparer.Ordinal);
-        var reasons = new Dictionary<string, string>(StringComparer.Ordinal);
+        var (because, reasons) = (new Dictionary<string, string>(StringComparer.Ordinal), new Dictionary<string, string>(StringComparer.Ordinal));
         var sourceOf = new Dictionary<string, string>(StringComparer.Ordinal);
         var kept = new Dictionary<string, SeerrDetails>(StringComparer.Ordinal);
         for (int i = 0; i < merged.Count; i++)
@@ -450,13 +460,15 @@ public sealed partial class RecoService
             ids.Add(id);
             kept[id] = d;
             sourceOf[id] = source;
-            agree[id] = leads.Count.GetValueOrDefault(k) / (double)Math.Max(1, anchorCount);
-            reasons[id] = source == "related"
-                ? (leads.Because.TryGetValue(id, out var b) && b.Length > 0 ? Texts.Pack(leads.BecauseTpl.GetValueOrDefault(id, "Because you liked {0}"), b) : string.Empty)
-                : leads.BySource[source][k].Reason;
+            var citing = leads.CitedBy.GetValueOrDefault(k) ?? new List<string>();
+            agree[id] = citing.Count / (double)Math.Max(1, anchorCount);
+            because[id] = citing.Count > 0 ? NameOf(corpus.Titles, citing[0]) : string.Empty;
+            var told = Exploration.LikedTitleToName(source, citing.Select<string, (string, IReadOnlyList<int>?)>(a => (a, liked.GetValueOrDefault(a)?.GenreRefs.Select(g => g.Id).ToList())),
+                d.GenreRefs.Select(g => g.Id).ToList(), d.MediaType);
+            reasons[id] = leads.BecauseOf(told) is { Length: > 0 } you ? you : leads.BySource[source][k].Reason;   // « related » has no reason of its own
         }
 
         var found = leads.BySource.ToDictionary(kv => kv.Key, kv => kv.Value.Count, StringComparer.Ordinal);
-        return new ExtCandidates(ids, agree, leads.Because, reasons, sourceOf, found, kept);
+        return new ExtCandidates(ids, agree, because, reasons, sourceOf, found, kept);
     }
 }
